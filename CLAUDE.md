@@ -26,6 +26,7 @@ pnpm check       # lint + typecheck + test + build — must pass before any PR
 pnpm test        # vitest
 pnpm lint        # biome check
 pnpm format      # biome format --write
+pnpm --filter @atlas/web e2e   # Playwright: screenshots of every Lab module (CI artifact lab-screenshots)
 ```
 
 ## Architecture rules
