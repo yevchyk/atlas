@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CreditsPage } from "./credits/CreditsPage";
 import { LabPage } from "./lab/LabPage";
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
@@ -17,6 +18,8 @@ function useHashPath(): string {
 export function App() {
   const path = useHashPath();
 
+  if (path === "/credits") return <CreditsPage />;
+
   if (path.startsWith("/lab")) {
     if (!import.meta.env.DEV) return <p className="page">Лабораторія доступна лише в режимі розробки.</p>;
     const moduleId = path.split("/")[2];
@@ -27,6 +30,9 @@ export function App() {
     <main className="page">
       <h1>Atlas</h1>
       <p>Гра ще будується. Карта з'явиться на етапі 1.</p>
+      <p>
+        <a href="#/credits">Автори</a>
+      </p>
       {import.meta.env.DEV && (
         <p>
           <a href="#/lab">Відкрити лабораторію →</a>
