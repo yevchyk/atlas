@@ -1,9 +1,10 @@
 import type { Pool } from "../db/pool";
 import { emptyPlayer } from "./empty-player";
+import { richPlayer } from "./rich-player";
 import type { SeedScenario } from "./types";
 
 /** Every scenario available to `pnpm seed <name>`. Add new ones here. */
-export const scenarios: SeedScenario[] = [emptyPlayer];
+export const scenarios: SeedScenario[] = [emptyPlayer, richPlayer];
 
 export function findScenario(name: string): SeedScenario | undefined {
   return scenarios.find((scenario) => scenario.name === name);

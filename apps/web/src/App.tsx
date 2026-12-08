@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AuthPanel } from "./auth/AuthPanel";
 import { useSession } from "./auth/session";
 import { CreditsPage } from "./credits/CreditsPage";
+import { WalletBar } from "./economy/WalletBar";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
 
@@ -35,7 +36,12 @@ export function App() {
       <h1>Atlas</h1>
       <p>Гра ще будується: поки що тут карта і вхід.</p>
       <AuthPanel state={session.state} onChange={session.setState} />
-      {session.state.status === "player" && <HomeMap />}
+      {session.state.status === "player" && (
+        <>
+          <WalletBar />
+          <HomeMap />
+        </>
+      )}
       <p>
         <a href="#/credits">Автори</a>
       </p>
