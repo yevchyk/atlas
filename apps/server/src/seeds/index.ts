@@ -1,0 +1,27 @@
+import type { Pool } from "../db/pool";
+import { emptyPlayer } from "./empty-player";
+import type { SeedScenario } from "./types";
+
+/** Every scenario available to `pnpm seed <name>`. Add new ones here. */
+export const scenarios: SeedScenario[] = [emptyPlayer];
+
+export function findScenario(name: string): SeedScenario | undefined {
+  return scenarios.find((scenario) => scenario.name === name);
+}
+
+/** Empties every game table (keeps migrations and PostGIS metadata). */
+export async function resetDatabase(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ table_name: string }>(
+    `SELECT table_name FROM information_schema.tables
+     WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+       AND table_name NOT IN ('schema_migrations', 'spatial_ref_sys')`,
+  );
+  if (rows.length === 0) return;
+  const list = rows.map((row) => `"${row.table_name}"`).join(", ");
+  await pool.query(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+}
+
+export async function runScenario(pool: Pool, scenario: SeedScenario): Promise<void> {
+  await resetDatabase(pool);
+  await scenario.run(pool);
+}
