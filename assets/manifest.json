@@ -1,0 +1,130 @@
+{
+  "assets": [
+    {
+      "id": "portrait-placeholder",
+      "path": "assets/creatures/placeholder/portrait.svg",
+      "kind": "portrait",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-gold",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-wood",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-ore",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-mercury",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-sulfur",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-crystal",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-gems",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-shield-wall",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-regrowth",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-spark-turret",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-last-stand",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-rune-armor",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "icon-rally",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    }
+  ]
+}

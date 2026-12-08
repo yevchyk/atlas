@@ -1,0 +1,16 @@
+{
+  "id": "moss-sentinel",
+  "name": "Моховий вартовий",
+  "lore": "Старий дуб, що навчився ходити, аби захищати свій гай.",
+  "faction": "grove-wardens",
+  "element": "earth",
+  "role": "tank",
+  "attack": "melee",
+  "rarity": "common",
+  "stats": { "hp": 60, "attack": 3, "defense": 5, "speed": 2 },
+  "abilities": ["shield-wall"],
+  "heroAbility": "rally",
+  "art": { "portrait": "portrait-placeholder" },
+  "source": "atlas",
+  "author": "Atlas"
+}

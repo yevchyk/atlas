@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+import { ContentModule } from "./ContentModule";
+import { RngModule } from "./RngModule";
+
+/**
+ * Every game system registers a sandbox here so it can be tried on its own,
+ * without playing the game from the start. Add your module when you build one.
+ */
+export interface LabModule {
+  id: string;
+  name: string;
+  description: string;
+  status: "ready" | "planned";
+  render?: () => ReactNode;
+}
+
+export const labModules: LabModule[] = [
+  {
+    id: "content",
+    name: "Контент",
+    description: "Істоти з /content, їхні характеристики й вартість в очках бюджету.",
+    status: "ready",
+    render: () => <ContentModule />,
+  },
+  {
+    id: "rng",
+    name: "Детермінована випадковість",
+    description: "Той самий seed дає ту саму послідовність. На цьому стоїть повтор боїв.",
+    status: "ready",
+    render: () => <RngModule />,
+  },
+  {
+    id: "map",
+    name: "Карта і симулятор локації",
+    description: "Етап 1: карта, позиція кліком, маршрут.",
+    status: "planned",
+  },
+  {
+    id: "outposts",
+    name: "Аванпости і ресурси",
+    description: "Етап 1: накопичення, стеля сховища, збір.",
+    status: "planned",
+  },
+  { id: "battle", name: "Бій", description: "Етап 2: бій між двома готовими загонами.", status: "planned" },
+  { id: "castle", name: "Замок", description: "Етап 3: будівлі, найм, облога.", status: "planned" },
+];

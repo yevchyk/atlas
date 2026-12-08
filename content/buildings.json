@@ -1,0 +1,30 @@
+[
+  {
+    "id": "town-hall",
+    "name": "Ратуша",
+    "description": "Щоденне золото і рівень замку.",
+    "maxLevel": 3,
+    "costs": [
+      { "gold": 0 },
+      { "gold": 2000, "wood": 10, "ore": 10 },
+      { "gold": 5000, "wood": 20, "ore": 20, "crystal": 5 }
+    ],
+    "unlocks": []
+  },
+  {
+    "id": "grove-dwelling-1",
+    "name": "Гай вартових",
+    "description": "Житло першого рівня фракції «Вартові гаю».",
+    "maxLevel": 2,
+    "costs": [{ "gold": 500, "wood": 5 }, { "gold": 1500, "wood": 10, "gems": 2 }],
+    "unlocks": ["moss-sentinel", "willow-healer"]
+  },
+  {
+    "id": "iron-workshop-1",
+    "name": "Майстерня гільдії",
+    "description": "Житло першого рівня фракції «Залізна гільдія».",
+    "maxLevel": 2,
+    "costs": [{ "gold": 500, "ore": 5 }, { "gold": 1500, "ore": 10, "mercury": 2 }],
+    "unlocks": ["cog-gunner"]
+  }
+]

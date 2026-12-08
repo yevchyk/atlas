@@ -1,0 +1,15 @@
+{
+  "id": "willow-healer",
+  "name": "Вербова цілителька",
+  "lore": "Співає воді, і рани затягуються.",
+  "faction": "grove-wardens",
+  "element": "water",
+  "role": "healer",
+  "attack": "magic-area",
+  "rarity": "rare",
+  "stats": { "hp": 40, "attack": 3, "defense": 2, "speed": 5 },
+  "abilities": ["regrowth"],
+  "art": { "portrait": "portrait-placeholder" },
+  "source": "atlas",
+  "author": "Atlas"
+}

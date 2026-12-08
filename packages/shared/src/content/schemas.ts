@@ -1,0 +1,137 @@
+import { z } from "zod";
+
+/**
+ * Content is data, not code. Every creature, ability, building and resource
+ * lives in /content as JSON and must pass these schemas (see content.test.ts).
+ * Balance numbers here are placeholders until the balance pass in phase 2.
+ */
+
+export const idSchema = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "ids are kebab-case: lowercase letters, digits and dashes");
+
+export const resourceIds = ["gold", "wood", "ore", "mercury", "sulfur", "crystal", "gems"] as const;
+export const resourceIdSchema = z.enum(resourceIds);
+export type ResourceId = z.infer<typeof resourceIdSchema>;
+
+export const terrainIds = [
+  "forest",
+  "water",
+  "meadow",
+  "mountain",
+  "residential",
+  "industrial",
+  "city-center",
+] as const;
+export const terrainSchema = z.enum(terrainIds);
+export type Terrain = z.infer<typeof terrainSchema>;
+
+export const factionKinds = ["magic", "tech", "hybrid"] as const;
+export const elementIds = ["fire", "water", "earth", "air", "electro", "ice"] as const;
+export const roleIds = ["tank", "melee", "ranged", "mage", "healer", "support"] as const;
+export const rarityIds = ["common", "rare", "epic", "legendary"] as const;
+export const attackKinds = ["melee", "ranged", "magic-area", "piercing", "assassin"] as const;
+
+export type Rarity = (typeof rarityIds)[number];
+
+/** Total point budget a creature may spend on stats + abilities, by rarity. */
+export const rarityBudget: Record<Rarity, number> = {
+  common: 20,
+  rare: 26,
+  epic: 32,
+  legendary: 40,
+};
+
+export const resourceSchema = z.object({
+  id: resourceIdSchema,
+  name: z.string().min(1),
+  tier: z.enum(["base", "rare"]),
+  bonusTerrain: z.array(terrainSchema),
+  icon: idSchema,
+});
+export type Resource = z.infer<typeof resourceSchema>;
+
+export const abilitySchema = z.object({
+  id: idSchema,
+  name: z.string().min(1),
+  description: z.string().min(1),
+  kind: z.enum(["passive", "active"]),
+  /** For passives: when it fires. For actives: energy needed to cast. */
+  trigger: z.enum(["battle-start", "on-death", "ally-hit", "on-hit", "energy"]),
+  cost: z.number().int().min(1).max(20),
+  icon: idSchema,
+});
+export type Ability = z.infer<typeof abilitySchema>;
+
+export const factionSchema = z.object({
+  id: idSchema,
+  name: z.string().min(1),
+  kind: z.enum(factionKinds),
+  description: z.string().min(1),
+});
+export type Faction = z.infer<typeof factionSchema>;
+
+export const creatureStatsSchema = z.object({
+  hp: z.number().int().min(10).max(200).multipleOf(10),
+  attack: z.number().int().min(0).max(20),
+  defense: z.number().int().min(0).max(20),
+  speed: z.number().int().min(1).max(10),
+});
+export type CreatureStats = z.infer<typeof creatureStatsSchema>;
+
+export const creatureSchema = z.object({
+  id: idSchema,
+  name: z.string().min(1),
+  lore: z.string().min(1),
+  faction: idSchema,
+  element: z.enum(elementIds),
+  role: z.enum(roleIds),
+  attack: z.enum(attackKinds),
+  rarity: z.enum(rarityIds),
+  stats: creatureStatsSchema,
+  abilities: z.array(idSchema).max(3),
+  heroAbility: idSchema.optional(),
+  /** Asset manifest ids for this creature's art. */
+  art: z.object({
+    portrait: idSchema,
+  }),
+  source: z.enum(["atlas", "wesnoth", "community"]),
+  author: z.string().min(1),
+});
+export type Creature = z.infer<typeof creatureSchema>;
+
+export const buildingSchema = z.object({
+  id: idSchema,
+  name: z.string().min(1),
+  description: z.string().min(1),
+  maxLevel: z.number().int().min(1).max(10),
+  /** Cost per level, index 0 = level 1. */
+  costs: z.array(z.record(resourceIdSchema, z.number().int().min(0))).min(1),
+  unlocks: z.array(idSchema).default([]),
+});
+export type Building = z.infer<typeof buildingSchema>;
+
+export const assetEntrySchema = z.object({
+  id: idSchema,
+  path: z.string().min(1),
+  kind: z.enum(["portrait", "card", "sprite", "animation", "icon", "map-texture", "map-style"]),
+  source: z.enum(["atlas", "wesnoth", "game-icons", "kenney", "community"]),
+  author: z.string().min(1),
+  license: z.string().min(1),
+  /** True for temporary art that must be replaced before release. */
+  placeholder: z.boolean().default(false),
+});
+export type AssetEntry = z.infer<typeof assetEntrySchema>;
+
+export const assetManifestSchema = z.object({
+  assets: z.array(assetEntrySchema),
+});
+export type AssetManifest = z.infer<typeof assetManifestSchema>;
+
+/** Point cost of a creature: one point per 10 hp, per attack, defense and speed point, plus ability costs. */
+export function creatureCost(creature: Creature, abilities: ReadonlyMap<string, Ability>): number {
+  const { hp, attack, defense, speed } = creature.stats;
+  const statCost = hp / 10 + attack + defense + speed;
+  const abilityCost = creature.abilities.reduce((sum, id) => sum + (abilities.get(id)?.cost ?? 0), 0);
+  return statCost + abilityCost;
+}

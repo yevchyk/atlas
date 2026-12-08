@@ -1,0 +1,56 @@
+[
+  {
+    "id": "shield-wall",
+    "name": "Стіна щитів",
+    "description": "На початку бою дає щит сусідам у передньому ряду.",
+    "kind": "passive",
+    "trigger": "battle-start",
+    "cost": 4,
+    "icon": "icon-shield-wall"
+  },
+  {
+    "id": "regrowth",
+    "name": "Відростання",
+    "description": "Лікує найбільш пораненого союзника, коли накопичить енергію.",
+    "kind": "active",
+    "trigger": "energy",
+    "cost": 5,
+    "icon": "icon-regrowth"
+  },
+  {
+    "id": "spark-turret",
+    "name": "Іскрова турель",
+    "description": "Ставить турель, яка б'є електрикою випадкового ворога щоходу.",
+    "kind": "active",
+    "trigger": "energy",
+    "cost": 6,
+    "icon": "icon-spark-turret"
+  },
+  {
+    "id": "last-stand",
+    "name": "Останній рубіж",
+    "description": "При смерті завдає шкоди всім ворогам переднього ряду.",
+    "kind": "passive",
+    "trigger": "on-death",
+    "cost": 3,
+    "icon": "icon-last-stand"
+  },
+  {
+    "id": "rune-armor",
+    "name": "Рунна броня",
+    "description": "Після отримання удару підвищує захист на один хід.",
+    "kind": "passive",
+    "trigger": "on-hit",
+    "cost": 3,
+    "icon": "icon-rune-armor"
+  },
+  {
+    "id": "rally",
+    "name": "Заклик",
+    "description": "Геройська здібність: на початку бою +1 до атаки всього загону.",
+    "kind": "passive",
+    "trigger": "battle-start",
+    "cost": 4,
+    "icon": "icon-rally"
+  }
+]

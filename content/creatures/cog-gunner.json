@@ -1,0 +1,15 @@
+{
+  "id": "cog-gunner",
+  "name": "Шестеренний стрілець",
+  "lore": "Механік гільдії, який тягає за собою власну турель.",
+  "faction": "iron-guild",
+  "element": "electro",
+  "role": "ranged",
+  "attack": "ranged",
+  "rarity": "rare",
+  "stats": { "hp": 40, "attack": 6, "defense": 2, "speed": 4 },
+  "abilities": ["spark-turret"],
+  "art": { "portrait": "portrait-placeholder" },
+  "source": "atlas",
+  "author": "Atlas"
+}
