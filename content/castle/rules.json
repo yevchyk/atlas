@@ -1,5 +1,5 @@
 {
-  "note": "Castles (issue C1). One per player, placed where the player stands, shown to others at a point of a coarser cell so the map never gives away a home address. All numbers are starting values the owner can change.",
+  "note": "Castles (issues C1, C2). One per player, placed where the player stands, shown to others at a point of a coarser cell so the map never gives away a home address. Buildings are in content/buildings.json. All numbers are starting values the owner can change.",
   "factions": ["grove-wardens", "iron-guild", "aether-forge"],
   "minDistanceMeters": 400,
   "relocateCooldownDays": 30,
@@ -7,5 +7,14 @@
   "presence": {
     "maxLocationAgeMinutes": 5,
     "placeMaxCellSteps": 0
+  },
+  "startingBuildings": {
+    "town-hall": 1
+  },
+  "construction": {
+    "parallel": 1,
+    "cancelRefundShare": 0.5,
+    "requiresPresence": false,
+    "presenceMaxCellSteps": 2
   }
 }

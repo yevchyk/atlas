@@ -2,6 +2,7 @@ import { latLngSchema } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Pool } from "../db/pool";
+import { BuildingError, cancelBuilding, getCastleBuildings, startBuilding } from "./buildings";
 import { loadCastleRules } from "./config";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
@@ -24,7 +25,24 @@ const statusOf: Record<CastleError["code"], number> = {
   unknown_faction: 400,
 };
 
+const buildingStatusOf: Record<BuildingError["code"], number> = {
+  unknown_building: 404,
+  max_level: 409,
+  requirements: 409,
+  busy: 409,
+  already_building: 409,
+  insufficient_resources: 409,
+  not_building: 409,
+};
+
+const buildingParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) });
+
 function sendError(reply: FastifyReply, error: unknown) {
+  if (error instanceof BuildingError) {
+    return reply
+      .code(buildingStatusOf[error.code])
+      .send({ error: error.code, message: error.message, ...(error.details as object | undefined) });
+  }
   if (error instanceof CastleError) {
     return reply
       .code(statusOf[error.code])
@@ -38,6 +56,9 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle {lat, lng, faction} — place it where I stand.
  * POST /castle/relocate {lat, lng} — move it where I stand (rarely).
  * GET /castles?lat&lng&radius — castles around, at their public points (never an owner's address).
+ * GET /castle/buildings — my castle's buildings: levels, what is being built, what can be built next.
+ * POST /castle/buildings/:id/build — start the next level (asking twice charges once).
+ * POST /castle/buildings/:id/cancel — stop it and get part of the cost back.
  */
 export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
   app.get("/castle", async (request, reply) => {
@@ -65,6 +86,37 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     try {
       return { castle: await relocateCastle(pool, request.player.id, parsed.data) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/castle/buildings", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    try {
+      return await getCastleBuildings(pool, request.player.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post<{ Params: { id: string } }>("/castle/buildings/:id/build", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const params = buildingParams.safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: "unknown_building", message: "Такої будівлі немає." });
+    try {
+      return await startBuilding(pool, request.player.id, params.data.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post<{ Params: { id: string } }>("/castle/buildings/:id/cancel", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const params = buildingParams.safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: "unknown_building", message: "Такої будівлі немає." });
+    try {
+      return await cancelBuilding(pool, request.player.id, params.data.id);
     } catch (error) {
       return sendError(reply, error);
     }

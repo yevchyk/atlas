@@ -23,6 +23,17 @@ export const castleRulesSchema = z
       /** 0: the player must stand in the cell where the castle goes. */
       placeMaxCellSteps: z.number().int().min(0),
     }),
+    /** Buildings a new castle starts with, and their levels (issue C2). */
+    startingBuildings: z.record(idSchema, z.number().int().min(1)),
+    construction: z.object({
+      /** How many buildings may be under construction at once. */
+      parallel: z.number().int().min(1).max(10),
+      /** Share of the cost given back when a construction is cancelled. */
+      cancelRefundShare: z.number().min(0).max(1),
+      /** Whether starting a construction needs the player near the castle. */
+      requiresPresence: z.boolean(),
+      presenceMaxCellSteps: z.number().int().min(0),
+    }),
   })
   .refine((rules) => rules.publicResolution < WORLD_CELL_RESOLUTION, {
     message: "publicResolution must be coarser than the world cells, or the public point would give the cell away",
