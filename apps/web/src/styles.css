@@ -203,3 +203,44 @@ body {
   background: #fbf6e8;
   line-height: 1.6;
 }
+
+.battle-field {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.battle-side h3 {
+  margin: 0 0 8px;
+}
+
+.battle-row {
+  display: grid;
+  grid-template-columns: 70px repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+  align-items: stretch;
+}
+
+.battle-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 1px solid #e0cf9e;
+  border-radius: 6px;
+  background: #fbf6e8;
+  font-size: 0.85rem;
+}
+
+.battle-slot.active {
+  border-color: #a3261c;
+  box-shadow: 0 0 0 2px #a3261c33;
+}
+
+.battle-log {
+  max-height: 260px;
+  overflow: auto;
+  font-size: 0.9rem;
+}

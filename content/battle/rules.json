@@ -1,0 +1,5 @@
+{
+  "note": "Battle rules as data. Numbers are first guesses until the balance pass; the engine reads them, never hard-codes them.",
+  "slotsPerRow": 3,
+  "maxRounds": 30
+}

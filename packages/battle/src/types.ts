@@ -1,0 +1,81 @@
+import type { Creature } from "@atlas/shared";
+
+export type SideId = "a" | "b";
+export type Row = "front" | "back";
+export type AttackKind = Creature["attack"];
+
+export const sideIds: readonly SideId[] = ["a", "b"];
+export const rows: readonly Row[] = ["front", "back"];
+
+export function otherSide(side: SideId): SideId {
+  return side === "a" ? "b" : "a";
+}
+
+/** One stack of identical creatures on the battlefield, as given to createBattle. */
+export interface UnitInput {
+  /** Unique within the battle, e.g. the card id. */
+  id: string;
+  creatureId: string;
+  name: string;
+  /** How many creatures in the stack (squad size). */
+  count: number;
+  /** Per creature. */
+  stats: { hp: number; attack: number; defense: number; speed: number };
+  attackKind: AttackKind;
+  element: Creature["element"];
+  faction: string;
+  role: Creature["role"];
+  abilities: string[];
+  /** Temporary creatures die for good; strategies may protect them. */
+  temporary: boolean;
+  row: Row;
+  /** 0-based position in the row. */
+  slot: number;
+}
+
+export interface SideInput {
+  name: string;
+  units: UnitInput[];
+}
+
+export interface BattleInput {
+  sides: Record<SideId, SideInput>;
+  /** Where and when the battle happens; used by modifiers in later steps. */
+  context?: { terrain?: string; weather?: string };
+}
+
+export interface UnitState extends UnitInput {
+  side: SideId;
+  /** Hit points left for the whole stack. The stack has ceil(hpLeft / stats.hp) creatures alive. */
+  hpLeft: number;
+}
+
+export type BattleEvent =
+  | { type: "battle_start"; seed: number }
+  | { type: "round_start"; round: number; order: string[] }
+  | { type: "skip"; unit: string }
+  | { type: "battle_end"; winner: SideId | "draw"; reason: "eliminated" | "max_rounds" };
+
+export interface BattleResult {
+  winner: SideId | "draw";
+  reason: "eliminated" | "max_rounds";
+}
+
+/** Everything about a battle in progress. Plain JSON: save it between moves, resume anywhere. */
+export interface BattleState {
+  version: 1;
+  seed: number;
+  /** RNG position (see Rng.state); the next random number continues from here. */
+  rng: number;
+  round: number;
+  maxRounds: number;
+  /** Unit ids in the order they act this round. Dead units are skipped when their turn comes. */
+  order: string[];
+  /** Index into `order` of the unit whose turn it is. */
+  turn: number;
+  sideNames: Record<SideId, string>;
+  units: Record<string, UnitState>;
+  context: { terrain?: string; weather?: string };
+  result: BattleResult | null;
+  log: BattleEvent[];
+}
