@@ -2,7 +2,7 @@ import { latLngSchema } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Pool } from "../db/pool";
-import { BuildingError, cancelBuilding, getCastleBuildings, startBuilding } from "./buildings";
+import { BuildingError, cancelBuilding, collectCastleIncome, getCastleBuildings, startBuilding } from "./buildings";
 import { loadCastleRules } from "./config";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
@@ -59,6 +59,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * GET /castle/buildings — my castle's buildings: levels, what is being built, what can be built next.
  * POST /castle/buildings/:id/build — start the next level (asking twice charges once).
  * POST /castle/buildings/:id/cancel — stop it and get part of the cost back.
+ * POST /castle/collect — take the castle's income into the wallet.
  */
 export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
   app.get("/castle", async (request, reply) => {
@@ -117,6 +118,15 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!params.success) return reply.code(404).send({ error: "unknown_building", message: "Такої будівлі немає." });
     try {
       return await cancelBuilding(pool, request.player.id, params.data.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/castle/collect", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    try {
+      return await collectCastleIncome(pool, request.player.id);
     } catch (error) {
       return sendError(reply, error);
     }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema } from "../content/schemas";
+import { idSchema, resourceIdSchema } from "../content/schemas";
 import { WORLD_CELL_RESOLUTION } from "../geo/cells";
 
 /** Rules for placing castles (issue C1): content/castle/rules.json. */
@@ -33,6 +33,14 @@ export const castleRulesSchema = z
       /** Whether starting a construction needs the player near the castle. */
       requiresPresence: z.boolean(),
       presenceMaxCellSteps: z.number().int().min(0),
+    }),
+    /** Castle income (issue C3): buildings with `income` fill the castle's storage. */
+    income: z.object({
+      /** Storage cap before any building raises it. */
+      baseStorage: z.record(resourceIdSchema, z.number().int().min(0)),
+      /** Whether taking the income needs the player near the castle. */
+      collectRequiresPresence: z.boolean(),
+      collectMaxCellSteps: z.number().int().min(0),
     }),
   })
   .refine((rules) => rules.publicResolution < WORLD_CELL_RESOLUTION, {

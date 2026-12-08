@@ -2,21 +2,47 @@
   {
     "id": "town-hall",
     "name": "Ратуша",
-    "description": "Серце замку: щоденне золото і рівень замку. Новий замок починає з ратуші першого рівня.",
+    "description": "Серце замку: щоденне золото (500, 1000, 2000 за рівнями) і рівень замку. Новий замок починає з ратуші першого рівня.",
     "levels": [
-      { "cost": {}, "minutes": 0 },
-      { "cost": { "gold": 2000, "wood": 10, "ore": 10 }, "minutes": 120 },
-      { "cost": { "gold": 5000, "wood": 20, "ore": 20, "crystal": 5 }, "minutes": 480 }
+      {
+        "cost": {},
+        "minutes": 0,
+        "income": { "gold": 500 }
+      },
+      {
+        "cost": { "gold": 2000, "wood": 10, "ore": 10 },
+        "minutes": 120,
+        "income": { "gold": 1000 }
+      },
+      {
+        "cost": { "gold": 5000, "wood": 20, "ore": 20, "crystal": 5 },
+        "minutes": 480,
+        "income": { "gold": 2000 }
+      }
     ]
   },
   {
     "id": "storage",
     "name": "Сховище",
-    "description": "Скільки доходу замок тримає, поки ти його не забрав.",
+    "description": "Скільки доходу замок тримає, поки ти його не забрав: без сховища — 2000 золота.",
     "levels": [
-      { "cost": { "gold": 800, "wood": 10 }, "minutes": 30 },
-      { "cost": { "gold": 2000, "wood": 20, "ore": 10 }, "minutes": 120, "requires": { "town-hall": 2 } },
-      { "cost": { "gold": 4000, "wood": 30, "ore": 20 }, "minutes": 360, "requires": { "town-hall": 3 } }
+      {
+        "cost": { "gold": 800, "wood": 10 },
+        "minutes": 30,
+        "storage": { "gold": 6000, "wood": 50, "ore": 50 }
+      },
+      {
+        "cost": { "gold": 2000, "wood": 20, "ore": 10 },
+        "minutes": 120,
+        "requires": { "town-hall": 2 },
+        "storage": { "gold": 15000, "wood": 100, "ore": 100 }
+      },
+      {
+        "cost": { "gold": 4000, "wood": 30, "ore": 20 },
+        "minutes": 360,
+        "requires": { "town-hall": 3 },
+        "storage": { "gold": 40000, "wood": 200, "ore": 200 }
+      }
     ]
   },
   {
@@ -24,9 +50,20 @@
     "name": "Ринок",
     "description": "Обмін ресурсів із гільдією торговців; що вищий рівень, то кращий курс.",
     "levels": [
-      { "cost": { "gold": 1000, "wood": 10 }, "minutes": 60 },
-      { "cost": { "gold": 2500, "wood": 15, "ore": 10 }, "minutes": 180, "requires": { "town-hall": 2 } },
-      { "cost": { "gold": 5000, "wood": 20, "ore": 20, "gems": 3 }, "minutes": 480, "requires": { "town-hall": 3 } }
+      {
+        "cost": { "gold": 1000, "wood": 10 },
+        "minutes": 60
+      },
+      {
+        "cost": { "gold": 2500, "wood": 15, "ore": 10 },
+        "minutes": 180,
+        "requires": { "town-hall": 2 }
+      },
+      {
+        "cost": { "gold": 5000, "wood": 20, "ore": 20, "gems": 3 },
+        "minutes": 480,
+        "requires": { "town-hall": 3 }
+      }
     ]
   },
   {
@@ -35,8 +72,15 @@
     "description": "Житло першого рівня фракції «Вартові гаю».",
     "faction": "grove-wardens",
     "levels": [
-      { "cost": { "gold": 500, "wood": 5 }, "minutes": 30 },
-      { "cost": { "gold": 1500, "wood": 10, "gems": 2 }, "minutes": 180, "requires": { "town-hall": 2 } }
+      {
+        "cost": { "gold": 500, "wood": 5 },
+        "minutes": 30
+      },
+      {
+        "cost": { "gold": 1500, "wood": 10, "gems": 2 },
+        "minutes": 180,
+        "requires": { "town-hall": 2 }
+      }
     ],
     "unlocks": ["moss-sentinel", "willow-healer"]
   },
@@ -46,8 +90,15 @@
     "description": "Житло першого рівня фракції «Залізна гільдія».",
     "faction": "iron-guild",
     "levels": [
-      { "cost": { "gold": 500, "ore": 5 }, "minutes": 30 },
-      { "cost": { "gold": 1500, "ore": 10, "mercury": 2 }, "minutes": 180, "requires": { "town-hall": 2 } }
+      {
+        "cost": { "gold": 500, "ore": 5 },
+        "minutes": 30
+      },
+      {
+        "cost": { "gold": 1500, "ore": 10, "mercury": 2 },
+        "minutes": 180,
+        "requires": { "town-hall": 2 }
+      }
     ],
     "unlocks": ["cog-gunner"]
   }

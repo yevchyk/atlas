@@ -1,11 +1,14 @@
 import {
+  type Amounts,
   type BuildingLevels,
   type BuildingStatus,
   buildingStatuses,
+  type CastleTimeline,
   type Construction,
   cancelRefund,
   planBuild,
-  settleConstruction,
+  runCastle,
+  splitWhole,
   type WalletChanges,
 } from "@atlas/shared";
 import { gameNow } from "../clock";
@@ -20,6 +23,8 @@ interface CastleRow {
   id: string;
   faction: string;
   cell: string;
+  stored: Amounts;
+  accrued_at: Date;
 }
 
 interface ConstructionRow {
@@ -40,7 +45,7 @@ const toConstruction = (row: ConstructionRow): Construction => ({
 
 async function findCastle(db: Pool | PoolClient, playerId: string, lock: boolean): Promise<CastleRow> {
   const { rows } = await db.query<CastleRow>(
-    `SELECT id, faction, cell FROM castles WHERE owner_id = $1${lock ? " FOR UPDATE" : ""}`,
+    `SELECT id, faction, cell, stored, accrued_at FROM castles WHERE owner_id = $1${lock ? " FOR UPDATE" : ""}`,
     [playerId],
   );
   const castle = rows[0];
@@ -63,23 +68,46 @@ async function readState(db: Pool | PoolClient, castleId: string) {
   };
 }
 
-/** Folds constructions whose time is up into the building levels. Run with the castle row locked. */
-async function settle(client: PoolClient, castleId: string, now: number) {
-  const state = await readState(client, castleId);
-  const settled = settleConstruction(state.levels, state.rows.map(toConstruction), now);
-  for (const done of settled.finished) {
+/** Replays the castle from its last saved moment to `now`: finished constructions and income. Pure read. */
+async function timeline(db: Pool | PoolClient, castle: CastleRow, now: number) {
+  const state = await readState(db, castle.id);
+  const run = runCastle({
+    all: loadContent().buildings,
+    levels: state.levels,
+    queue: state.rows.map(toConstruction),
+    stored: castle.stored,
+    accruedAt: castle.accrued_at.getTime(),
+    now,
+    baseStorage: loadCastleRules().income.baseStorage,
+  });
+  const running = new Set(run.running.map((item) => item.building));
+  return { run, rows: state.rows.filter((r) => running.has(r.building)) };
+}
+
+/**
+ * Saves the castle as of `now`: folds finished constructions into the levels and the income into
+ * `stored`. Run with the castle row locked, before any change, so every change starts from the truth.
+ */
+async function settle(client: PoolClient, castle: CastleRow, now: number) {
+  const { run, rows } = await timeline(client, castle, now);
+  for (const done of run.finished) {
     await client.query(
       `INSERT INTO castle_buildings (castle_id, building, level) VALUES ($1, $2, $3)
        ON CONFLICT (castle_id, building) DO UPDATE SET level = GREATEST(castle_buildings.level, EXCLUDED.level)`,
-      [castleId, done.building, done.level],
+      [castle.id, done.building, done.level],
     );
     await client.query("DELETE FROM castle_construction WHERE castle_id = $1 AND building = $2", [
-      castleId,
+      castle.id,
       done.building,
     ]);
   }
-  const running = new Set(settled.running.map((item) => item.building));
-  return { levels: settled.levels, running: settled.running, rows: state.rows.filter((r) => running.has(r.building)) };
+  // GREATEST: a dev clock wound back must not let the same hours pay twice.
+  await client.query("UPDATE castles SET stored = $2, accrued_at = GREATEST(accrued_at, $3) WHERE id = $1", [
+    castle.id,
+    JSON.stringify(run.stored),
+    new Date(now),
+  ]);
+  return { levels: run.levels, running: run.running, rows, stored: run.stored };
 }
 
 /** Gives a new castle its starting buildings (content/castle/rules.json). */
@@ -96,25 +124,43 @@ export interface CastleBuildingsView {
   now: string;
   levels: BuildingLevels;
   buildings: BuildingStatus[];
+  income: {
+    /** What has come in and waits to be collected (fractions keep growing). */
+    stored: Amounts;
+    /** Whole units ready to collect. */
+    ready: Amounts;
+    perDay: Amounts;
+    caps: Amounts;
+    fullAt: string | null;
+  };
 }
 
-/** The castle's buildings as of `now`: finished constructions count as built even before anyone looked. */
-export async function getCastleBuildings(pool: Pool, playerId: string, now = gameNow()): Promise<CastleBuildingsView> {
-  const castle = await findCastle(pool, playerId, false);
-  const state = await readState(pool, castle.id);
-  const settled = settleConstruction(state.levels, state.rows.map(toConstruction), now);
-  const { buildings } = loadContent();
+function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuildingsView {
   return {
     now: new Date(now).toISOString(),
-    levels: settled.levels,
+    levels: run.levels,
     buildings: buildingStatuses(
       castle.faction,
-      buildings,
-      settled.levels,
-      settled.running,
+      loadContent().buildings,
+      run.levels,
+      run.running,
       loadCastleRules().construction,
     ),
+    income: {
+      stored: run.stored,
+      ready: splitWhole(run.stored).whole,
+      perDay: run.income,
+      caps: run.caps,
+      fullAt: run.fullAt === null ? null : new Date(run.fullAt).toISOString(),
+    },
   };
+}
+
+/** The castle's buildings and income as of `now`, computed lazily: nothing has to run in between. */
+export async function getCastleBuildings(pool: Pool, playerId: string, now = gameNow()): Promise<CastleBuildingsView> {
+  const castle = await findCastle(pool, playerId, false);
+  const { run } = await timeline(pool, castle, now);
+  return toView(castle, run, now);
 }
 
 const problemMessages = {
@@ -158,7 +204,7 @@ export async function startBuilding(
 
   await withTransaction(pool, async (client) => {
     const castle = await findCastle(client, playerId, true);
-    const state = await settle(client, castle.id, now);
+    const state = await settle(client, castle, now);
     const check = planBuild(
       buildingId,
       castle.faction,
@@ -199,7 +245,7 @@ export async function startBuilding(
       }
     }
     // A level that takes no time is built at once.
-    if (plan.minutes === 0) await settle(client, castle.id, now);
+    if (plan.minutes === 0) await settle(client, castle, now);
   });
   return getCastleBuildings(pool, playerId, now);
 }
@@ -213,7 +259,7 @@ export async function cancelBuilding(
 ): Promise<{ refund: WalletChanges; castle: CastleBuildingsView }> {
   const refund = await withTransaction(pool, async (client) => {
     const castle = await findCastle(client, playerId, true);
-    const state = await settle(client, castle.id, now);
+    const state = await settle(client, castle, now);
     const row = state.rows.find((r) => r.building === buildingId);
     if (!row) throw new BuildingError("not_building", "Ця будівля зараз не будується.");
     await client.query("DELETE FROM castle_construction WHERE id = $1", [row.id]);
@@ -228,4 +274,36 @@ export async function cancelBuilding(
     return back;
   });
   return { refund, castle: await getCastleBuildings(pool, playerId, now) };
+}
+
+/** Moves the whole units of the castle's income into the wallet. Fractions stay and keep growing. */
+export async function collectCastleIncome(
+  pool: Pool,
+  playerId: string,
+  now = gameNow(),
+): Promise<{ collected: Amounts; castle: CastleBuildingsView }> {
+  const rules = loadCastleRules();
+  if (rules.income.collectRequiresPresence) {
+    const castle = await findCastle(pool, playerId, false);
+    const problem = await presenceProblem(pool, playerId, castle.cell, {
+      maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
+      maxSteps: rules.income.collectMaxCellSteps,
+    });
+    if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
+    if (problem === "too_far") throw new CastleError(problem, "Дохід забирають біля замку.");
+  }
+  const collected = await withTransaction(pool, async (client) => {
+    const castle = await findCastle(client, playerId, true);
+    const { stored } = await settle(client, castle, now);
+    const { whole, remainder } = splitWhole(stored);
+    if (Object.keys(whole).length === 0) return {};
+    await changeWalletInTransaction(client, playerId, whole as WalletChanges, {
+      reason: "castle_income",
+      ref: `castle:${castle.id}`,
+      idempotencyKey: `castle-income:${castle.id}:${now}`,
+    });
+    await client.query("UPDATE castles SET stored = $2 WHERE id = $1", [castle.id, JSON.stringify(remainder)]);
+    return whole;
+  });
+  return { collected, castle: await getCastleBuildings(pool, playerId, now) };
 }

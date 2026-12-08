@@ -18,6 +18,7 @@ export const walletReasons = [
   "chest",
   "battle_loot",
   "building",
+  "castle_income",
   "recruit",
   "craft",
 ] as const;
