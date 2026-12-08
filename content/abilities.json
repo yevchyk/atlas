@@ -6,7 +6,15 @@
     "kind": "passive",
     "trigger": "battle-start",
     "cost": 4,
-    "icon": "icon-shield-wall"
+    "icon": "icon-shield-wall",
+    "effect": {
+      "target": "neighbors",
+      "action": "status",
+      "status": "shield",
+      "turns": 3,
+      "power": 8,
+      "scale": "perCreature"
+    }
   },
   {
     "id": "regrowth",
@@ -15,7 +23,14 @@
     "kind": "active",
     "trigger": "energy",
     "cost": 5,
-    "icon": "icon-regrowth"
+    "icon": "icon-regrowth",
+    "effect": {
+      "target": "ally-most-wounded",
+      "action": "heal",
+      "power": 12,
+      "scale": "perCreature",
+      "energy": 3
+    }
   },
   {
     "id": "spark-turret",
@@ -24,7 +39,16 @@
     "kind": "active",
     "trigger": "energy",
     "cost": 6,
-    "icon": "icon-spark-turret"
+    "icon": "icon-spark-turret",
+    "effect": {
+      "target": "self",
+      "action": "status",
+      "status": "turret",
+      "turns": 3,
+      "power": 5,
+      "scale": "perCreature",
+      "energy": 3
+    }
   },
   {
     "id": "last-stand",
@@ -33,7 +57,13 @@
     "kind": "passive",
     "trigger": "on-death",
     "cost": 3,
-    "icon": "icon-last-stand"
+    "icon": "icon-last-stand",
+    "effect": {
+      "target": "enemies-front-row",
+      "action": "damage",
+      "power": 4,
+      "scale": "perStartingCreature"
+    }
   },
   {
     "id": "rune-armor",
@@ -42,7 +72,15 @@
     "kind": "passive",
     "trigger": "on-hit",
     "cost": 3,
-    "icon": "icon-rune-armor"
+    "icon": "icon-rune-armor",
+    "effect": {
+      "target": "self",
+      "action": "status",
+      "status": "armor",
+      "turns": 1,
+      "power": 0,
+      "scale": "flat"
+    }
   },
   {
     "id": "rally",
@@ -51,6 +89,14 @@
     "kind": "passive",
     "trigger": "battle-start",
     "cost": 4,
-    "icon": "icon-rally"
+    "icon": "icon-rally",
+    "effect": {
+      "target": "allies",
+      "action": "status",
+      "status": "inspire",
+      "turns": 30,
+      "power": 0,
+      "scale": "flat"
+    }
   }
 ]

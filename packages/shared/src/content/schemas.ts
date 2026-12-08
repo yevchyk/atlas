@@ -44,16 +44,59 @@ export const resourceSchema = z.object({
 });
 export type Resource = z.infer<typeof resourceSchema>;
 
-export const abilitySchema = z.object({
-  id: idSchema,
-  name: z.string().min(1),
-  description: z.string().min(1),
-  kind: z.enum(["passive", "active"]),
-  /** For passives: when it fires. For actives: energy needed to cast. */
-  trigger: z.enum(["battle-start", "on-death", "ally-hit", "on-hit", "energy"]),
-  cost: z.number().int().min(1).max(20),
-  icon: idSchema,
-});
+/** Battle statuses abilities can apply. The battle engine's rules give each one its behaviour. */
+export const statusKindIds = ["poison", "burn", "stun", "shield", "rage", "armor", "turret", "inspire"] as const;
+export type StatusKindId = (typeof statusKindIds)[number];
+
+/**
+ * What an ability does, as data: the battle engine executes this, never the ability's id.
+ * `power` × scale: "flat" as is, "perCreature" × creatures alive in the stack, "perStartingCreature" × the
+ * stack's starting size (for abilities that fire on death).
+ */
+export const abilityEffectSchema = z
+  .object({
+    target: z.enum([
+      "self",
+      "neighbors",
+      "allies",
+      "ally-most-wounded",
+      "enemies",
+      "enemies-front-row",
+      "enemy-random",
+    ]),
+    action: z.enum(["status", "damage", "heal"]),
+    status: z.enum(statusKindIds).optional(),
+    /** Turns the status lasts. */
+    turns: z.number().int().min(1).max(50).optional(),
+    power: z.number().min(0).max(1000),
+    scale: z.enum(["flat", "perCreature", "perStartingCreature"]),
+    /** Actives only: energy (one per own turn) needed to use it. */
+    energy: z.number().int().min(1).max(20).optional(),
+  })
+  .refine((e) => e.action !== "status" || (e.status !== undefined && e.turns !== undefined), {
+    message: "a status effect needs status and turns",
+  })
+  .refine((e) => e.action === "status" || e.status === undefined, { message: "only status effects name a status" });
+export type AbilityEffect = z.infer<typeof abilityEffectSchema>;
+
+export const abilitySchema = z
+  .object({
+    id: idSchema,
+    name: z.string().min(1),
+    description: z.string().min(1),
+    kind: z.enum(["passive", "active"]),
+    /** For passives: when it fires. Actives use "energy". */
+    trigger: z.enum(["battle-start", "on-death", "ally-hit", "on-hit", "energy"]),
+    cost: z.number().int().min(1).max(20),
+    icon: idSchema,
+    effect: abilityEffectSchema,
+  })
+  .refine((a) => (a.kind === "active") === (a.trigger === "energy"), {
+    message: "actives use the energy trigger, passives one of the others",
+  })
+  .refine((a) => (a.kind === "active") === (a.effect.energy !== undefined), {
+    message: "actives need effect.energy; passives must not have it",
+  });
 export type Ability = z.infer<typeof abilitySchema>;
 
 export const factionSchema = z.object({

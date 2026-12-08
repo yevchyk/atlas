@@ -1,4 +1,4 @@
-import { type Creature, createRng } from "@atlas/shared";
+import { type Ability, type Creature, createRng } from "@atlas/shared";
 import { type BattleRules, defaultBattleRules } from "./rules";
 import {
   type BattleAction,
@@ -56,7 +56,7 @@ export function unitFromCreature(
   };
 }
 
-function validate(input: BattleInput, rules: BattleRules): void {
+function validate(input: BattleInput, rules: BattleRules, abilities: ReadonlyMap<string, Ability>): void {
   const ids = new Set<string>();
   for (const side of sideIds) {
     const units = input.sides[side]?.units ?? [];
@@ -70,6 +70,9 @@ function validate(input: BattleInput, rules: BattleRules): void {
       if (unit.stats.hp < 1) throw new InvalidBattleError(`unit ${unit.id}: hp must be ≥ 1`);
       if (!Number.isInteger(unit.slot) || unit.slot < 0 || unit.slot >= rules.slotsPerRow) {
         throw new InvalidBattleError(`unit ${unit.id}: slot ${unit.slot} outside 0..${rules.slotsPerRow - 1}`);
+      }
+      for (const ability of unit.abilities) {
+        if (!abilities.has(ability)) throw new InvalidBattleError(`unit ${unit.id}: unknown ability ${ability}`);
       }
       const place = `${unit.row}:${unit.slot}`;
       if (places.has(place)) throw new InvalidBattleError(`side ${side}: two units in ${place}`);
@@ -137,12 +140,20 @@ export function advanceTurn(state: BattleState): void {
 }
 
 /** Starts a battle. Pure: the same input and seed always give the same state. */
-export function createBattle(input: BattleInput, seed: number, rules: BattleRules = defaultBattleRules): BattleState {
-  validate(input, rules);
+export function createBattle(
+  input: BattleInput,
+  seed: number,
+  rules: BattleRules = defaultBattleRules,
+  library: readonly Ability[] = [],
+): BattleState {
+  const byId = new Map(library.map((a) => [a.id, a]));
+  validate(input, rules, byId);
   const units: Record<string, UnitState> = {};
+  const abilities: Record<string, Ability> = {};
   for (const side of sideIds) {
     for (const unit of input.sides[side].units) {
-      units[unit.id] = { ...structuredClone(unit), side, hpLeft: unit.count * unit.stats.hp, statuses: [] };
+      units[unit.id] = { ...structuredClone(unit), side, hpLeft: unit.count * unit.stats.hp, statuses: [], energy: 0 };
+      for (const id of unit.abilities) abilities[id] = structuredClone(byId.get(id) as Ability);
     }
   }
   const state: BattleState = {
@@ -159,8 +170,12 @@ export function createBattle(input: BattleInput, seed: number, rules: BattleRule
     result: null,
     log: [],
     rules: structuredClone(rules),
+    abilities,
   };
   push(state, { type: "battle_start", seed: state.seed });
+  for (const unit of Object.values(state.units).sort((a, b) => a.id.localeCompare(b.id))) {
+    firePassives(state, unit, "battle-start");
+  }
   startRound(state);
   advanceTurn(state);
   return state;
@@ -227,6 +242,7 @@ function loseHp(state: BattleState, target: UnitState, amount: number): void {
   if (!isAlive(target)) {
     target.statuses = [];
     push(state, { type: "death", unit: target.id });
+    firePassives(state, target, "on-death");
   }
 }
 
@@ -285,6 +301,16 @@ function startOfTurn(state: BattleState, unit: UnitState): boolean {
   }
   if (!isAlive(unit)) return false;
 
+  for (const status of [...unit.statuses]) {
+    if (state.rules.statuses[status.kind].behavior !== "turret") continue;
+    const [victim] = pickRandom(state, aliveUnits(state, otherSide(unit.side)), 1);
+    if (!victim) continue;
+    push(state, { type: "status_tick", unit: unit.id, status: status.kind, amount: status.power });
+    const through = absorbByShield(state, victim, Math.max(1, status.power));
+    if (through > 0) loseHp(state, victim, through);
+  }
+  unit.energy += 1;
+
   const stunned = unit.statuses.some((s) => state.rules.statuses[s.kind].behavior === "stun");
   for (const status of unit.statuses) status.turns -= 1;
   for (const status of unit.statuses.filter((s) => s.turns <= 0)) {
@@ -303,6 +329,10 @@ function dealDamage(state: BattleState, attacker: UnitState, target: UnitState, 
   const amount = Math.max(rules.minimum, Math.round(baseDamage(attacker, target, factor, state.rules) * roll));
   const through = absorbByShield(state, target, amount);
   if (through > 0) loseHp(state, target, through);
+  if (isAlive(target)) firePassives(state, target, "on-hit");
+  for (const ally of aliveUnits(state, target.side)) {
+    if (ally.id !== target.id) firePassives(state, ally, "ally-hit");
+  }
 }
 
 function attack(state: BattleState, attacker: UnitState, target: UnitState): void {
@@ -339,6 +369,13 @@ export function applyAction(state: BattleState, action: BattleAction): BattleSta
   const actor = next.units[unit.id] as UnitState;
   if (action.type === "skip") {
     push(next, { type: "skip", unit: actor.id });
+  } else if (action.type === "ability") {
+    if (!usableAbilities(next, actor.id).includes(action.ability)) {
+      throw new InvalidActionError(`${actor.id} cannot use ${action.ability} now`);
+    }
+    const ability = next.abilities[action.ability] as Ability;
+    actor.energy -= ability.effect.energy ?? 0;
+    runEffect(next, actor, ability);
   } else {
     if (!validTargets(next, actor.id).includes(action.target)) {
       throw new InvalidActionError(`${actor.id} cannot attack ${action.target} now`);
@@ -348,4 +385,85 @@ export function applyAction(state: BattleState, action: BattleAction): BattleSta
   next.turn += 1;
   advanceTurn(next);
   return next;
+}
+
+/** Picks up to `count` distinct items with the battle's RNG (deterministic for a seed). */
+function pickRandom<T extends { id: string }>(state: BattleState, items: T[], count: number): T[] {
+  const pool = [...items].sort((a, b) => a.id.localeCompare(b.id));
+  const rng = createRng(state.rng);
+  const picked: T[] = [];
+  while (picked.length < count && pool.length > 0) {
+    picked.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0] as T);
+  }
+  state.rng = rng.state();
+  return picked;
+}
+
+/** Active abilities this stack can use right now (enough energy). */
+export function usableAbilities(state: BattleState, unitId: string): string[] {
+  const unit = state.units[unitId];
+  if (!unit || !isAlive(unit)) return [];
+  return unit.abilities.filter((id) => {
+    const ability = state.abilities[id];
+    return ability?.kind === "active" && unit.energy >= (ability.effect.energy ?? Number.POSITIVE_INFINITY);
+  });
+}
+
+function firePassives(state: BattleState, unit: UnitState, trigger: Ability["trigger"]): void {
+  for (const id of unit.abilities) {
+    const ability = state.abilities[id];
+    if (ability?.kind === "passive" && ability.trigger === trigger) runEffect(state, unit, ability);
+  }
+}
+
+function effectTargets(state: BattleState, owner: UnitState, ability: Ability): UnitState[] {
+  const allies = aliveUnits(state, owner.side);
+  const enemies = aliveUnits(state, otherSide(owner.side));
+  switch (ability.effect.target) {
+    case "self":
+      return isAlive(owner) ? [owner] : [];
+    case "neighbors":
+      return allies.filter((u) => u.row === owner.row && Math.abs(u.slot - owner.slot) === 1);
+    case "allies":
+      return allies;
+    case "ally-most-wounded": {
+      const missing = (u: UnitState) => u.count * u.stats.hp - u.hpLeft;
+      const wounded = allies
+        .filter((u) => missing(u) > 0)
+        .sort((a, b) => missing(b) - missing(a) || a.id.localeCompare(b.id));
+      return wounded.slice(0, 1);
+    }
+    case "enemies":
+      return enemies;
+    case "enemies-front-row": {
+      const front = enemies.filter((u) => u.row === "front");
+      return front.length > 0 ? front : enemies;
+    }
+    case "enemy-random":
+      return pickRandom(state, enemies, 1);
+  }
+}
+
+/** Executes an ability's effect as described by its data. */
+function runEffect(state: BattleState, owner: UnitState, ability: Ability): void {
+  const effect = ability.effect;
+  const scale =
+    effect.scale === "perCreature" ? aliveCount(owner) : effect.scale === "perStartingCreature" ? owner.count : 1;
+  const amount = Math.round(effect.power * scale);
+  const targets = effectTargets(state, owner, ability);
+  push(state, { type: "ability", unit: owner.id, ability: ability.id });
+  for (const target of targets) {
+    if (!isAlive(target)) continue;
+    if (effect.action === "status" && effect.status && effect.turns) {
+      addStatus(state, target.id, { kind: effect.status, turns: effect.turns, power: amount });
+    } else if (effect.action === "damage") {
+      const through = absorbByShield(state, target, Math.max(1, amount));
+      if (through > 0) loseHp(state, target, through);
+    } else if (effect.action === "heal") {
+      const healed = Math.min(target.count * target.stats.hp - target.hpLeft, amount);
+      if (healed <= 0) continue;
+      target.hpLeft += healed;
+      push(state, { type: "heal", unit: target.id, amount: healed, hpLeft: target.hpLeft });
+    }
+  }
 }
