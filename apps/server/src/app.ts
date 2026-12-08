@@ -1,6 +1,7 @@
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuthRoutes } from "./auth/routes";
+import { registerBattleRoutes } from "./battles/routes";
 import { registerCardRoutes } from "./cards/routes";
 import type { Config } from "./config";
 import type { Pool } from "./db/pool";
@@ -40,6 +41,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerTradeRoutes(app, config, pool);
     registerCardRoutes(app, config, pool);
     registerLairRoutes(app, config, pool);
+    registerBattleRoutes(app, pool);
   }
 
   return app;

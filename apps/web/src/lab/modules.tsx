@@ -12,6 +12,7 @@ import { MovementModule } from "./MovementModule";
 import { NearbyModule } from "./NearbyModule";
 import { OutpostModule } from "./OutpostModule";
 import { RngModule } from "./RngModule";
+import { ServerBattleModule } from "./ServerBattleModule";
 import { TerrainModule } from "./TerrainModule";
 import { TradeModule } from "./TradeModule";
 import { WalletModule } from "./WalletModule";
@@ -149,6 +150,13 @@ export const labModules: LabModule[] = [
     description: "Етап 2: бій між двома загонами — черга ходів, ряди, журнал.",
     status: "ready",
     render: () => <BattleModule />,
+  },
+  {
+    id: "server-battle",
+    name: "Бій із лігвом (сервер)",
+    description: "Справжній бій на сервері: старт біля лігва, ходи, ліміт часу, швидкий бій.",
+    status: "ready",
+    render: () => <ServerBattleModule />,
   },
   { id: "castle", name: "Замок", description: "Етап 3: будівлі, найм, облога.", status: "planned" },
 ];

@@ -108,7 +108,7 @@ const strategyNames: Record<StrategyId, string> = {
   "protect-temporary": "берегти тимчасових",
 };
 
-const describeEvent = (state: BattleState, event: BattleState["log"][number]) => {
+export const describeEvent = (state: BattleState, event: BattleState["log"][number]) => {
   const name = (id: string) => state.units[id]?.name ?? id;
   switch (event.type) {
     case "battle_start":
@@ -147,7 +147,15 @@ const describeEvent = (state: BattleState, event: BattleState["log"][number]) =>
   }
 };
 
-function SideView({ state, side, onTarget }: { state: BattleState; side: SideId; onTarget: (id: string) => void }) {
+export function SideView({
+  state,
+  side,
+  onTarget,
+}: {
+  state: BattleState;
+  side: SideId;
+  onTarget: (id: string) => void;
+}) {
   const actor = currentUnit(state);
   const active = actor?.id;
   const targets = actor && actor.side !== side ? validTargets(state, actor.id) : [];
