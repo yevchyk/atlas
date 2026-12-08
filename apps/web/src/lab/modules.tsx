@@ -5,6 +5,7 @@ import { GeolocationModule } from "./GeolocationModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
 import { RngModule } from "./RngModule";
+import { TerrainModule } from "./TerrainModule";
 
 /**
  * Every game system registers a sandbox here so it can be tried on its own,
@@ -54,6 +55,13 @@ export const labModules: LabModule[] = [
     description: "Справжній GPS браузера і екрани, які бачить гравець без доступу до місцезнаходження.",
     status: "ready",
     render: () => <GeolocationModule />,
+  },
+  {
+    id: "terrain",
+    name: "Місцевість",
+    description: "Тип місцевості комірок з OpenStreetMap: ліс, вода, луки, гори, житлове, промзона, центр.",
+    status: "ready",
+    render: () => <TerrainModule />,
   },
   {
     id: "map",

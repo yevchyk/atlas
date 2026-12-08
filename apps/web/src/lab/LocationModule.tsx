@@ -13,6 +13,7 @@ const presets: Array<{ name: string; point: LatLng }> = [
   { name: "Київ, Майдан", point: { lat: 50.4501, lng: 30.5234 } },
   { name: "Галич, замок", point: { lat: 49.1247, lng: 24.7299 } },
   { name: "Житомир, центр", point: { lat: 50.2547, lng: 28.6587 } },
+  { name: "Вадуц (тестові дані OSM)", point: { lat: 47.1393, lng: 9.5228 } },
 ];
 
 type Speed = keyof typeof travelSpeeds;

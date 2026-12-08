@@ -17,7 +17,8 @@
     "format": "biome format --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "seed": "pnpm --filter @atlas/server seed",
-    "migrate": "pnpm --filter @atlas/server migrate"
+    "migrate": "pnpm --filter @atlas/server migrate",
+    "world:import": "pnpm --filter @atlas/server world:import"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.0",

@@ -2,6 +2,7 @@ import {
   cellToBoundary,
   cellToLatLng,
   getHexagonEdgeLengthAvg,
+  getResolution,
   gridDisk,
   gridDistance,
   isValidCell,
@@ -43,8 +44,9 @@ export function cellSteps(a: CellId, b: CellId): number {
   return gridDistance(a, b);
 }
 
-export function isCell(value: string): boolean {
-  return isValidCell(value);
+/** True for a valid H3 cell id, optionally of a given resolution. */
+export function isCell(value: string, resolution?: number): boolean {
+  return isValidCell(value) && (resolution === undefined || getResolution(value) === resolution);
 }
 
 /**
