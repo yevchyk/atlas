@@ -273,3 +273,28 @@ button.link {
   grid-template-columns: repeat(3, minmax(0, 220px));
   gap: 8px;
 }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.battle-screen {
+  margin: 12px 0;
+}
+
+.battle-canvas {
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #2a2f3a;
+}
+
+.battle-screen-status {
+  min-height: 2.5em;
+}

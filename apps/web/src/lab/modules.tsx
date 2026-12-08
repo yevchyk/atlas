@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BattleModule } from "./BattleModule";
+import { BattleScreenModule } from "./BattleScreenModule";
 import { CardsModule } from "./CardsModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
@@ -158,5 +159,14 @@ export const labModules: LabModule[] = [
     status: "ready",
     render: () => <ServerBattleModule />,
   },
+  {
+    id: "battle-screen",
+    name: "Екран бою (Phaser)",
+    description:
+      "Бій на екрані: два ряди з кожного боку, анімації атак, шкоди, станів і смерті з журналу бою. Повтор тестового бою або гра з кнопками ходу й автобоєм.",
+    status: "ready",
+    render: () => <BattleScreenModule />,
+  },
+
   { id: "castle", name: "Замок", description: "Етап 3: будівлі, найм, облога.", status: "planned" },
 ];

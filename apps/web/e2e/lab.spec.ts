@@ -40,3 +40,33 @@ test("map module shows the OpenStreetMap attribution", async ({ page }) => {
   await expect(page.locator(".game-map")).toBeVisible();
   await expect(page.getByText("OpenStreetMap contributors").first()).toBeVisible();
 });
+
+test("battle screen plays the test battle replay to the end", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/#/lab/battle-screen");
+  await expect(page.locator(".battle-canvas canvas")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "×8" }).click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${screenshotDir}/battle-screen-playing.png`, fullPage: true });
+  await expect(page.getByText("Повтор завершено")).toBeVisible({ timeout: 90_000 });
+  await page.screenshot({ path: `${screenshotDir}/battle-screen-replay.png`, fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test("battle screen lets the player move and finishes on auto-battle", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/#/lab/battle-screen");
+  await page.getByText("Грати самому").click();
+  await page.getByRole("button", { name: "×8" }).click();
+  const attack = page.getByRole("button", { name: /^⚔/ }).first();
+  await expect(attack).toBeVisible({ timeout: 30_000 });
+  await attack.click();
+  await page.getByText("Автобій").click();
+  await expect(page.getByText("Бій завершено")).toBeVisible({ timeout: 120_000 });
+  await page.screenshot({ path: `${screenshotDir}/battle-screen-play.png`, fullPage: true });
+  expect(errors).toEqual([]);
+});
