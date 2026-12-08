@@ -267,3 +267,9 @@ button.link {
   color: #7a4e9c;
   font-size: 0.8rem;
 }
+
+.squad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 220px));
+  gap: 8px;
+}

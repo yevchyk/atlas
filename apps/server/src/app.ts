@@ -1,6 +1,7 @@
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuthRoutes } from "./auth/routes";
+import { registerCardRoutes } from "./cards/routes";
 import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerWalletRoutes } from "./economy/routes";
@@ -36,6 +37,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerWalletRoutes(app, config, pool);
     registerOutpostRoutes(app, config, pool);
     registerTradeRoutes(app, config, pool);
+    registerCardRoutes(app, config, pool);
   }
 
   return app;

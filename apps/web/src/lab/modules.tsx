@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BattleModule } from "./BattleModule";
+import { CardsModule } from "./CardsModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { ForbiddenModule } from "./ForbiddenModule";
@@ -126,6 +127,13 @@ export const labModules: LabModule[] = [
     description: "Поставити аванпост, ліниве накопичення зі стелею, збір у гаманець, перемотка часу.",
     status: "ready",
     render: () => <OutpostModule />,
+  },
+  {
+    id: "cards",
+    name: "Картки й загін",
+    description: "Картки гравця (постійні й тимчасові), стартовий набір і загін для бою.",
+    status: "ready",
+    render: () => <CardsModule />,
   },
   {
     id: "battle",
