@@ -34,3 +34,9 @@ test("credits page renders", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Автори" })).toBeVisible();
   await page.screenshot({ path: `${screenshotDir}/credits.png`, fullPage: true });
 });
+
+test("map module shows the OpenStreetMap attribution", async ({ page }) => {
+  await page.goto("/#/lab/map");
+  await expect(page.locator(".game-map")).toBeVisible();
+  await expect(page.getByText("OpenStreetMap contributors").first()).toBeVisible();
+});

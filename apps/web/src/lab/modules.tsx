@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { LocationModule } from "./LocationModule";
+import { MapModule } from "./MapModule";
 import { RngModule } from "./RngModule";
 
 /**
@@ -46,7 +47,13 @@ export const labModules: LabModule[] = [
     status: "ready",
     render: () => <CellsModule />,
   },
-  { id: "map", name: "Карта", description: "Етап 1: карта MapLibre з позицією гравця.", status: "planned" },
+  {
+    id: "map",
+    name: "Карта",
+    description: "Карта MapLibre + OpenFreeMap зі стилем із репозиторію.",
+    status: "ready",
+    render: () => <MapModule />,
+  },
   {
     id: "outposts",
     name: "Аванпости і ресурси",

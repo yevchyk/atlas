@@ -74,3 +74,19 @@ body {
 .error {
   color: #a3271b;
 }
+
+.game-map {
+  width: 100%;
+  border: 1px solid #c9bc9c;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.player-marker {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #a3261c;
+  border: 3px solid #fbf6e8;
+  box-shadow: 0 0 0 2px #a3261c55;
+}

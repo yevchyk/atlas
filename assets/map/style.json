@@ -1,0 +1,131 @@
+{
+  "version": 8,
+  "name": "Atlas placeholder (parchment)",
+  "metadata": {
+    "atlas:placeholder": true,
+    "atlas:note": "Temporary style until the fantasy map style from Codex (issue M12). Layers use the OpenMapTiles schema served by OpenFreeMap."
+  },
+  "sources": {
+    "openmaptiles": {
+      "type": "vector",
+      "url": "https://tiles.openfreemap.org/planet",
+      "attribution": "© <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\">OpenStreetMap contributors</a> · <a href=\"https://openfreemap.org\" target=\"_blank\">OpenFreeMap</a>"
+    }
+  },
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "layers": [
+    { "id": "background", "type": "background", "paint": { "background-color": "#efe6cf" } },
+    {
+      "id": "landcover-wood",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landcover",
+      "filter": ["==", ["get", "class"], "wood"],
+      "paint": { "fill-color": "#c9d3a3", "fill-opacity": 0.8 }
+    },
+    {
+      "id": "landcover-grass",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landcover",
+      "filter": ["in", ["get", "class"], ["literal", ["grass", "farmland"]]],
+      "paint": { "fill-color": "#dfe0b4", "fill-opacity": 0.6 }
+    },
+    {
+      "id": "park",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "park",
+      "paint": { "fill-color": "#cfd8a4", "fill-opacity": 0.7 }
+    },
+    {
+      "id": "landuse-industrial",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landuse",
+      "filter": ["in", ["get", "class"], ["literal", ["industrial", "railway"]]],
+      "paint": { "fill-color": "#ddd0b6", "fill-opacity": 0.7 }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "paint": { "fill-color": "#a9c4c4" }
+    },
+    {
+      "id": "waterway",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "waterway",
+      "paint": { "line-color": "#a9c4c4", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 16, 4] }
+    },
+    {
+      "id": "building",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "building",
+      "minzoom": 14,
+      "paint": { "fill-color": "#d8c7a5", "fill-outline-color": "#b59f74" }
+    },
+    {
+      "id": "road-path",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["path", "track"]]],
+      "minzoom": 13,
+      "paint": { "line-color": "#a08a5c", "line-width": 1, "line-dasharray": [2, 2] }
+    },
+    {
+      "id": "road-minor",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["minor", "service", "tertiary"]]],
+      "paint": { "line-color": "#fbf6e8", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 17, 6] }
+    },
+    {
+      "id": "road-major",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["primary", "secondary", "trunk", "motorway"]]],
+      "paint": { "line-color": "#f3dfa8", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1, 17, 9] }
+    },
+    {
+      "id": "rail",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["==", ["get", "class"], "rail"],
+      "paint": { "line-color": "#8c7b62", "line-width": 1.2 }
+    },
+    {
+      "id": "road-label",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "transportation_name",
+      "minzoom": 14,
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:uk"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 11,
+        "symbol-placement": "line"
+      },
+      "paint": { "text-color": "#5c4b2c", "text-halo-color": "#efe6cf", "text-halo-width": 1.5 }
+    },
+    {
+      "id": "place-label",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "place",
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:uk"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 6, 11, 14, 16]
+      },
+      "paint": { "text-color": "#3d2f17", "text-halo-color": "#efe6cf", "text-halo-width": 2 }
+    }
+  ]
+}

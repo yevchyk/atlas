@@ -125,6 +125,15 @@
       "author": "Atlas",
       "license": "proprietary",
       "placeholder": true
+    },
+    {
+      "id": "map-style",
+      "path": "assets/map/style.json",
+      "kind": "map-style",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
     }
   ]
 }
