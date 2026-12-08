@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { CardError } from "../cards/service";
 import type { Pool } from "../db/pool";
+import { getBattleReward, registerBattleRewards } from "./rewards";
 import { BattleError, type BattleRow, getBattle, listBattles, startLairBattle, submitMove } from "./service";
 
 const startSchema = z.object({
@@ -56,13 +57,15 @@ function sendError(reply: FastifyReply, error: unknown) {
  * GET /battles/:id/record — the record to replay the battle on the client.
  */
 export function registerBattleRoutes(app: FastifyInstance, pool: Pool): void {
+  registerBattleRewards();
+
   app.post("/battles", async (request, reply) => {
     if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
     const parsed = startSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібен lairId." });
     try {
       const row = await startLairBattle(pool, request.player.id, parsed.data.lairId, parsed.data);
-      return reply.code(201).send({ battle: view(row) });
+      return reply.code(201).send({ battle: view(row), reward: await getBattleReward(pool, row.id) });
     } catch (error) {
       return sendError(reply, error);
     }
@@ -79,7 +82,8 @@ export function registerBattleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
     if (!z.string().uuid().safeParse(request.params.id).success) return reply.code(404).send({ error: "not_found" });
     try {
-      return { battle: view(await getBattle(pool, request.player.id, request.params.id)) };
+      const row = await getBattle(pool, request.player.id, request.params.id);
+      return { battle: view(row), reward: await getBattleReward(pool, row.id) };
     } catch (error) {
       return sendError(reply, error);
     }
@@ -102,7 +106,7 @@ export function registerBattleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Неправильний хід." });
     try {
       const row = await submitMove(pool, request.player.id, request.params.id, parsed.data.action as BattleAction);
-      return { battle: view(row) };
+      return { battle: view(row), reward: await getBattleReward(pool, row.id) };
     } catch (error) {
       return sendError(reply, error);
     }
