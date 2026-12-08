@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
+import { GeolocationModule } from "./GeolocationModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
 import { RngModule } from "./RngModule";
@@ -46,6 +47,13 @@ export const labModules: LabModule[] = [
     description: "Як карта ділиться на комірки навколо гравця: власна комірка, комірки в радіусі.",
     status: "ready",
     render: () => <CellsModule />,
+  },
+  {
+    id: "geolocation",
+    name: "Геолокація",
+    description: "Справжній GPS браузера і екрани, які бачить гравець без доступу до місцезнаходження.",
+    status: "ready",
+    render: () => <GeolocationModule />,
   },
   {
     id: "map",

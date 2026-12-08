@@ -12,8 +12,41 @@ export interface PlayerPosition extends LatLng {
 
 type Listener = (position: PlayerPosition | null) => void;
 
+/** Who drives the player: the real GPS, or (dev only) the simulator. GPS fixes are ignored in simulator mode. */
+export type PositionMode = "gps" | "simulator";
+
 let current: PlayerPosition | null = null;
+let mode: PositionMode = "gps";
 const listeners = new Set<Listener>();
+const modeListeners = new Set<(mode: PositionMode) => void>();
+
+export function getMode(): PositionMode {
+  return mode;
+}
+
+export function subscribeMode(listener: (mode: PositionMode) => void): () => void {
+  modeListeners.add(listener);
+  return () => modeListeners.delete(listener);
+}
+
+function setMode(next: PositionMode): void {
+  if (mode === next) return;
+  mode = next;
+  for (const listener of modeListeners) listener(mode);
+}
+
+/** A fix from the browser GPS. Returns false when ignored because the simulator is in control. */
+export function reportGps(fix: LatLng & { accuracy?: number; at: number }): boolean {
+  if (mode === "simulator") return false;
+  setPosition({ ...fix, source: "gps" });
+  return true;
+}
+
+/** Dev-only: hands control back from the simulator to the real GPS. */
+export function switchToGps(): void {
+  stopRoute();
+  setMode("gps");
+}
 
 export function getPosition(): PlayerPosition | null {
   return current;
@@ -33,6 +66,7 @@ export function setPosition(position: PlayerPosition): void {
 export function simulateAt(point: LatLng): void {
   if (!import.meta.env.DEV) throw new Error("location simulator is dev-only");
   stopRoute();
+  setMode("simulator");
   setPosition({ ...point, source: "simulator", at: Date.now() });
 }
 
@@ -50,6 +84,7 @@ export interface RouteRun {
 export function simulateRoute(route: LatLng[], speedMps: number, timeScale = 1, run: RouteRun = {}): void {
   if (!import.meta.env.DEV) throw new Error("location simulator is dev-only");
   stopRoute();
+  setMode("simulator");
   const startedAt = Date.now();
   const tick = () => {
     const elapsed = ((Date.now() - startedAt) / 1000) * timeScale;
