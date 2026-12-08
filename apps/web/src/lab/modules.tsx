@@ -6,6 +6,7 @@ import { GeolocationModule } from "./GeolocationModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
 import { NearbyModule } from "./NearbyModule";
+import { OutpostModule } from "./OutpostModule";
 import { RngModule } from "./RngModule";
 import { TerrainModule } from "./TerrainModule";
 import { WalletModule } from "./WalletModule";
@@ -104,9 +105,10 @@ export const labModules: LabModule[] = [
   },
   {
     id: "outposts",
-    name: "Аванпости і ресурси",
-    description: "Етап 1: накопичення, стеля сховища, збір.",
-    status: "planned",
+    name: "Аванпост",
+    description: "Поставити аванпост, ліниве накопичення зі стелею, збір у гаманець, перемотка часу.",
+    status: "ready",
+    render: () => <OutpostModule />,
   },
   { id: "battle", name: "Бій", description: "Етап 2: бій між двома готовими загонами.", status: "planned" },
   { id: "castle", name: "Замок", description: "Етап 3: будівлі, найм, облога.", status: "planned" },

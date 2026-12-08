@@ -4,6 +4,7 @@ import { registerAuthRoutes } from "./auth/routes";
 import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerWalletRoutes } from "./economy/routes";
+import { registerOutpostRoutes } from "./outposts/routes";
 import { registerLocationRoutes } from "./routes/location";
 import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
@@ -32,6 +33,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerWorldRoutes(app, config, pool);
     registerNearbyRoutes(app, pool);
     registerWalletRoutes(app, config, pool);
+    registerOutpostRoutes(app, config, pool);
   }
 
   return app;

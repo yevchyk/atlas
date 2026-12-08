@@ -1,5 +1,6 @@
 import {
   type CellId,
+  cellEdgeMeters,
   cellSeed,
   cellsWithinRadius,
   distanceMeters,
@@ -105,6 +106,30 @@ export async function getCellObjects(pool: Pool, cell: CellId, period = currentP
   });
   if (stored) return generated;
   return (await readCached(pool, cell, period, hash)) ?? generated;
+}
+
+/**
+ * Objects within `radiusMeters` of a point (by the object's own position) for a period.
+ * Recent periods come from the cache; older ones are redrawn on the fly without storing them.
+ */
+export async function objectsWithin(
+  pool: Pool,
+  point: LatLng,
+  radiusMeters: number,
+  period: number,
+  now = Date.now(),
+): Promise<NearbyObject[]> {
+  // Cells whose centre is a bit outside the radius can still hold objects inside it.
+  const cells = cellsWithinRadius(point, radiusMeters + 2 * cellEdgeMeters());
+  const recent = period >= currentPeriod(now) - 1;
+  const results = await mapLimit(cells, 4, (cell) =>
+    recent ? getCellObjects(pool, cell, period) : generateCell(pool, cell, period),
+  );
+  return results
+    .flatMap((c) => c.objects)
+    .map((o) => ({ ...o, distance: Math.round(distanceMeters(point, o)) }))
+    .filter((o) => o.distance <= radiusMeters)
+    .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
 }
 
 export interface NearbyObject extends WorldObject {

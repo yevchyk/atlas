@@ -1,8 +1,14 @@
 {
-  "note": "Objects the game generates in every world cell. Chosen by the cell's terrain (terrainWeights), redrawn every period. Outposts collect resources from objects around them (issue M9).",
+  "note": "Objects the game generates in every world cell. Chosen by the cell's terrain (terrainWeights), redrawn every period. Outposts collect resources from objects around them (issue M9): ratePerHour is per object level, so a level-2 sawmill gives 4 wood an hour.",
   "periodHours": 24,
-  "perCell": { "counts": [1, 2, 3], "weights": [6, 3, 1] },
-  "levels": { "values": [1, 2, 3], "weights": [7, 2, 1] },
+  "perCell": {
+    "counts": [1, 2, 3],
+    "weights": [6, 3, 1]
+  },
+  "levels": {
+    "values": [1, 2, 3],
+    "weights": [7, 2, 1]
+  },
   "minAllowedShare": 0.05,
   "objects": [
     {
@@ -10,7 +16,13 @@
       "name": "Лісопилка",
       "description": "Дає дерево.",
       "resource": "wood",
-      "terrainWeights": { "forest": 6, "meadow": 1, "mountains": 1, "residential": 0.3 },
+      "ratePerHour": 2,
+      "terrainWeights": {
+        "forest": 6,
+        "meadow": 1,
+        "mountains": 1,
+        "residential": 0.3
+      },
       "icon": "object-sawmill"
     },
     {
@@ -18,7 +30,13 @@
       "name": "Рудня",
       "description": "Дає руду.",
       "resource": "ore",
-      "terrainWeights": { "mountains": 5, "industrial": 4, "meadow": 0.5, "forest": 0.5 },
+      "ratePerHour": 2,
+      "terrainWeights": {
+        "mountains": 5,
+        "industrial": 4,
+        "meadow": 0.5,
+        "forest": 0.5
+      },
       "icon": "object-ore-mine"
     },
     {
@@ -26,7 +44,12 @@
       "name": "Ярмарок",
       "description": "Дає золото.",
       "resource": "gold",
-      "terrainWeights": { "center": 6, "residential": 3, "industrial": 1 },
+      "ratePerHour": 40,
+      "terrainWeights": {
+        "center": 6,
+        "residential": 3,
+        "industrial": 1
+      },
       "icon": "object-fair"
     },
     {
@@ -34,7 +57,12 @@
       "name": "Водяний млин",
       "description": "Стоїть біля води, дає золото.",
       "resource": "gold",
-      "terrainWeights": { "water": 3, "meadow": 1, "residential": 0.5 },
+      "ratePerHour": 25,
+      "terrainWeights": {
+        "water": 3,
+        "meadow": 1,
+        "residential": 0.5
+      },
       "icon": "object-water-mill"
     },
     {
@@ -42,7 +70,12 @@
       "name": "Вітряк",
       "description": "Меле що прийдеться: щоразу трохи рідкісного ресурсу.",
       "resource": "rare-random",
-      "terrainWeights": { "meadow": 4, "mountains": 1, "residential": 0.5 },
+      "ratePerHour": 0.5,
+      "terrainWeights": {
+        "meadow": 4,
+        "mountains": 1,
+        "residential": 0.5
+      },
       "icon": "object-windmill"
     },
     {
@@ -50,7 +83,12 @@
       "name": "Алхімічна лабораторія",
       "description": "Дає ртуть.",
       "resource": "mercury",
-      "terrainWeights": { "industrial": 3, "center": 1, "residential": 0.3 },
+      "ratePerHour": 0.5,
+      "terrainWeights": {
+        "industrial": 3,
+        "center": 1,
+        "residential": 0.3
+      },
       "icon": "object-alchemy-lab"
     },
     {
@@ -58,7 +96,12 @@
       "name": "Сірчане джерело",
       "description": "Дає сірку.",
       "resource": "sulfur",
-      "terrainWeights": { "mountains": 2, "industrial": 1, "water": 0.5 },
+      "ratePerHour": 0.5,
+      "terrainWeights": {
+        "mountains": 2,
+        "industrial": 1,
+        "water": 0.5
+      },
       "icon": "object-sulfur-spring"
     },
     {
@@ -66,7 +109,11 @@
       "name": "Кристалічна печера",
       "description": "Дає кристали.",
       "resource": "crystal",
-      "terrainWeights": { "mountains": 2, "forest": 0.5 },
+      "ratePerHour": 0.5,
+      "terrainWeights": {
+        "mountains": 2,
+        "forest": 0.5
+      },
       "icon": "object-crystal-cave"
     },
     {
@@ -74,7 +121,11 @@
       "name": "Самоцвітна мілина",
       "description": "Дає самоцвіти.",
       "resource": "gems",
-      "terrainWeights": { "water": 4, "meadow": 0.2 },
+      "ratePerHour": 0.5,
+      "terrainWeights": {
+        "water": 4,
+        "meadow": 0.2
+      },
       "icon": "object-gem-shoal"
     },
     {
@@ -82,6 +133,7 @@
       "name": "Скриня",
       "description": "Разова знахідка: трохи ресурсів.",
       "resource": null,
+      "ratePerHour": 0,
       "terrainWeights": {
         "forest": 1,
         "water": 1,
