@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { AuthPanel } from "./auth/AuthPanel";
+import { useSession } from "./auth/session";
 import { CreditsPage } from "./credits/CreditsPage";
 import { LabPage } from "./lab/LabPage";
 
@@ -17,6 +19,7 @@ function useHashPath(): string {
 
 export function App() {
   const path = useHashPath();
+  const session = useSession();
 
   if (path === "/credits") return <CreditsPage />;
 
@@ -30,6 +33,7 @@ export function App() {
     <main className="page">
       <h1>Atlas</h1>
       <p>Гра ще будується. Карта з'явиться на етапі 1.</p>
+      <AuthPanel state={session.state} onChange={session.setState} />
       <p>
         <a href="#/credits">Автори</a>
       </p>
