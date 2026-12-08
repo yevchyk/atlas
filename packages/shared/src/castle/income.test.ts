@@ -88,3 +88,33 @@ describe("castle income", () => {
     expect(second.levels).toEqual(once.levels);
   });
 });
+
+describe("recruit growth", () => {
+  const growth = { capWeeks: 2, firstWeekAtOnce: true };
+  const WEEK = 7 * DAY;
+  const base = { all, stored: {}, accruedAt: 0, baseStorage: rules.baseStorage, growth };
+
+  it("comes from the dwellings' levels, for the creatures they unlock", () => {
+    expect(runCastle({ ...base, levels: { "grove-dwelling-1": 2 }, queue: [], now: 0 }).recruitRates).toEqual({
+      "moss-sentinel": 2,
+      "willow-healer": 2,
+    });
+  });
+
+  it("grows lazily up to the cap, with the first week ready when the dwelling is built", () => {
+    const queue = [{ building: "grove-dwelling-1", level: 1, startedAt: 0, finishesAt: HOUR }];
+    const justBuilt = runCastle({ ...base, levels: { "town-hall": 1 }, queue, now: HOUR });
+    expect(justBuilt.recruits).toEqual({ "moss-sentinel": 1, "willow-healer": 1 });
+    const halfWeek = runCastle({ ...base, levels: { "town-hall": 1 }, queue, now: HOUR + WEEK / 2 });
+    expect(halfWeek.recruits["moss-sentinel"]).toBeCloseTo(1.5, 6);
+    const later = runCastle({ ...base, levels: { "town-hall": 1 }, queue, now: 10 * WEEK });
+    expect(later.recruits).toEqual({ "moss-sentinel": 2, "willow-healer": 2 });
+    expect(later.recruitCaps).toEqual({ "moss-sentinel": 2, "willow-healer": 2 });
+  });
+
+  it("does not give the first week again for an upgrade", () => {
+    const queue = [{ building: "grove-dwelling-1", level: 2, startedAt: 0, finishesAt: HOUR }];
+    const upgraded = runCastle({ ...base, levels: { "grove-dwelling-1": 1 }, recruits: {}, queue, now: HOUR });
+    expect(upgraded.recruits["moss-sentinel"] ?? 0).toBeCloseTo(1 / (7 * 24), 6);
+  });
+});

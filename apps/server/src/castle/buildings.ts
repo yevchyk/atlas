@@ -6,11 +6,14 @@ import {
   type CastleTimeline,
   type Construction,
   cancelRefund,
+  castleRecruitRates,
+  type PlayerCard,
   planBuild,
   runCastle,
   splitWhole,
   type WalletChanges,
 } from "@atlas/shared";
+import { grantCard } from "../cards/service";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
@@ -24,6 +27,7 @@ interface CastleRow {
   faction: string;
   cell: string;
   stored: Amounts;
+  recruits: Record<string, number>;
   accrued_at: Date;
 }
 
@@ -45,7 +49,7 @@ const toConstruction = (row: ConstructionRow): Construction => ({
 
 async function findCastle(db: Pool | PoolClient, playerId: string, lock: boolean): Promise<CastleRow> {
   const { rows } = await db.query<CastleRow>(
-    `SELECT id, faction, cell, stored, accrued_at FROM castles WHERE owner_id = $1${lock ? " FOR UPDATE" : ""}`,
+    `SELECT id, faction, cell, stored, recruits, accrued_at FROM castles WHERE owner_id = $1${lock ? " FOR UPDATE" : ""}`,
     [playerId],
   );
   const castle = rows[0];
@@ -76,9 +80,11 @@ async function timeline(db: Pool | PoolClient, castle: CastleRow, now: number) {
     levels: state.levels,
     queue: state.rows.map(toConstruction),
     stored: castle.stored,
+    recruits: castle.recruits,
     accruedAt: castle.accrued_at.getTime(),
     now,
     baseStorage: loadCastleRules().income.baseStorage,
+    growth: loadCastleRules().recruit,
   });
   const running = new Set(run.running.map((item) => item.building));
   return { run, rows: state.rows.filter((r) => running.has(r.building)) };
@@ -102,12 +108,11 @@ async function settle(client: PoolClient, castle: CastleRow, now: number) {
     ]);
   }
   // GREATEST: a dev clock wound back must not let the same hours pay twice.
-  await client.query("UPDATE castles SET stored = $2, accrued_at = GREATEST(accrued_at, $3) WHERE id = $1", [
-    castle.id,
-    JSON.stringify(run.stored),
-    new Date(now),
-  ]);
-  return { levels: run.levels, running: run.running, rows, stored: run.stored };
+  await client.query(
+    "UPDATE castles SET stored = $2, recruits = $3, accrued_at = GREATEST(accrued_at, $4) WHERE id = $1",
+    [castle.id, JSON.stringify(run.stored), JSON.stringify(run.recruits), new Date(now)],
+  );
+  return { levels: run.levels, running: run.running, rows, stored: run.stored, recruits: run.recruits };
 }
 
 /** Gives a new castle its starting buildings (content/castle/rules.json). */
@@ -133,6 +138,37 @@ export interface CastleBuildingsView {
     caps: Amounts;
     fullAt: string | null;
   };
+  /** Creatures the castle's dwellings offer. */
+  recruits: RecruitOffer[];
+}
+
+export interface RecruitOffer {
+  creature: string;
+  name: string;
+  rarity: string;
+  /** Whole cards ready to recruit now. */
+  available: number;
+  perWeek: number;
+  cap: number;
+  cost: WalletChanges;
+}
+
+function recruitOffers(run: CastleTimeline): RecruitOffer[] {
+  const { creatureById } = loadContent();
+  const { cost } = loadCastleRules().recruit;
+  return Object.entries(run.recruitRates).map(([id, perWeek]) => {
+    const creature = creatureById.get(id);
+    const rarity = creature?.rarity ?? "common";
+    return {
+      creature: id,
+      name: creature?.name ?? id,
+      rarity,
+      available: Math.floor((run.recruits[id] ?? 0) + 1e-9),
+      perWeek,
+      cap: run.recruitCaps[id] ?? 0,
+      cost: { ...(cost[rarity] ?? {}) },
+    };
+  });
 }
 
 function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuildingsView {
@@ -153,6 +189,7 @@ function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuil
       caps: run.caps,
       fullAt: run.fullAt === null ? null : new Date(run.fullAt).toISOString(),
     },
+    recruits: recruitOffers(run),
   };
 }
 
@@ -173,7 +210,12 @@ const problemMessages = {
 
 export class BuildingError extends Error {
   constructor(
-    public readonly code: keyof typeof problemMessages | "insufficient_resources" | "not_building",
+    public readonly code:
+      | keyof typeof problemMessages
+      | "insufficient_resources"
+      | "not_building"
+      | "not_recruitable"
+      | "none_available",
     message: string,
     public readonly details?: unknown,
   ) {
@@ -306,4 +348,65 @@ export async function collectCastleIncome(
     return whole;
   });
   return { collected, castle: await getCastleBuildings(pool, playerId, now) };
+}
+
+/**
+ * Recruits one permanent card of `creatureId` in the castle: one of the cards its dwellings have made
+ * available, for the price of the creature's rarity. Two clicks recruit two cards only if two are there.
+ */
+export async function recruitCard(
+  pool: Pool,
+  playerId: string,
+  creatureId: string,
+  now = gameNow(),
+): Promise<{ card: PlayerCard; castle: CastleBuildingsView }> {
+  const rules = loadCastleRules();
+  if (rules.recruit.requiresPresence) {
+    const castle = await findCastle(pool, playerId, false);
+    const problem = await presenceProblem(pool, playerId, castle.cell, {
+      maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
+      maxSteps: rules.recruit.presenceMaxCellSteps,
+    });
+    if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
+    if (problem === "too_far") throw new CastleError(problem, "Наймати можна лише в замку.");
+  }
+  const card = await withTransaction(pool, async (client) => {
+    const castle = await findCastle(client, playerId, true);
+    const state = await settle(client, castle, now);
+    const rates = castleRecruitRates(loadContent().buildings, state.levels);
+    if (!(rates[creatureId] && rates[creatureId] > 0)) {
+      throw new BuildingError("not_recruitable", "Жодне житло твого замку не наймає цю істоту.");
+    }
+    const waiting = state.recruits[creatureId] ?? 0;
+    if (waiting < 1 - 1e-9) {
+      throw new BuildingError("none_available", "Цього тижня більше немає кого наймати. Зачекай на приріст.");
+    }
+    const creature = loadContent().creatureById.get(creatureId);
+    const price = rules.recruit.cost[creature?.rarity ?? "common"] ?? {};
+    const card = await grantCard(client, playerId, creatureId, "permanent");
+    const debit = Object.fromEntries(
+      Object.entries(price)
+        .filter(([, amount]) => (amount ?? 0) > 0)
+        .map(([resource, amount]) => [resource, -(amount ?? 0)]),
+    );
+    if (Object.keys(debit).length > 0) {
+      try {
+        await changeWalletInTransaction(client, playerId, debit, {
+          reason: "recruit",
+          ref: `card:${card.id}`,
+          idempotencyKey: `recruit:${card.id}`,
+        });
+      } catch (error) {
+        const missing = (error as { missing?: unknown }).missing;
+        if (missing) throw new BuildingError("insufficient_resources", "Не вистачає ресурсів.", { missing });
+        throw error;
+      }
+    }
+    await client.query("UPDATE castles SET recruits = $2 WHERE id = $1", [
+      castle.id,
+      JSON.stringify({ ...state.recruits, [creatureId]: waiting - 1 }),
+    ]);
+    return card;
+  });
+  return { card, castle: await getCastleBuildings(pool, playerId, now) };
 }

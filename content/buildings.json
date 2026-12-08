@@ -69,17 +69,19 @@
   {
     "id": "grove-dwelling-1",
     "name": "Гай вартових",
-    "description": "Житло першого рівня фракції «Вартові гаю».",
+    "description": "Житло першого рівня фракції «Вартові гаю». Щотижня дає картки для найму: 1 кожної істоти на першому рівні, 2 — на другому.",
     "faction": "grove-wardens",
     "levels": [
       {
         "cost": { "gold": 500, "wood": 5 },
-        "minutes": 30
+        "minutes": 30,
+        "recruits": 1
       },
       {
         "cost": { "gold": 1500, "wood": 10, "gems": 2 },
         "minutes": 180,
-        "requires": { "town-hall": 2 }
+        "requires": { "town-hall": 2 },
+        "recruits": 2
       }
     ],
     "unlocks": ["moss-sentinel", "willow-healer"]
@@ -87,17 +89,19 @@
   {
     "id": "iron-workshop-1",
     "name": "Майстерня гільдії",
-    "description": "Житло першого рівня фракції «Залізна гільдія».",
+    "description": "Житло першого рівня фракції «Залізна гільдія». Щотижня дає картки для найму: 1 кожної істоти на першому рівні, 2 — на другому.",
     "faction": "iron-guild",
     "levels": [
       {
         "cost": { "gold": 500, "ore": 5 },
-        "minutes": 30
+        "minutes": 30,
+        "recruits": 1
       },
       {
         "cost": { "gold": 1500, "ore": 10, "mercury": 2 },
         "minutes": 180,
-        "requires": { "town-hall": 2 }
+        "requires": { "town-hall": 2 },
+        "recruits": 2
       }
     ],
     "unlocks": ["cog-gunner"]

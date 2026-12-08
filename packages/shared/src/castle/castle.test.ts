@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { rarityIds } from "../content/schemas";
 import { cellCenter, cellOf, parentCell } from "../geo/cells";
 import { castleRulesSchema, relocateAfter } from "./castle";
 
@@ -13,6 +14,10 @@ describe("content/castle/rules.json", () => {
   it("offers only existing factions", () => {
     const factions = new Set((read("content/factions.json") as Array<{ id: string }>).map((f) => f.id));
     for (const id of rules.factions) expect(factions).toContain(id);
+  });
+
+  it("prices recruits of every rarity", () => {
+    for (const rarity of rarityIds) expect(Object.keys(rules.recruit.cost[rarity] ?? {}).length).toBeGreaterThan(0);
   });
 
   it("rejects a public resolution as fine as the world cells", () => {

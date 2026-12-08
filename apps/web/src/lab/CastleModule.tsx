@@ -33,6 +33,15 @@ interface CastleBuildings {
     caps: WalletChanges;
     fullAt: string | null;
   };
+  recruits: Array<{
+    creature: string;
+    name: string;
+    rarity: string;
+    available: number;
+    perWeek: number;
+    cap: number;
+    cost: WalletChanges;
+  }>;
 }
 
 /** Places in the Liechtenstein test extract to stand at. */
@@ -291,6 +300,32 @@ export function CastleModule() {
               ))}
             </tbody>
           </table>
+          <h3>Найм</h3>
+          {buildings.recruits.length === 0 ? (
+            <p className="muted">Найм відкривають житла: збудуй житло своєї фракції.</p>
+          ) : (
+            <ul>
+              {buildings.recruits.map((offer) => (
+                <li key={offer.creature}>
+                  <strong>{offer.name}</strong> ({offer.rarity}) — готово {offer.available} з {offer.cap}, приріст{" "}
+                  {offer.perWeek} на тиждень, ціна {costText(offer.cost)}{" "}
+                  <button
+                    type="button"
+                    disabled={offer.available < 1}
+                    onClick={() =>
+                      run(async () => {
+                        await api("/castle/recruit", { method: "POST", body: { creature: offer.creature } });
+                        setMessage(`Найнято: ${offer.name}. Картка вже в колекції (лабораторія «Картки»).`);
+                        await load(standing);
+                      })
+                    }
+                  >
+                    Найняти
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="row">
             <button
               type="button"

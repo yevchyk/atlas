@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, resourceIdSchema } from "../content/schemas";
+import { idSchema, rarityIds, resourceIdSchema } from "../content/schemas";
 import { WORLD_CELL_RESOLUTION } from "../geo/cells";
 
 /** Rules for placing castles (issue C1): content/castle/rules.json. */
@@ -41,6 +41,17 @@ export const castleRulesSchema = z
       /** Whether taking the income needs the player near the castle. */
       collectRequiresPresence: z.boolean(),
       collectMaxCellSteps: z.number().int().min(0),
+    }),
+    /** Recruiting permanent cards in the castle (issue C4). */
+    recruit: z.object({
+      /** Price of one card by the creature's rarity. Every rarity must be priced (checked by a test). */
+      cost: z.record(z.enum(rarityIds), z.record(resourceIdSchema, z.number().int().min(0))),
+      /** Unrecruited cards pile up for at most this many weeks of growth. */
+      capWeeks: z.number().positive().max(52),
+      /** A newly built dwelling has its first week's cards ready at once. */
+      firstWeekAtOnce: z.boolean(),
+      requiresPresence: z.boolean(),
+      presenceMaxCellSteps: z.number().int().min(0),
     }),
   })
   .refine((rules) => rules.publicResolution < WORLD_CELL_RESOLUTION, {
