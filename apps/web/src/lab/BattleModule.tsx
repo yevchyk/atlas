@@ -1,5 +1,6 @@
 import {
   aliveCount,
+  applyAction,
   type BattleInput,
   type BattleState,
   createBattle,
@@ -8,6 +9,7 @@ import {
   type SideId,
   skipTurn,
   unitFromCreature,
+  validTargets,
 } from "@atlas/battle";
 import type { Creature } from "@atlas/shared";
 import { useMemo, useState } from "react";
@@ -44,6 +46,14 @@ function sampleInput(): BattleInput {
   };
 }
 
+const attackNames: Record<string, string> = {
+  melee: "ближня",
+  ranged: "дальня",
+  "magic-area": "магія по ряду",
+  piercing: "пробивна",
+  assassin: "вбивця",
+};
+
 const describeEvent = (state: BattleState, event: BattleState["log"][number]) => {
   const name = (id: string) => state.units[id]?.name ?? id;
   switch (event.type) {
@@ -53,13 +63,21 @@ const describeEvent = (state: BattleState, event: BattleState["log"][number]) =>
       return `Раунд ${event.round}: ${event.order.map(name).join(" → ")}.`;
     case "skip":
       return `${name(event.unit)} пропускає хід.`;
+    case "attack":
+      return `${name(event.unit)} атакує ${name(event.target)} (${attackNames[event.kind]}).`;
+    case "damage":
+      return `  ${name(event.unit)}: −${event.amount} HP${event.killed ? `, загинуло ${event.killed}` : ""}.`;
+    case "death":
+      return `  ${name(event.unit)} — загін знищено.`;
     case "battle_end":
       return event.winner === "draw" ? "Нічия." : `Перемога: ${state.sideNames[event.winner]}.`;
   }
 };
 
-function SideView({ state, side }: { state: BattleState; side: SideId }) {
-  const active = currentUnit(state)?.id;
+function SideView({ state, side, onTarget }: { state: BattleState; side: SideId; onTarget: (id: string) => void }) {
+  const actor = currentUnit(state);
+  const active = actor?.id;
+  const targets = actor && actor.side !== side ? validTargets(state, actor.id) : [];
   const rowsFor: Row[] = side === "a" ? ["back", "front"] : ["front", "back"];
   return (
     <div className="battle-side">
@@ -70,10 +88,19 @@ function SideView({ state, side }: { state: BattleState; side: SideId }) {
           {[0, 1, 2].map((slot) => {
             const unit = Object.values(state.units).find((u) => u.side === side && u.row === row && u.slot === slot);
             return (
-              <div key={slot} className={`battle-slot${unit?.id === active ? " active" : ""}`}>
+              <div
+                key={slot}
+                className={`battle-slot${unit?.id === active ? " active" : ""}${unit && targets.includes(unit.id) ? " target" : ""}${unit && unit.hpLeft <= 0 ? " dead" : ""}`}
+              >
                 {unit ? (
                   <>
-                    <strong>{unit.name}</strong>
+                    {targets.includes(unit.id) ? (
+                      <button type="button" className="link" onClick={() => onTarget(unit.id)}>
+                        <strong>{unit.name}</strong> ⚔
+                      </button>
+                    ) : (
+                      <strong>{unit.name}</strong>
+                    )}
                     <span>
                       ×{aliveCount(unit)} · {unit.hpLeft} HP · швидкість {unit.stats.speed}
                       {unit.temporary ? " · тимчасові" : ""}
@@ -101,11 +128,17 @@ export function BattleModule() {
     setState(initial);
   }
 
+  const actor = currentUnit(state);
+  const attack = (target: string) => {
+    if (actor) setState(applyAction(state, { type: "attack", unit: actor.id, target }));
+  };
+
   return (
     <div>
       <p className="muted">
         Модель бою (етап 2, крок 1): загони з карток, два ряди по 3 місця, черга ходів за швидкістю; рівні швидкості
-        розводить seed. Атаки, стани й здібності з'являться в наступних кроках — поки можна лише пропускати хід.
+        розводить seed. Атака (крок 2): натисни на ворога з ⚔ — це ті, кого поточний загін може вдарити за своїм типом
+        атаки. Стани й здібності — у наступних кроках.
       </p>
       <p>
         Seed{" "}
@@ -116,6 +149,11 @@ export function BattleModule() {
           style={{ width: 90 }}
         />{" "}
         Раунд {state.round} з {state.maxRounds}.{" "}
+        {actor && (
+          <>
+            Ходить <strong>{actor.name}</strong> ({attackNames[actor.attackKind]}).{" "}
+          </>
+        )}
         <button type="button" disabled={Boolean(state.result)} onClick={() => setState(skipTurn(state))}>
           Пропустити хід
         </button>{" "}
@@ -124,8 +162,8 @@ export function BattleModule() {
         </button>
       </p>
       <div className="battle-field">
-        <SideView state={state} side="a" />
-        <SideView state={state} side="b" />
+        <SideView state={state} side="a" onTarget={attack} />
+        <SideView state={state} side="b" onTarget={attack} />
       </div>
       <h3>Журнал</h3>
       <ol className="battle-log">

@@ -1,10 +1,12 @@
 import { type Creature, createRng } from "@atlas/shared";
 import { type BattleRules, defaultBattleRules } from "./rules";
 import {
+  type BattleAction,
   type BattleEvent,
   type BattleInput,
   type BattleResult,
   type BattleState,
+  otherSide,
   type Row,
   type SideId,
   sideIds,
@@ -155,6 +157,7 @@ export function createBattle(input: BattleInput, seed: number, rules: BattleRule
     context: { ...(input.context ?? {}) },
     result: null,
     log: [],
+    rules: structuredClone(rules),
   };
   push(state, { type: "battle_start", seed: state.seed });
   startRound(state);
@@ -173,8 +176,95 @@ export function currentUnit(state: BattleState): UnitState | null {
 export function skipTurn(state: BattleState): BattleState {
   const unit = currentUnit(state);
   if (!unit) throw new InvalidBattleError("the battle is over");
+  return applyAction(state, { type: "skip", unit: unit.id });
+}
+
+/** An action that the rules do not allow right now. The state is unchanged. */
+export class InvalidActionError extends Error {}
+
+/** Enemy stacks this unit may attack now, by its attack kind's reach. */
+export function validTargets(state: BattleState, unitId: string): string[] {
+  const unit = state.units[unitId];
+  if (!unit || !isAlive(unit)) return [];
+  const rule = state.rules.attackKinds[unit.attackKind];
+  const enemies = aliveUnits(state, otherSide(unit.side));
+  if (rule.reach === "any") return enemies.map((u) => u.id).sort();
+  const front = enemies.filter((u) => u.row === "front");
+  return (front.length > 0 ? front : enemies).map((u) => u.id).sort();
+}
+
+/**
+ * Damage of one hit, before the random spread. Per creature alive: attack × multiplier × factor,
+ * where the multiplier grows with attack above the target's defense and shrinks below it.
+ */
+export function baseDamage(attacker: UnitState, defender: UnitState, factor: number, rules: BattleRules): number {
+  const d = rules.damage;
+  const diff = attacker.stats.attack - defender.stats.defense;
+  const multiplier =
+    diff >= 0
+      ? Math.min(d.maxMultiplier, 1 + diff * d.bonusPerPointAbove)
+      : Math.max(d.minMultiplier, 1 + diff * d.penaltyPerPointBelow);
+  return aliveCount(attacker) * attacker.stats.attack * multiplier * factor;
+}
+
+function dealDamage(state: BattleState, attacker: UnitState, target: UnitState, factor: number): void {
+  const rules = state.rules.damage;
+  const rng = createRng(state.rng);
+  const roll = 1 + (rng.next() * 2 - 1) * rules.spread;
+  state.rng = rng.state();
+  const amount = Math.max(rules.minimum, Math.round(baseDamage(attacker, target, factor, state.rules) * roll));
+  const before = aliveCount(target);
+  target.hpLeft = Math.max(0, target.hpLeft - amount);
+  push(state, {
+    type: "damage",
+    unit: target.id,
+    amount,
+    killed: before - aliveCount(target),
+    hpLeft: target.hpLeft,
+  });
+  if (!isAlive(target)) push(state, { type: "death", unit: target.id });
+}
+
+function attack(state: BattleState, attacker: UnitState, target: UnitState): void {
+  const rule = state.rules.attackKinds[attacker.attackKind];
+  push(state, { type: "attack", unit: attacker.id, target: target.id, kind: attacker.attackKind });
+
+  const rowFactor = target.row === "back" ? (rule.vsBack ?? 1) : (rule.vsFront ?? 1);
+  // Whoever stands in the hit row or behind the target is decided before anyone takes damage.
+  const victims =
+    rule.area === "row"
+      ? aliveUnits(state, target.side)
+          .filter((u) => u.row === target.row)
+          .sort((a, b) => a.slot - b.slot)
+      : [target];
+  const behind =
+    rule.pierce !== undefined && target.row === "front"
+      ? aliveUnits(state, target.side).find((u) => u.row === "back" && u.slot === target.slot)
+      : undefined;
+
+  for (const victim of victims) dealDamage(state, attacker, victim, rule.factor * rowFactor);
+  if (behind && rule.pierce !== undefined) dealDamage(state, attacker, behind, rule.factor * rule.pierce);
+}
+
+/**
+ * Applies one action for the unit whose turn it is and moves on to the next turn.
+ * Returns a new state; throws InvalidActionError (and changes nothing) for anything the rules forbid.
+ */
+export function applyAction(state: BattleState, action: BattleAction): BattleState {
+  const unit = currentUnit(state);
+  if (!unit) throw new InvalidActionError("the battle is over");
+  if (action.unit !== unit.id) throw new InvalidActionError(`it is ${unit.id}'s turn, not ${action.unit}'s`);
+
   const next = structuredClone(state);
-  push(next, { type: "skip", unit: unit.id });
+  const actor = next.units[unit.id] as UnitState;
+  if (action.type === "skip") {
+    push(next, { type: "skip", unit: actor.id });
+  } else {
+    if (!validTargets(next, actor.id).includes(action.target)) {
+      throw new InvalidActionError(`${actor.id} cannot attack ${action.target} now`);
+    }
+    attack(next, actor, next.units[action.target] as UnitState);
+  }
   next.turn += 1;
   advanceTurn(next);
   return next;

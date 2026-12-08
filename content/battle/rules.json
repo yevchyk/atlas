@@ -1,5 +1,21 @@
 {
   "note": "Battle rules as data. Numbers are first guesses until the balance pass; the engine reads them, never hard-codes them.",
   "slotsPerRow": 3,
-  "maxRounds": 30
+  "maxRounds": 30,
+  "damage": {
+    "note": "Per creature alive: its attack × the attack-vs-defense multiplier × the attack kind's factor, ± spread.",
+    "spread": 0.1,
+    "minimum": 1,
+    "bonusPerPointAbove": 0.05,
+    "maxMultiplier": 3,
+    "penaltyPerPointBelow": 0.025,
+    "minMultiplier": 0.3
+  },
+  "attackKinds": {
+    "melee": { "reach": "front", "factor": 1 },
+    "ranged": { "reach": "any", "factor": 1 },
+    "magic-area": { "reach": "any", "factor": 0.6, "area": "row" },
+    "piercing": { "reach": "front", "factor": 1, "pierce": 0.5 },
+    "assassin": { "reach": "any", "factor": 1, "vsBack": 1.25, "vsFront": 0.75 }
+  }
 }
