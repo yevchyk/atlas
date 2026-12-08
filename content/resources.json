@@ -3,19 +3,19 @@
     "id": "gold",
     "name": "Золото",
     "tier": "base",
-    "bonusTerrain": ["residential", "city-center"],
+    "bonusTerrain": ["residential", "center"],
     "icon": "icon-gold"
   },
   { "id": "wood", "name": "Дерево", "tier": "base", "bonusTerrain": ["forest"], "icon": "icon-wood" },
-  { "id": "ore", "name": "Руда", "tier": "base", "bonusTerrain": ["industrial", "mountain"], "icon": "icon-ore" },
+  { "id": "ore", "name": "Руда", "tier": "base", "bonusTerrain": ["industrial", "mountains"], "icon": "icon-ore" },
   { "id": "mercury", "name": "Ртуть", "tier": "rare", "bonusTerrain": ["industrial"], "icon": "icon-mercury" },
   {
     "id": "sulfur",
     "name": "Сірка",
     "tier": "rare",
-    "bonusTerrain": ["mountain", "industrial"],
+    "bonusTerrain": ["mountains", "industrial"],
     "icon": "icon-sulfur"
   },
-  { "id": "crystal", "name": "Кристали", "tier": "rare", "bonusTerrain": ["mountain"], "icon": "icon-crystal" },
+  { "id": "crystal", "name": "Кристали", "tier": "rare", "bonusTerrain": ["mountains"], "icon": "icon-crystal" },
   { "id": "gems", "name": "Самоцвіти", "tier": "rare", "bonusTerrain": ["water"], "icon": "icon-gems" }
 ]

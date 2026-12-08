@@ -134,6 +134,96 @@
       "author": "Atlas",
       "license": "proprietary",
       "placeholder": true
+    },
+    {
+      "id": "object-sawmill",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-ore-mine",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-fair",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-water-mill",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-windmill",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-alchemy-lab",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-sulfur-spring",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-crystal-cave",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-gem-shoal",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
+    },
+    {
+      "id": "object-chest",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
     }
   ]
 }

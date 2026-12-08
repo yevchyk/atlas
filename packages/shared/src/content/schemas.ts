@@ -14,15 +14,8 @@ export const resourceIds = ["gold", "wood", "ore", "mercury", "sulfur", "crystal
 export const resourceIdSchema = z.enum(resourceIds);
 export type ResourceId = z.infer<typeof resourceIdSchema>;
 
-export const terrainIds = [
-  "forest",
-  "water",
-  "meadow",
-  "mountain",
-  "residential",
-  "industrial",
-  "city-center",
-] as const;
+/** Terrain kinds of world cells. Must match the kinds in content/world/terrain.json (checked by a test). */
+export const terrainIds = ["forest", "water", "meadow", "mountains", "residential", "industrial", "center"] as const;
 export const terrainSchema = z.enum(terrainIds);
 export type Terrain = z.infer<typeof terrainSchema>;
 

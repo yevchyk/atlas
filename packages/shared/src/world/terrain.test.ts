@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { terrainIds } from "../content/schemas";
 import { areaClassOf, type CellMeasurement, classifyTerrain, terrainConfigSchema } from "./terrain";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -14,6 +15,10 @@ const classify = (m: Partial<CellMeasurement>) => classifyTerrain({ ...empty, ..
 describe("content/world/terrain.json", () => {
   it("is valid", () => {
     expect(terrainConfigSchema.safeParse(raw).success).toBe(true);
+  });
+
+  it("has exactly the terrain kinds content schemas know (terrainIds)", () => {
+    expect(config.kinds.map((k) => k.id).sort()).toEqual([...terrainIds].sort());
   });
 
   it("rejects unknown terrain kinds", () => {

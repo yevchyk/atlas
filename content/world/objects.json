@@ -1,0 +1,97 @@
+{
+  "note": "Objects the game generates in every world cell. Chosen by the cell's terrain (terrainWeights), redrawn every period. Outposts collect resources from objects around them (issue M9).",
+  "periodHours": 24,
+  "perCell": { "counts": [1, 2, 3], "weights": [6, 3, 1] },
+  "levels": { "values": [1, 2, 3], "weights": [7, 2, 1] },
+  "minAllowedShare": 0.05,
+  "objects": [
+    {
+      "id": "sawmill",
+      "name": "Лісопилка",
+      "description": "Дає дерево.",
+      "resource": "wood",
+      "terrainWeights": { "forest": 6, "meadow": 1, "mountains": 1, "residential": 0.3 },
+      "icon": "object-sawmill"
+    },
+    {
+      "id": "ore-mine",
+      "name": "Рудня",
+      "description": "Дає руду.",
+      "resource": "ore",
+      "terrainWeights": { "mountains": 5, "industrial": 4, "meadow": 0.5, "forest": 0.5 },
+      "icon": "object-ore-mine"
+    },
+    {
+      "id": "fair",
+      "name": "Ярмарок",
+      "description": "Дає золото.",
+      "resource": "gold",
+      "terrainWeights": { "center": 6, "residential": 3, "industrial": 1 },
+      "icon": "object-fair"
+    },
+    {
+      "id": "water-mill",
+      "name": "Водяний млин",
+      "description": "Стоїть біля води, дає золото.",
+      "resource": "gold",
+      "terrainWeights": { "water": 3, "meadow": 1, "residential": 0.5 },
+      "icon": "object-water-mill"
+    },
+    {
+      "id": "windmill",
+      "name": "Вітряк",
+      "description": "Меле що прийдеться: щоразу трохи рідкісного ресурсу.",
+      "resource": "rare-random",
+      "terrainWeights": { "meadow": 4, "mountains": 1, "residential": 0.5 },
+      "icon": "object-windmill"
+    },
+    {
+      "id": "alchemy-lab",
+      "name": "Алхімічна лабораторія",
+      "description": "Дає ртуть.",
+      "resource": "mercury",
+      "terrainWeights": { "industrial": 3, "center": 1, "residential": 0.3 },
+      "icon": "object-alchemy-lab"
+    },
+    {
+      "id": "sulfur-spring",
+      "name": "Сірчане джерело",
+      "description": "Дає сірку.",
+      "resource": "sulfur",
+      "terrainWeights": { "mountains": 2, "industrial": 1, "water": 0.5 },
+      "icon": "object-sulfur-spring"
+    },
+    {
+      "id": "crystal-cave",
+      "name": "Кристалічна печера",
+      "description": "Дає кристали.",
+      "resource": "crystal",
+      "terrainWeights": { "mountains": 2, "forest": 0.5 },
+      "icon": "object-crystal-cave"
+    },
+    {
+      "id": "gem-shoal",
+      "name": "Самоцвітна мілина",
+      "description": "Дає самоцвіти.",
+      "resource": "gems",
+      "terrainWeights": { "water": 4, "meadow": 0.2 },
+      "icon": "object-gem-shoal"
+    },
+    {
+      "id": "chest",
+      "name": "Скриня",
+      "description": "Разова знахідка: трохи ресурсів.",
+      "resource": null,
+      "terrainWeights": {
+        "forest": 1,
+        "water": 1,
+        "meadow": 1,
+        "mountains": 1,
+        "residential": 1,
+        "industrial": 1,
+        "center": 1
+      },
+      "icon": "object-chest"
+    }
+  ]
+}
