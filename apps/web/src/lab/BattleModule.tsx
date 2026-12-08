@@ -1,16 +1,20 @@
 import {
   aliveCount,
   applyAction,
+  autoPlay,
   type BattleInput,
   type BattleState,
+  chooseAction,
   createBattle,
   currentUnit,
   defaultBattleRules,
   type Row,
   type SideId,
   type StatusKind,
+  type StrategyId,
   skipTurn,
   statusKinds,
+  strategyIds,
   unitFromCreature,
   usableAbilities,
   validTargets,
@@ -74,6 +78,13 @@ const statusNames: Record<StatusKind, string> = {
   inspire: "натхнення",
 };
 
+const strategyNames: Record<StrategyId, string> = {
+  aggressive: "агресивна",
+  defensive: "оборонна",
+  "focus-strongest": "фокус на сильного",
+  "protect-temporary": "берегти тимчасових",
+};
+
 const describeEvent = (state: BattleState, event: BattleState["log"][number]) => {
   const name = (id: string) => state.units[id]?.name ?? id;
   switch (event.type) {
@@ -124,7 +135,7 @@ function SideView({ state, side, onTarget }: { state: BattleState; side: SideId;
             return (
               <div
                 key={slot}
-                className={`battle-slot${unit?.id === active ? " active" : ""}${unit && targets.includes(unit.id) ? " target" : ""}${unit && unit.hpLeft <= 0 ? " dead" : ""}`}
+                className={`battle-slot${unit && unit.id === active ? " active" : ""}${unit && targets.includes(unit.id) ? " target" : ""}${unit && unit.hpLeft <= 0 ? " dead" : ""}`}
               >
                 {unit ? (
                   <>
@@ -169,6 +180,7 @@ export function BattleModule() {
     setState(initial);
   }
 
+  const [strategies, setStrategies] = useState<Record<SideId, StrategyId>>({ a: "aggressive", b: "defensive" });
   const [statusUnit, setStatusUnit] = useState("b1");
   const [statusKind, setStatusKind] = useState<StatusKind>("poison");
   const [statusPower, setStatusPower] = useState(20);
@@ -183,7 +195,8 @@ export function BattleModule() {
         Модель бою (етап 2, крок 1): загони з карток, два ряди по 3 місця, черга ходів за швидкістю; рівні швидкості
         розводить seed. Атака (крок 2): натисни на ворога з ⚔ — це ті, кого поточний загін може вдарити за своїм типом
         атаки. Стани (крок 3) можна накласти вручну. Здібності (крок 4) — з бібліотеки: пасивні спрацьовують самі (стіна
-        щитів на початку бою), активні (✦) з'являються, коли загін накопичить енергію — по одній за свій хід.
+        щитів на початку бою), активні (✦) з'являються, коли загін накопичить енергію — по одній за свій хід. Стратегії
+        (крок 5) ходять за гравця, який не встиг: можна зробити один хід стратегією або дограти бій до кінця.
       </p>
       <p>
         Seed{" "}
@@ -214,6 +227,41 @@ export function BattleModule() {
         <button type="button" onClick={() => setState(initial)}>
           Спочатку
         </button>
+      </p>
+      <p>
+        Стратегії:{" "}
+        {(["a", "b"] as const).map((side) => (
+          <span key={side}>
+            {state.sideNames[side]}{" "}
+            <select
+              value={strategies[side]}
+              onChange={(e) => setStrategies({ ...strategies, [side]: e.target.value as StrategyId })}
+            >
+              {strategyIds.map((id) => (
+                <option key={id} value={id}>
+                  {strategyNames[id]}
+                </option>
+              ))}
+            </select>{" "}
+          </span>
+        ))}
+        <button
+          type="button"
+          disabled={!actor}
+          onClick={() => actor && setState(applyAction(state, chooseAction(state, strategies[actor.side])))}
+        >
+          Хід стратегією
+        </button>{" "}
+        <button type="button" disabled={!actor} onClick={() => setState(autoPlay(state, strategies))}>
+          Автобій до кінця
+        </button>
+        {state.result && (
+          <strong>
+            {" "}
+            {state.result.winner === "draw" ? "Нічия" : `Перемога: ${state.sideNames[state.result.winner]}`} (раунд{" "}
+            {Math.min(state.round, state.maxRounds)})
+          </strong>
+        )}
       </p>
       <p>
         Накласти стан:{" "}
