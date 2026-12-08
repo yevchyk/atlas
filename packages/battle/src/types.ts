@@ -1,5 +1,5 @@
 import type { Creature } from "@atlas/shared";
-import type { BattleRules } from "./rules";
+import type { BattleRules, StatusKind } from "./rules";
 
 export type SideId = "a" | "b";
 export type Row = "front" | "back";
@@ -45,10 +45,18 @@ export interface BattleInput {
   context?: { terrain?: string; weather?: string };
 }
 
+/** A status on a stack. `turns` counts the stack's own turns left; `power` means damage per turn or shield size. */
+export interface Status {
+  kind: StatusKind;
+  turns: number;
+  power: number;
+}
+
 export interface UnitState extends UnitInput {
   side: SideId;
   /** Hit points left for the whole stack. The stack has ceil(hpLeft / stats.hp) creatures alive. */
   hpLeft: number;
+  statuses: Status[];
 }
 
 export type BattleEvent =
@@ -58,6 +66,11 @@ export type BattleEvent =
   | { type: "attack"; unit: string; target: string; kind: AttackKind }
   | { type: "damage"; unit: string; amount: number; killed: number; hpLeft: number }
   | { type: "death"; unit: string }
+  | { type: "status"; unit: string; status: StatusKind; turns: number; power: number }
+  | { type: "status_tick"; unit: string; status: StatusKind; amount: number }
+  | { type: "status_end"; unit: string; status: StatusKind }
+  | { type: "shield_absorb"; unit: string; amount: number }
+  | { type: "stunned"; unit: string }
   | { type: "battle_end"; winner: SideId | "draw"; reason: "eliminated" | "max_rounds" };
 
 export interface BattleResult {

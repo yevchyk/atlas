@@ -14,6 +14,26 @@ const attackKindRuleSchema = z.object({
 });
 export type AttackKindRule = z.infer<typeof attackKindRuleSchema>;
 
+const statusRuleSchema = z.discriminatedUnion("behavior", [
+  /** Damage over time: `power` hit points each turn (shields do not stop it). */
+  z.object({ behavior: z.literal("dot"), maxTurns: z.number().int().min(1) }),
+  /** The stack loses its turns. */
+  z.object({ behavior: z.literal("stun"), maxTurns: z.number().int().min(1) }),
+  /** Absorbs up to `power` damage from attacks, then breaks. */
+  z.object({ behavior: z.literal("shield"), maxTurns: z.number().int().min(1) }),
+  /** Changes attack and defense by these shares while active. */
+  z.object({
+    behavior: z.literal("modifier"),
+    attack: z.number().min(-0.9).max(5).optional(),
+    defense: z.number().min(-0.9).max(5).optional(),
+    maxTurns: z.number().int().min(1),
+  }),
+]);
+export type StatusRule = z.infer<typeof statusRuleSchema>;
+
+export const statusKinds = ["poison", "burn", "stun", "shield", "rage", "armor"] as const;
+export type StatusKind = (typeof statusKinds)[number];
+
 export const battleRulesSchema = z.object({
   note: z.string().optional(),
   /** Places in each row; a side has a front and a back row. */
@@ -39,6 +59,15 @@ export const battleRulesSchema = z.object({
     piercing: attackKindRuleSchema,
     assassin: attackKindRuleSchema,
   }),
+  statuses: z.object({
+    note: z.string().optional(),
+    poison: statusRuleSchema,
+    burn: statusRuleSchema,
+    stun: statusRuleSchema,
+    shield: statusRuleSchema,
+    rage: statusRuleSchema,
+    armor: statusRuleSchema,
+  }),
 });
 export type BattleRules = z.infer<typeof battleRulesSchema>;
 
@@ -60,5 +89,13 @@ export const defaultBattleRules: BattleRules = {
     "magic-area": { reach: "any", factor: 0.6, area: "row" },
     piercing: { reach: "front", factor: 1, pierce: 0.5 },
     assassin: { reach: "any", factor: 1, vsBack: 1.25, vsFront: 0.75 },
+  },
+  statuses: {
+    poison: { behavior: "dot", maxTurns: 5 },
+    burn: { behavior: "dot", maxTurns: 3 },
+    stun: { behavior: "stun", maxTurns: 2 },
+    shield: { behavior: "shield", maxTurns: 3 },
+    rage: { behavior: "modifier", attack: 0.3, defense: -0.3, maxTurns: 3 },
+    armor: { behavior: "modifier", defense: 0.5, maxTurns: 2 },
   },
 };
