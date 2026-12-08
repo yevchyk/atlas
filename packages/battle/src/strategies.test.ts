@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Ability, abilitySchema, createRng } from "@atlas/shared";
+import { type Ability, abilitySchema } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import { applyAction, createBattle, currentUnit } from "./battle";
 import { defaultBattleRules } from "./rules";
 import { autoPlay, chooseAction, legalActions, type StrategyId, strategyIds } from "./strategies";
-import { unit } from "./test-fixtures";
-import type { AttackKind, BattleState, UnitInput, UnitState } from "./types";
+import { randomSquad, unit } from "./test-fixtures";
+import type { BattleState, UnitInput, UnitState } from "./types";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const library: Ability[] = JSON.parse(readFileSync(resolve(repoRoot, "content/abilities.json"), "utf8")).map(
@@ -104,37 +104,12 @@ describe("strategies choose like their names say", () => {
   });
 });
 
-/** A random but valid line-up: up to 3+3 stacks, mixed kinds and abilities. */
-function randomSquad(prefix: string, seed: number): UnitInput[] {
-  const rng = createRng(seed);
-  const kinds: AttackKind[] = ["melee", "ranged", "magic-area", "piercing", "assassin"];
-  const squad: UnitInput[] = [];
-  for (const row of ["front", "back"] as const) {
-    for (let slot = 0; slot < 3; slot++) {
-      if (squad.length > 0 && rng.chance(0.35)) continue;
-      const ability = library[rng.int(0, library.length - 1)] as Ability;
-      squad.push(
-        unit(`${prefix}-${row}-${slot}`, {
-          row,
-          slot,
-          count: rng.int(2, 8),
-          attackKind: kinds[rng.int(0, kinds.length - 1)] as AttackKind,
-          abilities: rng.chance(0.6) ? [ability.id] : [],
-          temporary: rng.chance(0.3),
-          stats: { hp: rng.int(20, 70), attack: rng.int(2, 9), defense: rng.int(0, 6), speed: rng.int(1, 6) },
-        }),
-      );
-    }
-  }
-  return squad;
-}
-
 describe("auto-battle", () => {
   it("plays every pair of strategies to the end, deterministically, with only legal moves", () => {
     for (let seed = 1; seed <= 12; seed++) {
       const a = strategyIds[seed % strategyIds.length] as StrategyId;
       const b = strategyIds[(seed * 3 + 1) % strategyIds.length] as StrategyId;
-      const start = battle(randomSquad("a", seed * 2), randomSquad("b", seed * 2 + 1), seed);
+      const start = battle(randomSquad("a", seed * 2, library), randomSquad("b", seed * 2 + 1, library), seed);
       const finished = autoPlay(start, { a, b });
       expect(finished.result, `seed ${seed}: ${a} vs ${b}`).not.toBeNull();
       expect(autoPlay(start, { a, b })).toEqual(finished);
@@ -142,7 +117,7 @@ describe("auto-battle", () => {
   });
 
   it("only ever chooses actions from the legal list", () => {
-    let state = battle(randomSquad("a", 101), randomSquad("b", 202), 9);
+    let state = battle(randomSquad("a", 101, library), randomSquad("b", 202, library), 9);
     for (let i = 0; i < 60 && !state.result; i++) {
       const unitNow = currentUnit(state) as UnitState;
       const choice = chooseAction(state, strategyIds[i % strategyIds.length] as StrategyId);
@@ -153,7 +128,7 @@ describe("auto-battle", () => {
   });
 
   it("is better than doing nothing", () => {
-    const start = battle(randomSquad("a", 7), randomSquad("b", 7), 7); // the same line-up on both sides
+    const start = battle(randomSquad("a", 7, library), randomSquad("b", 7, library), 7); // the same line-up on both sides
     let idle = start;
     while (!idle.result) {
       const unitNow = currentUnit(idle) as UnitState;

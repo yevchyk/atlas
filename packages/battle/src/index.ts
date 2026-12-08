@@ -4,6 +4,7 @@
  * Randomness only from the seeded RNG kept in the state, so a battle can be saved and resumed.
  */
 export * from "./battle";
+export * from "./replay";
 export * from "./rng";
 export * from "./rules";
 export * from "./strategies";

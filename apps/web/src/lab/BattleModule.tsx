@@ -8,20 +8,24 @@ import {
   createBattle,
   currentUnit,
   defaultBattleRules,
+  type ReplayStep,
   type Row,
+  replaySteps,
   type SideId,
   type StatusKind,
   type StrategyId,
   skipTurn,
   statusKinds,
   strategyIds,
+  toRecord,
   unitFromCreature,
   usableAbilities,
   validTargets,
+  verifyReplay,
   withStatus,
 } from "@atlas/battle";
 import type { Ability, Creature } from "@atlas/shared";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import abilitiesJson from "../../../../content/abilities.json";
 import cogGunner from "../../../../content/creatures/cog-gunner.json";
 import mossSentinel from "../../../../content/creatures/moss-sentinel.json";
@@ -181,6 +185,21 @@ export function BattleModule() {
   }
 
   const [strategies, setStrategies] = useState<Record<SideId, StrategyId>>({ a: "aggressive", b: "defensive" });
+  const [replay, setReplay] = useState<{ steps: ReplayStep[]; index: number } | null>(null);
+  const [replayCheck, setReplayCheck] = useState<boolean | null>(null);
+
+  // The replay rebuilds the battle from its record (line-up, seed, moves) and shows it step by step.
+  useEffect(() => {
+    if (!replay) return;
+    if (replay.index >= replay.steps.length) {
+      setReplay(null);
+      return;
+    }
+    const step = replay.steps[replay.index];
+    if (step) setState(step.state);
+    const timer = setTimeout(() => setReplay({ ...replay, index: replay.index + 1 }), 250);
+    return () => clearTimeout(timer);
+  }, [replay]);
   const [statusUnit, setStatusUnit] = useState("b1");
   const [statusKind, setStatusKind] = useState<StatusKind>("poison");
   const [statusPower, setStatusPower] = useState(20);
@@ -196,7 +215,8 @@ export function BattleModule() {
         розводить seed. Атака (крок 2): натисни на ворога з ⚔ — це ті, кого поточний загін може вдарити за своїм типом
         атаки. Стани (крок 3) можна накласти вручну. Здібності (крок 4) — з бібліотеки: пасивні спрацьовують самі (стіна
         щитів на початку бою), активні (✦) з'являються, коли загін накопичить енергію — по одній за свій хід. Стратегії
-        (крок 5) ходять за гравця, який не встиг: можна зробити один хід стратегією або дограти бій до кінця.
+        (крок 5) ходять за гравця, який не встиг: можна зробити один хід стратегією або дограти бій до кінця. Повтор
+        (крок 6) відбудовує бій із запису: склад, seed і ходи — і програє його.
       </p>
       <p>
         Seed{" "}
@@ -254,7 +274,23 @@ export function BattleModule() {
         </button>{" "}
         <button type="button" disabled={!actor} onClick={() => setState(autoPlay(state, strategies))}>
           Автобій до кінця
+        </button>{" "}
+        <button
+          type="button"
+          disabled={state.moves.length === 0 || replay !== null}
+          onClick={() => {
+            setReplayCheck(verifyReplay(state));
+            setReplay({ steps: replaySteps(toRecord(state)), index: 0 });
+          }}
+        >
+          Програти повтор ({state.moves.length} ходів)
         </button>
+        {replayCheck !== null && (
+          <span className={replayCheck ? "muted" : "error"}>
+            {" "}
+            {replayCheck ? "Повтор із запису збігається з боєм ✓" : "Повтор розійшовся з боєм!"}
+          </span>
+        )}
         {state.result && (
           <strong>
             {" "}
