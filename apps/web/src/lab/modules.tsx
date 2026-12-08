@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { LocationModule } from "./LocationModule";
 import { RngModule } from "./RngModule";
@@ -37,6 +38,13 @@ export const labModules: LabModule[] = [
       "Поставити гравця в точку або пройти маршрут із прискоренням часу. Позиція йде на сервер як simulator.",
     status: "ready",
     render: () => <LocationModule />,
+  },
+  {
+    id: "cells",
+    name: "Комірки H3",
+    description: "Як карта ділиться на комірки навколо гравця: власна комірка, комірки в радіусі.",
+    status: "ready",
+    render: () => <CellsModule />,
   },
   { id: "map", name: "Карта", description: "Етап 1: карта MapLibre з позицією гравця.", status: "planned" },
   {
