@@ -4,6 +4,7 @@ export * from "./content/credits";
 export * from "./content/schemas";
 export * from "./content/validate";
 export * from "./economy/outposts";
+export * from "./economy/trade";
 export * from "./economy/wallet";
 export * from "./geo/cells";
 export * from "./geo/geo";

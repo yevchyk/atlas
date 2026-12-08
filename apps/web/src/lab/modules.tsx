@@ -10,6 +10,7 @@ import { NearbyModule } from "./NearbyModule";
 import { OutpostModule } from "./OutpostModule";
 import { RngModule } from "./RngModule";
 import { TerrainModule } from "./TerrainModule";
+import { TradeModule } from "./TradeModule";
 import { WalletModule } from "./WalletModule";
 import { WorldObjectsModule } from "./WorldObjectsModule";
 
@@ -103,6 +104,13 @@ export const labModules: LabModule[] = [
     description: "Сервер відкидає неможливі стрибки GPS між двома точками.",
     status: "ready",
     render: () => <MovementModule />,
+  },
+  {
+    id: "trade",
+    name: "Обмін",
+    description: "Пряма угода між двома гравцями: атомарно, ресурси не губляться й не з'являються.",
+    status: "ready",
+    render: () => <TradeModule />,
   },
   {
     id: "map",
