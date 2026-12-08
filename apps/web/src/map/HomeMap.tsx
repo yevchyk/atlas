@@ -27,6 +27,7 @@ export function HomeMap() {
   const [nearby, setNearby] = useState<NearbyResponse | null>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [reports, setReports] = useState(0);
+  const [refused, setRefused] = useState<string | null>(null);
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -42,11 +43,15 @@ export function HomeMap() {
       method: "POST",
       body: { lat: position.lat, lng: position.lng, accuracy: position.accuracy, source: position.source },
     })
-      .then(() => setReports((n) => n + 1))
+      .then(() => {
+        setRefused(null);
+        setReports((n) => n + 1);
+      })
       .catch((error: unknown) => {
         // Not fatal for the map; the next fix retries.
         lastReport.current = null;
-        console.warn("location report failed", error);
+        if (error instanceof ApiError && error.code === "impossible_movement") setRefused(error.message);
+        else console.warn("location report failed", error);
       });
   }, [position]);
 
@@ -86,6 +91,11 @@ export function HomeMap() {
         </p>
       ) : (
         <LocationNotice status={status} onRetry={restartGps} />
+      )}
+      {refused && (
+        <p className="notice" role="alert">
+          Сервер не прийняв позицію: {refused} Якщо GPS «стрибнув», зачекай — наступна точка пройде.
+        </p>
       )}
       <GameMap center={position ?? kyiv} player={position} follow height="70vh" onReady={onReady} />
       {nearby && (

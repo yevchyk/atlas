@@ -5,6 +5,7 @@ import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
+import { MovementModule } from "./MovementModule";
 import { NearbyModule } from "./NearbyModule";
 import { OutpostModule } from "./OutpostModule";
 import { RngModule } from "./RngModule";
@@ -95,6 +96,13 @@ export const labModules: LabModule[] = [
     description: "Ресурси гравця і журнал кожної зміни; спроба піти в мінус.",
     status: "ready",
     render: () => <WalletModule />,
+  },
+  {
+    id: "movement",
+    name: "Античит переміщень",
+    description: "Сервер відкидає неможливі стрибки GPS між двома точками.",
+    status: "ready",
+    render: () => <MovementModule />,
   },
   {
     id: "map",

@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { cellOf, type LatLng, type NearbyResponse, offsetMeters } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { loadConfig } from "../config";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
@@ -46,6 +46,11 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       cookie = ((Array.isArray(setCookie) ? setCookie[0] : setCookie) ?? "").split(";")[0] ?? "";
       playerId = (registered.json() as { player: { id: string } }).player.id;
     }, 120_000);
+
+    // Each test starts from "no known position", so the movement check (M10) never sees jumps between tests.
+    beforeEach(async () => {
+      await db.pool.query("DELETE FROM player_location WHERE player_id = $1", [playerId]);
+    });
 
     afterAll(async () => {
       await app?.close();
@@ -95,6 +100,11 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
     it("rebuilds the set after a long trip", async () => {
       await report(schaan);
       const before = (await nearby(schaan)).json() as NearbyResponse;
+      // Half an hour on a bike: the movement check (M10) would refuse 8 km in no time.
+      await db.pool.query(
+        "UPDATE player_location SET updated_at = now() - interval '30 minutes' WHERE player_id = $1",
+        [playerId],
+      );
       await report(ruggell);
       const after = (await nearby(ruggell)).json() as NearbyResponse;
       expect(after.objects.length).toBeLessThanOrEqual(N);

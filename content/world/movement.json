@@ -1,0 +1,5 @@
+{
+  "note": "Basic movement anti-cheat (issue M10). No speed limit for playing — trains and cars are fine — but a jump faster than any real transport between two reports is refused. The server keeps only the player's cell, so a slack covers the cell size and GPS jitter.",
+  "maxSpeedMps": 300,
+  "slackMeters": 1000
+}
