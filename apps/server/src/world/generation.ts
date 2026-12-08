@@ -11,6 +11,7 @@ import {
 import { type Pool, withTransaction } from "../db/pool";
 import { mapLimit } from "../util/map-limit";
 import { placeInCell } from "./forbidden";
+import { clearedObjectIds } from "./lairs";
 import { loadObjectsConfig } from "./objects-config";
 import { getCellTerrain } from "./terrain";
 
@@ -145,8 +146,13 @@ export async function getObjectsAround(
   period = currentPeriod(),
 ): Promise<{ cells: CellObjects[]; objects: NearbyObject[] }> {
   const cells = await mapLimit(cellsWithinRadius(point, radiusMeters), 4, (cell) => getCellObjects(pool, cell, period));
-  const objects = cells
-    .flatMap((c) => c.objects)
+  const all = cells.flatMap((c) => c.objects);
+  const cleared = await clearedObjectIds(
+    pool,
+    all.map((o) => o.id),
+  );
+  const objects = all
+    .filter((o) => !cleared.has(o.id))
     .map((o) => ({ ...o, distance: Math.round(distanceMeters(point, o)) }))
     .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
   return { cells, objects };

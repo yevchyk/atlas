@@ -1,0 +1,27 @@
+{
+  "note": "Lairs (issue B9): the garrison is drawn from the object id (so it is the same for everyone all period), with creatures that fit the cell's terrain. Each stack starts small and grows every hour since the period began, up to a cap, until somebody clears the lair.",
+  "byTerrain": {
+    "forest": [{ "creature": "moss-sentinel", "weight": 3 }, { "creature": "willow-healer", "weight": 2 }],
+    "water": [{ "creature": "willow-healer", "weight": 3 }, { "creature": "moss-sentinel", "weight": 1 }],
+    "meadow": [
+      { "creature": "willow-healer", "weight": 2 },
+      { "creature": "moss-sentinel", "weight": 2 },
+      { "creature": "cog-gunner", "weight": 1 }
+    ],
+    "mountains": [{ "creature": "moss-sentinel", "weight": 3 }, { "creature": "cog-gunner", "weight": 1 }],
+    "residential": [
+      { "creature": "cog-gunner", "weight": 2 },
+      { "creature": "willow-healer", "weight": 1 },
+      { "creature": "moss-sentinel", "weight": 1 }
+    ],
+    "industrial": [{ "creature": "cog-gunner", "weight": 3 }, { "creature": "moss-sentinel", "weight": 1 }],
+    "center": [{ "creature": "cog-gunner", "weight": 2 }, { "creature": "willow-healer", "weight": 1 }]
+  },
+  "growth": {
+    "startBase": 2,
+    "startPerLevel": 1,
+    "perHourPerLevel": 0.5,
+    "capBase": 4,
+    "capPerLevel": 4
+  }
+}

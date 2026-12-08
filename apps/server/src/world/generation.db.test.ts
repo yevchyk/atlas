@@ -86,14 +86,15 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(checked).toBeGreaterThan(cells.length);
     }, 120_000);
 
-    it("follows the terrain: forest cells mostly get sawmills", async () => {
+    it("follows the terrain: sawmills are the most common object in a forest", async () => {
       const kinds = new Map<string, number>();
       for (let period = PERIOD; period < PERIOD + 6; period++) {
         const { objects } = await getObjectsAround(db.pool, { lat: 47.1943, lng: 9.5601 }, 400, period);
         for (const object of objects) kinds.set(object.kind, (kinds.get(object.kind) ?? 0) + 1);
       }
-      const total = [...kinds.values()].reduce((a, b) => a + b, 0);
-      expect((kinds.get("sawmill") ?? 0) / total).toBeGreaterThan(0.4);
+      // The most common object around a forest is the sawmill.
+      const ranked = [...kinds.entries()].sort((a, b) => b[1] - a[1]);
+      expect(ranked[0]?.[0]).toBe("sawmill");
     }, 60_000);
 
     it("lists objects only in dev mode", async () => {

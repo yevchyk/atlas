@@ -9,6 +9,7 @@ import {
 } from "@atlas/shared";
 import type { Pool } from "../db/pool";
 import { currentPeriod, getObjectsAround, type WorldObject } from "./generation";
+import { clearedObjectIds } from "./lairs";
 import { loadNearbyConfig } from "./nearby-config";
 
 interface View {
@@ -73,7 +74,11 @@ export async function getNearby(
        FROM world_objects WHERE id = ANY($1::text[])`,
       [view.objectIds],
     );
-    objects = rows;
+    const cleared = await clearedObjectIds(
+      pool,
+      rows.map((o) => o.id),
+    );
+    objects = rows.filter((o) => !cleared.has(o.id));
   } else {
     objects = await nearestObjects(pool, point, period);
     await pool.query(

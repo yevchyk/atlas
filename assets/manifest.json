@@ -224,6 +224,15 @@
       "author": "Atlas",
       "license": "proprietary",
       "placeholder": true
+    },
+    {
+      "id": "object-lair",
+      "path": "assets/icons/placeholder.svg",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas",
+      "license": "proprietary",
+      "placeholder": true
     }
   ]
 }
