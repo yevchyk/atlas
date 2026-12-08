@@ -4,6 +4,7 @@ import { registerAuthRoutes } from "./auth/routes";
 import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerLocationRoutes } from "./routes/location";
+import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
 
 export interface AppOptions {
@@ -23,10 +24,12 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     devMode: config.devMode,
   }));
 
-  registerLocationRoutes(app, config);
+  // Auth first: its hook puts the session player on every request registered after it.
+  if (pool) registerAuthRoutes(app, config, pool);
+  registerLocationRoutes(app, config, pool);
   if (pool) {
-    registerAuthRoutes(app, config, pool);
     registerWorldRoutes(app, config, pool);
+    registerNearbyRoutes(app, pool);
   }
 
   return app;

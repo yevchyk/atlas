@@ -6,5 +6,6 @@ export * from "./geo/cells";
 export * from "./geo/geo";
 export * from "./random/rng";
 export * from "./world/forbidden";
+export * from "./world/nearby";
 export * from "./world/objects";
 export * from "./world/terrain";
