@@ -152,7 +152,14 @@ export function createBattle(
   const abilities: Record<string, Ability> = {};
   for (const side of sideIds) {
     for (const unit of input.sides[side].units) {
-      units[unit.id] = { ...structuredClone(unit), side, hpLeft: unit.count * unit.stats.hp, statuses: [], energy: 0 };
+      units[unit.id] = {
+        ...structuredClone(unit),
+        side,
+        hpLeft: unit.count * unit.stats.hp,
+        statuses: [],
+        energy: 0,
+        bonus: { attack: 0, defense: 0 },
+      };
       for (const id of unit.abilities) abilities[id] = structuredClone(byId.get(id) as Ability);
     }
   }
@@ -175,6 +182,7 @@ export function createBattle(
     moves: [],
   };
   push(state, { type: "battle_start", seed: state.seed });
+  applyLastingBonuses(state);
   for (const unit of Object.values(state.units).sort((a, b) => a.id.localeCompare(b.id))) {
     firePassives(state, unit, "battle-start");
   }
@@ -223,12 +231,53 @@ export function baseDamage(attacker: UnitState, defender: UnitState, factor: num
     diff >= 0
       ? Math.min(d.maxMultiplier, 1 + diff * d.bonusPerPointAbove)
       : Math.max(d.minMultiplier, 1 + diff * d.penaltyPerPointBelow);
-  return aliveCount(attacker) * attack * multiplier * factor;
+  return aliveCount(attacker) * attack * multiplier * factor * elementFactor(attacker, defender, rules);
+}
+
+/** Elements and counters: strong against what it beats, weak against what beats it, neutral otherwise. */
+export function elementFactor(attacker: UnitState, defender: UnitState, rules: BattleRules): number {
+  const { beats, strong, weak } = rules.elements;
+  if (beats[attacker.element]?.includes(defender.element)) return strong;
+  if (beats[defender.element]?.includes(attacker.element)) return weak;
+  return 1;
+}
+
+/**
+ * Bonuses that hold for the whole battle, fixed at its start: faction synergy (2/3/4 stacks of one
+ * faction on a side), the terrain of the battle's cell and the weather, both by element.
+ */
+function applyLastingBonuses(state: BattleState): void {
+  const { synergies, terrain, weather } = state.rules;
+  const units = Object.values(state.units).sort((a, b) => a.id.localeCompare(b.id));
+  const add = (unit: UnitState, source: "synergy" | "terrain" | "weather", attack: number, defense: number) => {
+    if (attack === 0 && defense === 0) return;
+    unit.bonus.attack += attack;
+    unit.bonus.defense += defense;
+    push(state, { type: "bonus", unit: unit.id, source, attack, defense });
+  };
+
+  for (const side of sideIds) {
+    const counts = new Map<string, number>();
+    for (const unit of units) if (unit.side === side) counts.set(unit.faction, (counts.get(unit.faction) ?? 0) + 1);
+    for (const unit of units) {
+      if (unit.side !== side) continue;
+      const stacks = counts.get(unit.faction) ?? 0;
+      const reached = synergies.thresholds.filter((t) => stacks >= t.stacks).at(-1);
+      if (reached) add(unit, "synergy", reached.attack, reached.defense);
+    }
+  }
+
+  const terrainShares = state.context.terrain ? terrain[state.context.terrain] : undefined;
+  const weatherShares = state.context.weather ? weather[state.context.weather] : undefined;
+  for (const unit of units) {
+    if (terrainShares && typeof terrainShares === "object") add(unit, "terrain", terrainShares[unit.element] ?? 0, 0);
+    if (weatherShares && typeof weatherShares === "object") add(unit, "weather", weatherShares[unit.element] ?? 0, 0);
+  }
 }
 
 /** Attack or defense with active modifier statuses (rage, armor) applied. */
 export function effectiveStat(unit: UnitState, stat: "attack" | "defense", rules: BattleRules): number {
-  let share = 0;
+  let share = unit.bonus?.[stat] ?? 0;
   for (const status of unit.statuses) {
     const rule = rules.statuses[status.kind];
     if (rule.behavior === "modifier") share += rule[stat] ?? 0;

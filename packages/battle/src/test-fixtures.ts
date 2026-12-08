@@ -1,7 +1,10 @@
 import { type Ability, createRng } from "@atlas/shared";
 import type { AttackKind, BattleInput, UnitInput } from "./types";
 
-/** A plain stack for tests; override what matters. */
+/**
+ * A plain stack for tests; override what matters. Each stack gets its own faction so that no faction
+ * synergy kicks in unless a test asks for it.
+ */
 export function unit(id: string, overrides: Partial<UnitInput> = {}): UnitInput {
   return {
     id,
@@ -11,7 +14,7 @@ export function unit(id: string, overrides: Partial<UnitInput> = {}): UnitInput 
     stats: { hp: 40, attack: 5, defense: 3, speed: 4 },
     attackKind: "melee",
     element: "earth",
-    faction: "test",
+    faction: `faction-${id}`,
     role: "melee",
     abilities: [],
     temporary: false,

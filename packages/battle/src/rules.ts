@@ -1,3 +1,4 @@
+import { elementIds, terrainIds } from "@atlas/shared";
 import { z } from "zod";
 
 const attackKindRuleSchema = z.object({
@@ -35,6 +36,10 @@ export type StatusRule = z.infer<typeof statusRuleSchema>;
 
 export { type StatusKindId as StatusKind, statusKindIds as statusKinds } from "@atlas/shared";
 
+const elementShares = z.record(z.enum(elementIds), z.number().min(-0.9).max(2));
+export const weatherIds = ["clear", "rain", "snow", "storm", "heat", "fog"] as const;
+export type WeatherId = (typeof weatherIds)[number];
+
 export const battleRulesSchema = z.object({
   note: z.string().optional(),
   /** Places in each row; a side has a front and a back row. */
@@ -71,6 +76,38 @@ export const battleRulesSchema = z.object({
     turret: statusRuleSchema,
     inspire: statusRuleSchema,
   }),
+  synergies: z.object({
+    note: z.string().optional(),
+    thresholds: z
+      .array(z.object({ stacks: z.number().int().min(2), attack: z.number().min(0), defense: z.number().min(0) }))
+      .refine((t) => t.every((x, i) => i === 0 || x.stacks > (t[i - 1]?.stacks ?? 0)), "thresholds go up"),
+  }),
+  elements: z.object({
+    note: z.string().optional(),
+    strong: z.number().min(1),
+    weak: z.number().positive().max(1),
+    beats: z.record(z.enum(elementIds), z.array(z.enum(elementIds))),
+  }),
+  terrain: z
+    .object({ note: z.string().optional() })
+    .catchall(elementShares)
+    .superRefine((t, ctx) => {
+      for (const key of Object.keys(t)) {
+        if (key !== "note" && !(terrainIds as readonly string[]).includes(key)) {
+          ctx.addIssue({ code: "custom", message: `unknown terrain "${key}"`, path: [key] });
+        }
+      }
+    }),
+  weather: z
+    .object({ note: z.string().optional() })
+    .catchall(elementShares)
+    .superRefine((w, ctx) => {
+      for (const key of Object.keys(w)) {
+        if (key !== "note" && !(weatherIds as readonly string[]).includes(key)) {
+          ctx.addIssue({ code: "custom", message: `unknown weather "${key}"`, path: [key] });
+        }
+      }
+    }),
 });
 export type BattleRules = z.infer<typeof battleRulesSchema>;
 
@@ -102,5 +139,33 @@ export const defaultBattleRules: BattleRules = {
     armor: { behavior: "modifier", defense: 0.5, maxTurns: 2 },
     turret: { behavior: "turret", maxTurns: 5 },
     inspire: { behavior: "modifier", attack: 0.15, maxTurns: 30 },
+  },
+  synergies: {
+    thresholds: [
+      { stacks: 2, attack: 0.05, defense: 0 },
+      { stacks: 3, attack: 0.1, defense: 0.05 },
+      { stacks: 4, attack: 0.15, defense: 0.1 },
+    ],
+  },
+  elements: {
+    strong: 1.25,
+    weak: 0.8,
+    beats: { water: ["fire"], fire: ["ice"], ice: ["water"], earth: ["electro"], electro: ["air"], air: ["earth"] },
+  },
+  terrain: {
+    forest: { earth: 0.1 },
+    water: { water: 0.15, fire: -0.1 },
+    meadow: { air: 0.1 },
+    mountains: { earth: 0.1, ice: 0.1 },
+    industrial: { electro: 0.15 },
+    center: { electro: 0.05, fire: 0.05 },
+  },
+  weather: {
+    clear: {},
+    rain: { water: 0.15, fire: -0.15 },
+    snow: { ice: 0.15, fire: -0.1 },
+    storm: { electro: 0.2, air: 0.1 },
+    heat: { fire: 0.15, ice: -0.15 },
+    fog: { air: -0.1 },
   },
 };
