@@ -45,15 +45,15 @@ pnpm world:import <file.osm.pbf> # OSM extract → PostGIS via osm2pgsql (terrai
 
 1. Read `CLAUDE.md` and `PROGRESS.md`.
 2. If more than 2 of your PRs are open and unmerged, do not start a feature: write tests or docs, or stop.
-3. Take the oldest open issue labelled `ready` and not `art` or `needs-question`. Label it `in-progress`.
+3. Take the oldest open issue labelled `ready` and not `art`, `needs-question` or `in-progress`. Label it `in-progress`. Issues labelled `complex` go to the `implementer-complex` subagent, the rest to `implementer`.
 4. Branch `task/<issue-number>-<slug>`. Keep the change small: one issue, roughly one hour of work.
 5. Write code and tests. Run `pnpm check`. All green or no PR.
 6. Open a PR using the template. Fill in **«Як перевірити за 2 хвилини»** with real steps.
-7. Small changes (tests, docs, small fixes) get the label `automerge`; features get `needs-review`.
+7. Small changes (tests, docs, small fixes) get the label `automerge` and auto-merge turned on with `gh api -X PUT repos/yevchyk/atlas/pulls/<n>/ccr/auto_merge` (it merges once CI is green); features get `needs-review`.
 8. Append a short entry to `PROGRESS.md`: date, issue, what was done, what is next.
 9. If the issue is unclear: comment with the concrete question, label `needs-question`, move to the next issue.
 
-Never merge into `main` yourself. Never push to `main` directly. Never commit secrets or `.env`.
+Never merge into `main` yourself (auto-merge on an `automerge` PR is the only exception). Never push to `main` directly. Never commit secrets or `.env`.
 
 ## Models (see `.claude/agents/`)
 
@@ -64,3 +64,7 @@ Never merge into `main` yourself. Never push to `main` directly. Never commit se
 ## Codex and art
 
 Codex (another agent) owns art and animation: issues labelled `art`, files in `assets/` and the map style. Claude does not edit files in `assets/` except adding entries to `assets/manifest.json` when code needs a new placeholder. Art spec: `docs/art-spec.md`.
+
+## GitHub from Claude sessions
+
+GitHub GraphQL is not available here: use the REST API through `gh api`, e.g. `gh api repos/yevchyk/atlas/issues`, and open PRs with `gh api repos/yevchyk/atlas/pulls -f title=… -f head=<branch> -f base=main -f body=…`.
