@@ -1,0 +1,80 @@
+{
+  "note": "Places where the game never puts objects: unsafe, private or inappropriate to send players to. Each zone matches OSM tags in the imported tables; bufferMeters widens the feature (a railway line is forbidden 25 m to each side).",
+  "zones": [
+    {
+      "id": "military",
+      "name": "Військові об'єкти",
+      "sources": ["area", "point"],
+      "match": [{ "key": "military", "values": ["*"] }, { "key": "landuse", "values": ["military"] }],
+      "bufferMeters": 100
+    },
+    {
+      "id": "railway",
+      "name": "Залізниці",
+      "sources": ["line"],
+      "match": [{ "key": "railway", "values": ["rail", "light_rail", "narrow_gauge", "preserved", "funicular"] }],
+      "bufferMeters": 25
+    },
+    {
+      "id": "railway_land",
+      "name": "Території залізниці",
+      "sources": ["area"],
+      "match": [{ "key": "landuse", "values": ["railway"] }],
+      "bufferMeters": 0
+    },
+    {
+      "id": "motorway",
+      "name": "Автомагістралі",
+      "sources": ["line"],
+      "match": [{ "key": "highway", "values": ["motorway", "motorway_link", "trunk", "trunk_link"] }],
+      "bufferMeters": 30
+    },
+    {
+      "id": "water",
+      "name": "Водойми",
+      "sources": ["area"],
+      "match": [
+        { "key": "natural", "values": ["water"] },
+        { "key": "water", "values": ["*"] },
+        { "key": "waterway", "values": ["riverbank", "dock"] },
+        { "key": "landuse", "values": ["reservoir", "basin"] }
+      ],
+      "bufferMeters": 5
+    },
+    {
+      "id": "river",
+      "name": "Річки й канали",
+      "sources": ["line"],
+      "match": [{ "key": "waterway", "values": ["river", "canal"] }],
+      "bufferMeters": 10
+    },
+    {
+      "id": "private",
+      "name": "Приватні території",
+      "sources": ["area"],
+      "match": [{ "key": "access", "values": ["private", "no"] }],
+      "bufferMeters": 0
+    },
+    {
+      "id": "cemetery",
+      "name": "Цвинтарі",
+      "sources": ["area"],
+      "match": [{ "key": "landuse", "values": ["cemetery"] }, { "key": "amenity", "values": ["grave_yard"] }],
+      "bufferMeters": 5
+    },
+    {
+      "id": "memorial",
+      "name": "Меморіали",
+      "sources": ["area", "point"],
+      "match": [{ "key": "historic", "values": ["memorial", "monument", "wayside_shrine"] }],
+      "bufferMeters": 15
+    },
+    {
+      "id": "aerodrome",
+      "name": "Аеродроми",
+      "sources": ["area"],
+      "match": [{ "key": "aeroway", "values": ["aerodrome", "helipad"] }],
+      "bufferMeters": 50
+    }
+  ]
+}
