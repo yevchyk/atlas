@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuthRoutes } from "./auth/routes";
 import { registerBattleRoutes } from "./battles/routes";
 import { registerCardRoutes } from "./cards/routes";
+import { registerCastleRoutes } from "./castle/routes";
 import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerWalletRoutes } from "./economy/routes";
@@ -42,6 +43,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerCardRoutes(app, config, pool);
     registerLairRoutes(app, config, pool);
     registerBattleRoutes(app, pool);
+    registerCastleRoutes(app, pool);
   }
 
   return app;

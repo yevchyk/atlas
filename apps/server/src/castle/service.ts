@@ -1,0 +1,214 @@
+import { randomUUID } from "node:crypto";
+import {
+  type CastleView,
+  type CellId,
+  cellCenter,
+  cellOf,
+  type LatLng,
+  type PublicCastleView,
+  parentCell,
+  relocateAfter,
+  seedFromString,
+} from "@atlas/shared";
+import { gameNow } from "../clock";
+import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { presenceProblem } from "../location/presence";
+import { forbiddenZonesAt, placeInCell } from "../world/forbidden";
+import { loadCastleRules } from "./config";
+
+/** A rule of the game said no. `code` goes to the API as the error code. */
+export class CastleError extends Error {
+  constructor(
+    public readonly code:
+      | "location_required"
+      | "too_far"
+      | "forbidden_zone"
+      | "too_close"
+      | "castle_exists"
+      | "no_castle"
+      | "relocate_cooldown"
+      | "unknown_faction",
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+interface CastleRow {
+  id: string;
+  faction: string;
+  lat: number;
+  lng: number;
+  placed_at: Date;
+}
+
+const selectCastle = `SELECT id, faction, ST_Y(public_location) AS lat, ST_X(public_location) AS lng, placed_at
+  FROM castles`;
+
+function toView(row: CastleRow): CastleView {
+  const rules = loadCastleRules();
+  return {
+    id: row.id,
+    faction: row.faction,
+    lat: row.lat,
+    lng: row.lng,
+    placedAt: row.placed_at.toISOString(),
+    relocateAfter: new Date(relocateAfter(row.placed_at.getTime(), rules)).toISOString(),
+  };
+}
+
+export async function getCastle(pool: Pool, playerId: string): Promise<CastleView | null> {
+  const { rows } = await pool.query<CastleRow>(`${selectCastle} WHERE owner_id = $1`, [playerId]);
+  return rows[0] ? toView(rows[0]) : null;
+}
+
+/** Checks the player may build here: present, not in a forbidden zone. Returns the cell they stand in. */
+async function checkSpot(pool: Pool, playerId: string, point: LatLng): Promise<CellId> {
+  const rules = loadCastleRules();
+  const cell = cellOf(point);
+  const problem = await presenceProblem(pool, playerId, cell, {
+    maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
+    maxSteps: rules.presence.placeMaxCellSteps,
+  });
+  if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
+  if (problem === "too_far") throw new CastleError(problem, "Замок ставлять там, де стоїш.");
+  const zones = await forbiddenZonesAt(pool, point);
+  if (zones.length > 0) {
+    throw new CastleError("forbidden_zone", "Тут не можна ставити замок.", { zones });
+  }
+  return cell;
+}
+
+/**
+ * Where everyone sees the castle: an allowed point of the coarser cell around the owner's cell,
+ * fixed by `seedKey`. Knowing it tells another player only the coarse cell, never the address.
+ */
+async function publicPoint(pool: Pool, cell: CellId, seedKey: string): Promise<LatLng> {
+  const rules = loadCastleRules();
+  const coarse = parentCell(cell, rules.publicResolution);
+  const spot = await placeInCell(pool, coarse, { count: 1, seed: seedFromString(seedKey) });
+  const point = spot.points[0];
+  if (!point) throw new CastleError("forbidden_zone", "Тут не можна ставити замок.");
+  return point;
+}
+
+/** Throws when another castle stands closer than the rules allow. Run under the castles lock. */
+async function requireRoom(client: PoolClient, cell: CellId, ownId: string | null): Promise<void> {
+  const rules = loadCastleRules();
+  const center = cellCenter(cell);
+  const { rows } = await client.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM castles
+     WHERE ST_DWithin(cell_center, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+       AND ($4::uuid IS NULL OR id <> $4::uuid)`,
+    [center.lng, center.lat, rules.minDistanceMeters, ownId],
+  );
+  if ((rows[0]?.n ?? 0) > 0) {
+    throw new CastleError("too_close", `Інший замок ближче ніж ${rules.minDistanceMeters} м.`);
+  }
+}
+
+/** Castles are placed rarely: one lock for all of them keeps the distance rule race-free. */
+const lockCastles = (client: PoolClient) => client.query("SELECT pg_advisory_xact_lock(hashtext('castles'))");
+
+/** Places the player's castle where they stand, with the faction they chose. */
+export async function placeCastle(
+  pool: Pool,
+  playerId: string,
+  point: LatLng,
+  faction: string,
+  now = gameNow(),
+): Promise<CastleView> {
+  const rules = loadCastleRules();
+  if (!rules.factions.includes(faction)) {
+    throw new CastleError("unknown_faction", "Такої фракції немає.", { factions: rules.factions });
+  }
+  if (await getCastle(pool, playerId)) throw new CastleError("castle_exists", "У тебе вже є замок.");
+  const cell = await checkSpot(pool, playerId, point);
+  const id = randomUUID();
+  const shown = await publicPoint(pool, cell, `castle:${id}:${now}`);
+  const center = cellCenter(cell);
+
+  await withTransaction(pool, async (client) => {
+    await lockCastles(client);
+    await requireRoom(client, cell, null);
+    try {
+      await client.query(
+        `INSERT INTO castles (id, owner_id, faction, cell, cell_center, public_location, placed_at)
+         VALUES ($1, $2, $3, $4, ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography,
+                 ST_SetSRID(ST_MakePoint($7, $8), 4326), $9)`,
+        [id, playerId, faction, cell, center.lng, center.lat, shown.lng, shown.lat, new Date(now)],
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new CastleError("castle_exists", "У тебе вже є замок.");
+      throw error;
+    }
+  });
+  return (await getCastle(pool, playerId)) as CastleView;
+}
+
+/** Moves the player's castle to where they stand now. Allowed once per cooldown; the faction stays. */
+export async function relocateCastle(
+  pool: Pool,
+  playerId: string,
+  point: LatLng,
+  now = gameNow(),
+): Promise<CastleView> {
+  const current = await getCastle(pool, playerId);
+  if (!current) throw new CastleError("no_castle", "Спершу заклади замок.");
+  if (now < Date.parse(current.relocateAfter)) {
+    throw new CastleError("relocate_cooldown", "Замок переносять рідко. Ще не час.", { after: current.relocateAfter });
+  }
+  const cell = await checkSpot(pool, playerId, point);
+  const shown = await publicPoint(pool, cell, `castle:${current.id}:${now}`);
+  const center = cellCenter(cell);
+
+  await withTransaction(pool, async (client) => {
+    await lockCastles(client);
+    await requireRoom(client, cell, current.id);
+    await client.query(
+      `UPDATE castles SET cell = $2, cell_center = ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
+         public_location = ST_SetSRID(ST_MakePoint($5, $6), 4326), placed_at = $7
+       WHERE id = $1`,
+      [current.id, cell, center.lng, center.lat, shown.lng, shown.lat, new Date(now)],
+    );
+  });
+  return (await getCastle(pool, playerId)) as CastleView;
+}
+
+/** Castles around a point, at their public points, nearest first. */
+export async function castlesNear(
+  pool: Pool,
+  playerId: string,
+  point: LatLng,
+  radiusMeters: number,
+  limit = 50,
+): Promise<PublicCastleView[]> {
+  const { rows } = await pool.query<{
+    id: string;
+    owner_id: string;
+    owner_name: string;
+    faction: string;
+    lat: number;
+    lng: number;
+    distance: number;
+  }>(
+    `WITH pt AS (SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography AS g)
+     SELECT c.id, c.owner_id, p.name AS owner_name, c.faction,
+            ST_Y(c.public_location) AS lat, ST_X(c.public_location) AS lng,
+            ST_Distance(c.public_location::geography, pt.g) AS distance
+     FROM castles c JOIN players p ON p.id = c.owner_id, pt
+     WHERE ST_DWithin(c.public_location::geography, pt.g, $3)
+     ORDER BY distance LIMIT $4`,
+    [point.lng, point.lat, radiusMeters, limit],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    ownerName: row.owner_name,
+    faction: row.faction,
+    lat: row.lat,
+    lng: row.lng,
+    distance: Math.round(row.distance),
+    mine: row.owner_id === playerId,
+  }));
+}

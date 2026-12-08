@@ -1,6 +1,7 @@
 import {
   cellToBoundary,
   cellToLatLng,
+  cellToParent,
   getHexagonEdgeLengthAvg,
   getResolution,
   gridDisk,
@@ -22,6 +23,11 @@ export type CellId = string;
 
 export function cellOf(point: LatLng, resolution = WORLD_CELL_RESOLUTION): CellId {
   return latLngToCell(point.lat, point.lng, resolution);
+}
+
+/** The coarser cell that contains `cell` (H3 parent at `resolution`). */
+export function parentCell(cell: CellId, resolution: number): CellId {
+  return cellToParent(cell, resolution);
 }
 
 export function cellCenter(cell: CellId): LatLng {

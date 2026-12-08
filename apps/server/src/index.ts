@@ -1,5 +1,6 @@
 import { buildApp } from "./app";
 import { startBattleTimers } from "./battles/queue";
+import { loadCastleRules } from "./castle/config";
 import { loadConfig } from "./config";
 import { loadContent } from "./content";
 import { createPool } from "./db/pool";
@@ -7,6 +8,7 @@ import { createPool } from "./db/pool";
 const config = loadConfig();
 // Refuse to start on content the tests would reject.
 loadContent();
+loadCastleRules();
 const pool = createPool(config.databaseUrl);
 const app = buildApp({ config, pool, logger: true });
 
