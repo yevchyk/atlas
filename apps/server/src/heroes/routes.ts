@@ -14,6 +14,7 @@ const statusOf: Record<HeroError["code"], number> = {
   hero_busy: 409,
   return_cooldown: 409,
   nomad_cooldown: 409,
+  no_free_hero: 409,
   unknown_skill: 404,
   max_rank: 409,
   no_points: 409,

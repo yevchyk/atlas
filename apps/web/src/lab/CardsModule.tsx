@@ -193,8 +193,11 @@ export function CardsModule() {
             {heroes.heroes.map((hero) => (
               <li key={hero.cardId}>
                 <strong>{creatureName(hero.creatureId)}</strong> — рівень героя {hero.level} ({hero.xp} XP)
-                {hero.battleId ? " · веде бій" : ""}, повернути можна після{" "}
-                {new Date(hero.returnAfter).toLocaleString("uk-UA")}{" "}
+                {hero.battleId ? " · веде бій" : ""}
+                {hero.outUntil
+                  ? ` · після поразки оговтується до ${new Date(hero.outUntil).toLocaleString("uk-UA")}`
+                  : ""}
+                , повернути можна після {new Date(hero.returnAfter).toLocaleString("uk-UA")}{" "}
                 <button
                   type="button"
                   onClick={() =>

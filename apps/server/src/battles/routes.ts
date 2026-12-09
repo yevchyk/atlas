@@ -25,6 +25,7 @@ const statusOf: Record<BattleError["code"], number> = {
   not_found: 404,
   already_cleared: 409,
   too_many_battles: 409,
+  no_free_hero: 409,
   not_yours: 403,
   finished: 409,
   not_your_turn: 409,

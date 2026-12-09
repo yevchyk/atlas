@@ -136,8 +136,12 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       const next = lairs[lairIndex++] as NearbyObject;
       await savePlayerCell(db.pool, player, next, "gps");
       const again = await startLairBattle(db.pool, player, next.id);
-      expect(again.hero_id).toBe(second.hero_id);
-      await expectError(startLairBattle(db.pool, player, next.id), "too_many_battles");
+      // The quick battle's hero leads again, unless it lost and is out for a while.
+      expect(again.hero_id).toBe(second.winner === "b" ? null : second.hero_id);
+      // (A lone fresh card can be wiped out before its first move; then that battle is already over.)
+      if (again.status === "active") {
+        await expectError(startLairBattle(db.pool, player, next.id), "too_many_battles");
+      }
     });
 
     it("refuses wrong moves and moves out of turn", async () => {

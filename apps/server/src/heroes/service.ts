@@ -28,6 +28,7 @@ export class HeroError extends Error {
       | "hero_busy"
       | "return_cooldown"
       | "nomad_cooldown"
+      | "no_free_hero"
       | LearnProblem,
     message: string,
     public readonly details?: unknown,
@@ -44,11 +45,12 @@ interface HeroRow {
   promoted_at: Date;
   battle_id: string | null;
   skills: Record<string, number>;
+  out_until: Date | null;
 }
 
 const HOUR = 3_600_000;
 
-function toView(row: HeroRow): HeroView {
+function toView(row: HeroRow, now = gameNow()): HeroView {
   const { returnAfterHours } = loadHeroConfig();
   return {
     cardId: row.card_id,
@@ -58,6 +60,7 @@ function toView(row: HeroRow): HeroView {
     promotedAt: row.promoted_at.toISOString(),
     returnAfter: new Date(row.promoted_at.getTime() + returnAfterHours * HOUR).toISOString(),
     battleId: row.battle_id,
+    outUntil: row.out_until && row.out_until.getTime() > now ? row.out_until.toISOString() : null,
     skills: row.skills,
     points: skillPoints(row.level, loadHeroSkills()),
     freePoints: skillPoints(row.level, loadHeroSkills()) - spentPoints(row.skills),
@@ -65,12 +68,12 @@ function toView(row: HeroRow): HeroView {
   };
 }
 
-const selectHeroes = `SELECT h.card_id, c.creature_id, h.level, h.xp, h.promoted_at, h.battle_id, h.skills
+const selectHeroes = `SELECT h.card_id, c.creature_id, h.level, h.xp, h.promoted_at, h.battle_id, h.skills, h.out_until
   FROM heroes h JOIN player_cards c ON c.id = h.card_id`;
 
-export async function listHeroes(db: Pool | PoolClient, playerId: string): Promise<HeroView[]> {
+export async function listHeroes(db: Pool | PoolClient, playerId: string, now = gameNow()): Promise<HeroView[]> {
   const { rows } = await db.query<HeroRow>(`${selectHeroes} WHERE h.player_id = $1 ORDER BY h.promoted_at`, [playerId]);
-  return rows.map(toView);
+  return rows.map((row) => toView(row, now));
 }
 
 /**
@@ -163,21 +166,37 @@ export async function playerBattleLimit(db: Pool | PoolClient, playerId: string)
   return battleLimit(rows[0]?.n ?? 0, loadHeroConfig());
 }
 
-/** Puts a free hero (the strongest) at the head of a battle; null when none is free. */
-export async function assignHero(client: PoolClient, playerId: string, battleId: string): Promise<string | null> {
+/**
+ * Puts a free hero (the strongest) at the head of a battle; null when none is free. A hero out after a
+ * lost battle is back by itself once its time has passed (lazy: nothing runs at that moment).
+ */
+export async function assignHero(
+  client: PoolClient,
+  playerId: string,
+  battleId: string,
+  now = gameNow(),
+): Promise<string | null> {
   const { rows } = await client.query<{ card_id: string }>(
-    `UPDATE heroes SET battle_id = $2 WHERE card_id = (
-       SELECT card_id FROM heroes WHERE player_id = $1 AND battle_id IS NULL
+    `UPDATE heroes SET battle_id = $2, out_until = NULL WHERE card_id = (
+       SELECT card_id FROM heroes
+       WHERE player_id = $1 AND battle_id IS NULL AND (out_until IS NULL OR out_until <= $3)
        ORDER BY level DESC, xp DESC, promoted_at LIMIT 1 FOR UPDATE)
      RETURNING card_id`,
-    [playerId, battleId],
+    [playerId, battleId, new Date(now)],
   );
-  return rows[0]?.card_id ?? null;
+  const hero = rows[0]?.card_id ?? null;
+  if (hero || loadHeroConfig().defeat.withoutHero === "allow") return hero;
+  const any = await client.query("SELECT 1 FROM heroes WHERE player_id = $1 LIMIT 1", [playerId]);
+  if ((any.rowCount ?? 0) > 0) {
+    throw new HeroError("no_free_hero", "Усі герої зайняті або ще не оговталися після поразки.");
+  }
+  return null;
 }
 
-/** Frees the hero of a finished battle. */
-export async function releaseHero(client: PoolClient, battleId: string): Promise<void> {
-  await client.query("UPDATE heroes SET battle_id = NULL WHERE battle_id = $1", [battleId]);
+/** Frees the hero of a finished battle; after a lost battle it is out for a while. */
+export async function releaseHero(client: PoolClient, battleId: string, lost = false, now = gameNow()): Promise<void> {
+  const outUntil = lost ? new Date(now + loadHeroConfig().defeat.outHours * HOUR) : null;
+  await client.query("UPDATE heroes SET battle_id = NULL, out_until = $2 WHERE battle_id = $1", [battleId, outUntil]);
 }
 
 /** Adds XP to a hero and levels it up. */

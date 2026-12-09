@@ -4,16 +4,19 @@ import { buildApp } from "../app";
 import { getSquad, grantCard, listCards, setSquad } from "../cards/service";
 import { placeCastle } from "../castle/service";
 import { loadConfig } from "../config";
+import { withTransaction } from "../db/pool";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { loadHeroConfig, loadHeroSkills } from "./config";
 import {
+  assignHero,
   HeroError,
   learnSkill,
   listHeroes,
   playerBattleLimit,
   playerHeroEffects,
   promoteHero,
+  releaseHero,
   returnHero,
 } from "./service";
 
@@ -151,6 +154,39 @@ describe.skipIf(!hasTestDatabase)("heroes (needs TEST_DATABASE_URL)", () => {
     for (let i = 0; i < 3; i++) await learnSkill(db.pool, player, second, "thrift");
     const perRank = loadHeroSkills().skills.find((s) => s.id === "thrift")?.effect.perRank ?? 0;
     expect((await playerHeroEffects(db.pool, player))["build-cost"]).toBeCloseTo(3 * perRank, 9);
+  });
+
+  it("is out for a while after a lost battle, and back by itself", async () => {
+    const player = await newPlayer("Переможений");
+    const card = (await getSquad(db.pool, player)).slots[0]?.cardId as string;
+    await promoteHero(db.pool, player, card, T0);
+    const battle = (n: number) => `00000000-0000-4000-8000-0000000004${String(n).padStart(2, "0")}`;
+    const lead = (n: number, now: number) =>
+      withTransaction(db.pool, (client) => assignHero(client, player, battle(n), now));
+
+    expect(await lead(1, T0 + HOUR)).toBe(card);
+    await withTransaction(db.pool, (client) => releaseHero(client, battle(1), true, T0 + 2 * HOUR));
+    const back = T0 + 2 * HOUR + config.defeat.outHours * HOUR;
+    const [out] = await listHeroes(db.pool, player, T0 + 3 * HOUR);
+    expect(out?.battleId).toBeNull();
+    expect(Date.parse(out?.outUntil ?? "")).toBe(back);
+
+    // While it is out, battles go without it ("allow")...
+    expect(await lead(2, back - 1000)).toBeNull();
+    // ...or are refused, if the rules say so.
+    config.defeat.withoutHero = "refuse";
+    try {
+      await expect(lead(3, back - 1000)).rejects.toMatchObject({ code: "no_free_hero" });
+      // A player with no heroes at all always fights without one.
+      const plain = await newPlayer("Без героїв");
+      expect(await withTransaction(db.pool, (client) => assignHero(client, plain, battle(4), T0))).toBeNull();
+    } finally {
+      config.defeat.withoutHero = "allow";
+    }
+    expect(await lead(5, back)).toBe(card);
+    // A won (or drawn) battle does not take the hero out.
+    await withTransaction(db.pool, (client) => releaseHero(client, battle(5), false, back + HOUR));
+    expect((await listHeroes(db.pool, player, back + HOUR))[0]?.outUntil).toBeNull();
   });
 
   describe("over HTTP", () => {
