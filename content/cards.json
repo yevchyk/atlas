@@ -1,5 +1,5 @@
 {
-  "note": "Player cards (issue B8). A card is one creature for the player: permanent ones are recruited in the castle and keep their stack; temporary ones come from points with a fixed number of creatures and lose the ones that die, for good.",
+  "note": "Player cards (issue B8). A card is one creature for the player: permanent ones are recruited in the castle and keep their stack; temporary ones come from points with a fixed number of creatures and lose the ones that die, for good. Permanent cards lose creatures as wounded and heal over time or for gold (issue C5).",
   "stack": { "base": 3, "perLevel": 1 },
   "levels": { "xpToNext": [100, 250, 500, 900, 1500, 2400, 3600, 5200, 7200] },
   "squadSize": { "byPlayerLevel": [3, 3, 4, 4, 5, 5, 6] },
@@ -8,5 +8,14 @@
     { "creature": "moss-sentinel", "row": "front", "slot": 1 },
     { "creature": "willow-healer", "row": "back", "slot": 0 },
     { "creature": "cog-gunner", "row": "back", "slot": 2 }
-  ]
+  ],
+  "healing": {
+    "perHour": 0.25,
+    "costPerCreature": {
+      "common": { "gold": 40 },
+      "rare": { "gold": 120 },
+      "epic": { "gold": 300, "crystal": 1 },
+      "legendary": { "gold": 800, "crystal": 2 }
+    }
+  }
 }

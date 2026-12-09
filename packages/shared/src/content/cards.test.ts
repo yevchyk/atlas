@@ -2,7 +2,16 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { cardsConfigSchema, levelFromXp, maxCardLevel, permanentStackSize, squadProblems, squadSizeFor } from "./cards";
+import {
+  cardsConfigSchema,
+  healWounds,
+  levelFromXp,
+  maxCardLevel,
+  permanentStackSize,
+  squadProblems,
+  squadSizeFor,
+} from "./cards";
+import { rarityIds } from "./schemas";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const config = cardsConfigSchema.parse(JSON.parse(readFileSync(resolve(repoRoot, "content/cards.json"), "utf8")));
@@ -11,6 +20,30 @@ describe("content/cards.json", () => {
   it("gives a starter set that is also placed in the first squad", () => {
     expect(config.starter.map((c) => c.creature).sort()).toEqual(config.starterFormation.map((c) => c.creature).sort());
     expect(config.starter.length).toBeLessThanOrEqual(squadSizeFor(1, config));
+  });
+});
+
+describe("healing", () => {
+  const HOUR = 3_600_000;
+
+  it("prices a wounded creature of every rarity", () => {
+    for (const rarity of rarityIds) {
+      expect(Object.keys(config.healing.costPerCreature[rarity] ?? {}).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("brings creatures back one by one, keeping a half-healed one's progress", () => {
+    expect(healWounds(3, 0, 1, 0)).toEqual({ wounded: 3, since: 0, healedAt: 3 * HOUR });
+    const later = healWounds(3, 0, 1, 1.5 * HOUR);
+    expect(later).toEqual({ wounded: 2, since: HOUR, healedAt: 3 * HOUR });
+    // Reading again from the saved moment gives the same as reading once.
+    expect(healWounds(later.wounded, later.since, 1, 2.5 * HOUR)).toEqual(healWounds(3, 0, 1, 2.5 * HOUR));
+    expect(healWounds(3, 0, 1, 10 * HOUR)).toEqual({ wounded: 0, since: 10 * HOUR, healedAt: null });
+  });
+
+  it("does not heal without a rate and has nothing to heal without wounds", () => {
+    expect(healWounds(2, 0, 0, 100 * HOUR)).toEqual({ wounded: 2, since: 0, healedAt: null });
+    expect(healWounds(0, 0, 1, HOUR)).toEqual({ wounded: 0, since: HOUR, healedAt: null });
   });
 });
 

@@ -153,6 +153,8 @@ export const buildingLevelSchema = z.object({
   storage: z.record(resourceIdSchema, z.number().int().min(0)).default({}),
   /** Cards of each creature the building unlocks that become available to recruit per week (issue C4). */
   recruits: z.number().int().min(0).default(0),
+  /** Wounded creatures per hour per card this level heals on top of the base rate (issue C5). */
+  healing: z.number().min(0).default(0),
 });
 export type BuildingLevel = z.infer<typeof buildingLevelSchema>;
 
