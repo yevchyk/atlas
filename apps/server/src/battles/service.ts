@@ -35,6 +35,7 @@ import {
   playerLevel,
   releaseCardsAfterBattle,
 } from "../cards/service";
+import { applySiegeLoss } from "../castle/buildings";
 import { loadCastleRules } from "../castle/config";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
@@ -57,6 +58,7 @@ export class BattleError extends Error {
       | "own_castle"
       | "level_too_low"
       | "under_siege"
+      | "shielded"
       | "insufficient_resources"
       | "not_yours"
       | "finished"
@@ -146,6 +148,9 @@ async function finish(client: PoolClient, row: BattleRow): Promise<void> {
   // A hero whose battle is lost (not a draw) is out for a while.
   await releaseHero(client, row.id, state.result?.winner === "b");
   if (row.kind === "lair" && state.result?.winner === PLAYER) await clearObject(client, row.target_id, row.player_id);
+  if (row.kind === "siege" && state.result?.winner === PLAYER) {
+    await applySiegeLoss(client, row.target_id, row.player_id, row.id);
+  }
   for (const hook of finishHooks) await hook(client, row);
 }
 
@@ -411,6 +416,11 @@ export async function previewSiege(
     [castleId],
   );
   if ((besieged.rowCount ?? 0) > 0) problems.push("under_siege");
+  const shield = await db.query<{ shield_until: Date | null }>("SELECT shield_until FROM castles WHERE id = $1", [
+    castleId,
+  ]);
+  const shieldUntil = shield.rows[0]?.shield_until?.getTime() ?? 0;
+  if (shieldUntil > now) problems.push("shielded");
 
   const active = await db.query<{ n: number }>(
     "SELECT count(*)::int AS n FROM battles WHERE player_id = $1 AND status = 'active'",
@@ -432,6 +442,7 @@ const siegeMessages: Record<SiegeProblem, string> = {
   location_required: "Спершу надішли своє місцезнаходження.",
   too_far: "Облогу починають ближче до замку.",
   under_siege: "Цей замок уже в облозі.",
+  shielded: "Замок під захисним щитом після недавньої облоги.",
   too_many_battles: "Усі твої герої вже ведуть бої.",
   insufficient_resources: "Не вистачає ресурсів на облогові машини.",
 };

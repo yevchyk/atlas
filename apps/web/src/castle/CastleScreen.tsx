@@ -72,6 +72,7 @@ export interface CastleScreenProps {
   message?: string | null;
   onBuild: (building: string) => void;
   onCancel: (building: string) => void;
+  onRepair: (building: string) => void;
   onRecruit: (creature: string) => void;
   onCollect: () => void;
   onTrade: (trade: { give: ResourceId; amount: number; take: ResourceId }) => void;
@@ -111,6 +112,17 @@ export function CastleScreen(props: CastleScreenProps) {
           {props.message}
         </p>
       )}
+      {view.siege.debuffUntil && (
+        <p className="notice notice-blocking" role="status">
+          Замок нещодавно взяли в облогу: до {new Date(view.siege.debuffUntil).toLocaleString("uk-UA")} дохід і приріст
+          найму слабші.
+        </p>
+      )}
+      {view.siege.shieldUntil && (
+        <p className="notice" role="status">
+          Захисний щит: до {new Date(view.siege.shieldUntil).toLocaleString("uk-UA")} замок не можна взяти в облогу.
+        </p>
+      )}
 
       <section className="castle-panel castle-income">
         <div>
@@ -140,8 +152,11 @@ export function CastleScreen(props: CastleScreenProps) {
               ? Date.parse(building.construction.finishesAt) - Date.parse(building.construction.startedAt)
               : 1;
             return (
-              <article key={building.id} className="castle-card">
-                <h3>{building.name}</h3>
+              <article key={building.id} className={building.damaged ? "castle-card damaged" : "castle-card"}>
+                <h3>
+                  {building.name}
+                  {building.damaged && <span className="badge">пошкоджена</span>}
+                </h3>
                 <p className="pips" title={`рівень ${building.level} з ${building.maxLevel}`}>
                   {Array.from({ length: building.maxLevel }, (_, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
@@ -149,6 +164,21 @@ export function CastleScreen(props: CastleScreenProps) {
                   ))}
                 </p>
                 <p className="muted small">{building.description}</p>
+                {building.damaged && (
+                  <>
+                    <p className="small">
+                      Не працює до ремонту. Ремонт: {amountsText(building.repairCost ?? {}, "безкоштовно")}.
+                    </p>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={props.busy}
+                      onClick={() => props.onRepair(building.id)}
+                    >
+                      Відремонтувати
+                    </button>
+                  </>
+                )}
                 {building.construction ? (
                   <>
                     <p>

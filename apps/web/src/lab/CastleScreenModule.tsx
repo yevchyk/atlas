@@ -58,12 +58,14 @@ function fixture(now: number): { castle: CastleView; view: CastleBuildingsView; 
           id: "infirmary",
           name: "Лазарет",
           description: "Лікує поранених у постійних картках.",
-          level: 0,
+          level: 1,
           maxLevel: 2,
           construction: null,
-          next: { level: 1, cost: { gold: 1200, wood: 10, ore: 5 }, minutes: 60, requires: {} },
+          next: { level: 2, cost: { gold: 3000, wood: 20, ore: 15, mercury: 2 }, minutes: 240, requires: {} },
           problem: "busy",
           missing: {},
+          damaged: true,
+          repairCost: { gold: 360, wood: 3, ore: 2 },
         },
         {
           id: "grove-dwelling-1",
@@ -105,6 +107,7 @@ function fixture(now: number): { castle: CastleView; view: CastleBuildingsView; 
         },
       ],
       market: { rate: 0.5, values: { gold: 1, wood: 50, ore: 50, mercury: 150, sulfur: 150, crystal: 150, gems: 150 } },
+      siege: { debuffUntil: at(20 * HOUR), shieldUntil: at(92 * HOUR) },
     },
     heroes: [
       {
@@ -147,6 +150,7 @@ export function CastleScreenModule() {
         headingLevel={2}
         onBuild={(id) => setMessage(`(фікстура) Будувати: ${id}`)}
         onCancel={(id) => setMessage(`(фікстура) Скасувати: ${id}`)}
+        onRepair={(id) => setMessage(`(фікстура) Відремонтувати: ${id}`)}
         onRecruit={(creature) => setMessage(`(фікстура) Найняти: ${creatureName(creature)}`)}
         onCollect={() => setMessage("(фікстура) Забрати дохід")}
         onTrade={(trade) => setMessage(`(фікстура) Обмін: ${trade.amount} ${trade.give} → ${trade.take}`)}

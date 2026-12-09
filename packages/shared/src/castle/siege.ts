@@ -50,6 +50,7 @@ export type SiegeProblem =
   | "location_required"
   | "too_far"
   | "under_siege"
+  | "shielded"
   | "too_many_battles"
   | "insufficient_resources";
 
@@ -61,4 +62,22 @@ export interface SiegePreview {
   /** Distance from the attacker's cell to the castle's public point, if known. */
   distance: number | null;
   problems: SiegeProblem[];
+}
+
+/** What a lost siege did: what was taken and which buildings were damaged. */
+export interface SiegeLoss {
+  plunder: WalletChanges;
+  damaged: string[];
+  debuffUntil: string;
+  shieldUntil: string;
+}
+
+/** The plunder of a lost siege: the plunder share of what is stored, in whole units, rounded down. */
+export function siegePlunder(stored: Amounts, rules: Pick<SiegeRules, "plunderShare">): WalletChanges {
+  const plunder: WalletChanges = {};
+  for (const [resource, amount] of Object.entries(stored) as Array<[ResourceId, number]>) {
+    const taken = Math.floor((amount ?? 0) * rules.plunderShare);
+    if (taken > 0) plunder[resource] = taken;
+  }
+  return plunder;
 }

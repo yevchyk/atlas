@@ -7,6 +7,7 @@ import {
   type Construction,
   cancelRefund,
   castleRecruitRates,
+  createRng,
   type HeroEffects,
   marketQuote,
   marketRate,
@@ -15,6 +16,9 @@ import {
   type RecruitOffer,
   type ResourceId,
   runCastle,
+  type SiegeLoss,
+  seedFromString,
+  siegePlunder,
   splitWhole,
   type WalletChanges,
   withBuildEffects,
@@ -36,6 +40,9 @@ interface CastleRow {
   stored: Amounts;
   recruits: Record<string, number>;
   accrued_at: Date;
+  damaged: string[];
+  debuff_until: Date | null;
+  shield_until: Date | null;
 }
 
 interface ConstructionRow {
@@ -54,9 +61,11 @@ const toConstruction = (row: ConstructionRow): Construction => ({
   finishesAt: row.finishes_at.getTime(),
 });
 
+const castleColumns = "id, faction, cell, stored, recruits, accrued_at, damaged, debuff_until, shield_until";
+
 async function findCastle(db: Pool | PoolClient, playerId: string, lock: boolean): Promise<CastleRow> {
   const { rows } = await db.query<CastleRow>(
-    `SELECT id, faction, cell, stored, recruits, accrued_at FROM castles WHERE owner_id = $1${lock ? " FOR UPDATE" : ""}`,
+    `SELECT ${castleColumns} FROM castles WHERE owner_id = $1${lock ? " FOR UPDATE" : ""}`,
     [playerId],
   );
   const castle = rows[0];
@@ -92,6 +101,10 @@ async function timeline(db: Pool | PoolClient, castle: CastleRow, now: number) {
     now,
     baseStorage: loadCastleRules().income.baseStorage,
     growth: loadCastleRules().recruit,
+    damaged: castle.damaged,
+    debuff: castle.debuff_until
+      ? { until: castle.debuff_until.getTime(), share: loadCastleRules().siege.consequences.debuffShare }
+      : null,
   });
   const running = new Set(run.running.map((item) => item.building));
   return { run, rows: state.rows.filter((r) => running.has(r.building)) };
@@ -119,7 +132,14 @@ async function settle(client: PoolClient, castle: CastleRow, now: number) {
     "UPDATE castles SET stored = $2, recruits = $3, accrued_at = GREATEST(accrued_at, $4) WHERE id = $1",
     [castle.id, JSON.stringify(run.stored), JSON.stringify(run.recruits), new Date(now)],
   );
-  return { levels: run.levels, running: run.running, rows, stored: run.stored, recruits: run.recruits };
+  return {
+    levels: run.levels,
+    working: run.working,
+    running: run.running,
+    rows,
+    stored: run.stored,
+    recruits: run.recruits,
+  };
 }
 
 /** Gives a new castle its starting buildings (content/castle/rules.json). */
@@ -162,11 +182,16 @@ function toView(castle: CastleRow, run: CastleTimeline, now: number, effects: He
     now: new Date(now).toISOString(),
     levels: run.levels,
     // Next levels as the player would pay for them: hero building skills already taken off.
-    buildings: statuses.map((status) =>
-      status.next
-        ? { ...status, next: { ...status.next, ...withBuildEffects(status.next.cost, status.next.minutes, effects) } }
-        : status,
-    ),
+    buildings: statuses
+      .map((status) => ({
+        ...status,
+        ...(castle.damaged.includes(status.id) ? { damaged: true, repairCost: repairCost(status.id, run.levels) } : {}),
+      }))
+      .map((status) =>
+        status.next
+          ? { ...status, next: { ...status.next, ...withBuildEffects(status.next.cost, status.next.minutes, effects) } }
+          : status,
+      ),
     income: {
       stored: run.stored,
       ready: splitWhole(run.stored).whole,
@@ -175,8 +200,27 @@ function toView(castle: CastleRow, run: CastleTimeline, now: number, effects: He
       fullAt: run.fullAt === null ? null : new Date(run.fullAt).toISOString(),
     },
     recruits: recruitOffers(run),
-    market: { rate: marketRate(loadContent().buildings, run.levels), values: loadCastleRules().market.values },
+    market: { rate: marketRate(loadContent().buildings, run.working), values: loadCastleRules().market.values },
+    siege: {
+      debuffUntil:
+        castle.debuff_until && castle.debuff_until.getTime() > now ? castle.debuff_until.toISOString() : null,
+      shieldUntil:
+        castle.shield_until && castle.shield_until.getTime() > now ? castle.shield_until.toISOString() : null,
+    },
   };
+}
+
+/** A repair costs the repair share of the building's current level, rounded up. */
+function repairCost(buildingId: string, levels: BuildingLevels): WalletChanges {
+  const building = loadContent().buildings.find((b) => b.id === buildingId);
+  const level = building?.levels[(levels[buildingId] ?? 1) - 1];
+  const share = loadCastleRules().siege.consequences.repairShare;
+  const cost: WalletChanges = {};
+  for (const [resource, amount] of Object.entries(level?.cost ?? {}) as Array<[ResourceId, number]>) {
+    const due = Math.ceil(amount * share);
+    if (due > 0) cost[resource] = due;
+  }
+  return cost;
 }
 
 /** The castle's buildings and income as of `now`, computed lazily: nothing has to run in between. */
@@ -203,7 +247,8 @@ export class BuildingError extends Error {
       | "not_recruitable"
       | "none_available"
       | "no_market"
-      | "too_little",
+      | "too_little"
+      | "not_damaged",
     message: string,
     public readonly details?: unknown,
   ) {
@@ -364,7 +409,7 @@ export async function recruitCard(
   const card = await withTransaction(pool, async (client) => {
     const castle = await findCastle(client, playerId, true);
     const state = await settle(client, castle, now);
-    const rates = castleRecruitRates(loadContent().buildings, state.levels);
+    const rates = castleRecruitRates(loadContent().buildings, state.working);
     if (!(rates[creatureId] && rates[creatureId] > 0)) {
       throw new BuildingError("not_recruitable", "Жодне житло твого замку не наймає цю істоту.");
     }
@@ -416,7 +461,7 @@ export async function tradeAtMarket(
   const got = await withTransaction(pool, async (client) => {
     const castle = await findCastle(client, playerId, true);
     const state = await settle(client, castle, now);
-    const rate = marketRate(loadContent().buildings, state.levels);
+    const rate = marketRate(loadContent().buildings, state.working);
     if (rate <= 0) throw new BuildingError("no_market", "Спершу збудуй ринок.");
     const received = marketQuote(loadCastleRules().market.values, rate, give, amount, take);
     if (received < 1) {
@@ -441,4 +486,107 @@ export async function tradeAtMarket(
     return received;
   });
   return { gave: { [give]: amount }, got: { [take]: got }, castle: await getCastleBuildings(pool, playerId, now) };
+}
+
+/** Repairs a building damaged in a siege, for the repair share of its level's cost. */
+export async function repairBuilding(
+  pool: Pool,
+  playerId: string,
+  buildingId: string,
+  now = gameNow(),
+): Promise<CastleBuildingsView> {
+  await withTransaction(pool, async (client) => {
+    const castle = await findCastle(client, playerId, true);
+    if (!castle.damaged.includes(buildingId)) throw new BuildingError("not_damaged", "Ця будівля не пошкоджена.");
+    const state = await settle(client, castle, now);
+    const cost = repairCost(buildingId, state.levels);
+    if (Object.keys(cost).length > 0) {
+      try {
+        await changeWalletInTransaction(
+          client,
+          playerId,
+          Object.fromEntries(Object.entries(cost).map(([resource, amount]) => [resource, -(amount ?? 0)])),
+          {
+            reason: "repair",
+            ref: `castle:${castle.id}:${buildingId}`,
+            idempotencyKey: `repair:${castle.id}:${buildingId}:${now}`,
+          },
+        );
+      } catch (error) {
+        const missing = (error as { missing?: unknown }).missing;
+        if (missing) throw new BuildingError("insufficient_resources", "Не вистачає ресурсів на ремонт.", { missing });
+        throw error;
+      }
+    }
+    await client.query("UPDATE castles SET damaged = $2 WHERE id = $1", [
+      castle.id,
+      JSON.stringify(castle.damaged.filter((id) => id !== buildingId)),
+    ]);
+  });
+  return getCastleBuildings(pool, playerId, now);
+}
+
+/**
+ * What a lost siege does to a castle (issue C9), once per battle: the attacker takes the plunder share
+ * of what is stored; a few working buildings get damaged; income runs weaker for a while; then a
+ * shield keeps further sieges off. The castle is never destroyed.
+ */
+export async function applySiegeLoss(
+  client: PoolClient,
+  castleId: string,
+  attackerId: string,
+  battleId: string,
+  now = gameNow(),
+): Promise<SiegeLoss | null> {
+  const claimed = await client.query(
+    "INSERT INTO siege_results (battle_id, castle_id, attacker_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+    [battleId, castleId, attackerId],
+  );
+  if (claimed.rowCount === 0) return null;
+  const rules = loadCastleRules().siege;
+  const { rows } = await client.query<CastleRow>(`SELECT ${castleColumns} FROM castles WHERE id = $1 FOR UPDATE`, [
+    castleId,
+  ]);
+  const castle = rows[0];
+  if (!castle) return null;
+  const state = await settle(client, castle, now);
+
+  const plunder = siegePlunder(state.stored, rules);
+  if (Object.keys(plunder).length > 0) {
+    const left = { ...state.stored };
+    for (const [resource, amount] of Object.entries(plunder) as Array<[ResourceId, number]>) {
+      left[resource] = Math.max(0, (left[resource] ?? 0) - amount);
+    }
+    await client.query("UPDATE castles SET stored = $2 WHERE id = $1", [castleId, JSON.stringify(left)]);
+    await changeWalletInTransaction(client, attackerId, plunder, {
+      reason: "plunder",
+      ref: `battle:${battleId}`,
+      idempotencyKey: `plunder:${battleId}`,
+    });
+  }
+
+  // Which working buildings fall: drawn with the battle's id as the seed, so it is the same on a retry.
+  const candidates = Object.entries(state.levels)
+    .filter(([id, level]) => level > 0 && !castle.damaged.includes(id) && !rules.consequences.neverDamaged.includes(id))
+    .map(([id]) => id)
+    .sort();
+  const rng = createRng(seedFromString(`siege:${battleId}`));
+  const damaged: string[] = [];
+  while (damaged.length < rules.consequences.damagedBuildings && candidates.length > 0) {
+    damaged.push(candidates.splice(Math.floor(rng.next() * candidates.length), 1)[0] as string);
+  }
+  const debuffUntil = new Date(now + rules.consequences.debuffHours * 3_600_000);
+  const shieldUntil = new Date(debuffUntil.getTime() + rules.consequences.shieldDays * 86_400_000);
+  await client.query("UPDATE castles SET damaged = $2, debuff_until = $3, shield_until = $4 WHERE id = $1", [
+    castleId,
+    JSON.stringify([...castle.damaged, ...damaged]),
+    debuffUntil,
+    shieldUntil,
+  ]);
+  await client.query("UPDATE siege_results SET plunder = $2, damaged = $3 WHERE battle_id = $1", [
+    battleId,
+    JSON.stringify(plunder),
+    JSON.stringify(damaged),
+  ]);
+  return { plunder, damaged, debuffUntil: debuffUntil.toISOString(), shieldUntil: shieldUntil.toISOString() };
 }

@@ -31,6 +31,20 @@ export const siegeRulesSchema = z.object({
   militia: z.object({ creature: idSchema, perTownHallLevel: z.number().int().min(1) }),
   /** How the defending side plays (it is not there to move). */
   defenderStrategy: z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]),
+  /** What a lost siege does to the castle (issue C9). The castle itself is never destroyed. */
+  consequences: z.object({
+    /** How many working buildings get damaged (they stand but stop working until repaired). */
+    damagedBuildings: z.number().int().min(0),
+    /** Buildings a siege never damages. */
+    neverDamaged: z.array(idSchema),
+    /** A repair costs this share of the building's current level. */
+    repairShare: z.number().min(0).max(1),
+    /** Income and recruit growth run at `debuffShare` for this long after the loss. */
+    debuffHours: z.number().min(0),
+    debuffShare: z.number().min(0).max(1),
+    /** Then the castle cannot be besieged for this many days (counted after the debuff). */
+    shieldDays: z.number().min(0),
+  }),
 });
 export type SiegeRules = z.infer<typeof siegeRulesSchema>;
 

@@ -22,6 +22,8 @@ export const walletReasons = [
   "healing",
   "market",
   "siege",
+  "plunder",
+  "repair",
   "recruit",
   "craft",
 ] as const;

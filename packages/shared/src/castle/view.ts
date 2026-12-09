@@ -21,6 +21,8 @@ export interface CastleBuildingsView {
   recruits: RecruitOffer[];
   /** The castle market: rate 0 means there is no market yet. */
   market: { rate: number; values: Partial<Record<ResourceId, number>> };
+  /** After a lost siege: weaker until `debuffUntil`, safe from sieges until `shieldUntil` (issue C9). */
+  siege: { debuffUntil: string | null; shieldUntil: string | null };
 }
 
 export interface RecruitOffer {

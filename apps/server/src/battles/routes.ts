@@ -43,6 +43,7 @@ const statusOf: Record<BattleError["code"], number> = {
   own_castle: 409,
   level_too_low: 403,
   under_siege: 409,
+  shielded: 409,
   insufficient_resources: 409,
   not_yours: 403,
   finished: 409,
