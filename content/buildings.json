@@ -48,21 +48,24 @@
   {
     "id": "market",
     "name": "Ринок",
-    "description": "Обмін ресурсів із гільдією торговців; що вищий рівень, то кращий курс.",
+    "description": "Обмін ресурсів із гільдією торговців: віддаєш за 50% вартості на першому рівні, 65% на другому, 80% на третьому.",
     "levels": [
       {
         "cost": { "gold": 1000, "wood": 10 },
-        "minutes": 60
+        "minutes": 60,
+        "exchangeRate": 0.5
       },
       {
         "cost": { "gold": 2500, "wood": 15, "ore": 10 },
         "minutes": 180,
-        "requires": { "town-hall": 2 }
+        "requires": { "town-hall": 2 },
+        "exchangeRate": 0.65
       },
       {
         "cost": { "gold": 5000, "wood": 20, "ore": 20, "gems": 3 },
         "minutes": 480,
-        "requires": { "town-hall": 3 }
+        "requires": { "town-hall": 3 },
+        "exchangeRate": 0.8
       }
     ]
   },

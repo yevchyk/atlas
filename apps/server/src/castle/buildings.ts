@@ -7,8 +7,11 @@ import {
   type Construction,
   cancelRefund,
   castleRecruitRates,
+  marketQuote,
+  marketRate,
   type PlayerCard,
   planBuild,
+  type ResourceId,
   runCastle,
   splitWhole,
   type WalletChanges,
@@ -140,6 +143,8 @@ export interface CastleBuildingsView {
   };
   /** Creatures the castle's dwellings offer. */
   recruits: RecruitOffer[];
+  /** The castle market: rate 0 means there is no market yet. */
+  market: { rate: number; values: Partial<Record<ResourceId, number>> };
 }
 
 export interface RecruitOffer {
@@ -190,6 +195,7 @@ function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuil
       fullAt: run.fullAt === null ? null : new Date(run.fullAt).toISOString(),
     },
     recruits: recruitOffers(run),
+    market: { rate: marketRate(loadContent().buildings, run.levels), values: loadCastleRules().market.values },
   };
 }
 
@@ -215,7 +221,9 @@ export class BuildingError extends Error {
       | "insufficient_resources"
       | "not_building"
       | "not_recruitable"
-      | "none_available",
+      | "none_available"
+      | "no_market"
+      | "too_little",
     message: string,
     public readonly details?: unknown,
   ) {
@@ -409,4 +417,45 @@ export async function recruitCard(
     return card;
   });
   return { card, castle: await getCastleBuildings(pool, playerId, now) };
+}
+
+/**
+ * Exchanges resources with the game at the castle market: gives `amount` of `give`, gets what
+ * `marketQuote` says of `take`. The same `requestId` sent twice exchanges once.
+ */
+export async function tradeAtMarket(
+  pool: Pool,
+  playerId: string,
+  trade: { give: ResourceId; amount: number; take: ResourceId; requestId?: string },
+  now = gameNow(),
+): Promise<{ gave: WalletChanges; got: WalletChanges; castle: CastleBuildingsView }> {
+  const { give, amount, take } = trade;
+  const got = await withTransaction(pool, async (client) => {
+    const castle = await findCastle(client, playerId, true);
+    const state = await settle(client, castle, now);
+    const rate = marketRate(loadContent().buildings, state.levels);
+    if (rate <= 0) throw new BuildingError("no_market", "Спершу збудуй ринок.");
+    const received = marketQuote(loadCastleRules().market.values, rate, give, amount, take);
+    if (received < 1) {
+      throw new BuildingError("too_little", "За таку кількість ринок не дасть жодної одиниці. Віддай більше.");
+    }
+    try {
+      await changeWalletInTransaction(
+        client,
+        playerId,
+        { [give]: -amount, [take]: received },
+        {
+          reason: "market",
+          ref: `castle:${castle.id}:market`,
+          idempotencyKey: trade.requestId ? `market:${castle.id}:${trade.requestId}` : undefined,
+        },
+      );
+    } catch (error) {
+      const missing = (error as { missing?: unknown }).missing;
+      if (missing) throw new BuildingError("insufficient_resources", "Не вистачає ресурсів.", { missing });
+      throw error;
+    }
+    return received;
+  });
+  return { gave: { [give]: amount }, got: { [take]: got }, castle: await getCastleBuildings(pool, playerId, now) };
 }
