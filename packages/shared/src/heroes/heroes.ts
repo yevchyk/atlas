@@ -29,6 +29,13 @@ export interface HeroView {
   returnAfter: string;
   /** The battle this hero leads, if any. */
   battleId: string | null;
+  /** Learned skills: skill id → rank (issue H2). */
+  skills: Record<string, number>;
+  /** Skill points the hero has in all, and still free. */
+  points: number;
+  freePoints: number;
+  /** What the skills add up to. */
+  effects: Partial<Record<string, number>>;
 }
 
 /** Hero level reached with this much total XP, capped at the maximum. */

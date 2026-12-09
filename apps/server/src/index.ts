@@ -4,13 +4,14 @@ import { loadCastleRules } from "./castle/config";
 import { loadConfig } from "./config";
 import { loadContent } from "./content";
 import { createPool } from "./db/pool";
-import { loadHeroConfig } from "./heroes/config";
+import { loadHeroConfig, loadHeroSkills } from "./heroes/config";
 
 const config = loadConfig();
 // Refuse to start on content the tests would reject.
 loadContent();
 loadCastleRules();
 loadHeroConfig();
+loadHeroSkills();
 const pool = createPool(config.databaseUrl);
 const app = buildApp({ config, pool, logger: true });
 

@@ -8,6 +8,7 @@ import {
   windowOf,
 } from "@atlas/shared";
 import type { Pool } from "../db/pool";
+import { playerHeroEffects } from "../heroes/service";
 import { currentPeriod, getObjectsAround, type WorldObject } from "./generation";
 import { clearedObjectIds } from "./lairs";
 import { loadNearbyConfig } from "./nearby-config";
@@ -33,13 +34,13 @@ async function readView(pool: Pool, playerId: string): Promise<View | null> {
 }
 
 /** The N nearest objects to a point, widening the search when the area is sparse. */
-async function nearestObjects(pool: Pool, point: LatLng, period: number): Promise<WorldObject[]> {
+async function nearestObjects(pool: Pool, point: LatLng, period: number, count: number): Promise<WorldObject[]> {
   const config = loadNearbyConfig();
   let radius = config.searchRadiusMeters;
   for (;;) {
     const { objects } = await getObjectsAround(pool, point, radius, period);
-    if (objects.length >= config.count || radius >= config.maxSearchRadiusMeters) {
-      return objects.slice(0, config.count);
+    if (objects.length >= count || radius >= config.maxSearchRadiusMeters) {
+      return objects.slice(0, count);
     }
     radius = Math.min(config.maxSearchRadiusMeters, radius * 2);
   }
@@ -56,6 +57,8 @@ export async function getNearby(
   now = Date.now(),
 ): Promise<NearbyResponse> {
   const config = loadNearbyConfig();
+  // Heroes of the Traveller branch see more points (issue H2).
+  const count = config.count + Math.floor((await playerHeroEffects(pool, playerId))["view-points"] ?? 0);
   const windowIndex = windowOf(now, config.windowHours);
   const period = currentPeriod(now);
   const refreshesAt = new Date((windowIndex + 1) * config.windowHours * 3_600_000).toISOString();
@@ -65,6 +68,9 @@ export async function getNearby(
     view &&
     view.windowIndex === windowIndex &&
     view.period === period &&
+    // A view made for fewer points (before a hero skill was learned) is made again; a short view of a
+    // sparse area (fewer than the base count) is as full as it gets.
+    (view.objectIds.length >= count || view.objectIds.length < config.count) &&
     distanceMeters(cellCenter(view.centerCell), point) <= config.maxDriftMeters;
 
   let objects: WorldObject[];
@@ -80,7 +86,7 @@ export async function getNearby(
     );
     objects = rows.filter((o) => !cleared.has(o.id));
   } else {
-    objects = await nearestObjects(pool, point, period);
+    objects = await nearestObjects(pool, point, period, count);
     await pool.query(
       `INSERT INTO player_views (player_id, window_index, period, center_cell, object_ids, created_at)
        VALUES ($1, $2, $3, $4, $5, now())
@@ -91,7 +97,7 @@ export async function getNearby(
   }
 
   const views: NearbyObjectView[] = objects
-    .slice(0, config.count)
+    .slice(0, count)
     .map((o) => ({
       id: o.id,
       kind: o.kind,

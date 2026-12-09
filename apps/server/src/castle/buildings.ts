@@ -7,6 +7,7 @@ import {
   type Construction,
   cancelRefund,
   castleRecruitRates,
+  type HeroEffects,
   marketQuote,
   marketRate,
   type PlayerCard,
@@ -15,12 +16,14 @@ import {
   runCastle,
   splitWhole,
   type WalletChanges,
+  withBuildEffects,
 } from "@atlas/shared";
 import { grantCard } from "../cards/service";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
+import { playerHeroEffects } from "../heroes/service";
 import { presenceProblem } from "../location/presence";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
@@ -176,16 +179,22 @@ function recruitOffers(run: CastleTimeline): RecruitOffer[] {
   });
 }
 
-function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuildingsView {
+function toView(castle: CastleRow, run: CastleTimeline, now: number, effects: HeroEffects): CastleBuildingsView {
+  const statuses = buildingStatuses(
+    castle.faction,
+    loadContent().buildings,
+    run.levels,
+    run.running,
+    loadCastleRules().construction,
+  );
   return {
     now: new Date(now).toISOString(),
     levels: run.levels,
-    buildings: buildingStatuses(
-      castle.faction,
-      loadContent().buildings,
-      run.levels,
-      run.running,
-      loadCastleRules().construction,
+    // Next levels as the player would pay for them: hero building skills already taken off.
+    buildings: statuses.map((status) =>
+      status.next
+        ? { ...status, next: { ...status.next, ...withBuildEffects(status.next.cost, status.next.minutes, effects) } }
+        : status,
     ),
     income: {
       stored: run.stored,
@@ -203,7 +212,7 @@ function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuil
 export async function getCastleBuildings(pool: Pool, playerId: string, now = gameNow()): Promise<CastleBuildingsView> {
   const castle = await findCastle(pool, playerId, false);
   const { run } = await timeline(pool, castle, now);
-  return toView(castle, run, now);
+  return toView(castle, run, now, await playerHeroEffects(pool, playerId));
 }
 
 const problemMessages = {
@@ -268,7 +277,10 @@ export async function startBuilding(
       const code = check.problem;
       throw new BuildingError(code, problemMessages[code], check.missing ? { missing: check.missing } : undefined);
     }
-    const { plan } = check;
+    const plan = {
+      ...check.plan,
+      ...withBuildEffects(check.plan.cost, check.plan.minutes, await playerHeroEffects(client, playerId)),
+    };
     const finishesAt = now + plan.minutes * 60_000;
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO castle_construction (castle_id, building, level, cost, started_at, finishes_at)

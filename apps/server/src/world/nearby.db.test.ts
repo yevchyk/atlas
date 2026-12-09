@@ -3,6 +3,7 @@ import { cellOf, type LatLng, type NearbyResponse, offsetMeters } from "@atlas/s
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
+import { listCards } from "../cards/service";
 import { loadConfig } from "../config";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { hasOsm2pgsql, importOsm } from "./import";
@@ -137,5 +138,20 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(response.statusCode).toBe(409);
       expect(response.json()).toMatchObject({ error: "location_required" });
     });
+
+    it("shows more points to a player with a Traveller hero, at once", async () => {
+      await report(schaan);
+      expect(((await nearby(schaan)).json() as NearbyResponse).objects).toHaveLength(N);
+      await listCards(db.pool, playerId);
+      await db.pool.query(
+        `INSERT INTO heroes (card_id, player_id, level, promoted_at, skills)
+         SELECT id, player_id, 2, now(), '{"far-sight": 2}' FROM player_cards
+         WHERE player_id = $1 AND kind = 'permanent' LIMIT 1`,
+        [playerId],
+      );
+      // The same window: the view made for N points is made again for N + 4.
+      expect(((await nearby(schaan)).json() as NearbyResponse).objects).toHaveLength(N + 4);
+      await db.pool.query("DELETE FROM heroes WHERE player_id = $1", [playerId]);
+    }, 60_000);
   },
 );

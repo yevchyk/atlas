@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
-import { listCards } from "../cards/service";
+import { grantCard, listCards } from "../cards/service";
 import { loadConfig } from "../config";
 import { changeWallet, getBalances, getLedger } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
@@ -38,6 +38,7 @@ const spots = [
   { lat: 47.2181, lng: 9.5413 },
   { lat: 47.0752, lng: 9.5671 },
   { lat: 47.1858, lng: 9.5028 },
+  { lat: 47.2034, lng: 9.5602 },
 ];
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -263,6 +264,24 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
         tradeAtMarket(db.pool, player, { give: "gems", amount: 1000, take: "gold" }, open),
         "insufficient_resources",
       );
+    }, 60_000);
+
+    it("builds cheaper and faster with a Builder hero", async () => {
+      const player = await castleOwner("З будівничим");
+      const card = await grantCard(db.pool, player, "moss-sentinel", "permanent");
+      await db.pool.query(
+        `INSERT INTO heroes (card_id, player_id, level, promoted_at, skills)
+       VALUES ($1, $2, 3, now(), '{"thrift": 2, "haste": 1}')`,
+        [card.id, player],
+      );
+      const before = await getBalances(db.pool, player);
+      const view = await startBuilding(db.pool, player, "storage", T0);
+      // 800 gold − 10%, 10 wood − 10%; 30 minutes − 8% = 27.6 → 28.
+      expect(building(view, "storage")?.construction?.finishesAt).toBe(new Date(T0 + 28 * MINUTE).toISOString());
+      const after = await getBalances(db.pool, player);
+      expect(before.gold - after.gold).toBe(720);
+      expect(before.wood - after.wood).toBe(9);
+      expect(building(view, "market")?.next).toMatchObject({ cost: { gold: 900, wood: 9 }, minutes: 55 });
     }, 60_000);
 
     describe("over HTTP", () => {
