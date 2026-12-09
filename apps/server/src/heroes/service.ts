@@ -109,6 +109,11 @@ export async function promoteHero(pool: Pool, playerId: string, cardId: string, 
     if (!row) throw new HeroError("not_your_card", "Такої картки немає.");
     if (row.kind !== "permanent") throw new HeroError("not_permanent", "Героєм стає лише постійна картка.");
     if (row.battle_id) throw new HeroError("card_busy", "Картка зараз у бою.");
+    const garrison = await client.query("SELECT 1 FROM castles WHERE owner_id = $1 AND garrison @> $2::jsonb", [
+      playerId,
+      JSON.stringify([{ cardId }]),
+    ]);
+    if ((garrison.rowCount ?? 0) > 0) throw new HeroError("card_busy", "Картка обороняє замок.");
     const heroes = await client.query<{ card_id: string }>("SELECT card_id FROM heroes WHERE player_id = $1", [
       playerId,
     ]);

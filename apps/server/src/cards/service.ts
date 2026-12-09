@@ -156,10 +156,12 @@ export async function setSquad(pool: Pool, playerId: string, slots: SquadSlot[])
   const cards = await listCards(pool, playerId);
   const owned = new Set(cards.map((c) => c.id));
   const heroes = new Set(cards.filter((c) => c.hero).map((c) => c.id));
+  const garrison = new Set(await garrisonCardIds(pool, playerId));
   for (const slot of slots) {
     if (!owned.has(slot.cardId)) problems.push(`картка ${slot.cardId} не твоя`);
     else if (heroes.has(slot.cardId))
       problems.push(`картка ${slot.cardId} — герой: герої ведуть бій, а не б'ються в загоні`);
+    else if (garrison.has(slot.cardId)) problems.push(`картка ${slot.cardId} обороняє замок`);
   }
   if (problems.length > 0) throw new CardError("invalid_squad", "Такий загін не можна зібрати.", problems);
   await pool.query(
@@ -180,12 +182,26 @@ export async function lockSquadForBattle(
   battleId: string,
   idPrefix = "",
 ): Promise<UnitInput[]> {
-  const content = loadContent();
   const squad = await client.query<{ slots: SquadSlot[] }>("SELECT slots FROM player_squads WHERE player_id = $1", [
     playerId,
   ]);
   const slots = squad.rows[0]?.slots ?? [];
   if (slots.length === 0) throw new CardError("empty_squad", "Спершу збери загін.");
+  return lockCardsForBattle(client, playerId, slots, battleId, idPrefix);
+}
+
+/**
+ * Marks the given cards (in their places) as fighting in `battleId` and returns them as battle stacks.
+ * All or nothing. Used for the squad and for a castle's garrison.
+ */
+export async function lockCardsForBattle(
+  client: PoolClient,
+  playerId: string,
+  slots: readonly SquadSlot[],
+  battleId: string,
+  idPrefix = "",
+): Promise<UnitInput[]> {
+  const content = loadContent();
   const ids = slots.map((s) => s.cardId);
   const { rows } = await client.query<CardRow>(
     `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at FROM player_cards
@@ -334,4 +350,12 @@ export async function healCard(pool: Pool, playerId: string, cardId: string, now
     await client.query("UPDATE player_cards SET wounded = 0, wounded_at = $2 WHERE id = $1", [row.id, new Date(now)]);
     return toCard({ ...row, wounded: 0, wounded_at: new Date(now) }, perHour, now);
   });
+}
+
+/** Cards in the player's castle garrison (busy defending: not in the squad, not heroes). */
+export async function garrisonCardIds(db: Pool | PoolClient, playerId: string): Promise<string[]> {
+  const { rows } = await db.query<{ garrison: SquadSlot[] }>("SELECT garrison FROM castles WHERE owner_id = $1", [
+    playerId,
+  ]);
+  return (rows[0]?.garrison ?? []).map((slot) => slot.cardId);
 }

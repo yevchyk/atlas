@@ -4,10 +4,24 @@ import { z } from "zod";
 import { CardError } from "../cards/service";
 import type { Pool } from "../db/pool";
 import { getBattleReward, registerBattleRewards } from "./rewards";
-import { BattleError, type BattleRow, getBattle, listBattles, startLairBattle, submitMove } from "./service";
+import {
+  BattleError,
+  type BattleRow,
+  getBattle,
+  listBattles,
+  previewSiege,
+  startLairBattle,
+  startSiege,
+  submitMove,
+} from "./service";
 
 const startSchema = z.object({
   lairId: z.string().min(1),
+  strategy: z.enum(strategyIds).optional(),
+  quick: z.boolean().optional(),
+});
+
+const siegeSchema = z.object({
   strategy: z.enum(strategyIds).optional(),
   quick: z.boolean().optional(),
 });
@@ -26,6 +40,10 @@ const statusOf: Record<BattleError["code"], number> = {
   already_cleared: 409,
   too_many_battles: 409,
   no_free_hero: 409,
+  own_castle: 409,
+  level_too_low: 403,
+  under_siege: 409,
+  insufficient_resources: 409,
   not_yours: 403,
   finished: 409,
   not_your_turn: 409,
@@ -57,6 +75,8 @@ function sendError(reply: FastifyReply, error: unknown) {
  * GET /battles, GET /battles/:id — my battles (missed deadlines are applied on read).
  * POST /battles/:id/moves {action} — my move.
  * GET /battles/:id/record — the record to replay the battle on the client.
+ * GET /castles/:id/siege — what besieging that castle would cost and what stands in the way.
+ * POST /castles/:id/siege {strategy?, quick?} — besiege it (within 1 km of its public point).
  */
 export function registerBattleRoutes(app: FastifyInstance, pool: Pool): void {
   registerBattleRewards();
@@ -68,6 +88,25 @@ export function registerBattleRoutes(app: FastifyInstance, pool: Pool): void {
     try {
       const row = await startLairBattle(pool, request.player.id, parsed.data.lairId, parsed.data);
       return reply.code(201).send({ battle: view(row), reward: await getBattleReward(pool, row.id) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get<{ Params: { id: string } }>("/castles/:id/siege", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    if (!z.string().uuid().safeParse(request.params.id).success) return reply.code(404).send({ error: "not_found" });
+    return { siege: await previewSiege(pool, request.player.id, request.params.id) };
+  });
+
+  app.post<{ Params: { id: string } }>("/castles/:id/siege", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    if (!z.string().uuid().safeParse(request.params.id).success) return reply.code(404).send({ error: "not_found" });
+    const parsed = siegeSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Погані параметри облоги." });
+    try {
+      const row = await startSiege(pool, request.player.id, request.params.id, parsed.data);
+      return reply.code(201).send({ battle: view(row), reward: null });
     } catch (error) {
       return sendError(reply, error);
     }

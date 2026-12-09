@@ -4,7 +4,7 @@ import type { Config } from "../config";
 import type { Pool } from "../db/pool";
 import { CardError, getSquad, grantCard, healCard, listCards, setSquad } from "./service";
 
-const squadSchema = z.object({
+export const squadSchema = z.object({
   slots: z
     .array(z.object({ cardId: z.string().uuid(), row: z.enum(["front", "back"]), slot: z.number().int() }))
     .max(6),
