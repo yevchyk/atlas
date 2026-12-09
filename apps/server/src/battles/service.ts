@@ -17,6 +17,7 @@ import { lockSquadForBattle, releaseCardsAfterBattle } from "../cards/service";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { assignHero, playerBattleLimit, releaseHero } from "../heroes/service";
 import { getPlayerCell } from "../location/store";
 import { clearObject, getLair, lairSide } from "../world/lairs";
 import { type BattleKind, loadBattleConfig } from "./config";
@@ -49,6 +50,8 @@ export interface BattleRow {
   state: BattleState;
   turn_deadline: Date | null;
   winner: string | null;
+  /** The hero who leads the battle, if the player has one free. */
+  hero_id: string | null;
   created_at: Date;
   finished_at: Date | null;
 }
@@ -103,6 +106,7 @@ async function finish(client: PoolClient, row: BattleRow): Promise<void> {
     if (unit.side === PLAYER) survivors.set(unit.id, aliveCount(unit));
   }
   await releaseCardsAfterBattle(client, row.id, survivors);
+  await releaseHero(client, row.id);
   if (row.kind === "lair" && state.result?.winner === PLAYER) await clearObject(client, row.target_id, row.player_id);
   for (const hook of finishHooks) await hook(client, row);
 }
@@ -180,11 +184,17 @@ export async function startLairBattle(
       "SELECT count(*)::int AS n FROM battles WHERE player_id = $1 AND status = 'active'",
       [playerId],
     );
-    if ((active.rows[0]?.n ?? 0) >= timing.parallelBattles) {
-      throw new BattleError("too_many_battles", "Спершу закінчи поточний бій.");
+    // One battle per hero at once (at least the no-hero number).
+    const limit = await playerBattleLimit(client, playerId);
+    if ((active.rows[0]?.n ?? 0) >= limit) {
+      throw new BattleError(
+        "too_many_battles",
+        limit > 1 ? `Усі ${limit} героїв уже ведуть бої.` : "Спершу закінчи поточний бій або візьми героя.",
+      );
     }
     const id = (await client.query<{ id: string }>("SELECT gen_random_uuid() AS id")).rows[0]?.id as string;
     const squad = await lockSquadForBattle(client, playerId, id);
+    const hero = await assignHero(client, playerId, id);
     const player = await client.query<{ name: string }>("SELECT name FROM players WHERE id = $1", [playerId]);
     let state = createBattle(
       {
@@ -198,9 +208,9 @@ export async function startLairBattle(
     state = options.quick ? autoPlay(state, { a: strategy, b: "aggressive" }) : advanceOpponent(state);
     const deadline = state.result ? null : new Date(now + turnMs("lair"));
     const { rows } = await client.query<BattleRow>(
-      `INSERT INTO battles (id, player_id, kind, target_id, strategy, state, turn_deadline)
-       VALUES ($1, $2, 'lair', $3, $4, $5, $6) RETURNING *`,
-      [id, playerId, lair.id, strategy, JSON.stringify(state), deadline],
+      `INSERT INTO battles (id, player_id, kind, target_id, strategy, state, turn_deadline, hero_id)
+       VALUES ($1, $2, 'lair', $3, $4, $5, $6, $7) RETURNING *`,
+      [id, playerId, lair.id, strategy, JSON.stringify(state), deadline, hero],
     );
     const row = rows[0] as BattleRow;
     return save(client, { ...row, turn_deadline: null }, state, deadline);

@@ -8,6 +8,7 @@ import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerWalletRoutes } from "./economy/routes";
 import { registerTradeRoutes } from "./economy/trade-routes";
+import { registerHeroRoutes } from "./heroes/routes";
 import { registerOutpostRoutes } from "./outposts/routes";
 import { registerLocationRoutes } from "./routes/location";
 import { registerLairRoutes } from "./world/lair-routes";
@@ -44,6 +45,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerLairRoutes(app, config, pool);
     registerBattleRoutes(app, pool);
     registerCastleRoutes(app, pool);
+    registerHeroRoutes(app, pool);
   }
 
   return app;

@@ -5,6 +5,8 @@ import { type BattleReward, lairReward, type RewardsConfig, rewardsConfigSchema 
 import { addCardXp, grantCard } from "../cards/service";
 import type { Pool, PoolClient } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
+import { loadHeroConfig } from "../heroes/config";
+import { addHeroXp } from "../heroes/service";
 import { type BattleRow, onBattleFinished } from "./service";
 
 const file = fileURLToPath(new URL("../../../../content/battle/rewards.json", import.meta.url));
@@ -59,6 +61,9 @@ export async function grantBattleRewards(client: PoolClient, battle: BattleRow):
       // Temporary cards whose creatures all died are gone; nobody left to learn.
       if (unit.temporary && aliveCount(unit) === 0) continue;
       await addCardXp(client, unit.id, reward.xp);
+    }
+    if (battle.hero_id) {
+      await addHeroXp(client, battle.hero_id, Math.round(reward.xp * loadHeroConfig().battleXpShare));
     }
   }
   const paid: PaidReward = { ...reward, recruitCardId };
