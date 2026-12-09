@@ -34,9 +34,27 @@ export interface UnitInput {
   slot: number;
 }
 
+/**
+ * The hero who leads a side from behind the lines (issue H3). It is not a stack: it cannot be attacked.
+ * Its skills give the whole side lasting attack/defense shares, and its ability can be used once per
+ * battle as one of the side's moves.
+ */
+export interface HeroInput {
+  /** The hero's card id. */
+  id: string;
+  name: string;
+  creatureId: string;
+  level: number;
+  /** Shares added to every stack of the side for the whole battle (from the hero's skills). */
+  bonus: { attack: number; defense: number };
+  /** The hero ability (an ability id); used once, whatever its trigger or energy. */
+  ability?: string;
+}
+
 export interface SideInput {
   name: string;
   units: UnitInput[];
+  hero?: HeroInput;
 }
 
 export interface BattleInput {
@@ -77,7 +95,9 @@ export type BattleEvent =
   | { type: "stunned"; unit: string }
   | { type: "ability"; unit: string; ability: string }
   | { type: "heal"; unit: string; amount: number; hpLeft: number }
-  | { type: "bonus"; unit: string; source: "synergy" | "terrain" | "weather"; attack: number; defense: number }
+  | { type: "bonus"; unit: string; source: "synergy" | "terrain" | "weather" | "hero"; attack: number; defense: number }
+  /** A side's hero used its ability (its effects follow as status/damage/heal events). */
+  | { type: "hero"; side: SideId; hero: string; ability: string }
   | { type: "battle_end"; winner: SideId | "draw"; reason: "eliminated" | "max_rounds" };
 
 export interface BattleResult {
@@ -89,7 +109,9 @@ export interface BattleResult {
 export type BattleAction =
   | { type: "skip"; unit: string }
   | { type: "attack"; unit: string; target: string }
-  | { type: "ability"; unit: string; ability: string };
+  | { type: "ability"; unit: string; ability: string }
+  /** The unit spends its turn letting the side's hero use the hero ability (once per battle). */
+  | { type: "hero"; unit: string };
 
 /** Everything about a battle in progress. Plain JSON: save it between moves, resume anywhere. */
 export interface BattleState {
@@ -115,4 +137,6 @@ export interface BattleState {
   /** The line-up the battle started from and every action since: enough to replay it exactly. */
   input: BattleInput;
   moves: BattleAction[];
+  /** Sides whose hero has used its ability (once per battle). */
+  heroAbilityUsed?: Partial<Record<SideId, boolean>>;
 }

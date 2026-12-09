@@ -3,6 +3,7 @@ import {
   autoPlay,
   type BattleAction,
   type BattleState,
+  canUseHero,
   chooseAction,
   createBattle,
   currentUnit,
@@ -157,6 +158,11 @@ function PlayView({ seed, speed }: { seed: number; speed: number }) {
                 ✦ {abilityName(ability)}
               </button>
             ))}
+            {canUseHero(state, actor.id) && (
+              <button type="button" onClick={() => act({ type: "hero", unit: actor.id })}>
+                ★ Герой: {abilityName(state.input.sides.a.hero?.ability ?? "")}
+              </button>
+            )}
             <button type="button" onClick={() => act({ type: "skip", unit: actor.id })}>
               Пропустити хід
             </button>

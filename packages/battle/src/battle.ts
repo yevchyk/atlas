@@ -6,6 +6,7 @@ import {
   type BattleInput,
   type BattleResult,
   type BattleState,
+  type HeroInput,
   otherSide,
   type Row,
   type SideId,
@@ -77,6 +78,10 @@ function validate(input: BattleInput, rules: BattleRules, abilities: ReadonlyMap
       const place = `${unit.row}:${unit.slot}`;
       if (places.has(place)) throw new InvalidBattleError(`side ${side}: two units in ${place}`);
       places.add(place);
+    }
+    const hero = input.sides[side]?.hero;
+    if (hero?.ability && !abilities.has(hero.ability)) {
+      throw new InvalidBattleError(`hero ${hero.id}: unknown ability ${hero.ability}`);
     }
   }
 }
@@ -162,6 +167,8 @@ export function createBattle(
       };
       for (const id of unit.abilities) abilities[id] = structuredClone(byId.get(id) as Ability);
     }
+    const heroAbility = input.sides[side].hero?.ability;
+    if (heroAbility) abilities[heroAbility] = structuredClone(byId.get(heroAbility) as Ability);
   }
   const state: BattleState = {
     version: 1,
@@ -180,6 +187,7 @@ export function createBattle(
     abilities,
     input: structuredClone(input),
     moves: [],
+    heroAbilityUsed: {},
   };
   push(state, { type: "battle_start", seed: state.seed });
   applyLastingBonuses(state);
@@ -244,12 +252,18 @@ export function elementFactor(attacker: UnitState, defender: UnitState, rules: B
 
 /**
  * Bonuses that hold for the whole battle, fixed at its start: faction synergy (2/3/4 stacks of one
- * faction on a side), the terrain of the battle's cell and the weather, both by element.
+ * faction on a side), the side's hero (its skills), the terrain of the battle's cell and the weather,
+ * both by element.
  */
 function applyLastingBonuses(state: BattleState): void {
   const { synergies, terrain, weather } = state.rules;
   const units = Object.values(state.units).sort((a, b) => a.id.localeCompare(b.id));
-  const add = (unit: UnitState, source: "synergy" | "terrain" | "weather", attack: number, defense: number) => {
+  const add = (
+    unit: UnitState,
+    source: "synergy" | "terrain" | "weather" | "hero",
+    attack: number,
+    defense: number,
+  ) => {
     if (attack === 0 && defense === 0) return;
     unit.bonus.attack += attack;
     unit.bonus.defense += defense;
@@ -265,6 +279,12 @@ function applyLastingBonuses(state: BattleState): void {
       const reached = synergies.thresholds.filter((t) => stacks >= t.stacks).at(-1);
       if (reached) add(unit, "synergy", reached.attack, reached.defense);
     }
+  }
+
+  for (const side of sideIds) {
+    const hero = state.input.sides[side].hero;
+    if (!hero) continue;
+    for (const unit of units) if (unit.side === side) add(unit, "hero", hero.bonus.attack, hero.bonus.defense);
   }
 
   const terrainShares = state.context.terrain ? terrain[state.context.terrain] : undefined;
@@ -420,6 +440,14 @@ export function applyAction(state: BattleState, action: BattleAction): BattleSta
   const actor = next.units[unit.id] as UnitState;
   if (action.type === "skip") {
     push(next, { type: "skip", unit: actor.id });
+  } else if (action.type === "hero") {
+    if (!canUseHero(next, actor.id)) throw new InvalidActionError(`${actor.side}'s hero ability is not available`);
+    const hero = next.input.sides[actor.side].hero as HeroInput;
+    const ability = next.abilities[hero.ability as string] as Ability;
+    next.heroAbilityUsed = { ...(next.heroAbilityUsed ?? {}), [actor.side]: true };
+    push(next, { type: "hero", side: actor.side, hero: hero.name, ability: ability.id });
+    // The effect is aimed from the acting stack's place; it scales with the hero's level, not the stack.
+    runEffect(next, actor, ability, { scale: hero.level, announce: false });
   } else if (action.type === "ability") {
     if (!usableAbilities(next, actor.id).includes(action.ability)) {
       throw new InvalidActionError(`${actor.id} cannot use ${action.ability} now`);
@@ -449,6 +477,14 @@ function pickRandom<T extends { id: string }>(state: BattleState, items: T[], co
   }
   state.rng = rng.state();
   return picked;
+}
+
+/** Whether the stack whose turn it is may spend it on its side's hero ability (once per battle). */
+export function canUseHero(state: BattleState, unitId: string): boolean {
+  const unit = state.units[unitId];
+  if (!unit || !isAlive(unit) || currentUnit(state)?.id !== unitId) return false;
+  const hero = state.input.sides[unit.side].hero;
+  return Boolean(hero?.ability && state.abilities[hero.ability] && !state.heroAbilityUsed?.[unit.side]);
 }
 
 /** Active abilities this stack can use right now (enough energy). */
@@ -496,14 +532,22 @@ function effectTargets(state: BattleState, owner: UnitState, ability: Ability): 
   }
 }
 
-/** Executes an ability's effect as described by its data. */
-function runEffect(state: BattleState, owner: UnitState, ability: Ability): void {
+/**
+ * Executes an ability's effect as described by its data. `options.scale` replaces the owner's
+ * creature count for per-creature effects (the hero's level for hero abilities).
+ */
+function runEffect(
+  state: BattleState,
+  owner: UnitState,
+  ability: Ability,
+  options: { scale?: number; announce?: boolean } = {},
+): void {
   const effect = ability.effect;
   const scale =
-    effect.scale === "perCreature" ? aliveCount(owner) : effect.scale === "perStartingCreature" ? owner.count : 1;
+    effect.scale === "flat" ? 1 : (options.scale ?? (effect.scale === "perCreature" ? aliveCount(owner) : owner.count));
   const amount = Math.round(effect.power * scale);
   const targets = effectTargets(state, owner, ability);
-  push(state, { type: "ability", unit: owner.id, ability: ability.id });
+  if (options.announce !== false) push(state, { type: "ability", unit: owner.id, ability: ability.id });
   for (const target of targets) {
     if (!isAlive(target)) continue;
     if (effect.action === "status" && effect.status && effect.turns) {

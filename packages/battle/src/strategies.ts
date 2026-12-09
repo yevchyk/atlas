@@ -1,4 +1,13 @@
-import { aliveCount, applyAction, currentUnit, effectiveStat, isAlive, usableAbilities, validTargets } from "./battle";
+import {
+  aliveCount,
+  applyAction,
+  canUseHero,
+  currentUnit,
+  effectiveStat,
+  isAlive,
+  usableAbilities,
+  validTargets,
+} from "./battle";
 import type { BattleAction, BattleState, SideId, Status, UnitState } from "./types";
 
 /**
@@ -132,11 +141,12 @@ function score(state: BattleState, outcome: Outcome, strategy: StrategyId, side:
   }
 }
 
-/** Every legal action for the unit whose turn it is, in a fixed order (abilities, attacks, skip). */
+/** Every legal action for the unit whose turn it is, in a fixed order (hero, abilities, attacks, skip). */
 export function legalActions(state: BattleState): BattleAction[] {
   const unit = currentUnit(state);
   if (!unit) return [];
   return [
+    ...(canUseHero(state, unit.id) ? [{ type: "hero", unit: unit.id } as BattleAction] : []),
     ...usableAbilities(state, unit.id)
       .sort()
       .map((ability): BattleAction => ({ type: "ability", unit: unit.id, ability })),

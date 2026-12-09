@@ -85,6 +85,28 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       await expectError(startLairBattle(db.pool, player, lair.id), "too_many_battles");
     });
 
+    it("brings the hero into the battle: its skill bonus and its ability once", async () => {
+      const { player, lair } = await setup("Герой у бою");
+      const card = await grantCard(db.pool, player, "moss-sentinel", "permanent");
+      await promoteHero(db.pool, player, card.id, Date.now() - 3_600_000);
+      await db.pool.query(`UPDATE heroes SET level = 2, skills = '{"onslaught": 2}' WHERE card_id = $1`, [card.id]);
+      const battle = await startLairBattle(db.pool, player, lair.id);
+      expect(battle.state.input.sides.a.hero).toMatchObject({
+        id: card.id,
+        creatureId: "moss-sentinel",
+        level: 2,
+        ability: "rally",
+      });
+      expect(battle.state.input.sides.a.hero?.bonus.attack).toBeCloseTo(0.06, 9);
+      const unit = currentUnit(battle.state)?.id as string;
+      const after = await submitMove(db.pool, player, battle.id, { type: "hero", unit });
+      expect(after.state.log.some((e) => e.type === "hero" && e.side === "a")).toBe(true);
+      const next = currentUnit(after.state);
+      if (next?.side === "a") {
+        await expectError(submitMove(db.pool, player, battle.id, { type: "hero", unit: next.id }), "invalid_move");
+      }
+    });
+
     it("runs one battle per hero, each led by a free hero who learns from it", async () => {
       registerBattleRewards();
       const { player, lair } = await setup("Два герої");
