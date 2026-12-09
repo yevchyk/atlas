@@ -252,18 +252,12 @@ export function elementFactor(attacker: UnitState, defender: UnitState, rules: B
 
 /**
  * Bonuses that hold for the whole battle, fixed at its start: faction synergy (2/3/4 stacks of one
- * faction on a side), the side's hero (its skills), the terrain of the battle's cell and the weather,
- * both by element.
+ * faction on a side), the terrain of the battle's cell and the weather, both by element.
  */
 function applyLastingBonuses(state: BattleState): void {
   const { synergies, terrain, weather } = state.rules;
   const units = Object.values(state.units).sort((a, b) => a.id.localeCompare(b.id));
-  const add = (
-    unit: UnitState,
-    source: "synergy" | "terrain" | "weather" | "hero",
-    attack: number,
-    defense: number,
-  ) => {
+  const add = (unit: UnitState, source: "synergy" | "terrain" | "weather", attack: number, defense: number) => {
     if (attack === 0 && defense === 0) return;
     unit.bonus.attack += attack;
     unit.bonus.defense += defense;
@@ -279,12 +273,6 @@ function applyLastingBonuses(state: BattleState): void {
       const reached = synergies.thresholds.filter((t) => stacks >= t.stacks).at(-1);
       if (reached) add(unit, "synergy", reached.attack, reached.defense);
     }
-  }
-
-  for (const side of sideIds) {
-    const hero = state.input.sides[side].hero;
-    if (!hero) continue;
-    for (const unit of units) if (unit.side === side) add(unit, "hero", hero.bonus.attack, hero.bonus.defense);
   }
 
   const terrainShares = state.context.terrain ? terrain[state.context.terrain] : undefined;

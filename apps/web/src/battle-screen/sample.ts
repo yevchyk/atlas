@@ -27,7 +27,6 @@ export function sampleBattleInput(context: BattleInput["context"] = {}): BattleI
           name: "Капітан Мох",
           creatureId: "moss-sentinel",
           level: 2,
-          bonus: { attack: 0.06, defense: 0.03 },
           ability: "rally",
         },
         units: [

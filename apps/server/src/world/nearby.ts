@@ -8,7 +8,6 @@ import {
   windowOf,
 } from "@atlas/shared";
 import type { Pool } from "../db/pool";
-import { playerHeroEffects } from "../heroes/service";
 import { currentPeriod, getObjectsAround, type WorldObject } from "./generation";
 import { clearedObjectIds } from "./lairs";
 import { loadNearbyConfig } from "./nearby-config";
@@ -57,8 +56,7 @@ export async function getNearby(
   now = Date.now(),
 ): Promise<NearbyResponse> {
   const config = loadNearbyConfig();
-  // Heroes of the Traveller branch see more points (issue H2).
-  const count = config.count + Math.floor((await playerHeroEffects(pool, playerId))["view-points"] ?? 0);
+  const count = config.count;
   const windowIndex = windowOf(now, config.windowHours);
   const period = currentPeriod(now);
   const refreshesAt = new Date((windowIndex + 1) * config.windowHours * 3_600_000).toISOString();
@@ -68,9 +66,6 @@ export async function getNearby(
     view &&
     view.windowIndex === windowIndex &&
     view.period === period &&
-    // A view made for fewer points (before a hero skill was learned) is made again; a short view of a
-    // sparse area (fewer than the base count) is as full as it gets.
-    (view.objectIds.length >= count || view.objectIds.length < config.count) &&
     distanceMeters(cellCenter(view.centerCell), point) <= config.maxDriftMeters;
 
   let objects: WorldObject[];

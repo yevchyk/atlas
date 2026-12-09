@@ -313,18 +313,6 @@ button.link {
   border-bottom: 1px solid #ddd2b6;
 }
 
-.skills {
-  margin: 4px 0 8px;
-}
-
-.skills li {
-  margin: 4px 0;
-}
-
-.skills button {
-  margin: 2px 4px 2px 0;
-}
-
 /* Castle screen (C7) */
 .castle-header h1 {
   margin: 0 0 4px;

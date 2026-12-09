@@ -3,15 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Ability, abilitySchema } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
-import {
-  applyAction,
-  canUseHero,
-  createBattle,
-  currentUnit,
-  effectiveStat,
-  InvalidActionError,
-  InvalidBattleError,
-} from "./battle";
+import { applyAction, canUseHero, createBattle, currentUnit, InvalidActionError, InvalidBattleError } from "./battle";
 import { replayBattle, toRecord, verifyReplay } from "./replay";
 import { defaultBattleRules } from "./rules";
 import { autoPlay, chooseAction, legalActions } from "./strategies";
@@ -28,7 +20,6 @@ const hero: HeroInput = {
   name: "Моховий вартовий",
   creatureId: "moss-sentinel",
   level: 3,
-  bonus: { attack: 0.1, defense: 0.05 },
   ability: "rally",
 };
 
@@ -51,18 +42,6 @@ const start = (withHero: HeroInput | null = hero) => createBattle(input(withHero
 const u = (state: BattleState, id: string) => state.units[id] as UnitState;
 
 describe("a side's hero", () => {
-  it("gives every stack of its side its skill bonus for the whole battle", () => {
-    const state = start();
-    for (const id of ["a1", "a2"]) {
-      expect(u(state, id).bonus).toEqual({ attack: 0.1, defense: 0.05 });
-      expect(state.log).toContainEqual({ type: "bonus", unit: id, source: "hero", attack: 0.1, defense: 0.05 });
-    }
-    expect(u(state, "b1").bonus).toEqual({ attack: 0, defense: 0 });
-    expect(effectiveStat(u(state, "a1"), "attack", state.rules)).toBeCloseTo(6 * 1.1, 9);
-    const plain = start({ ...hero, bonus: { attack: 0, defense: 0 } });
-    expect(plain.log.some((e) => e.type === "bonus" && e.source === "hero")).toBe(false);
-  });
-
   it("uses its ability once per battle, as a move of its side", () => {
     const state = start();
     const actor = currentUnit(state) as UnitState;
@@ -117,24 +96,5 @@ describe("a side's hero", () => {
     expect(second).toEqual(first);
     expect(verifyReplay(first)).toBe(true);
     expect(replayBattle(toRecord(first))).toEqual(first);
-  });
-
-  it("makes its side stronger than the same side without it", () => {
-    const left = (h: HeroInput | null, seed: number) => {
-      const end = autoPlay(createBattle(input(h), seed, defaultBattleRules, library), {
-        a: "aggressive",
-        b: "aggressive",
-      });
-      return Object.values(end.units)
-        .filter((x) => x.side === "a")
-        .reduce((sum, x) => sum + x.hpLeft, 0);
-    };
-    let withHero = 0;
-    let without = 0;
-    for (let seed = 1; seed <= 30; seed++) {
-      withHero += left({ ...hero, bonus: { attack: 0.3, defense: 0.3 } }, seed);
-      without += left(null, seed);
-    }
-    expect(withHero).toBeGreaterThan(without);
   });
 });

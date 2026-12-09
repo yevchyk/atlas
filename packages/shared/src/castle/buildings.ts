@@ -149,21 +149,3 @@ export function buildingStatuses(
     };
   });
 }
-
-/**
- * A building level's cost and time after the player's hero effects (issue H2): `build-cost` and
- * `build-time` take a share off. Costs round to whole units, times to whole minutes.
- */
-export function withBuildEffects(
-  cost: WalletChanges,
-  minutes: number,
-  effects: { "build-cost"?: number; "build-time"?: number },
-): { cost: WalletChanges; minutes: number } {
-  const costShare = Math.min(1, Math.max(0, effects["build-cost"] ?? 0));
-  const timeShare = Math.min(1, Math.max(0, effects["build-time"] ?? 0));
-  const discounted: WalletChanges = {};
-  for (const [resource, amount] of Object.entries(cost) as Array<[keyof WalletChanges, number]>) {
-    discounted[resource] = Math.round(amount * (1 - costShare));
-  }
-  return { cost: discounted, minutes: Math.round(minutes * (1 - timeShare)) };
-}

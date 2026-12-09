@@ -10,7 +10,6 @@ import {
   cancelRefund,
   planBuild,
   settleConstruction,
-  withBuildEffects,
 } from "./buildings";
 import { castleRulesSchema } from "./castle";
 
@@ -102,13 +101,5 @@ describe("castle buildings", () => {
     expect(byId.storage).toMatchObject({ level: 0, problem: "already_building", construction: { level: 1 } });
     expect(byId["grove-dwelling-1"]?.next?.cost).toEqual({ gold: 500, wood: 5 });
     expect(byId["iron-workshop-1"]).toBeUndefined();
-  });
-
-  it("gets cheaper and faster with the hero's building skills", () => {
-    expect(withBuildEffects({ gold: 800, wood: 10 }, 30, { "build-cost": 0.1, "build-time": 0.5 })).toEqual({
-      cost: { gold: 720, wood: 9 },
-      minutes: 15,
-    });
-    expect(withBuildEffects({ gold: 800 }, 30, {})).toEqual({ cost: { gold: 800 }, minutes: 30 });
   });
 });

@@ -8,7 +8,6 @@ import {
   cancelRefund,
   castleRecruitRates,
   createRng,
-  type HeroEffects,
   marketQuote,
   marketRate,
   type PlayerCard,
@@ -21,14 +20,12 @@ import {
   siegePlunder,
   splitWhole,
   type WalletChanges,
-  withBuildEffects,
 } from "@atlas/shared";
 import { grantCard } from "../cards/service";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
-import { playerHeroEffects } from "../heroes/service";
 import { presenceProblem } from "../location/presence";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
@@ -170,7 +167,7 @@ function recruitOffers(run: CastleTimeline): RecruitOffer[] {
   });
 }
 
-function toView(castle: CastleRow, run: CastleTimeline, now: number, effects: HeroEffects): CastleBuildingsView {
+function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuildingsView {
   const statuses = buildingStatuses(
     castle.faction,
     loadContent().buildings,
@@ -181,17 +178,10 @@ function toView(castle: CastleRow, run: CastleTimeline, now: number, effects: He
   return {
     now: new Date(now).toISOString(),
     levels: run.levels,
-    // Next levels as the player would pay for them: hero building skills already taken off.
-    buildings: statuses
-      .map((status) => ({
-        ...status,
-        ...(castle.damaged.includes(status.id) ? { damaged: true, repairCost: repairCost(status.id, run.levels) } : {}),
-      }))
-      .map((status) =>
-        status.next
-          ? { ...status, next: { ...status.next, ...withBuildEffects(status.next.cost, status.next.minutes, effects) } }
-          : status,
-      ),
+    buildings: statuses.map((status) => ({
+      ...status,
+      ...(castle.damaged.includes(status.id) ? { damaged: true, repairCost: repairCost(status.id, run.levels) } : {}),
+    })),
     income: {
       stored: run.stored,
       ready: splitWhole(run.stored).whole,
@@ -227,7 +217,7 @@ function repairCost(buildingId: string, levels: BuildingLevels): WalletChanges {
 export async function getCastleBuildings(pool: Pool, playerId: string, now = gameNow()): Promise<CastleBuildingsView> {
   const castle = await findCastle(pool, playerId, false);
   const { run } = await timeline(pool, castle, now);
-  return toView(castle, run, now, await playerHeroEffects(pool, playerId));
+  return toView(castle, run, now);
 }
 
 const problemMessages = {
@@ -293,10 +283,7 @@ export async function startBuilding(
       const code = check.problem;
       throw new BuildingError(code, problemMessages[code], check.missing ? { missing: check.missing } : undefined);
     }
-    const plan = {
-      ...check.plan,
-      ...withBuildEffects(check.plan.cost, check.plan.minutes, await playerHeroEffects(client, playerId)),
-    };
+    const { plan } = check;
     const finishesAt = now + plan.minutes * 60_000;
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO castle_construction (castle_id, building, level, cost, started_at, finishes_at)

@@ -33,14 +33,6 @@ const problemText: Record<NonNullable<BuildingStatus["problem"]>, string> = {
   already_building: "будується",
 };
 
-const effectText: Record<string, (value: number) => string> = {
-  "battle-attack": (v) => `атака загону +${Math.round(v * 100)}%`,
-  "battle-defense": (v) => `захист загону +${Math.round(v * 100)}%`,
-  "build-cost": (v) => `будівлі −${Math.round(v * 100)}% ціни`,
-  "build-time": (v) => `будівництво −${Math.round(v * 100)}% часу`,
-  "view-points": (v) => `+${v} точок поруч`,
-};
-
 /** Ticks every `ms` so countdowns move without asking the server. */
 function useNow(ms = 1000): number {
   const [now, setNow] = useState(Date.now());
@@ -319,15 +311,6 @@ export function CastleScreen(props: CastleScreenProps) {
                 <strong>{props.creatureName(hero.creatureId)}</strong> · рівень {hero.level}
                 {hero.battleId ? " · веде бій" : ""}
                 {hero.outUntil ? " · оговтується" : ""}
-                {Object.keys(hero.effects).length > 0 && (
-                  <span className="muted">
-                    {" "}
-                    ·{" "}
-                    {Object.entries(hero.effects)
-                      .map(([kind, value]) => effectText[kind]?.(value ?? 0) ?? kind)
-                      .join(", ")}
-                  </span>
-                )}
               </li>
             ))}
           </ul>
