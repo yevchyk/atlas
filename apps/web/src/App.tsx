@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AuthPanel } from "./auth/AuthPanel";
 import { useSession } from "./auth/session";
+import { CastlePage } from "./castle/CastlePage";
 import { CreditsPage } from "./credits/CreditsPage";
 import { WalletBar } from "./economy/WalletBar";
 import { LabPage } from "./lab/LabPage";
@@ -24,6 +25,7 @@ export function App() {
   const session = useSession();
 
   if (path === "/credits") return <CreditsPage />;
+  if (path === "/castle") return <CastlePage />;
 
   if (path.startsWith("/lab")) {
     if (!import.meta.env.DEV) return <p className="page">Лабораторія доступна лише в режимі розробки.</p>;
@@ -39,6 +41,9 @@ export function App() {
       {session.state.status === "player" && (
         <>
           <WalletBar />
+          <p>
+            <a href="#/castle">Мій замок →</a>
+          </p>
           <HomeMap />
         </>
       )}

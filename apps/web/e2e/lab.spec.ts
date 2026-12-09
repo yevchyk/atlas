@@ -70,3 +70,19 @@ test("battle screen lets the player move and finishes on auto-battle", async ({ 
   await page.screenshot({ path: `${screenshotDir}/battle-screen-play.png`, fullPage: true });
   expect(errors).toEqual([]);
 });
+
+test("castle screen shows the treasury, buildings with a timer, recruiting and heroes", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/#/lab/castle-screen");
+  await expect(page.getByRole("heading", { name: "Замок" })).toBeVisible();
+  await expect(page.getByText("642 золота")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ратуша" })).toBeVisible();
+  await expect(page.getByText(/Будується рівень 1: \d+ хв/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Найняти" }).first()).toBeEnabled();
+  await page.screenshot({ path: `${screenshotDir}/castle-screen.png`, fullPage: true });
+  await page.getByRole("button", { name: "Забрати" }).click();
+  await expect(page.getByText("(фікстура) Забрати дохід")).toBeVisible();
+  expect(errors).toEqual([]);
+});

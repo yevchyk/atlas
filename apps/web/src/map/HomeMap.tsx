@@ -1,4 +1,4 @@
-import type { LatLng, LocationAccepted, NearbyResponse } from "@atlas/shared";
+import type { LatLng, LocationAccepted, NearbyResponse, PublicCastleView } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api";
@@ -13,6 +13,7 @@ import {
   subscribeMode,
   subscribePosition,
 } from "../location/store";
+import { addCastlesLayer, setCastles } from "./castles-layer";
 import { GameMap } from "./GameMap";
 import { addObjectsLayer, objectName, setObjects } from "./objects-layer";
 
@@ -28,6 +29,7 @@ export function HomeMap() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [reports, setReports] = useState(0);
   const [refused, setRefused] = useState<string | null>(null);
+  const [castles, setCastleList] = useState<PublicCastleView[]>([]);
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -66,6 +68,15 @@ export function HomeMap() {
       });
   }, [reports]);
 
+  // Castles around, at their public points; asked with the nearby set.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch on accepted reports, not on every fix
+  useEffect(() => {
+    if (reports === 0 || !position) return;
+    api<{ castles: PublicCastleView[] }>(`/castles?lat=${position.lat}&lng=${position.lng}&radius=3000`)
+      .then((result) => setCastleList(result.castles))
+      .catch((error: unknown) => console.warn("castles failed", error));
+  }, [reports]);
+
   // Ask again when the set expires, even if the player stands still.
   useEffect(() => {
     if (!nearby) return;
@@ -76,12 +87,17 @@ export function HomeMap() {
 
   const onReady = useCallback((instance: MapLibreMap) => {
     addObjectsLayer(instance);
+    addCastlesLayer(instance);
     setMap(instance);
   }, []);
 
   useEffect(() => {
     if (map && nearby) setObjects(map, nearby.objects);
   }, [map, nearby]);
+
+  useEffect(() => {
+    if (map) setCastles(map, castles);
+  }, [map, castles]);
 
   return (
     <div>

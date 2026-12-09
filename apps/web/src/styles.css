@@ -324,3 +324,113 @@ button.link {
 .skills button {
   margin: 2px 4px 2px 0;
 }
+
+/* Castle screen (C7) */
+.castle-header h1 {
+  margin: 0 0 4px;
+}
+
+.castle-panel {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  margin: 16px 0;
+  border: 1px solid #c9bc9c;
+  border-radius: 12px;
+  background: #fbf6e8;
+}
+
+.castle-panel > div {
+  flex: 1;
+}
+
+.castle-panel h2,
+.castle-card h3 {
+  margin: 0 0 6px;
+}
+
+.castle-big {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 4px 0;
+}
+
+.castle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.castle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #c9bc9c;
+  border-radius: 10px;
+  background: #fbf6e8;
+}
+
+.castle-card p {
+  margin: 2px 0;
+}
+
+.castle-card button {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.small {
+  font-size: 0.88rem;
+}
+
+.pips {
+  display: flex;
+  gap: 4px;
+}
+
+.pip {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid #a08b5c;
+  background: transparent;
+}
+
+.pip.on {
+  background: #b8891e;
+  border-color: #8a6614;
+}
+
+.meter {
+  height: 8px;
+  border-radius: 4px;
+  background: #e6dcc3;
+  overflow: hidden;
+  margin: 6px 0;
+}
+
+.meter > div {
+  height: 100%;
+  background: #b8891e;
+}
+
+button.primary {
+  background: #3f5d3a;
+  color: #fbf6e8;
+  border: 1px solid #2e452a;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-weight: 600;
+}
+
+button.primary:disabled {
+  background: #b9b19b;
+  border-color: #a39a82;
+}
+
+.castle-heroes {
+  padding-left: 18px;
+}
