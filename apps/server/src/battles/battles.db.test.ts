@@ -6,12 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { grantCard, listCards, setSquad } from "../cards/service";
 import { loadConfig } from "../config";
+import { listHeroes, promoteHero } from "../heroes/service";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { currentPeriod, getObjectsAround, type NearbyObject } from "../world/generation";
 import { hasOsm2pgsql, importOsm } from "../world/import";
 import { getLair } from "../world/lairs";
 import { loadBattleConfig } from "./config";
+import { registerBattleRewards } from "./rewards";
 import { BattleError, getBattle, refreshBattle, setDeadlineScheduler, startLairBattle, submitMove } from "./service";
 
 const fixture = fileURLToPath(new URL("../../test/fixtures/osm/liechtenstein-2013-08-03.osm.pbf", import.meta.url));
@@ -79,8 +81,44 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(battle.turn_deadline?.getTime()).toBeGreaterThanOrEqual(before + turn - 1000);
       expect(scheduled.some((s) => s.battleId === battle.id)).toBe(true);
       expect((await listCards(db.pool, player)).every((c) => c.battleId === battle.id)).toBe(true);
-      // One battle at a time for now (one hero).
+      // One battle at a time without heroes.
       await expectError(startLairBattle(db.pool, player, lair.id), "too_many_battles");
+    });
+
+    it("runs one battle per hero, each led by a free hero who learns from it", async () => {
+      registerBattleRewards();
+      const { player, lair } = await setup("Два герої");
+      const T = Date.now() - 48 * 3_600_000;
+      const heroes = [
+        await grantCard(db.pool, player, "moss-sentinel", "permanent"),
+        await grantCard(db.pool, player, "willow-healer", "permanent"),
+      ];
+      await promoteHero(db.pool, player, heroes[0]?.id ?? "", T);
+      await promoteHero(db.pool, player, heroes[1]?.id ?? "", T + 24 * 3_600_000);
+      const first = await startLairBattle(db.pool, player, lair.id);
+      expect(heroes.map((h) => h.id)).toContain(first.hero_id);
+      // A second squad for the second battle.
+      const spare = await grantCard(db.pool, player, "cog-gunner", "permanent");
+      await setSquad(db.pool, player, [{ cardId: spare.id, row: "back", slot: 1 }]);
+      const second = await startLairBattle(db.pool, player, lair.id, { quick: true });
+      expect(second.hero_id).not.toBeNull();
+      expect(second.hero_id).not.toBe(first.hero_id);
+      // The quick battle is over: its hero is free again, with XP if it won or lost.
+      const led = (await listHeroes(db.pool, player)).find((h) => h.cardId === second.hero_id);
+      expect(led?.battleId).toBeNull();
+      expect(led?.xp).toBeGreaterThan(0);
+      // Two heroes: the first battle and one more may run. A third at once is refused.
+      const third = await grantCard(db.pool, player, "cog-gunner", "permanent");
+      await setSquad(db.pool, player, [{ cardId: third.id, row: "back", slot: 1 }]);
+      // The quick battle may have cleared that lair: go to the next one.
+      const next = lairs[lairIndex++] as NearbyObject;
+      await savePlayerCell(db.pool, player, next, "gps");
+      const again = await startLairBattle(db.pool, player, next.id);
+      expect(again.hero_id).toBe(second.hero_id);
+      // (A lone fresh card can be wiped out before its first move; then that battle is already over.)
+      if (again.status === "active") {
+        await expectError(startLairBattle(db.pool, player, next.id), "too_many_battles");
+      }
     });
 
     it("refuses wrong moves and moves out of turn", async () => {

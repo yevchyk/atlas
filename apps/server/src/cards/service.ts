@@ -44,6 +44,7 @@ interface CardRow {
   battle_id: string | null;
   wounded: number;
   wounded_at: Date | null;
+  hero?: boolean;
 }
 
 /** Wounds of a permanent card at `now`, healed lazily at `perHour` (no healing while it fights). */
@@ -67,6 +68,7 @@ function toCard(row: CardRow, perHour = 0, now = gameNow()): PlayerCard {
     battleId: row.battle_id,
     wounded: wounds.wounded,
     healedAt: wounds.healedAt === null ? null : new Date(wounds.healedAt).toISOString(),
+    hero: row.hero ?? false,
   };
 }
 
@@ -105,8 +107,9 @@ export async function listCards(pool: Pool, playerId: string, now = gameNow()): 
   await ensureStarterCards(pool, playerId);
   const perHour = await healingPerHour(pool, playerId, now);
   const { rows } = await pool.query<CardRow>(
-    `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at FROM player_cards
-     WHERE player_id = $1 AND lost_at IS NULL ORDER BY created_at, id`,
+    `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at,
+            EXISTS (SELECT 1 FROM heroes h WHERE h.card_id = player_cards.id) AS hero
+     FROM player_cards WHERE player_id = $1 AND lost_at IS NULL ORDER BY created_at, id`,
     [playerId],
   );
   return rows.map((row) => toCard(row, perHour, now));
@@ -150,8 +153,14 @@ export async function getSquad(pool: Pool, playerId: string): Promise<{ slots: S
 export async function setSquad(pool: Pool, playerId: string, slots: SquadSlot[]): Promise<SquadSlot[]> {
   const maxCards = squadSizeFor(await playerLevel(pool, playerId), loadContent().cards);
   const problems = squadProblems(slots, maxCards);
-  const owned = new Set((await listCards(pool, playerId)).map((c) => c.id));
-  for (const slot of slots) if (!owned.has(slot.cardId)) problems.push(`картка ${slot.cardId} не твоя`);
+  const cards = await listCards(pool, playerId);
+  const owned = new Set(cards.map((c) => c.id));
+  const heroes = new Set(cards.filter((c) => c.hero).map((c) => c.id));
+  for (const slot of slots) {
+    if (!owned.has(slot.cardId)) problems.push(`картка ${slot.cardId} не твоя`);
+    else if (heroes.has(slot.cardId))
+      problems.push(`картка ${slot.cardId} — герой: герої ведуть бій, а не б'ються в загоні`);
+  }
   if (problems.length > 0) throw new CardError("invalid_squad", "Такий загін не можна зібрати.", problems);
   await pool.query(
     `INSERT INTO player_squads (player_id, slots, updated_at) VALUES ($1, $2, now())
@@ -180,7 +189,9 @@ export async function lockSquadForBattle(
   const ids = slots.map((s) => s.cardId);
   const { rows } = await client.query<CardRow>(
     `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at FROM player_cards
-     WHERE player_id = $1 AND id = ANY($2::uuid[]) AND lost_at IS NULL ORDER BY id FOR UPDATE`,
+     WHERE player_id = $1 AND id = ANY($2::uuid[]) AND lost_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM heroes h WHERE h.card_id = player_cards.id)
+     ORDER BY id FOR UPDATE`,
     [playerId, ids],
   );
   if (rows.length !== ids.length) throw new CardError("not_your_card", "Частини карток загону вже немає.");

@@ -1,0 +1,9 @@
+{
+  "note": "Heroes (issue H1). Any permanent card can become a hero: it leaves the squad and leads battles from behind the lines. Each hero lets one more battle run at once. Starting values; the owner can change them.",
+  "maxHeroes": 3,
+  "battlesWithoutHero": 1,
+  "returnAfterHours": 24,
+  "nomadChangeAfterHours": 12,
+  "levels": { "xpToNext": [150, 400, 800, 1500, 2500, 4000, 6000, 9000] },
+  "battleXpShare": 1
+}

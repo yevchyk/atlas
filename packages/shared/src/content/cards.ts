@@ -43,6 +43,8 @@ export interface PlayerCard {
   wounded: number;
   /** When the last wounded creature is back, or null if none is wounded. */
   healedAt: string | null;
+  /** The card is a hero: it leads battles instead of fighting in the squad (issue H1). */
+  hero: boolean;
 }
 
 /**

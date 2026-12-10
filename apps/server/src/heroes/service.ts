@@ -1,0 +1,176 @@
+import { battleLimit, type HeroView, heroLevelFromXp } from "@atlas/shared";
+import { gameNow } from "../clock";
+import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { loadHeroConfig } from "./config";
+
+export class HeroError extends Error {
+  constructor(
+    public readonly code:
+      | "not_your_card"
+      | "not_permanent"
+      | "card_busy"
+      | "already_hero"
+      | "too_many_heroes"
+      | "not_a_hero"
+      | "hero_busy"
+      | "return_cooldown"
+      | "nomad_cooldown",
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+interface HeroRow {
+  card_id: string;
+  creature_id: string;
+  level: number;
+  xp: number;
+  promoted_at: Date;
+  battle_id: string | null;
+}
+
+const HOUR = 3_600_000;
+
+function toView(row: HeroRow): HeroView {
+  const { returnAfterHours } = loadHeroConfig();
+  return {
+    cardId: row.card_id,
+    creatureId: row.creature_id,
+    level: row.level,
+    xp: row.xp,
+    promotedAt: row.promoted_at.toISOString(),
+    returnAfter: new Date(row.promoted_at.getTime() + returnAfterHours * HOUR).toISOString(),
+    battleId: row.battle_id,
+  };
+}
+
+const selectHeroes = `SELECT h.card_id, c.creature_id, h.level, h.xp, h.promoted_at, h.battle_id
+  FROM heroes h JOIN player_cards c ON c.id = h.card_id`;
+
+export async function listHeroes(db: Pool | PoolClient, playerId: string): Promise<HeroView[]> {
+  const { rows } = await db.query<HeroRow>(`${selectHeroes} WHERE h.player_id = $1 ORDER BY h.promoted_at`, [playerId]);
+  return rows.map(toView);
+}
+
+/**
+ * Nomad mode: a player without a castle changes heroes at most once per pause. Locks the player row,
+ * so hero changes of one player happen one at a time.
+ */
+async function checkNomad(client: PoolClient, playerId: string, now: number): Promise<void> {
+  const { rows } = await client.query<{ hero_changed_at: Date | null; has_castle: boolean }>(
+    `SELECT hero_changed_at, EXISTS (SELECT 1 FROM castles WHERE owner_id = $1) AS has_castle
+     FROM players WHERE id = $1 FOR UPDATE`,
+    [playerId],
+  );
+  const row = rows[0];
+  if (!row || row.has_castle || !row.hero_changed_at) return;
+  const after = row.hero_changed_at.getTime() + loadHeroConfig().nomadChangeAfterHours * HOUR;
+  if (now < after) {
+    throw new HeroError("nomad_cooldown", "Без замку героїв міняють рідко. Ще не час.", {
+      after: new Date(after).toISOString(),
+    });
+  }
+}
+
+/** Makes a permanent card a hero: it leaves the squad and lets one more battle run at once. */
+export async function promoteHero(pool: Pool, playerId: string, cardId: string, now = gameNow()): Promise<HeroView> {
+  const config = loadHeroConfig();
+  await withTransaction(pool, async (client) => {
+    await checkNomad(client, playerId, now);
+    const card = await client.query<{ kind: string; battle_id: string | null }>(
+      "SELECT kind, battle_id FROM player_cards WHERE id = $1 AND player_id = $2 AND lost_at IS NULL FOR UPDATE",
+      [cardId, playerId],
+    );
+    const row = card.rows[0];
+    if (!row) throw new HeroError("not_your_card", "Такої картки немає.");
+    if (row.kind !== "permanent") throw new HeroError("not_permanent", "Героєм стає лише постійна картка.");
+    if (row.battle_id) throw new HeroError("card_busy", "Картка зараз у бою.");
+    const heroes = await client.query<{ card_id: string }>("SELECT card_id FROM heroes WHERE player_id = $1", [
+      playerId,
+    ]);
+    if (heroes.rows.some((h) => h.card_id === cardId)) throw new HeroError("already_hero", "Картка вже герой.");
+    if (heroes.rows.length >= config.maxHeroes) {
+      throw new HeroError("too_many_heroes", `Героїв може бути не більше ${config.maxHeroes}.`);
+    }
+    await client.query("INSERT INTO heroes (card_id, player_id, promoted_at) VALUES ($1, $2, $3)", [
+      cardId,
+      playerId,
+      new Date(now),
+    ]);
+    // The hero leaves the squad.
+    await client.query(
+      `UPDATE player_squads SET slots = coalesce(
+         (SELECT jsonb_agg(s) FROM jsonb_array_elements(slots) s WHERE s->>'cardId' <> $2), '[]'::jsonb),
+         updated_at = now()
+       WHERE player_id = $1`,
+      [playerId, cardId],
+    );
+    await client.query("UPDATE players SET hero_changed_at = $2 WHERE id = $1", [playerId, new Date(now)]);
+  });
+  const hero = (await listHeroes(pool, playerId)).find((h) => h.cardId === cardId);
+  return hero as HeroView;
+}
+
+/** Sends a hero back into the cards (not into the squad): only after the pause and not mid-battle. */
+export async function returnHero(pool: Pool, playerId: string, cardId: string, now = gameNow()): Promise<void> {
+  const config = loadHeroConfig();
+  await withTransaction(pool, async (client) => {
+    await checkNomad(client, playerId, now);
+    const { rows } = await client.query<{ promoted_at: Date; battle_id: string | null }>(
+      "SELECT promoted_at, battle_id FROM heroes WHERE card_id = $1 AND player_id = $2 FOR UPDATE",
+      [cardId, playerId],
+    );
+    const hero = rows[0];
+    if (!hero) throw new HeroError("not_a_hero", "Ця картка не герой.");
+    if (hero.battle_id) throw new HeroError("hero_busy", "Герой зараз веде бій.");
+    const after = hero.promoted_at.getTime() + config.returnAfterHours * HOUR;
+    if (now < after) {
+      throw new HeroError("return_cooldown", "Повернути героя в загін можна пізніше.", {
+        after: new Date(after).toISOString(),
+      });
+    }
+    await client.query("DELETE FROM heroes WHERE card_id = $1", [cardId]);
+    await client.query("UPDATE players SET hero_changed_at = $2 WHERE id = $1", [playerId, new Date(now)]);
+  });
+}
+
+/** How many battles the player may run at once now. */
+export async function playerBattleLimit(db: Pool | PoolClient, playerId: string): Promise<number> {
+  const { rows } = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM heroes WHERE player_id = $1", [
+    playerId,
+  ]);
+  return battleLimit(rows[0]?.n ?? 0, loadHeroConfig());
+}
+
+/** Puts a free hero (the strongest) at the head of a battle; null when none is free. */
+export async function assignHero(client: PoolClient, playerId: string, battleId: string): Promise<string | null> {
+  const { rows } = await client.query<{ card_id: string }>(
+    `UPDATE heroes SET battle_id = $2 WHERE card_id = (
+       SELECT card_id FROM heroes WHERE player_id = $1 AND battle_id IS NULL
+       ORDER BY level DESC, xp DESC, promoted_at LIMIT 1 FOR UPDATE)
+     RETURNING card_id`,
+    [playerId, battleId],
+  );
+  return rows[0]?.card_id ?? null;
+}
+
+/** Frees the hero of a finished battle. */
+export async function releaseHero(client: PoolClient, battleId: string): Promise<void> {
+  await client.query("UPDATE heroes SET battle_id = NULL WHERE battle_id = $1", [battleId]);
+}
+
+/** Adds XP to a hero and levels it up. */
+export async function addHeroXp(client: PoolClient, cardId: string, xp: number): Promise<void> {
+  const { rows } = await client.query<{ xp: number }>(
+    "UPDATE heroes SET xp = xp + $2 WHERE card_id = $1 RETURNING xp",
+    [cardId, Math.max(0, Math.trunc(xp))],
+  );
+  const total = rows[0]?.xp;
+  if (total === undefined) return;
+  await client.query("UPDATE heroes SET level = $2 WHERE card_id = $1", [
+    cardId,
+    heroLevelFromXp(total, loadHeroConfig()),
+  ]);
+}

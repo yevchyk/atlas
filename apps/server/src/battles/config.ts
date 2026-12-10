@@ -14,8 +14,6 @@ const timingSchema = z.object({
   /** How close (in cells) the player must be to the target to start. */
   startMaxCellSteps: z.number().int().min(0),
   startLocationMaxAgeMinutes: z.number().positive(),
-  /** Battles at once; will become the number of heroes in phase 3. */
-  parallelBattles: z.number().int().min(1),
 });
 export type BattleTiming = z.infer<typeof timingSchema>;
 

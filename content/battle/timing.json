@@ -1,7 +1,10 @@
 {
-  "note": "Time limits per move by battle kind (seconds). A player who does not move in time gets a move from their chosen strategy, and the clock starts again. Battles keep going while the player rides on: only the start needs them near the point.",
-  "turnSeconds": { "lair": 900, "monster": 10800, "siege": 86400 },
+  "note": "Time limits per move by battle kind (seconds). A player who does not move in time gets a move from their chosen strategy, and the clock starts again. Battles keep going while the player rides on: only the start needs them near the point. How many battles run at once is set by heroes (content/heroes.json).",
+  "turnSeconds": {
+    "lair": 900,
+    "monster": 10800,
+    "siege": 86400
+  },
   "startMaxCellSteps": 1,
-  "startLocationMaxAgeMinutes": 5,
-  "parallelBattles": 1
+  "startLocationMaxAgeMinutes": 5
 }

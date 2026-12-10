@@ -1,4 +1,4 @@
-import type { Creature, PlayerCard, SquadSlot } from "@atlas/shared";
+import type { Creature, HeroView, PlayerCard, SquadSlot } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import cogGunner from "../../../../content/creatures/cog-gunner.json";
 import mossSentinel from "../../../../content/creatures/moss-sentinel.json";
@@ -17,16 +17,30 @@ export function CardsModule() {
   const [slots, setSlots] = useState<SquadSlot[]>([]);
   const [maxCards, setMaxCards] = useState(3);
   const [message, setMessage] = useState<string | null>(null);
+  const [heroes, setHeroes] = useState<{ heroes: HeroView[]; maxHeroes: number; battleLimit: number } | null>(null);
 
   const load = useCallback(async () => {
-    const [c, s] = await Promise.all([
+    const [c, s, h] = await Promise.all([
       api<{ cards: PlayerCard[] }>("/cards"),
       api<{ slots: SquadSlot[]; maxCards: number }>("/squad"),
+      api<{ heroes: HeroView[]; maxHeroes: number; battleLimit: number }>("/heroes"),
     ]);
     setCards(c.cards);
     setSlots(s.slots);
     setMaxCards(s.maxCards);
+    setHeroes(h);
   }, []);
+
+  const act = async (action: () => Promise<unknown>, done: string) => {
+    setMessage(null);
+    try {
+      await action();
+      setMessage(done);
+      await load();
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : String(error));
+    }
+  };
 
   useEffect(() => {
     if (loggedIn) load().catch((e: Error) => setMessage(e.message));
@@ -89,6 +103,20 @@ export function CardsModule() {
             <strong>{creatureName(card.creatureId)}</strong> — {card.kind === "permanent" ? "постійна" : "тимчасова"},
             рівень {card.level} ({card.xp} XP), загін ×{card.count}
             {card.battleId ? " · у бою" : ""}
+            {card.hero ? " · герой" : ""}
+            {card.kind === "permanent" && !card.hero && !card.battleId && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    act(() => api("/heroes", { method: "POST", body: { cardId: card.id } }), "Картка стала героєм.")
+                  }
+                >
+                  Зробити героєм
+                </button>
+              </>
+            )}
             {card.wounded > 0 && (
               <>
                 {" "}
@@ -122,6 +150,36 @@ export function CardsModule() {
           + постійний вартовий
         </button>
       </p>
+      <h2>Герої</h2>
+      <p className="muted">
+        Будь-яка постійна картка може стати героєм: виходить із загону й веде бій з-за лаштунків. Скільки героїв,
+        стільки боїв одночасно (без героя — один). Повернути в загін — через добу; без замку міняти героїв можна раз на
+        12 годин.
+      </p>
+      {heroes && (
+        <>
+          <p>
+            Героїв {heroes.heroes.length} з {heroes.maxHeroes}, боїв одночасно: {heroes.battleLimit}.
+          </p>
+          <ul>
+            {heroes.heroes.map((hero) => (
+              <li key={hero.cardId}>
+                <strong>{creatureName(hero.creatureId)}</strong> — рівень героя {hero.level} ({hero.xp} XP)
+                {hero.battleId ? " · веде бій" : ""}, повернути можна після{" "}
+                {new Date(hero.returnAfter).toLocaleString("uk-UA")}{" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    act(() => api(`/heroes/${hero.cardId}/return`, { method: "POST" }), "Герой повернувся до карток.")
+                  }
+                >
+                  Повернути в картки
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h2>
         Загін ({slots.length} з {maxCards})
       </h2>
@@ -133,12 +191,14 @@ export function CardsModule() {
             </span>
             <select value={cardAt(row, slot)} onChange={(e) => place(row, slot, e.target.value)}>
               <option value="">—</option>
-              {cards.map((card) => (
-                <option key={card.id} value={card.id}>
-                  {creatureName(card.creatureId)} ×{card.count}
-                  {card.kind === "temporary" ? " (тимч.)" : ""}
-                </option>
-              ))}
+              {cards
+                .filter((card) => !card.hero)
+                .map((card) => (
+                  <option key={card.id} value={card.id}>
+                    {creatureName(card.creatureId)} ×{card.count}
+                    {card.kind === "temporary" ? " (тимч.)" : ""}
+                  </option>
+                ))}
             </select>
           </label>
         ))}
