@@ -9,6 +9,7 @@ import {
   otherSide,
   type Row,
   type SideId,
+  type Status,
   sideIds,
   type UnitInput,
   type UnitState,
@@ -130,7 +131,7 @@ export function advanceTurn(state: BattleState): void {
     }
     const id = state.order[state.turn];
     const unit = id ? state.units[id] : undefined;
-    if (unit && isAlive(unit)) return;
+    if (unit && isAlive(unit) && startOfTurn(state, unit)) return;
     state.turn += 1;
   }
 }
@@ -141,7 +142,7 @@ export function createBattle(input: BattleInput, seed: number, rules: BattleRule
   const units: Record<string, UnitState> = {};
   for (const side of sideIds) {
     for (const unit of input.sides[side].units) {
-      units[unit.id] = { ...structuredClone(unit), side, hpLeft: unit.count * unit.stats.hp };
+      units[unit.id] = { ...structuredClone(unit), side, hpLeft: unit.count * unit.stats.hp, statuses: [] };
     }
   }
   const state: BattleState = {
@@ -199,12 +200,99 @@ export function validTargets(state: BattleState, unitId: string): string[] {
  */
 export function baseDamage(attacker: UnitState, defender: UnitState, factor: number, rules: BattleRules): number {
   const d = rules.damage;
-  const diff = attacker.stats.attack - defender.stats.defense;
+  const attack = effectiveStat(attacker, "attack", rules);
+  const diff = attack - effectiveStat(defender, "defense", rules);
   const multiplier =
     diff >= 0
       ? Math.min(d.maxMultiplier, 1 + diff * d.bonusPerPointAbove)
       : Math.max(d.minMultiplier, 1 + diff * d.penaltyPerPointBelow);
-  return aliveCount(attacker) * attacker.stats.attack * multiplier * factor;
+  return aliveCount(attacker) * attack * multiplier * factor;
+}
+
+/** Attack or defense with active modifier statuses (rage, armor) applied. */
+export function effectiveStat(unit: UnitState, stat: "attack" | "defense", rules: BattleRules): number {
+  let share = 0;
+  for (const status of unit.statuses) {
+    const rule = rules.statuses[status.kind];
+    if (rule.behavior === "modifier") share += rule[stat] ?? 0;
+  }
+  return unit.stats[stat] * Math.max(0.1, 1 + share);
+}
+
+/** Removes hit points from a stack and logs the damage (and the death). No shields, no spread. */
+function loseHp(state: BattleState, target: UnitState, amount: number): void {
+  const before = aliveCount(target);
+  target.hpLeft = Math.max(0, target.hpLeft - amount);
+  push(state, { type: "damage", unit: target.id, amount, killed: before - aliveCount(target), hpLeft: target.hpLeft });
+  if (!isAlive(target)) {
+    target.statuses = [];
+    push(state, { type: "death", unit: target.id });
+  }
+}
+
+/** A shield soaks up attack damage first; what it cannot hold goes through. */
+function absorbByShield(state: BattleState, target: UnitState, amount: number): number {
+  const shield = target.statuses.find((s) => s.kind === "shield");
+  if (!shield || amount <= 0) return amount;
+  const absorbed = Math.min(shield.power, amount);
+  shield.power -= absorbed;
+  push(state, { type: "shield_absorb", unit: target.id, amount: absorbed });
+  if (shield.power <= 0) {
+    target.statuses = target.statuses.filter((s) => s !== shield);
+    push(state, { type: "status_end", unit: target.id, status: "shield" });
+  }
+  return amount - absorbed;
+}
+
+/**
+ * Puts a status on a stack (mutating `state`). Re-applying refreshes it — the longer duration and the
+ * stronger power win — instead of stacking. Durations are capped by the rules.
+ */
+export function addStatus(state: BattleState, unitId: string, status: Status): void {
+  const unit = state.units[unitId];
+  if (!unit || !isAlive(unit)) return;
+  const rule = state.rules.statuses[status.kind];
+  const turns = Math.min(rule.maxTurns, Math.max(1, Math.trunc(status.turns)));
+  const power = Math.max(0, Math.round(status.power));
+  const existing = unit.statuses.find((s) => s.kind === status.kind);
+  if (existing) {
+    existing.turns = Math.max(existing.turns, turns);
+    existing.power = Math.max(existing.power, power);
+  } else {
+    unit.statuses.push({ kind: status.kind, turns, power });
+  }
+  const now = unit.statuses.find((s) => s.kind === status.kind) as Status;
+  push(state, { type: "status", unit: unitId, status: status.kind, turns: now.turns, power: now.power });
+}
+
+/** Pure version of addStatus, for tests and tools: returns a new state. */
+export function withStatus(state: BattleState, unitId: string, status: Status): BattleState {
+  const next = structuredClone(state);
+  addStatus(next, unitId, status);
+  return next;
+}
+
+/**
+ * Start of a stack's turn: damage over time, then every status loses a turn.
+ * Returns false when the stack cannot act this turn (it died, or it is stunned).
+ */
+function startOfTurn(state: BattleState, unit: UnitState): boolean {
+  for (const status of [...unit.statuses]) {
+    if (state.rules.statuses[status.kind].behavior !== "dot" || !isAlive(unit)) continue;
+    const amount = Math.max(1, status.power);
+    push(state, { type: "status_tick", unit: unit.id, status: status.kind, amount });
+    loseHp(state, unit, amount);
+  }
+  if (!isAlive(unit)) return false;
+
+  const stunned = unit.statuses.some((s) => state.rules.statuses[s.kind].behavior === "stun");
+  for (const status of unit.statuses) status.turns -= 1;
+  for (const status of unit.statuses.filter((s) => s.turns <= 0)) {
+    push(state, { type: "status_end", unit: unit.id, status: status.kind });
+  }
+  unit.statuses = unit.statuses.filter((s) => s.turns > 0);
+  if (stunned) push(state, { type: "stunned", unit: unit.id });
+  return !stunned;
 }
 
 function dealDamage(state: BattleState, attacker: UnitState, target: UnitState, factor: number): void {
@@ -213,16 +301,8 @@ function dealDamage(state: BattleState, attacker: UnitState, target: UnitState, 
   const roll = 1 + (rng.next() * 2 - 1) * rules.spread;
   state.rng = rng.state();
   const amount = Math.max(rules.minimum, Math.round(baseDamage(attacker, target, factor, state.rules) * roll));
-  const before = aliveCount(target);
-  target.hpLeft = Math.max(0, target.hpLeft - amount);
-  push(state, {
-    type: "damage",
-    unit: target.id,
-    amount,
-    killed: before - aliveCount(target),
-    hpLeft: target.hpLeft,
-  });
-  if (!isAlive(target)) push(state, { type: "death", unit: target.id });
+  const through = absorbByShield(state, target, amount);
+  if (through > 0) loseHp(state, target, through);
 }
 
 function attack(state: BattleState, attacker: UnitState, target: UnitState): void {

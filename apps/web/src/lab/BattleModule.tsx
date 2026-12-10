@@ -7,9 +7,12 @@ import {
   currentUnit,
   type Row,
   type SideId,
+  type StatusKind,
   skipTurn,
+  statusKinds,
   unitFromCreature,
   validTargets,
+  withStatus,
 } from "@atlas/battle";
 import type { Creature } from "@atlas/shared";
 import { useMemo, useState } from "react";
@@ -54,6 +57,15 @@ const attackNames: Record<string, string> = {
   assassin: "вбивця",
 };
 
+const statusNames: Record<StatusKind, string> = {
+  poison: "отрута",
+  burn: "горіння",
+  stun: "оглушення",
+  shield: "щит",
+  rage: "лють",
+  armor: "броня",
+};
+
 const describeEvent = (state: BattleState, event: BattleState["log"][number]) => {
   const name = (id: string) => state.units[id]?.name ?? id;
   switch (event.type) {
@@ -69,6 +81,16 @@ const describeEvent = (state: BattleState, event: BattleState["log"][number]) =>
       return `  ${name(event.unit)}: −${event.amount} HP${event.killed ? `, загинуло ${event.killed}` : ""}.`;
     case "death":
       return `  ${name(event.unit)} — загін знищено.`;
+    case "status":
+      return `  ${name(event.unit)}: ${statusNames[event.status]} на ${event.turns} х.${event.power ? ` (сила ${event.power})` : ""}`;
+    case "status_tick":
+      return `${name(event.unit)}: ${statusNames[event.status]}`;
+    case "status_end":
+      return `  ${name(event.unit)}: ${statusNames[event.status]} минає.`;
+    case "shield_absorb":
+      return `  ${name(event.unit)}: щит поглинув ${event.amount}.`;
+    case "stunned":
+      return `${name(event.unit)} оглушений і пропускає хід.`;
     case "battle_end":
       return event.winner === "draw" ? "Нічия." : `Перемога: ${state.sideNames[event.winner]}.`;
   }
@@ -105,6 +127,13 @@ function SideView({ state, side, onTarget }: { state: BattleState; side: SideId;
                       ×{aliveCount(unit)} · {unit.hpLeft} HP · швидкість {unit.stats.speed}
                       {unit.temporary ? " · тимчасові" : ""}
                     </span>
+                    {unit.statuses.length > 0 && (
+                      <span className="statuses">
+                        {unit.statuses
+                          .map((st) => `${statusNames[st.kind]} ${st.turns}х${st.power ? `/${st.power}` : ""}`)
+                          .join(", ")}
+                      </span>
+                    )}
                   </>
                 ) : (
                   <span className="muted">—</span>
@@ -128,6 +157,9 @@ export function BattleModule() {
     setState(initial);
   }
 
+  const [statusUnit, setStatusUnit] = useState("b1");
+  const [statusKind, setStatusKind] = useState<StatusKind>("poison");
+  const [statusPower, setStatusPower] = useState(20);
   const actor = currentUnit(state);
   const attack = (target: string) => {
     if (actor) setState(applyAction(state, { type: "attack", unit: actor.id, target }));
@@ -138,7 +170,7 @@ export function BattleModule() {
       <p className="muted">
         Модель бою (етап 2, крок 1): загони з карток, два ряди по 3 місця, черга ходів за швидкістю; рівні швидкості
         розводить seed. Атака (крок 2): натисни на ворога з ⚔ — це ті, кого поточний загін може вдарити за своїм типом
-        атаки. Стани й здібності — у наступних кроках.
+        атаки. Стани (крок 3) поки накладаються вручну — потім це робитимуть здібності.
       </p>
       <p>
         Seed{" "}
@@ -159,6 +191,38 @@ export function BattleModule() {
         </button>{" "}
         <button type="button" onClick={() => setState(initial)}>
           Спочатку
+        </button>
+      </p>
+      <p>
+        Накласти стан:{" "}
+        <select value={statusUnit} onChange={(e) => setStatusUnit(e.target.value)}>
+          {Object.values(state.units).map((u) => (
+            <option key={u.id} value={u.id}>
+              {state.sideNames[u.side]}: {u.name}
+            </option>
+          ))}
+        </select>{" "}
+        <select value={statusKind} onChange={(e) => setStatusKind(e.target.value as StatusKind)}>
+          {statusKinds.map((k) => (
+            <option key={k} value={k}>
+              {statusNames[k]}
+            </option>
+          ))}
+        </select>{" "}
+        сила{" "}
+        <input
+          type="number"
+          min={0}
+          value={statusPower}
+          onChange={(e) => setStatusPower(Math.max(0, Math.trunc(Number(e.target.value) || 0)))}
+          style={{ width: 70 }}
+        />{" "}
+        <button
+          type="button"
+          disabled={Boolean(state.result)}
+          onClick={() => setState(withStatus(state, statusUnit, { kind: statusKind, turns: 3, power: statusPower }))}
+        >
+          Накласти на 3 ходи
         </button>
       </p>
       <div className="battle-field">

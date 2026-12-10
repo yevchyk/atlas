@@ -12,10 +12,59 @@
     "minMultiplier": 0.3
   },
   "attackKinds": {
-    "melee": { "reach": "front", "factor": 1 },
-    "ranged": { "reach": "any", "factor": 1 },
-    "magic-area": { "reach": "any", "factor": 0.6, "area": "row" },
-    "piercing": { "reach": "front", "factor": 1, "pierce": 0.5 },
-    "assassin": { "reach": "any", "factor": 1, "vsBack": 1.25, "vsFront": 0.75 }
+    "melee": {
+      "reach": "front",
+      "factor": 1
+    },
+    "ranged": {
+      "reach": "any",
+      "factor": 1
+    },
+    "magic-area": {
+      "reach": "any",
+      "factor": 0.6,
+      "area": "row"
+    },
+    "piercing": {
+      "reach": "front",
+      "factor": 1,
+      "pierce": 0.5
+    },
+    "assassin": {
+      "reach": "any",
+      "factor": 1,
+      "vsBack": 1.25,
+      "vsFront": 0.75
+    }
+  },
+  "statuses": {
+    "note": "Statuses last a number of the affected stack's own turns and tick at the start of its turn. Re-applying one refreshes it (longest duration, strongest power); it never stacks. 'power' comes from whatever applies the status (an ability).",
+    "poison": {
+      "behavior": "dot",
+      "maxTurns": 5
+    },
+    "burn": {
+      "behavior": "dot",
+      "maxTurns": 3
+    },
+    "stun": {
+      "behavior": "stun",
+      "maxTurns": 2
+    },
+    "shield": {
+      "behavior": "shield",
+      "maxTurns": 3
+    },
+    "rage": {
+      "behavior": "modifier",
+      "attack": 0.3,
+      "defense": -0.3,
+      "maxTurns": 3
+    },
+    "armor": {
+      "behavior": "modifier",
+      "defense": 0.5,
+      "maxTurns": 2
+    }
   }
 }
