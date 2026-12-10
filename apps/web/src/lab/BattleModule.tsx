@@ -41,8 +41,9 @@ const creatures = {
 };
 
 /** Two fixed squads made of the content creatures. */
-function sampleInput(): BattleInput {
+function sampleInput(context: BattleInput["context"] = {}): BattleInput {
   return {
+    context,
     sides: {
       a: {
         name: "Вартові гаю",
@@ -82,6 +83,24 @@ const statusNames: Record<StatusKind, string> = {
   inspire: "натхнення",
 };
 
+const terrainNames: Record<string, string> = {
+  forest: "ліс",
+  water: "вода",
+  meadow: "луки",
+  mountains: "гори",
+  residential: "житлові квартали",
+  industrial: "промзона",
+  center: "центр",
+};
+const weatherNames: Record<string, string> = {
+  clear: "ясно",
+  rain: "дощ",
+  snow: "сніг",
+  storm: "гроза",
+  heat: "спека",
+  fog: "туман",
+};
+
 const strategyNames: Record<StrategyId, string> = {
   aggressive: "агресивна",
   defensive: "оборонна",
@@ -118,6 +137,11 @@ const describeEvent = (state: BattleState, event: BattleState["log"][number]) =>
       return `${name(event.unit)}: «${abilityName(event.ability)}».`;
     case "heal":
       return `  ${name(event.unit)}: +${event.amount} HP.`;
+    case "bonus": {
+      const sources = { synergy: "синергія фракції", terrain: "місцевість", weather: "погода" };
+      const pct = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`;
+      return `${name(event.unit)}: ${sources[event.source]} — атака ${pct(event.attack)}${event.defense ? `, захист ${pct(event.defense)}` : ""}.`;
+    }
     case "battle_end":
       return event.winner === "draw" ? "Нічия." : `Перемога: ${state.sideNames[event.winner]}.`;
   }
@@ -176,11 +200,22 @@ function SideView({ state, side, onTarget }: { state: BattleState; side: SideId;
 
 export function BattleModule() {
   const [seed, setSeed] = useState(42);
-  const initial = useMemo(() => createBattle(sampleInput(), seed, defaultBattleRules, library), [seed]);
+  const [terrain, setTerrain] = useState("");
+  const [weather, setWeather] = useState("");
+  const initial = useMemo(
+    () =>
+      createBattle(
+        sampleInput({ terrain: terrain || undefined, weather: weather || undefined }),
+        seed,
+        defaultBattleRules,
+        library,
+      ),
+    [seed, terrain, weather],
+  );
   const [state, setState] = useState<BattleState>(initial);
-  const [shownSeed, setShownSeed] = useState(seed);
-  if (shownSeed !== seed) {
-    setShownSeed(seed);
+  const [shown, setShown] = useState(initial);
+  if (shown !== initial) {
+    setShown(initial);
     setState(initial);
   }
 
@@ -219,6 +254,24 @@ export function BattleModule() {
         (крок 6) відбудовує бій із запису: склад, seed і ходи — і програє його.
       </p>
       <p>
+        Місцевість{" "}
+        <select value={terrain} onChange={(e) => setTerrain(e.target.value)}>
+          <option value="">—</option>
+          {Object.entries(terrainNames).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>{" "}
+        погода{" "}
+        <select value={weather} onChange={(e) => setWeather(e.target.value)}>
+          <option value="">—</option>
+          {Object.entries(weatherNames).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>{" "}
         Seed{" "}
         <input
           type="number"

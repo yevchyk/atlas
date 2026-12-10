@@ -59,6 +59,8 @@ export interface UnitState extends UnitInput {
   statuses: Status[];
   /** One point per own turn; active abilities spend it. */
   energy: number;
+  /** Lasting attack/defense shares from faction synergy, terrain and weather, fixed at the battle's start. */
+  bonus: { attack: number; defense: number };
 }
 
 export type BattleEvent =
@@ -75,6 +77,7 @@ export type BattleEvent =
   | { type: "stunned"; unit: string }
   | { type: "ability"; unit: string; ability: string }
   | { type: "heal"; unit: string; amount: number; hpLeft: number }
+  | { type: "bonus"; unit: string; source: "synergy" | "terrain" | "weather"; attack: number; defense: number }
   | { type: "battle_end"; winner: SideId | "draw"; reason: "eliminated" | "max_rounds" };
 
 export interface BattleResult {

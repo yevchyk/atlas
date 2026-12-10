@@ -75,5 +75,85 @@
       "attack": 0.15,
       "maxTurns": 30
     }
+  },
+  "synergies": {
+    "note": "Stacks of one faction on a side, counted at the start of the battle; the highest threshold reached applies to every stack of that faction.",
+    "thresholds": [
+      {
+        "stacks": 2,
+        "attack": 0.05,
+        "defense": 0
+      },
+      {
+        "stacks": 3,
+        "attack": 0.1,
+        "defense": 0.05
+      },
+      {
+        "stacks": 4,
+        "attack": 0.15,
+        "defense": 0.1
+      }
+    ]
+  },
+  "elements": {
+    "note": "Two triangles: water puts out fire, fire melts ice, ice freezes water; earth grounds electro, electro splits the air, air wears down earth. Strong one way, weak the other.",
+    "strong": 1.25,
+    "weak": 0.8,
+    "beats": {
+      "water": ["fire"],
+      "fire": ["ice"],
+      "ice": ["water"],
+      "earth": ["electro"],
+      "electro": ["air"],
+      "air": ["earth"]
+    }
+  },
+  "terrain": {
+    "note": "Attack share per element on the terrain of the cell where the battle happens.",
+    "forest": {
+      "earth": 0.1
+    },
+    "water": {
+      "water": 0.15,
+      "fire": -0.1
+    },
+    "meadow": {
+      "air": 0.1
+    },
+    "mountains": {
+      "earth": 0.1,
+      "ice": 0.1
+    },
+    "industrial": {
+      "electro": 0.15
+    },
+    "center": {
+      "electro": 0.05,
+      "fire": 0.05
+    }
+  },
+  "weather": {
+    "note": "Attack share per element in the weather at the battle's place. Real weather arrives later; for now the battle input names it.",
+    "clear": {},
+    "rain": {
+      "water": 0.15,
+      "fire": -0.15
+    },
+    "snow": {
+      "ice": 0.15,
+      "fire": -0.1
+    },
+    "storm": {
+      "electro": 0.2,
+      "air": 0.1
+    },
+    "heat": {
+      "fire": 0.15,
+      "ice": -0.15
+    },
+    "fog": {
+      "air": -0.1
+    }
   }
 }
