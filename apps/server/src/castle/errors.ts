@@ -1,0 +1,18 @@
+/** A rule of the game said no. `code` goes to the API as the error code. */
+export class CastleError extends Error {
+  constructor(
+    public readonly code:
+      | "location_required"
+      | "too_far"
+      | "forbidden_zone"
+      | "too_close"
+      | "castle_exists"
+      | "no_castle"
+      | "relocate_cooldown"
+      | "unknown_faction",
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}

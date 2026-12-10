@@ -68,6 +68,51 @@ describe("validateContent", () => {
     expect(result.errors.some((e) => e.includes("unknown ability"))).toBe(true);
   });
 
+  type RawBuilding = { id: string; faction?: string; levels: Array<{ requires?: Record<string, number> }> };
+  const withBuildings = (change: (buildings: RawBuilding[]) => void) => {
+    const buildings = structuredClone(base.buildings) as RawBuilding[];
+    change(buildings);
+    return validateContent({ ...base, buildings }).errors;
+  };
+  const building = (buildings: RawBuilding[], id: string) => {
+    const found = buildings.find((b) => b.id === id);
+    if (!found) throw new Error(`expected building ${id}`);
+    return found;
+  };
+
+  it("rejects building requirements that cannot be met", () => {
+    expect(
+      withBuildings((b) => {
+        (building(b, "storage").levels[0] as { requires?: Record<string, number> }).requires = { nowhere: 1 };
+      }).some((e) => e.includes('unknown building "nowhere"')),
+    ).toBe(true);
+    expect(
+      withBuildings((b) => {
+        (building(b, "storage").levels[0] as { requires?: Record<string, number> }).requires = { "town-hall": 9 };
+      }).some((e) => e.includes("never reaches")),
+    ).toBe(true);
+    expect(
+      withBuildings((b) => {
+        (building(b, "storage").levels[0] as { requires?: Record<string, number> }).requires = {
+          "grove-dwelling-1": 1,
+        };
+      }).some((e) => e.includes("another faction")),
+    ).toBe(true);
+    expect(
+      withBuildings((b) => {
+        building(b, "storage").faction = "no-such-faction";
+      }).some((e) => e.includes("unknown faction")),
+    ).toBe(true);
+  });
+
+  it("rejects buildings that require each other in a circle", () => {
+    const errors = withBuildings((b) => {
+      (building(b, "storage").levels[0] as { requires?: Record<string, number> }).requires = { market: 1 };
+      (building(b, "market").levels[0] as { requires?: Record<string, number> }).requires = { storage: 1 };
+    });
+    expect(errors.some((e) => e.includes("circle"))).toBe(true);
+  });
+
   it("rejects art that is missing from the manifest", () => {
     const manifest = { assets: [] };
     const result = validateContent({ ...base, manifest });

@@ -136,13 +136,29 @@ export const creatureSchema = z.object({
 });
 export type Creature = z.infer<typeof creatureSchema>;
 
+/** One level of a building: what it costs, how long it takes, what must stand first. */
+export const buildingLevelSchema = z.object({
+  cost: z.record(resourceIdSchema, z.number().int().min(0)),
+  /** Build time in minutes (game time). 0 = done at once. */
+  minutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(60 * 24 * 14),
+  /** Other buildings and the level each must have reached before this level can start. */
+  requires: z.record(idSchema, z.number().int().min(1)).default({}),
+});
+export type BuildingLevel = z.infer<typeof buildingLevelSchema>;
+
 export const buildingSchema = z.object({
   id: idSchema,
   name: z.string().min(1),
   description: z.string().min(1),
-  maxLevel: z.number().int().min(1).max(10),
-  /** Cost per level, index 0 = level 1. */
-  costs: z.array(z.record(resourceIdSchema, z.number().int().min(0))).min(1),
+  /** Only castles of this faction can build it; without it every castle can. */
+  faction: idSchema.optional(),
+  /** Index 0 = level 1. */
+  levels: z.array(buildingLevelSchema).min(1).max(10),
+  /** Creatures this building lets the castle recruit. */
   unlocks: z.array(idSchema).default([]),
 });
 export type Building = z.infer<typeof buildingSchema>;

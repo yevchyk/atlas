@@ -2,29 +2,53 @@
   {
     "id": "town-hall",
     "name": "Ратуша",
-    "description": "Щоденне золото і рівень замку.",
-    "maxLevel": 3,
-    "costs": [
-      { "gold": 0 },
-      { "gold": 2000, "wood": 10, "ore": 10 },
-      { "gold": 5000, "wood": 20, "ore": 20, "crystal": 5 }
-    ],
-    "unlocks": []
+    "description": "Серце замку: щоденне золото і рівень замку. Новий замок починає з ратуші першого рівня.",
+    "levels": [
+      { "cost": {}, "minutes": 0 },
+      { "cost": { "gold": 2000, "wood": 10, "ore": 10 }, "minutes": 120 },
+      { "cost": { "gold": 5000, "wood": 20, "ore": 20, "crystal": 5 }, "minutes": 480 }
+    ]
+  },
+  {
+    "id": "storage",
+    "name": "Сховище",
+    "description": "Скільки доходу замок тримає, поки ти його не забрав.",
+    "levels": [
+      { "cost": { "gold": 800, "wood": 10 }, "minutes": 30 },
+      { "cost": { "gold": 2000, "wood": 20, "ore": 10 }, "minutes": 120, "requires": { "town-hall": 2 } },
+      { "cost": { "gold": 4000, "wood": 30, "ore": 20 }, "minutes": 360, "requires": { "town-hall": 3 } }
+    ]
+  },
+  {
+    "id": "market",
+    "name": "Ринок",
+    "description": "Обмін ресурсів із гільдією торговців; що вищий рівень, то кращий курс.",
+    "levels": [
+      { "cost": { "gold": 1000, "wood": 10 }, "minutes": 60 },
+      { "cost": { "gold": 2500, "wood": 15, "ore": 10 }, "minutes": 180, "requires": { "town-hall": 2 } },
+      { "cost": { "gold": 5000, "wood": 20, "ore": 20, "gems": 3 }, "minutes": 480, "requires": { "town-hall": 3 } }
+    ]
   },
   {
     "id": "grove-dwelling-1",
     "name": "Гай вартових",
     "description": "Житло першого рівня фракції «Вартові гаю».",
-    "maxLevel": 2,
-    "costs": [{ "gold": 500, "wood": 5 }, { "gold": 1500, "wood": 10, "gems": 2 }],
+    "faction": "grove-wardens",
+    "levels": [
+      { "cost": { "gold": 500, "wood": 5 }, "minutes": 30 },
+      { "cost": { "gold": 1500, "wood": 10, "gems": 2 }, "minutes": 180, "requires": { "town-hall": 2 } }
+    ],
     "unlocks": ["moss-sentinel", "willow-healer"]
   },
   {
     "id": "iron-workshop-1",
     "name": "Майстерня гільдії",
     "description": "Житло першого рівня фракції «Залізна гільдія».",
-    "maxLevel": 2,
-    "costs": [{ "gold": 500, "ore": 5 }, { "gold": 1500, "ore": 10, "mercury": 2 }],
+    "faction": "iron-guild",
+    "levels": [
+      { "cost": { "gold": 500, "ore": 5 }, "minutes": 30 },
+      { "cost": { "gold": 1500, "ore": 10, "mercury": 2 }, "minutes": 180, "requires": { "town-hall": 2 } }
+    ],
     "unlocks": ["cog-gunner"]
   }
 ]

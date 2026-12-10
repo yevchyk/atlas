@@ -298,3 +298,17 @@ button.link {
 .battle-screen-status {
   min-height: 2.5em;
 }
+
+.buildings {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+}
+
+.buildings th,
+.buildings td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 8px;
+  border-bottom: 1px solid #ddd2b6;
+}

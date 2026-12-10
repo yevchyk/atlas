@@ -14,26 +14,11 @@ import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { presenceProblem } from "../location/presence";
 import { forbiddenZonesAt, placeInCell } from "../world/forbidden";
+import { grantStartingBuildings } from "./buildings";
 import { loadCastleRules } from "./config";
+import { CastleError } from "./errors";
 
-/** A rule of the game said no. `code` goes to the API as the error code. */
-export class CastleError extends Error {
-  constructor(
-    public readonly code:
-      | "location_required"
-      | "too_far"
-      | "forbidden_zone"
-      | "too_close"
-      | "castle_exists"
-      | "no_castle"
-      | "relocate_cooldown"
-      | "unknown_faction",
-    message: string,
-    public readonly details?: unknown,
-  ) {
-    super(message);
-  }
-}
+export { CastleError } from "./errors";
 
 interface CastleRow {
   id: string;
@@ -143,6 +128,7 @@ export async function placeCastle(
       if ((error as { code?: string }).code === "23505") throw new CastleError("castle_exists", "У тебе вже є замок.");
       throw error;
     }
+    await grantStartingBuildings(client, id);
   });
   return (await getCastle(pool, playerId)) as CastleView;
 }

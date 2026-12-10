@@ -106,14 +106,30 @@ export function validateContent(raw: RawContent): ValidationResult {
     if (!assetIds.has(ability.icon))
       errors.push(`ability "${ability.id}": icon "${ability.icon}" missing from manifest`);
   }
+  const buildingById = new Map(buildings.map((b) => [b.id, b]));
   for (const building of buildings) {
-    if (building.costs.length !== building.maxLevel) {
-      errors.push(`building "${building.id}": ${building.costs.length} cost entries for maxLevel ${building.maxLevel}`);
+    if (building.faction && !factionIds.has(building.faction)) {
+      errors.push(`building "${building.id}": unknown faction "${building.faction}"`);
     }
+    building.levels.forEach((level, index) => {
+      for (const [id, needed] of Object.entries(level.requires)) {
+        const other = buildingById.get(id);
+        const where = `building "${building.id}" level ${index + 1}`;
+        if (!other) errors.push(`${where}: requires unknown building "${id}"`);
+        else if (id === building.id) errors.push(`${where}: requires itself`);
+        else if (needed > other.levels.length)
+          errors.push(`${where}: requires "${id}" level ${needed} it never reaches`);
+        else if (other.faction && other.faction !== building.faction) {
+          errors.push(`${where}: requires "${id}" of another faction`);
+        }
+      }
+    });
     for (const id of building.unlocks) {
       if (!creatureIds.has(id)) errors.push(`building "${building.id}": unlocks unknown creature "${id}"`);
     }
   }
+  const cycle = requirementCycle(buildings);
+  if (cycle) errors.push(`buildings require each other in a circle: ${cycle.join(" → ")}`);
   for (const creature of creatures) {
     if (!factionIds.has(creature.faction))
       errors.push(`creature "${creature.id}": unknown faction "${creature.faction}"`);
@@ -135,4 +151,31 @@ export function validateContent(raw: RawContent): ValidationResult {
 
   if (errors.length > 0) return { errors };
   return { bundle: { resources, abilities, factions, buildings, creatures, manifest }, errors };
+}
+
+/** A circle in building requirements (a → b → a), or null. A circle would make both unbuildable. */
+export function requirementCycle(buildings: readonly Building[]): string[] | null {
+  const needs = new Map(
+    buildings.map((b) => [b.id, [...new Set(b.levels.flatMap((level) => Object.keys(level.requires)))]]),
+  );
+  const state = new Map<string, "visiting" | "done">();
+  const path: string[] = [];
+  const visit = (id: string): string[] | null => {
+    if (state.get(id) === "done") return null;
+    if (state.get(id) === "visiting") return [...path.slice(path.indexOf(id)), id];
+    state.set(id, "visiting");
+    path.push(id);
+    for (const next of needs.get(id) ?? []) {
+      const found = visit(next);
+      if (found) return found;
+    }
+    path.pop();
+    state.set(id, "done");
+    return null;
+  };
+  for (const building of buildings) {
+    const found = visit(building.id);
+    if (found) return found;
+  }
+  return null;
 }

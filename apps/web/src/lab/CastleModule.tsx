@@ -1,12 +1,27 @@
-import type { CastleView, Faction, LatLng, PublicCastleView } from "@atlas/shared";
+import type { BuildingStatus, CastleView, Faction, LatLng, PublicCastleView, WalletChanges } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import factionsJson from "../../../../content/factions.json";
 import { ApiError, api } from "../api";
 import { useSession } from "../auth/session";
+import { WalletBar } from "../economy/WalletBar";
+import { refreshWallet, resources } from "../economy/wallet";
 import { getPosition, simulateAt } from "../location/store";
 
 const factions = factionsJson as Faction[];
 const factionName = (id: string) => factions.find((f) => f.id === id)?.name ?? id;
+const resourceName = (id: string) => resources.find((r) => r.id === id)?.name ?? id;
+const costText = (cost: WalletChanges) =>
+  Object.entries(cost)
+    .filter(([, amount]) => amount)
+    .map(([id, amount]) => `${resourceName(id)} ${amount}`)
+    .join(", ") || "безкоштовно";
+const problemText: Record<NonNullable<BuildingStatus["problem"]>, string> = {
+  unknown_building: "недоступна",
+  max_level: "найвищий рівень",
+  requirements: "потрібні інші будівлі",
+  busy: "будівельники зайняті",
+  already_building: "будується",
+};
 
 /** Places in the Liechtenstein test extract to stand at. */
 const spots: Record<string, LatLng> = {
@@ -25,6 +40,7 @@ export function CastleModule() {
   const [offered, setOffered] = useState<string[]>([]);
   const [faction, setFaction] = useState("grove-wardens");
   const [around, setAround] = useState<PublicCastleView[]>([]);
+  const [buildings, setBuildings] = useState<{ now: string; buildings: BuildingStatus[] } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [standing, setStanding] = useState<LatLng>(() => getPosition() ?? (spots.Шан as LatLng));
 
@@ -41,6 +57,8 @@ export function CastleModule() {
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
     setCastle(mine.castle);
     setOffered(mine.factions);
+    setBuildings(mine.castle ? await api<{ now: string; buildings: BuildingStatus[] }>("/castle/buildings") : null);
+    await refreshWallet();
     const near = await api<{ castles: PublicCastleView[] }>(`/castles?lat=${at.lat}&lng=${at.lng}&radius=3000`);
     setAround(near.castles);
   }, []);
@@ -155,6 +173,123 @@ export function CastleModule() {
             Закласти замок тут
           </button>
         </div>
+      )}
+
+      {castle && buildings && (
+        <>
+          <h3>Будівлі</h3>
+          <WalletBar />
+          <p className="muted">Ігровий час: {new Date(buildings.now).toLocaleString("uk-UA")}.</p>
+          <table className="buildings">
+            <thead>
+              <tr>
+                <th>Будівля</th>
+                <th>Рівень</th>
+                <th>Далі</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {buildings.buildings.map((b) => (
+                <tr key={b.id}>
+                  <td>
+                    <strong>{b.name}</strong>
+                    <br />
+                    <span className="muted">{b.description}</span>
+                  </td>
+                  <td>
+                    {b.level} / {b.maxLevel}
+                  </td>
+                  <td>
+                    {b.construction ? (
+                      <>
+                        будується рівень {b.construction.level} до{" "}
+                        {new Date(b.construction.finishesAt).toLocaleString("uk-UA")}
+                      </>
+                    ) : b.next ? (
+                      <>
+                        рівень {b.next.level}: {costText(b.next.cost)}, {b.next.minutes} хв
+                        {Object.keys(b.missing).length > 0 && (
+                          <>
+                            <br />
+                            <span className="muted">
+                              потрібно:{" "}
+                              {Object.entries(b.missing)
+                                .map(
+                                  ([id, level]) =>
+                                    `${buildings.buildings.find((x) => x.id === id)?.name ?? id} ${level}`,
+                                )
+                                .join(", ")}
+                            </span>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>
+                    {b.construction ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          run(async () => {
+                            await api(`/castle/buildings/${b.id}/cancel`, { method: "POST" });
+                            await load(standing);
+                          })
+                        }
+                      >
+                        Скасувати
+                      </button>
+                    ) : b.next ? (
+                      <button
+                        type="button"
+                        disabled={b.problem !== null}
+                        title={b.problem ? problemText[b.problem] : undefined}
+                        onClick={() =>
+                          run(async () => {
+                            await api(`/castle/buildings/${b.id}/build`, { method: "POST" });
+                            await load(standing);
+                          })
+                        }
+                      >
+                        {b.problem ? problemText[b.problem] : "Будувати"}
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="row">
+            <button
+              type="button"
+              onClick={() =>
+                run(async () => {
+                  await api("/dev/wallet/grant", {
+                    method: "POST",
+                    body: { changes: { gold: 10_000, wood: 100, ore: 100, gems: 5, crystal: 5, mercury: 5 } },
+                  });
+                  await load(standing);
+                })
+              }
+            >
+              Дати ресурсів (розробка)
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                run(async () => {
+                  const clock = await api<{ offsetHours: number }>("/dev/clock");
+                  await api("/dev/clock", { method: "POST", body: { offsetHours: clock.offsetHours + 1 } });
+                  await load(standing);
+                })
+              }
+            >
+              Перемотати годину
+            </button>
+          </div>
+        </>
       )}
 
       <h3>Замки поруч (3 км)</h3>
