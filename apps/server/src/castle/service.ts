@@ -119,9 +119,9 @@ export async function placeCastle(
     await requireRoom(client, cell, null);
     try {
       await client.query(
-        `INSERT INTO castles (id, owner_id, faction, cell, cell_center, public_location, placed_at)
+        `INSERT INTO castles (id, owner_id, faction, cell, cell_center, public_location, placed_at, accrued_at)
          VALUES ($1, $2, $3, $4, ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography,
-                 ST_SetSRID(ST_MakePoint($7, $8), 4326), $9)`,
+                 ST_SetSRID(ST_MakePoint($7, $8), 4326), $9, $9)`,
         [id, playerId, faction, cell, center.lng, center.lat, shown.lng, shown.lat, new Date(now)],
       );
     } catch (error) {

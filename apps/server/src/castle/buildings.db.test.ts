@@ -7,7 +7,7 @@ import { changeWallet, getBalances, getLedger } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { hasOsm2pgsql, importOsm } from "../world/import";
-import { BuildingError, cancelBuilding, getCastleBuildings, startBuilding } from "./buildings";
+import { BuildingError, cancelBuilding, collectCastleIncome, getCastleBuildings, startBuilding } from "./buildings";
 import { placeCastle } from "./service";
 
 const fixture = fileURLToPath(new URL("../../test/fixtures/osm/liechtenstein-2013-08-03.osm.pbf", import.meta.url));
@@ -21,8 +21,13 @@ const spots = [
   { lat: 47.1076, lng: 9.5276 },
   { lat: 47.2294, lng: 9.5462 },
   { lat: 47.1557, lng: 9.5104 },
+  { lat: 47.0898, lng: 9.5054 },
+  { lat: 47.1946, lng: 9.5321 },
+  { lat: 47.1243, lng: 9.5179 },
+  { lat: 47.2397, lng: 9.5584 },
 ];
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
   "castle buildings (needs TEST_DATABASE_URL and osm2pgsql)",
@@ -137,6 +142,38 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       const after = await getBalances(db.pool, player);
       expect(before.gold - after.gold).toBe(500);
       await expectError(cancelBuilding(db.pool, player, "market", T0 + MINUTE), "not_building");
+    }, 60_000);
+
+    it("brings in the town hall's gold lazily and pays it out once", async () => {
+      const player = await castleOwner("Скарбник", "iron-guild", false);
+      const half = await getCastleBuildings(db.pool, player, T0 + 12 * HOUR);
+      expect(half.income).toMatchObject({ perDay: { gold: 500 }, caps: { gold: 2000 }, ready: { gold: 250 } });
+      const all = await Promise.all(
+        [1, 2, 3].map(() => collectCastleIncome(db.pool, player, T0 + 12 * HOUR).then((r) => r.collected.gold ?? 0)),
+      );
+      expect(all.reduce((a, b) => a + b, 0)).toBe(250);
+      expect((await getBalances(db.pool, player)).gold).toBe(250);
+      expect((await getLedger(db.pool, player)).filter((e) => e.reason === "castle_income")).toHaveLength(1);
+      const again = await collectCastleIncome(db.pool, player, T0 + 12 * HOUR);
+      expect(again.collected).toEqual({});
+    }, 60_000);
+
+    it("stops at the storage cap", async () => {
+      const player = await castleOwner("Повна комора", "iron-guild", false);
+      const month = await getCastleBuildings(db.pool, player, T0 + 30 * 24 * HOUR);
+      expect(month.income.ready).toEqual({ gold: 2000 });
+      expect(month.income.fullAt).toBe(new Date(T0 + 30 * 24 * HOUR).toISOString());
+    }, 60_000);
+
+    it("pays the new rate from the moment the town hall is finished", async () => {
+      const player = await castleOwner("Мер");
+      await startBuilding(db.pool, player, "town-hall", T0);
+      // 2 h at 500 a day, then 10 h at 1000 a day.
+      const view = await getCastleBuildings(db.pool, player, T0 + 12 * HOUR);
+      expect(view.income.perDay).toEqual({ gold: 1000 });
+      expect(view.income.stored.gold).toBeCloseTo((2 * 500 + 10 * 1000) / 24, 6);
+      const { collected } = await collectCastleIncome(db.pool, player, T0 + 12 * HOUR);
+      expect(collected).toEqual({ gold: 458 });
     }, 60_000);
 
     describe("over HTTP", () => {

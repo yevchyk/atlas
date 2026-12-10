@@ -23,6 +23,18 @@ const problemText: Record<NonNullable<BuildingStatus["problem"]>, string> = {
   already_building: "будується",
 };
 
+interface CastleBuildings {
+  now: string;
+  buildings: BuildingStatus[];
+  income: {
+    stored: WalletChanges;
+    ready: WalletChanges;
+    perDay: WalletChanges;
+    caps: WalletChanges;
+    fullAt: string | null;
+  };
+}
+
 /** Places in the Liechtenstein test extract to stand at. */
 const spots: Record<string, LatLng> = {
   Шан: { lat: 47.1705, lng: 9.514 },
@@ -40,7 +52,7 @@ export function CastleModule() {
   const [offered, setOffered] = useState<string[]>([]);
   const [faction, setFaction] = useState("grove-wardens");
   const [around, setAround] = useState<PublicCastleView[]>([]);
-  const [buildings, setBuildings] = useState<{ now: string; buildings: BuildingStatus[] } | null>(null);
+  const [buildings, setBuildings] = useState<CastleBuildings | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [standing, setStanding] = useState<LatLng>(() => getPosition() ?? (spots.Шан as LatLng));
 
@@ -57,7 +69,7 @@ export function CastleModule() {
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
     setCastle(mine.castle);
     setOffered(mine.factions);
-    setBuildings(mine.castle ? await api<{ now: string; buildings: BuildingStatus[] }>("/castle/buildings") : null);
+    setBuildings(mine.castle ? await api<CastleBuildings>("/castle/buildings") : null);
     await refreshWallet();
     const near = await api<{ castles: PublicCastleView[] }>(`/castles?lat=${at.lat}&lng=${at.lng}&radius=3000`);
     setAround(near.castles);
@@ -177,8 +189,26 @@ export function CastleModule() {
 
       {castle && buildings && (
         <>
-          <h3>Будівлі</h3>
+          <h3>Дохід замку</h3>
           <WalletBar />
+          <p>
+            Чекає в сховищі: <strong>{costText(buildings.income.ready).replace("безкоштовно", "нічого")}</strong>. За
+            добу: {costText(buildings.income.perDay)}. Сховище вміщає: {costText(buildings.income.caps)}.
+            {buildings.income.fullAt && <> Заповниться {new Date(buildings.income.fullAt).toLocaleString("uk-UA")}.</>}{" "}
+            <button
+              type="button"
+              onClick={() =>
+                run(async () => {
+                  const result = await api<{ collected: WalletChanges }>("/castle/collect", { method: "POST" });
+                  setMessage(`Забрано: ${costText(result.collected).replace("безкоштовно", "нічого")}.`);
+                  await load(standing);
+                })
+              }
+            >
+              Забрати дохід
+            </button>
+          </p>
+          <h3>Будівлі</h3>
           <p className="muted">Ігровий час: {new Date(buildings.now).toLocaleString("uk-UA")}.</p>
           <table className="buildings">
             <thead>

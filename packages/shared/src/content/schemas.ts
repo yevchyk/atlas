@@ -147,6 +147,10 @@ export const buildingLevelSchema = z.object({
     .max(60 * 24 * 14),
   /** Other buildings and the level each must have reached before this level can start. */
   requires: z.record(idSchema, z.number().int().min(1)).default({}),
+  /** Resources per day this level brings into the castle's storage (issue C3). */
+  income: z.record(resourceIdSchema, z.number().min(0)).default({}),
+  /** The castle's storage cap per resource at this level; the biggest cap among the buildings counts. */
+  storage: z.record(resourceIdSchema, z.number().int().min(0)).default({}),
 });
 export type BuildingLevel = z.infer<typeof buildingLevelSchema>;
 
