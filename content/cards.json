@@ -1,0 +1,12 @@
+{
+  "note": "Player cards (issue B8). A card is one creature for the player: permanent ones are recruited in the castle and keep their stack; temporary ones come from points with a fixed number of creatures and lose the ones that die, for good.",
+  "stack": { "base": 3, "perLevel": 1 },
+  "levels": { "xpToNext": [100, 250, 500, 900, 1500, 2400, 3600, 5200, 7200] },
+  "squadSize": { "byPlayerLevel": [3, 3, 4, 4, 5, 5, 6] },
+  "starter": [{ "creature": "moss-sentinel" }, { "creature": "willow-healer" }, { "creature": "cog-gunner" }],
+  "starterFormation": [
+    { "creature": "moss-sentinel", "row": "front", "slot": 1 },
+    { "creature": "willow-healer", "row": "back", "slot": 0 },
+    { "creature": "cog-gunner", "row": "back", "slot": 2 }
+  ]
+}

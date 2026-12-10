@@ -4,6 +4,8 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** The whole error body, for extra fields such as `problems` or `missing`. */
+    public details: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -17,6 +19,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const data = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-  if (!response.ok) throw new ApiError(response.status, data.error ?? "error", data.message ?? response.statusText);
+  if (!response.ok) {
+    throw new ApiError(response.status, data.error ?? "error", data.message ?? response.statusText, data);
+  }
   return data as T;
 }
