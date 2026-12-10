@@ -10,4 +10,6 @@ export interface SeedScenario {
 /** Fixed ids so Lab pages and docs can refer to seeded entities. */
 export const seedIds = {
   testPlayer: "00000000-0000-4000-8000-000000000001",
+  /** A second player for trying trades in the Lab. */
+  trader: "00000000-0000-4000-8000-000000000002",
 } as const;
