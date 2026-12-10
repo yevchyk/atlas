@@ -19,6 +19,8 @@ export const worldObjectKindSchema = z.object({
   description: z.string().min(1),
   /** What it produces: a resource, "rare-random" (a random rare resource each time) or null (nothing steady). */
   resource: z.union([resourceIdSchema, z.literal("rare-random"), z.null()]),
+  /** Resource per hour for an outpost collecting from it, per object level. 0 for one-off objects. */
+  ratePerHour: z.number().min(0).max(10_000),
   /** Relative chance per terrain kind; missing terrain = never there. */
   terrainWeights: z.record(z.enum(terrainIds), z.number().min(0)),
   icon: z.string().min(1),
@@ -43,6 +45,14 @@ export const worldObjectsConfigSchema = z
     objects: z.array(worldObjectKindSchema).min(1),
   })
   .superRefine((config, ctx) => {
+    config.objects.forEach((o, i) => {
+      if (o.resource === null && o.ratePerHour > 0) {
+        ctx.addIssue({ code: "custom", message: "an object without a resource cannot produce", path: ["objects", i] });
+      }
+      if (o.resource !== null && o.ratePerHour === 0) {
+        ctx.addIssue({ code: "custom", message: "a producing object needs ratePerHour > 0", path: ["objects", i] });
+      }
+    });
     const ids = config.objects.map((o) => o.id);
     if (new Set(ids).size !== ids.length) {
       ctx.addIssue({ code: "custom", message: "object ids must be unique", path: ["objects"] });

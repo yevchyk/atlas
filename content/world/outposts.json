@@ -1,0 +1,15 @@
+{
+  "note": "Outposts (issue M9): placed where the player stands, they collect from world objects around them into a storage with a cap; the player walks back to empty it into the wallet.",
+  "maxPerPlayer": 3,
+  "cost": { "gold": 500, "wood": 5 },
+  "firstOutpostFree": true,
+  "collectRadiusMeters": 300,
+  "storageCap": { "gold": 2000, "wood": 60, "ore": 60, "mercury": 12, "sulfur": 12, "crystal": 12, "gems": 12 },
+  "presence": {
+    "maxLocationAgeMinutes": 5,
+    "placeMaxCellSteps": 0,
+    "collectRequiresPresence": true,
+    "collectMaxCellSteps": 2
+  },
+  "maxCatchUpPeriods": 14
+}
