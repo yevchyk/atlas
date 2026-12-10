@@ -26,7 +26,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
   registerLocationRoutes(app, config);
   if (pool) {
     registerAuthRoutes(app, config, pool);
-    registerWorldRoutes(app, pool);
+    registerWorldRoutes(app, config, pool);
   }
 
   return app;

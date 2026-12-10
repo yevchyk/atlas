@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
+import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
@@ -62,6 +63,13 @@ export const labModules: LabModule[] = [
     description: "Тип місцевості комірок з OpenStreetMap: ліс, вода, луки, гори, житлове, промзона, центр.",
     status: "ready",
     render: () => <TerrainModule />,
+  },
+  {
+    id: "forbidden",
+    name: "Заборонені зони",
+    description: "Де гра ніколи не ставить об'єктів: залізниці, траси, вода, військові й приватні території, цвинтарі.",
+    status: "ready",
+    render: () => <ForbiddenModule />,
   },
   {
     id: "map",

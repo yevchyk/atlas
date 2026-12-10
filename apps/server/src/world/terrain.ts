@@ -8,6 +8,7 @@ import {
   type TerrainResult,
 } from "@atlas/shared";
 import type { Pool } from "../db/pool";
+import { expandDegrees } from "./sql";
 import { type LoadedTerrainConfig, loadTerrainConfig } from "./terrain-config";
 
 export interface CellTerrain extends TerrainResult {
@@ -81,6 +82,7 @@ SELECT tags ->> 'place' AS place,
   min(ST_Distance(geom::geography, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography)) AS distance
 FROM osm_points
 WHERE tags ->> 'place' = ANY($3::text[])
+  AND geom && ST_Expand(ST_SetSRID(ST_MakePoint($2, $1), 4326), $5)
   AND ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $4)
 GROUP BY 1`;
 
@@ -89,7 +91,8 @@ WITH rules AS (SELECT * FROM unnest($3::text[], $4::text[]) AS r(key, value))
 SELECT count(DISTINCT p.osm_id)::int AS count
 FROM osm_points p
 JOIN rules r ON (r.value = '*' AND p.tags ? r.key) OR p.tags ->> r.key = r.value
-WHERE ST_DWithin(p.geom::geography, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $5)`;
+WHERE p.geom && ST_Expand(ST_SetSRID(ST_MakePoint($2, $1), 4326), $6)
+  AND ST_DWithin(p.geom::geography, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $5)`;
 
 /** Measures a cell against the imported OSM data. Requires `world:import` to have run. */
 export async function measureCell(pool: Pool, cell: string, config: TerrainConfig): Promise<CellMeasurement> {
@@ -112,6 +115,7 @@ export async function measureCell(pool: Pool, cell: string, config: TerrainConfi
       center.lng,
       places.types,
       places.radiusMeters,
+      expandDegrees(center.lat, places.radiusMeters),
     ]),
     pool.query<{ count: number }>(mountainPointsSql, [
       center.lat,
@@ -119,6 +123,7 @@ export async function measureCell(pool: Pool, cell: string, config: TerrainConfi
       mountainKeys,
       mountainValues,
       config.rules.mountains.radiusMeters,
+      expandDegrees(center.lat, config.rules.mountains.radiusMeters),
     ]),
   ]);
 
