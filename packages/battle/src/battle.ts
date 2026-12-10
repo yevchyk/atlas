@@ -171,6 +171,8 @@ export function createBattle(
     log: [],
     rules: structuredClone(rules),
     abilities,
+    input: structuredClone(input),
+    moves: [],
   };
   push(state, { type: "battle_start", seed: state.seed });
   for (const unit of Object.values(state.units).sort((a, b) => a.id.localeCompare(b.id))) {
@@ -382,6 +384,7 @@ export function applyAction(state: BattleState, action: BattleAction): BattleSta
     }
     attack(next, actor, next.units[action.target] as UnitState);
   }
+  next.moves.push(structuredClone(action));
   next.turn += 1;
   advanceTurn(next);
   return next;

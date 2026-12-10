@@ -109,4 +109,7 @@ export interface BattleState {
   rules: BattleRules;
   /** Definitions of the abilities the stacks have, for the same reason. */
   abilities: Record<string, Ability>;
+  /** The line-up the battle started from and every action since: enough to replay it exactly. */
+  input: BattleInput;
+  moves: BattleAction[];
 }

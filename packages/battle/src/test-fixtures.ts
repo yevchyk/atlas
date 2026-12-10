@@ -1,4 +1,5 @@
-import type { BattleInput, UnitInput } from "./types";
+import { type Ability, createRng } from "@atlas/shared";
+import type { AttackKind, BattleInput, UnitInput } from "./types";
 
 /** A plain stack for tests; override what matters. */
 export function unit(id: string, overrides: Partial<UnitInput> = {}): UnitInput {
@@ -46,4 +47,29 @@ export function sampleBattle(): BattleInput {
       },
     },
   };
+}
+
+/** A random but valid line-up: up to 3+3 stacks, mixed kinds and abilities. */
+export function randomSquad(prefix: string, seed: number, library: readonly Ability[]): UnitInput[] {
+  const rng = createRng(seed);
+  const kinds: AttackKind[] = ["melee", "ranged", "magic-area", "piercing", "assassin"];
+  const squad: UnitInput[] = [];
+  for (const row of ["front", "back"] as const) {
+    for (let slot = 0; slot < 3; slot++) {
+      if (squad.length > 0 && rng.chance(0.35)) continue;
+      const ability = library[rng.int(0, library.length - 1)] as Ability;
+      squad.push(
+        unit(`${prefix}-${row}-${slot}`, {
+          row,
+          slot,
+          count: rng.int(2, 8),
+          attackKind: kinds[rng.int(0, kinds.length - 1)] as AttackKind,
+          abilities: rng.chance(0.6) ? [ability.id] : [],
+          temporary: rng.chance(0.3),
+          stats: { hp: rng.int(20, 70), attack: rng.int(2, 9), defense: rng.int(0, 6), speed: rng.int(1, 6) },
+        }),
+      );
+    }
+  }
+  return squad;
 }
