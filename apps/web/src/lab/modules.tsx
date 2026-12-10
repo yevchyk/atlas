@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ContentModule } from "./ContentModule";
+import { LocationModule } from "./LocationModule";
 import { RngModule } from "./RngModule";
 
 /**
@@ -30,11 +31,14 @@ export const labModules: LabModule[] = [
     render: () => <RngModule />,
   },
   {
-    id: "map",
-    name: "Карта і симулятор локації",
-    description: "Етап 1: карта, позиція кліком, маршрут.",
-    status: "planned",
+    id: "location",
+    name: "Симулятор локації",
+    description:
+      "Поставити гравця в точку або пройти маршрут із прискоренням часу. Позиція йде на сервер як simulator.",
+    status: "ready",
+    render: () => <LocationModule />,
   },
+  { id: "map", name: "Карта", description: "Етап 1: карта MapLibre з позицією гравця.", status: "planned" },
   {
     id: "outposts",
     name: "Аванпости і ресурси",

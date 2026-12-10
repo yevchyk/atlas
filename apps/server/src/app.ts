@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Config } from "./config";
+import { registerLocationRoutes } from "./routes/location";
 
 export interface AppOptions {
   config: Config;
@@ -14,6 +15,8 @@ export function buildApp({ config, logger = false }: AppOptions): FastifyInstanc
     status: "ok",
     devMode: config.devMode,
   }));
+
+  registerLocationRoutes(app, config);
 
   return app;
 }
