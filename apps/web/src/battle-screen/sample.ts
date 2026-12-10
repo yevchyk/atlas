@@ -22,6 +22,14 @@ export function sampleBattleInput(context: BattleInput["context"] = {}): BattleI
     sides: {
       a: {
         name: "Вартові гаю",
+        hero: {
+          id: "hero-a",
+          name: "Капітан Мох",
+          creatureId: "moss-sentinel",
+          level: 2,
+          bonus: { attack: 0.06, defense: 0.03 },
+          ability: "rally",
+        },
         units: [
           unitFromCreature(creatures.sentinel, { id: "a1", count: 6, row: "front", slot: 1 }),
           unitFromCreature(creatures.healer, { id: "a2", count: 4, row: "back", slot: 0 }),

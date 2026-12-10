@@ -16,6 +16,7 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("skip"), unit: z.string() }),
   z.object({ type: z.literal("attack"), unit: z.string(), target: z.string() }),
   z.object({ type: z.literal("ability"), unit: z.string(), ability: z.string() }),
+  z.object({ type: z.literal("hero"), unit: z.string() }),
 ]);
 
 const statusOf: Record<BattleError["code"], number> = {

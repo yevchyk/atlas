@@ -2,6 +2,7 @@ import {
   type BattleAction,
   type BattleRecord,
   type BattleState,
+  canUseHero,
   currentUnit,
   replayBattle,
   usableAbilities,
@@ -199,6 +200,11 @@ export function ServerBattleModule() {
                       ✦ {id}
                     </button>
                   ))}{" "}
+                {myTurn && actor && canUseHero(battle.state, actor.id) && (
+                  <button type="button" onClick={() => move({ type: "hero", unit: actor.id })}>
+                    ★ Герой {battle.state.input.sides.a.hero?.name}: {battle.state.input.sides.a.hero?.ability}
+                  </button>
+                )}{" "}
                 {myTurn && actor && (
                   <button type="button" onClick={() => move({ type: "skip", unit: actor.id })}>
                     Пропустити

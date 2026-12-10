@@ -32,6 +32,8 @@ export interface UnitView {
 
 export interface BattleView {
   sideNames: Record<SideId, string>;
+  /** The hero leading each side, by name (none for a side without a hero). */
+  heroes: Partial<Record<SideId, string>>;
   round: number;
   units: Record<string, UnitView>;
   winner: SideId | "draw" | null;
@@ -50,6 +52,7 @@ export type Cue =
   | { kind: "pass"; unit: string; reason: "skip" | "stunned" }
   | { kind: "ability"; unit: string; ability: string }
   | { kind: "bonus"; unit: string; attack: number; defense: number }
+  | { kind: "hero"; side: SideId; hero: string; ability: string }
   | { kind: "end"; winner: SideId | "draw" };
 
 const countOf = (hpLeft: number, hpPerCreature: number) => (hpLeft <= 0 ? 0 : Math.ceil(hpLeft / hpPerCreature));
@@ -77,8 +80,14 @@ export function viewFromInput(input: BattleInput): BattleView {
   for (const side of ["a", "b"] as const) {
     for (const unit of input.sides[side].units) units[unit.id] = unitView(unit, side);
   }
+  const heroes: Partial<Record<SideId, string>> = {};
+  for (const side of ["a", "b"] as const) {
+    const hero = input.sides[side].hero;
+    if (hero) heroes[side] = hero.name;
+  }
   return {
     sideNames: { a: input.sides.a.name, b: input.sides.b.name },
+    heroes,
     round: 0,
     units,
     winner: null,
@@ -152,6 +161,8 @@ export function applyEvent(view: BattleView, event: BattleEvent): { view: Battle
         view: next,
         cue: { kind: "bonus", unit: event.unit, attack: event.attack, defense: event.defense },
       };
+    case "hero":
+      return { view: next, cue: { kind: "hero", side: event.side, hero: event.hero, ability: event.ability } };
     case "battle_end":
       next.winner = event.winner;
       return { view: next, cue: { kind: "end", winner: event.winner } };
@@ -171,6 +182,8 @@ export function cueDuration(cue: Cue): number {
       return 400;
     case "ability":
       return 600;
+    case "hero":
+      return 900;
     case "end":
       return 1000;
     case "bonus":

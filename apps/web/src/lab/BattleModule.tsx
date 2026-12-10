@@ -99,10 +99,12 @@ export const describeEvent = (state: BattleState, event: BattleState["log"][numb
     case "heal":
       return `  ${name(event.unit)}: +${event.amount} HP.`;
     case "bonus": {
-      const sources = { synergy: "синергія фракції", terrain: "місцевість", weather: "погода" };
+      const sources = { synergy: "синергія фракції", terrain: "місцевість", weather: "погода", hero: "герой" };
       const pct = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`;
       return `${name(event.unit)}: ${sources[event.source]} — атака ${pct(event.attack)}${event.defense ? `, захист ${pct(event.defense)}` : ""}.`;
     }
+    case "hero":
+      return `Герой ${event.hero} (${state.sideNames[event.side]}): «${abilityName(event.ability)}».`;
     case "battle_end":
       return event.winner === "draw" ? "Нічия." : `Перемога: ${state.sideNames[event.winner]}.`;
   }

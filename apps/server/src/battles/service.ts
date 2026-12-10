@@ -17,7 +17,7 @@ import { lockSquadForBattle, releaseCardsAfterBattle } from "../cards/service";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
-import { assignHero, playerBattleLimit, releaseHero } from "../heroes/service";
+import { assignHero, heroForBattle, playerBattleLimit, releaseHero } from "../heroes/service";
 import { getPlayerCell } from "../location/store";
 import { clearObject, getLair, lairSide } from "../world/lairs";
 import { type BattleKind, loadBattleConfig } from "./config";
@@ -195,10 +195,14 @@ export async function startLairBattle(
     const id = (await client.query<{ id: string }>("SELECT gen_random_uuid() AS id")).rows[0]?.id as string;
     const squad = await lockSquadForBattle(client, playerId, id);
     const hero = await assignHero(client, playerId, id);
+    const leader = hero ? await heroForBattle(client, hero) : undefined;
     const player = await client.query<{ name: string }>("SELECT name FROM players WHERE id = $1", [playerId]);
     let state = createBattle(
       {
-        sides: { a: { name: player.rows[0]?.name ?? "Гравець", units: squad }, b: lairSide(lair) },
+        sides: {
+          a: { name: player.rows[0]?.name ?? "Гравець", units: squad, ...(leader ? { hero: leader } : {}) },
+          b: lairSide(lair),
+        },
         context: { terrain: lair.terrain },
       },
       randomInt(1, 2_147_483_647),

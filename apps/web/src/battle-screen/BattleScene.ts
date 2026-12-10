@@ -158,6 +158,9 @@ export class BattleScene extends Phaser.Scene {
     const title = { fontFamily: font, fontSize: "20px", color: "#f4efe3", fontStyle: "bold" };
     this.add.text(30, 24, this.view.sideNames.a, title);
     this.add.text(width - 30, 24, this.view.sideNames.b, title).setOrigin(1, 0);
+    const heroStyle = { fontFamily: font, fontSize: "13px", color: "#f2c14e" };
+    if (this.view.heroes.a) this.add.text(30, 50, `★ герой: ${this.view.heroes.a}`, heroStyle);
+    if (this.view.heroes.b) this.add.text(width - 30, 50, `★ герой: ${this.view.heroes.b}`, heroStyle).setOrigin(1, 0);
     this.roundText = this.add
       .text(width / 2, 24, "", { fontFamily: font, fontSize: "16px", color: "#c9bc9c" })
       .setOrigin(0.5, 0);
@@ -430,6 +433,38 @@ export class BattleScene extends Phaser.Scene {
         const parts = [cue.attack ? `атака ${pct(cue.attack)}` : "", cue.defense ? `захист ${pct(cue.defense)}` : ""];
         const text = parts.filter(Boolean).join(", ");
         if (text) this.float(cue.unit, text, "#8fc7ff");
+        return;
+      }
+      case "hero": {
+        const label = this.add
+          .text(
+            cue.side === "a" ? screenSize.width / 4 : (screenSize.width * 3) / 4,
+            90,
+            `★ ${cue.hero}: ${this.hooks.abilityName(cue.ability)}`,
+            {
+              fontFamily: font,
+              fontSize: "20px",
+              color: "#f2c14e",
+              fontStyle: "bold",
+              stroke: "#1b1e26",
+              strokeThickness: 6,
+            },
+          )
+          .setOrigin(0.5)
+          .setAlpha(0)
+          .setDepth(20);
+        this.tweens.add({
+          targets: label,
+          alpha: 1,
+          y: 80,
+          duration: this.ms(300),
+          yoyo: true,
+          hold: this.ms(300),
+          onComplete: () => label.destroy(),
+        });
+        for (const [id, stack] of this.stacks) {
+          if (this.view.units[id]?.side === cue.side) this.hitFlash(stack, 0xf2c14e);
+        }
         return;
       }
       case "end":

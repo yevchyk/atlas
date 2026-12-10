@@ -1,3 +1,4 @@
+import type { HeroInput } from "@atlas/battle";
 import {
   battleLimit,
   bestEffects,
@@ -11,6 +12,7 @@ import {
   spentPoints,
 } from "@atlas/shared";
 import { gameNow } from "../clock";
+import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { loadHeroConfig, loadHeroSkills } from "./config";
 
@@ -223,4 +225,28 @@ export async function playerHeroEffects(db: Pool | PoolClient, playerId: string)
     [playerId],
   );
   return bestEffects(rows.map((row) => heroEffects(row.skills, loadHeroSkills())));
+}
+
+/**
+ * The hero as the battle engine sees it (issue H3): the creature's name, its hero level, the battle
+ * shares of its skills and the creature's hero ability.
+ */
+export async function heroForBattle(db: Pool | PoolClient, cardId: string): Promise<HeroInput> {
+  const { rows } = await db.query<{ level: number; skills: Record<string, number>; creature_id: string }>(
+    `SELECT h.level, h.skills, c.creature_id FROM heroes h JOIN player_cards c ON c.id = h.card_id
+     WHERE h.card_id = $1`,
+    [cardId],
+  );
+  const row = rows[0];
+  if (!row) throw new HeroError("not_a_hero", "Ця картка не герой.");
+  const creature = loadContent().creatureById.get(row.creature_id);
+  const effects = heroEffects(row.skills, loadHeroSkills());
+  return {
+    id: cardId,
+    name: creature?.name ?? row.creature_id,
+    creatureId: row.creature_id,
+    level: row.level,
+    bonus: { attack: effects["battle-attack"] ?? 0, defense: effects["battle-defense"] ?? 0 },
+    ...(creature?.heroAbility ? { ability: creature.heroAbility } : {}),
+  };
 }
