@@ -23,6 +23,7 @@ export const objectColors: Record<string, string> = {
   "crystal-cave": "#4fb3c9",
   "gem-shoal": "#c2452d",
   chest: "#8a5a2b",
+  lair: "#a3261c",
 };
 
 export interface MapObject {

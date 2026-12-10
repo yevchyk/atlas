@@ -8,6 +8,7 @@ import { registerWalletRoutes } from "./economy/routes";
 import { registerTradeRoutes } from "./economy/trade-routes";
 import { registerOutpostRoutes } from "./outposts/routes";
 import { registerLocationRoutes } from "./routes/location";
+import { registerLairRoutes } from "./world/lair-routes";
 import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
 
@@ -38,6 +39,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerOutpostRoutes(app, config, pool);
     registerTradeRoutes(app, config, pool);
     registerCardRoutes(app, config, pool);
+    registerLairRoutes(app, config, pool);
   }
 
   return app;

@@ -21,8 +21,9 @@ const colors: Record<string, string> = {
   "alchemy-lab": "#7a4e9c",
   "sulfur-spring": "#c9b22e",
   "crystal-cave": "#4fb3c9",
-  "gem-shoal": "#c2452d",
+  "gem-shoal": "#e07a9a",
   chest: "#8a5a2b",
+  lair: "#a3261c",
 };
 
 interface WorldObject {

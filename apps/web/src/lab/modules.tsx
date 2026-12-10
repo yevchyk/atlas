@@ -5,6 +5,7 @@ import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
+import { LairsModule } from "./LairsModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
 import { MovementModule } from "./MovementModule";
@@ -134,6 +135,13 @@ export const labModules: LabModule[] = [
     description: "Картки гравця (постійні й тимчасові), стартовий набір і загін для бою.",
     status: "ready",
     render: () => <CardsModule />,
+  },
+  {
+    id: "lairs",
+    name: "Лігва",
+    description: "Точки з істотами: склад за місцевістю, ріст загону з часом, зачистка.",
+    status: "ready",
+    render: () => <LairsModule />,
   },
   {
     id: "battle",

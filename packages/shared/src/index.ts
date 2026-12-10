@@ -12,6 +12,7 @@ export * from "./geo/geo";
 export * from "./geo/movement";
 export * from "./random/rng";
 export * from "./world/forbidden";
+export * from "./world/lairs";
 export * from "./world/nearby";
 export * from "./world/objects";
 export * from "./world/terrain";

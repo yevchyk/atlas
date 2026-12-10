@@ -144,6 +144,23 @@
         "center": 1
       },
       "icon": "object-chest"
+    },
+    {
+      "id": "lair",
+      "name": "Лігво",
+      "description": "Тут засіли істоти; загін росте, поки лігво не зачистять. Перемога — скарби й тимчасові істоти.",
+      "resource": null,
+      "ratePerHour": 0,
+      "terrainWeights": {
+        "forest": 1,
+        "water": 1,
+        "meadow": 1,
+        "mountains": 1.5,
+        "residential": 0.6,
+        "industrial": 1,
+        "center": 0.4
+      },
+      "icon": "object-lair"
     }
   ]
 }
