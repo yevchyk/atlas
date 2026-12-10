@@ -434,3 +434,20 @@ button.primary:disabled {
 .castle-heroes {
   padding-left: 18px;
 }
+
+.castle-card.damaged {
+  border-color: #c0784f;
+  background: #fbefe6;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+  background: #c0784f;
+  color: #fbf6e8;
+}

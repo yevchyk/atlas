@@ -73,6 +73,8 @@ const perHour = (perDay: Amounts): Amounts =>
 
 export interface CastleTimeline {
   levels: BuildingLevels;
+  /** Levels of the buildings that work (damaged ones left out): what income, recruiting and the market use. */
+  working: BuildingLevels;
   running: Construction[];
   finished: Construction[];
   stored: Amounts;
@@ -110,29 +112,44 @@ export function runCastle(input: {
   now: number;
   baseStorage: Amounts;
   growth?: RecruitGrowth;
+  /** Buildings damaged in a siege: they stand (count for requirements) but do not work (issue C9). */
+  damaged?: readonly string[];
+  /** After a lost siege, income and recruit growth run at `share` until `until` (issue C9). */
+  debuff?: { until: number; share: number } | null;
 }): CastleTimeline {
   const { all, baseStorage, now } = input;
   const growth = input.growth ?? { capWeeks: 1, firstWeekAtOnce: false };
+  const damaged = new Set(input.damaged ?? []);
+  const working = (levels: BuildingLevels): BuildingLevels =>
+    Object.fromEntries(Object.entries(levels).filter(([id]) => !damaged.has(id)));
   const settled = settleConstruction(input.levels, input.queue, now);
   let levels: BuildingLevels = { ...input.levels };
   let stored: Amounts = { ...input.stored };
   let recruits: Counts = { ...(input.recruits ?? {}) };
   let from = input.accruedAt;
-  const advance = (to: number) => {
+  const step = (to: number, share: number) => {
     if (to <= from) return;
     const hours = (to - from) / HOUR;
-    stored = accrue(stored, perHour(castleIncome(all, levels)), hours, castleStorage(all, levels, baseStorage));
-    const rates = castleRecruitRates(all, levels);
-    recruits = accrueCounts(recruits, scale(rates, 1 / (7 * 24)), hours, scale(rates, growth.capWeeks));
+    const active = working(levels);
+    const income = castleIncome(all, active);
+    stored = accrue(stored, perHour(scaleAmounts(income, share)), hours, castleStorage(all, active, baseStorage));
+    const rates = castleRecruitRates(all, active);
+    recruits = accrueCounts(recruits, scale(rates, share / (7 * 24)), hours, scale(rates, growth.capWeeks));
     from = to;
+  };
+  // The debuff is one more moment where rates change.
+  const advance = (to: number) => {
+    const debuff = input.debuff;
+    if (debuff && debuff.until > from && debuff.until < to) step(debuff.until, debuff.share);
+    step(to, debuff && from < debuff.until ? debuff.share : 1);
   };
   // settleConstruction returns finished jobs in finishing order.
   for (const job of settled.finished) {
     advance(job.finishesAt);
-    const before = castleRecruitRates(all, levels);
+    const before = castleRecruitRates(all, working(levels));
     levels = { ...levels, [job.building]: Math.max(levels[job.building] ?? 0, job.level) };
     if (growth.firstWeekAtOnce && job.level === 1) {
-      const after = castleRecruitRates(all, levels);
+      const after = castleRecruitRates(all, working(levels));
       for (const [creature, perWeek] of Object.entries(after)) {
         const added = perWeek - (before[creature] ?? 0);
         if (added > 0) recruits[creature] = Math.min(perWeek * growth.capWeeks, (recruits[creature] ?? 0) + added);
@@ -140,11 +157,14 @@ export function runCastle(input: {
     }
   }
   advance(now);
-  const income = castleIncome(all, levels);
-  const caps = castleStorage(all, levels, baseStorage);
-  const recruitRates = castleRecruitRates(all, levels);
+  const active = working(levels);
+  const debuffed = input.debuff && now < input.debuff.until ? input.debuff.share : 1;
+  const income = scaleAmounts(castleIncome(all, active), debuffed);
+  const caps = castleStorage(all, active, baseStorage);
+  const recruitRates = castleRecruitRates(all, active);
   return {
     levels,
+    working: active,
     running: settled.running,
     finished: settled.finished,
     stored,
@@ -152,10 +172,15 @@ export function runCastle(input: {
     caps,
     fullAt: fullAt(stored, income, caps, now),
     recruits,
-    recruitRates,
+    recruitRates: scale(recruitRates, debuffed),
     recruitCaps: scale(recruitRates, growth.capWeeks),
   };
 }
+
+const scaleAmounts = (amounts: Amounts, share: number): Amounts =>
+  share === 1
+    ? amounts
+    : (Object.fromEntries(Object.entries(amounts).map(([id, value]) => [id, (value ?? 0) * share])) as Amounts);
 
 function fullAt(stored: Amounts, income: Amounts, caps: Amounts, now: number): number | null {
   let latest = -1;

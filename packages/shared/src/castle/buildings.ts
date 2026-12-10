@@ -109,6 +109,10 @@ export interface BuildingStatus {
   /** Why the next level cannot start now (null: it can, resources permitting). */
   problem: BuildProblem | null;
   missing: BuildingLevels;
+  /** Damaged in a siege: stands, but does not work until repaired (issue C9). */
+  damaged?: boolean;
+  /** What a repair costs, when damaged. */
+  repairCost?: WalletChanges;
 }
 
 /** The castle's buildings with what can be built next. `levels` and `running` must be settled. */

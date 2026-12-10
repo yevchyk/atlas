@@ -10,6 +10,7 @@ import {
   collectCastleIncome,
   getCastleBuildings,
   recruitCard,
+  repairBuilding,
   startBuilding,
   tradeAtMarket,
 } from "./buildings";
@@ -48,6 +49,7 @@ const buildingStatusOf: Record<BuildingError["code"], number> = {
   none_available: 409,
   no_market: 409,
   too_little: 409,
+  not_damaged: 409,
 };
 
 const recruitSchema = z.object({ creature: z.string().regex(/^[a-z0-9-]{1,64}$/) });
@@ -88,6 +90,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle/recruit {creature} — recruit one permanent card from the castle's dwellings.
  * POST /castle/market {give, amount, take, requestId?} — exchange resources at the castle market.
  * GET /castle/garrison, PUT /castle/garrison {slots} — the cards that defend the castle (issue C8).
+ * POST /castle/buildings/:id/repair — repair a building damaged in a siege (issue C9).
  */
 export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
   app.get("/castle", async (request, reply) => {
@@ -135,6 +138,17 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!params.success) return reply.code(404).send({ error: "unknown_building", message: "Такої будівлі немає." });
     try {
       return await startBuilding(pool, request.player.id, params.data.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post<{ Params: { id: string } }>("/castle/buildings/:id/repair", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const params = buildingParams.safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: "unknown_building", message: "Такої будівлі немає." });
+    try {
+      return await repairBuilding(pool, request.player.id, params.data.id);
     } catch (error) {
       return sendError(reply, error);
     }

@@ -2,9 +2,11 @@ import { fileURLToPath } from "node:url";
 import { goldValue, plunderCeiling } from "@atlas/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getSquad, grantCard, listCards, setSquad } from "../cards/service";
+import { applySiegeLoss, getCastleBuildings, repairBuilding } from "../castle/buildings";
 import { loadCastleRules } from "../castle/config";
 import { setGarrison } from "../castle/garrison";
 import { placeCastle } from "../castle/service";
+import { withTransaction } from "../db/pool";
 import { changeWallet, getBalances, getLedger } from "../economy/wallet";
 import { promoteHero } from "../heroes/service";
 import { savePlayerCell } from "../location/store";
@@ -21,6 +23,8 @@ const spots = [
   { lat: 47.1076, lng: 9.5276 },
   { lat: 47.2294, lng: 9.5462 },
   { lat: 47.0898, lng: 9.5054 },
+  { lat: 47.1557, lng: 9.5104 },
+  { lat: 47.0631, lng: 9.5222 },
 ];
 const vaduz = { lat: 47.1393, lng: 9.5228 };
 
@@ -154,6 +158,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("sieges (needs TEST_DAT
       { cardId: guard?.cardId ?? "", row: "front", slot: 0 },
       { cardId: extra.id, row: "front", slot: 2 },
     ]);
+    // The first siege may have been won: lift its shield for this check.
+    await db.pool.query("UPDATE castles SET shield_until = NULL WHERE id = $1", [castle.id]);
     const again = await attacker("Ще раз", castle);
     const battle = await startSiege(db.pool, again, castle.id, { quick: true });
     expect(battle.state.input.sides.b.units.map((u) => u.id).sort()).toEqual(
@@ -162,4 +168,78 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("sieges (needs TEST_DAT
     const cards = await listCards(db.pool, owner);
     for (const id of [guard?.cardId, extra.id]) expect(cards.find((c) => c.id === id)?.battleId).toBeNull();
   }, 60_000);
+
+  describe("a lost siege", () => {
+    const HOUR = 3_600_000;
+
+    it("gives the attacker the plunder share, damages buildings, weakens income, then shields", async () => {
+      const { player: owner, castle } = await defender("Пограбований");
+      await db.pool.query(
+        `INSERT INTO castle_buildings (castle_id, building, level)
+         VALUES ($1, 'market', 1), ($1, 'infirmary', 1), ($1, 'iron-workshop-1', 1)
+         ON CONFLICT DO NOTHING`,
+        [castle.id],
+      );
+      const placed = Date.parse(castle.placedAt);
+      const enemy = await attacker("Грабіжник", castle);
+      const battle = await startSiege(db.pool, enemy, castle.id);
+      // 48 h at 500 a day under the base cap: 1000 gold waiting.
+      const at = placed + 48 * HOUR;
+      const before = (await getBalances(db.pool, enemy)).gold;
+      const loss = await withTransaction(db.pool, (client) => applySiegeLoss(client, castle.id, enemy, battle.id, at));
+      expect(loss?.plunder).toEqual({ gold: Math.floor(1000 * rules.siege.plunderShare) });
+      expect((await getBalances(db.pool, enemy)).gold - before).toBe(loss?.plunder.gold);
+      expect(loss?.damaged).toHaveLength(rules.siege.consequences.damagedBuildings);
+      for (const id of loss?.damaged ?? []) expect(rules.siege.consequences.neverDamaged).not.toContain(id);
+      // Once per battle.
+      expect(
+        await withTransaction(db.pool, (client) => applySiegeLoss(client, castle.id, enemy, battle.id, at)),
+      ).toBeNull();
+
+      const view = await getCastleBuildings(db.pool, owner, at + HOUR);
+      expect(view.income.stored.gold).toBeCloseTo(
+        1000 - (loss?.plunder.gold ?? 0) + (500 * rules.siege.consequences.debuffShare) / 24,
+        6,
+      );
+      expect(view.income.perDay).toEqual({ gold: 500 * rules.siege.consequences.debuffShare });
+      for (const id of loss?.damaged ?? []) {
+        expect(view.buildings.find((b) => b.id === id)).toMatchObject({ level: 1, damaged: true });
+      }
+      if (loss?.damaged.includes("market")) expect(view.market.rate).toBe(0);
+      expect(view.siege.debuffUntil).toBe(loss?.debuffUntil);
+
+      const afterDebuff = Date.parse(loss?.debuffUntil ?? "") + HOUR;
+      expect((await getCastleBuildings(db.pool, owner, afterDebuff)).income.perDay).toEqual({ gold: 500 });
+      const third = await attacker("Третій", castle);
+      expect((await previewSiege(db.pool, third, castle.id, afterDebuff)).problems).toContain("shielded");
+      const free = Date.parse(loss?.shieldUntil ?? "") + HOUR;
+      expect((await previewSiege(db.pool, third, castle.id, free)).problems).not.toContain("shielded");
+
+      // Repairs bring a building back to work, for a share of its level's cost.
+      const [first] = loss?.damaged ?? [];
+      await changeWallet(db.pool, owner, { gold: 10_000, wood: 100, ore: 100 }, { reason: "dev_grant" });
+      const repaired = await repairBuilding(db.pool, owner, first ?? "", afterDebuff);
+      expect(repaired.buildings.find((b) => b.id === first)?.damaged).toBeUndefined();
+      await expect(repairBuilding(db.pool, owner, first ?? "", afterDebuff)).rejects.toMatchObject({
+        code: "not_damaged",
+      });
+    }, 60_000);
+
+    it("happens when the attacker wins a siege battle, and not when it loses", async () => {
+      const { castle } = await defender("Перевірка");
+      const enemy = await attacker("Сильний загін", castle);
+      const strong = await Promise.all([0, 1, 2].map(() => grantCard(db.pool, enemy, "cog-gunner", "permanent")));
+      await db.pool.query("UPDATE player_cards SET level = 12 WHERE id = ANY($1::uuid[])", [strong.map((c) => c.id)]);
+      await setSquad(
+        db.pool,
+        enemy,
+        strong.map((card, i) => ({ cardId: card.id, row: "back" as const, slot: i })),
+      );
+      const battle = await startSiege(db.pool, enemy, castle.id, { quick: true });
+      const { rows } = await db.pool.query("SELECT plunder, damaged FROM siege_results WHERE battle_id = $1", [
+        battle.id,
+      ]);
+      expect(rows).toHaveLength(battle.winner === "a" ? 1 : 0);
+    }, 60_000);
+  });
 });

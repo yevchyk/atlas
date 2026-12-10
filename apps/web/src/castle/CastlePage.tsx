@@ -117,6 +117,12 @@ export function CastlePage() {
           busy={busy}
           message={message}
           onBuild={(id) => run(() => api(`/castle/buildings/${id}/build`, { method: "POST" }))}
+          onRepair={(id) =>
+            run(
+              () => api(`/castle/buildings/${id}/repair`, { method: "POST" }),
+              () => "Відремонтовано.",
+            )
+          }
           onCancel={(id) =>
             run(
               () => api(`/castle/buildings/${id}/cancel`, { method: "POST" }),

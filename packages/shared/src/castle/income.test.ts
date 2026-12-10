@@ -118,3 +118,34 @@ describe("recruit growth", () => {
     expect(upgraded.recruits["moss-sentinel"] ?? 0).toBeCloseTo(1 / (7 * 24), 6);
   });
 });
+
+describe("after a lost siege", () => {
+  const base = { all, stored: {}, accruedAt: 0, queue: [], baseStorage: rules.baseStorage };
+
+  it("damaged buildings stand but do not work", () => {
+    const run = runCastle({ ...base, levels: { "town-hall": 1, market: 1 }, damaged: ["market"], now: 12 * HOUR });
+    expect(run.levels).toEqual({ "town-hall": 1, market: 1 });
+    expect(run.working).toEqual({ "town-hall": 1 });
+    const hallDown = runCastle({ ...base, levels: { "town-hall": 1 }, damaged: ["town-hall"], now: 12 * HOUR });
+    expect(hallDown.stored.gold ?? 0).toBe(0);
+  });
+
+  it("income runs at the debuff share until it ends, then in full", () => {
+    const run = runCastle({
+      ...base,
+      levels: { "town-hall": 1 },
+      debuff: { until: 6 * HOUR, share: 0.5 },
+      now: 12 * HOUR,
+    });
+    // 6 h at 250/day, then 6 h at 500/day.
+    expect(run.stored.gold).toBeCloseTo((6 * 250 + 6 * 500) / 24, 6);
+    expect(run.income).toEqual({ gold: 500 });
+    const during = runCastle({
+      ...base,
+      levels: { "town-hall": 1 },
+      debuff: { until: 6 * HOUR, share: 0.5 },
+      now: HOUR,
+    });
+    expect(during.income).toEqual({ gold: 250 });
+  });
+});

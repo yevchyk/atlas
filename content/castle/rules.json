@@ -1,5 +1,5 @@
 {
-  "note": "Castles (issues C1–C8). One per player, placed where the player stands, shown to others at a point of a coarser cell so the map never gives away a home address. Buildings are in content/buildings.json. All numbers are starting values the owner can change.",
+  "note": "Castles (issues C1–C9). One per player, placed where the player stands, shown to others at a point of a coarser cell so the map never gives away a home address. Buildings are in content/buildings.json. All numbers are starting values the owner can change.",
   "factions": ["grove-wardens", "iron-guild", "aether-forge"],
   "minDistanceMeters": 400,
   "relocateCooldownDays": 30,
@@ -39,6 +39,14 @@
     },
     "plunderShare": 0.3,
     "militia": { "creature": "moss-sentinel", "perTownHallLevel": 4 },
-    "defenderStrategy": "defensive"
+    "defenderStrategy": "defensive",
+    "consequences": {
+      "damagedBuildings": 2,
+      "neverDamaged": ["town-hall", "storage"],
+      "repairShare": 0.3,
+      "debuffHours": 36,
+      "debuffShare": 0.5,
+      "shieldDays": 3
+    }
   }
 }

@@ -11,8 +11,12 @@ import type { Pool, PoolClient } from "../db/pool";
  */
 export async function healingPerHour(db: Pool | PoolClient, playerId: string, now: number): Promise<number> {
   const { cards, buildings } = loadContent();
-  const castle = await db.query<{ id: string }>("SELECT id FROM castles WHERE owner_id = $1", [playerId]);
+  const castle = await db.query<{ id: string; damaged: string[] }>(
+    "SELECT id, damaged FROM castles WHERE owner_id = $1",
+    [playerId],
+  );
   const castleId = castle.rows[0]?.id;
+  const damaged = new Set(castle.rows[0]?.damaged ?? []);
   if (!castleId) return cards.healing.perHour;
   const levels = await db.query<{ building: string; level: number }>(
     "SELECT building, level FROM castle_buildings WHERE castle_id = $1",
@@ -32,5 +36,7 @@ export async function healingPerHour(db: Pool | PoolClient, playerId: string, no
     })),
     now,
   );
-  return cards.healing.perHour + castleHealing(buildings, settled.levels);
+  // A building damaged in a siege does not heal anyone until repaired.
+  const working = Object.fromEntries(Object.entries(settled.levels).filter(([id]) => !damaged.has(id)));
+  return cards.healing.perHour + castleHealing(buildings, working);
 }
