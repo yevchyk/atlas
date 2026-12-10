@@ -7,6 +7,7 @@ export * from "./economy/outposts";
 export * from "./economy/wallet";
 export * from "./geo/cells";
 export * from "./geo/geo";
+export * from "./geo/movement";
 export * from "./random/rng";
 export * from "./world/forbidden";
 export * from "./world/nearby";
