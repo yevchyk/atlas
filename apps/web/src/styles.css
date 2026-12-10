@@ -159,3 +159,38 @@ body {
 .nearby-list {
   margin-top: 10px;
 }
+
+.wallet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  list-style: none;
+  background: #fbf6e8;
+  border: 1px solid #e0cf9e;
+  border-radius: 8px;
+}
+
+.wallet-bar .rare strong {
+  color: #7a4e9c;
+}
+
+.ledger {
+  border-collapse: collapse;
+}
+
+.ledger th,
+.ledger td {
+  padding: 4px 10px;
+  border-bottom: 1px solid #e6dcc3;
+  text-align: left;
+}
+
+.ledger .plus {
+  color: #2f6b2a;
+}
+
+.ledger .minus {
+  color: #a3261c;
+}

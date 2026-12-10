@@ -8,6 +8,7 @@ import { MapModule } from "./MapModule";
 import { NearbyModule } from "./NearbyModule";
 import { RngModule } from "./RngModule";
 import { TerrainModule } from "./TerrainModule";
+import { WalletModule } from "./WalletModule";
 import { WorldObjectsModule } from "./WorldObjectsModule";
 
 /**
@@ -86,6 +87,13 @@ export const labModules: LabModule[] = [
     description: "Набір із N найближчих об'єктів, який бачить гравець, і як він оновлюється.",
     status: "ready",
     render: () => <NearbyModule />,
+  },
+  {
+    id: "wallet",
+    name: "Гаманець",
+    description: "Ресурси гравця і журнал кожної зміни; спроба піти в мінус.",
+    status: "ready",
+    render: () => <WalletModule />,
   },
   {
     id: "map",
