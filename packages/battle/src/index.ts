@@ -6,4 +6,5 @@
 export * from "./battle";
 export * from "./rng";
 export * from "./rules";
+export * from "./strategies";
 export * from "./types";
