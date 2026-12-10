@@ -1,15 +1,21 @@
+import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
+import { registerAuthRoutes } from "./auth/routes";
 import type { Config } from "./config";
+import type { Pool } from "./db/pool";
 import { registerLocationRoutes } from "./routes/location";
 
 export interface AppOptions {
   config: Config;
+  /** Database pool. Routes that need the database are registered only when it is given. */
+  pool?: Pool;
   logger?: boolean;
 }
 
 /** Builds the HTTP app without listening, so tests can call it with app.inject(). */
-export function buildApp({ config, logger = false }: AppOptions): FastifyInstance {
+export function buildApp({ config, pool, logger = false }: AppOptions): FastifyInstance {
   const app = Fastify({ logger });
+  app.register(cookie);
 
   app.get("/health", async () => ({
     status: "ok",
@@ -17,6 +23,7 @@ export function buildApp({ config, logger = false }: AppOptions): FastifyInstanc
   }));
 
   registerLocationRoutes(app, config);
+  if (pool) registerAuthRoutes(app, config, pool);
 
   return app;
 }

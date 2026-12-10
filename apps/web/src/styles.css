@@ -55,3 +55,22 @@ body {
   padding: 8px;
   text-align: left;
 }
+
+.auth {
+  display: grid;
+  gap: 8px;
+  max-width: 360px;
+  padding: 16px;
+  border: 1px solid #c9bc9c;
+  border-radius: 8px;
+  background: #fbf8f1;
+}
+
+.auth label {
+  display: grid;
+  gap: 4px;
+}
+
+.error {
+  color: #a3271b;
+}
