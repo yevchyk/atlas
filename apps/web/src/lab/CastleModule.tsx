@@ -1,4 +1,13 @@
-import type { BuildingStatus, CastleView, Faction, LatLng, PublicCastleView, WalletChanges } from "@atlas/shared";
+import {
+  type BuildingStatus,
+  type CastleView,
+  type Faction,
+  type LatLng,
+  marketQuote,
+  type PublicCastleView,
+  type ResourceId,
+  type WalletChanges,
+} from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import factionsJson from "../../../../content/factions.json";
 import { ApiError, api } from "../api";
@@ -42,6 +51,7 @@ interface CastleBuildings {
     cap: number;
     cost: WalletChanges;
   }>;
+  market: { rate: number; values: Partial<Record<ResourceId, number>> };
 }
 
 /** Places in the Liechtenstein test extract to stand at. */
@@ -62,6 +72,11 @@ export function CastleModule() {
   const [faction, setFaction] = useState("grove-wardens");
   const [around, setAround] = useState<PublicCastleView[]>([]);
   const [buildings, setBuildings] = useState<CastleBuildings | null>(null);
+  const [trade, setTrade] = useState<{ give: ResourceId; amount: number; take: ResourceId }>({
+    give: "wood",
+    amount: 10,
+    take: "gold",
+  });
   const [message, setMessage] = useState<string | null>(null);
   const [standing, setStanding] = useState<LatLng>(() => getPosition() ?? (spots.Шан as LatLng));
 
@@ -325,6 +340,63 @@ export function CastleModule() {
                 </li>
               ))}
             </ul>
+          )}
+          <h3>Ринок</h3>
+          {buildings.market.rate <= 0 ? (
+            <p className="muted">Обмін відкриває ринок: збудуй його.</p>
+          ) : (
+            <div className="row">
+              <span>Курс {Math.round(buildings.market.rate * 100)}% вартості. Віддати</span>
+              <input
+                type="number"
+                min={1}
+                value={trade.amount}
+                onChange={(event) => setTrade({ ...trade, amount: Math.max(1, Number(event.target.value) || 1) })}
+                style={{ width: 90 }}
+              />
+              <select
+                value={trade.give}
+                onChange={(event) => setTrade({ ...trade, give: event.target.value as ResourceId })}
+              >
+                {resources.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <span>за</span>
+              <select
+                value={trade.take}
+                onChange={(event) => setTrade({ ...trade, take: event.target.value as ResourceId })}
+              >
+                {resources.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <span>
+                → отримаєш{" "}
+                <strong>
+                  {marketQuote(buildings.market.values, buildings.market.rate, trade.give, trade.amount, trade.take)}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  run(async () => {
+                    const result = await api<{ got: WalletChanges }>("/castle/market", {
+                      method: "POST",
+                      body: { ...trade, requestId: crypto.randomUUID() },
+                    });
+                    setMessage(`Отримано: ${costText(result.got)}.`);
+                    await load(standing);
+                  })
+                }
+              >
+                Обміняти
+              </button>
+            </div>
           )}
           <div className="row">
             <button

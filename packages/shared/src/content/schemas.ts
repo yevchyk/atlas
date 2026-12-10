@@ -155,6 +155,8 @@ export const buildingLevelSchema = z.object({
   recruits: z.number().int().min(0).default(0),
   /** Wounded creatures per hour per card this level heals on top of the base rate (issue C5). */
   healing: z.number().min(0).default(0),
+  /** Share of a resource's value the castle's market pays when exchanging (issue C6); the best counts. */
+  exchangeRate: z.number().min(0).max(1).default(0),
 });
 export type BuildingLevel = z.infer<typeof buildingLevelSchema>;
 

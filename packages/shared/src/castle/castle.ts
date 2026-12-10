@@ -53,6 +53,10 @@ export const castleRulesSchema = z
       requiresPresence: z.boolean(),
       presenceMaxCellSteps: z.number().int().min(0),
     }),
+    /** The castle market (issue C6): what each resource is worth in gold when exchanged with the game. */
+    market: z.object({
+      values: z.record(resourceIdSchema, z.number().positive()),
+    }),
   })
   .refine((rules) => rules.publicResolution < WORLD_CELL_RESOLUTION, {
     message: "publicResolution must be coarser than the world cells, or the public point would give the cell away",

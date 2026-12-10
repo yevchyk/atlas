@@ -15,6 +15,7 @@ import {
   getCastleBuildings,
   recruitCard,
   startBuilding,
+  tradeAtMarket,
 } from "./buildings";
 import { placeCastle } from "./service";
 
@@ -36,6 +37,7 @@ const spots = [
   { lat: 47.0631, lng: 9.5222 },
   { lat: 47.2181, lng: 9.5413 },
   { lat: 47.0752, lng: 9.5671 },
+  { lat: 47.1858, lng: 9.5028 },
 ];
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -241,6 +243,26 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       await expectError(recruitCard(db.pool, player, "moss-sentinel", T0 + HOUR), "insufficient_resources");
       expect(await listCards(db.pool, player)).toHaveLength(cardsBefore);
       expect((await getCastleBuildings(db.pool, player, T0 + HOUR)).recruits[0]?.available).toBe(1);
+    }, 60_000);
+
+    it("exchanges resources at the market's rate, once per request id", async () => {
+      const player = await castleOwner("Купець");
+      await expectError(tradeAtMarket(db.pool, player, { give: "wood", amount: 10, take: "gold" }, T0), "no_market");
+      await startBuilding(db.pool, player, "market", T0);
+      const open = T0 + HOUR;
+      expect((await getCastleBuildings(db.pool, player, open)).market.rate).toBe(0.5);
+      const before = await getBalances(db.pool, player);
+      const trade = { give: "wood", amount: 10, take: "gold", requestId: "trade-0001" } as const;
+      const results = await Promise.all([1, 2].map(() => tradeAtMarket(db.pool, player, trade, open)));
+      expect(results[0]?.got).toEqual({ gold: 250 });
+      const after = await getBalances(db.pool, player);
+      expect(before.wood - after.wood).toBe(10);
+      expect(after.gold - before.gold).toBe(250);
+      await expectError(tradeAtMarket(db.pool, player, { give: "gold", amount: 50, take: "wood" }, open), "too_little");
+      await expectError(
+        tradeAtMarket(db.pool, player, { give: "gems", amount: 1000, take: "gold" }, open),
+        "insufficient_resources",
+      );
     }, 60_000);
 
     describe("over HTTP", () => {

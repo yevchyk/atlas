@@ -1,5 +1,5 @@
 {
-  "note": "Castles (issues C1–C4). One per player, placed where the player stands, shown to others at a point of a coarser cell so the map never gives away a home address. Buildings are in content/buildings.json. All numbers are starting values the owner can change.",
+  "note": "Castles (issues C1–C6). One per player, placed where the player stands, shown to others at a point of a coarser cell so the map never gives away a home address. Buildings are in content/buildings.json. All numbers are starting values the owner can change.",
   "factions": ["grove-wardens", "iron-guild", "aether-forge"],
   "minDistanceMeters": 400,
   "relocateCooldownDays": 30,
@@ -23,5 +23,8 @@
     "firstWeekAtOnce": true,
     "requiresPresence": false,
     "presenceMaxCellSteps": 2
+  },
+  "market": {
+    "values": { "gold": 1, "wood": 50, "ore": 50, "mercury": 150, "sulfur": 150, "crystal": 150, "gems": 150 }
   }
 }

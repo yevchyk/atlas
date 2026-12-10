@@ -3,6 +3,7 @@ export * from "./api/outposts";
 export * from "./castle/buildings";
 export * from "./castle/castle";
 export * from "./castle/income";
+export * from "./castle/market";
 export * from "./content/cards";
 export * from "./content/credits";
 export * from "./content/schemas";
