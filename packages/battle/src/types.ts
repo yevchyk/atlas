@@ -1,4 +1,5 @@
 import type { Creature } from "@atlas/shared";
+import type { BattleRules } from "./rules";
 
 export type SideId = "a" | "b";
 export type Row = "front" | "back";
@@ -54,12 +55,18 @@ export type BattleEvent =
   | { type: "battle_start"; seed: number }
   | { type: "round_start"; round: number; order: string[] }
   | { type: "skip"; unit: string }
+  | { type: "attack"; unit: string; target: string; kind: AttackKind }
+  | { type: "damage"; unit: string; amount: number; killed: number; hpLeft: number }
+  | { type: "death"; unit: string }
   | { type: "battle_end"; winner: SideId | "draw"; reason: "eliminated" | "max_rounds" };
 
 export interface BattleResult {
   winner: SideId | "draw";
   reason: "eliminated" | "max_rounds";
 }
+
+/** What a player (or a strategy) does on a unit's turn. */
+export type BattleAction = { type: "skip"; unit: string } | { type: "attack"; unit: string; target: string };
 
 /** Everything about a battle in progress. Plain JSON: save it between moves, resume anywhere. */
 export interface BattleState {
@@ -78,4 +85,6 @@ export interface BattleState {
   context: { terrain?: string; weather?: string };
   result: BattleResult | null;
   log: BattleEvent[];
+  /** The rules this battle runs by, so a saved battle finishes by the rules it started with. */
+  rules: BattleRules;
 }

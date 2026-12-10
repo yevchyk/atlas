@@ -244,3 +244,21 @@ body {
   overflow: auto;
   font-size: 0.9rem;
 }
+
+.battle-slot.target {
+  border-color: #c2452d;
+  background: #fff1ea;
+}
+
+.battle-slot.dead {
+  opacity: 0.45;
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
