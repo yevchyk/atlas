@@ -7,18 +7,8 @@ import { loadConfig } from "../config";
 import { withTransaction } from "../db/pool";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
-import { loadHeroConfig, loadHeroSkills } from "./config";
-import {
-  assignHero,
-  HeroError,
-  learnSkill,
-  listHeroes,
-  playerBattleLimit,
-  playerHeroEffects,
-  promoteHero,
-  releaseHero,
-  returnHero,
-} from "./service";
+import { loadHeroConfig } from "./config";
+import { assignHero, HeroError, listHeroes, playerBattleLimit, promoteHero, releaseHero, returnHero } from "./service";
 
 const HOUR = 3_600_000;
 
@@ -119,43 +109,6 @@ describe.skipIf(!hasTestDatabase)("heroes (needs TEST_DATABASE_URL)", () => {
     await expectError(returnHero(db.pool, player, card, T0 + 100 * HOUR), "hero_busy");
   });
 
-  it("learns skills with the points its level gives", async () => {
-    const player = await newPlayer("Учень");
-    const card = (await getSquad(db.pool, player)).slots[0]?.cardId as string;
-    const fresh = await promoteHero(db.pool, player, card, T0);
-    expect(fresh).toMatchObject({ skills: {}, points: 1, freePoints: 1, effects: {} });
-    const learned = await learnSkill(db.pool, player, card, "onslaught");
-    expect(learned.skills).toEqual({ onslaught: 1 });
-    expect(learned.freePoints).toBe(0);
-    expect(learned.effects["battle-attack"]).toBeCloseTo(0.03, 9);
-    await expectError(learnSkill(db.pool, player, card, "formation"), "no_points");
-
-    await db.pool.query("UPDATE heroes SET level = 6 WHERE card_id = $1", [card]);
-    await expectError(learnSkill(db.pool, player, card, "war-cry"), "tier_locked");
-    await learnSkill(db.pool, player, card, "formation");
-    const opened = await learnSkill(db.pool, player, card, "war-cry");
-    expect(opened.skills).toEqual({ onslaught: 1, formation: 1, "war-cry": 1 });
-    await learnSkill(db.pool, player, card, "onslaught");
-    await learnSkill(db.pool, player, card, "onslaught");
-    await expectError(learnSkill(db.pool, player, card, "onslaught"), "max_rank");
-    await expectError(learnSkill(db.pool, player, card, "no-such-skill"), "unknown_skill");
-    const stranger = await newPlayer("Не той");
-    await expectError(learnSkill(db.pool, stranger, card, "thrift"), "not_a_hero");
-  });
-
-  it("gives the player the best effect among its heroes outside battle", async () => {
-    const player = await newPlayer("Двоє будівничих");
-    await withCastle(player, 50.51);
-    const [first, second] = (await getSquad(db.pool, player)).slots.map((s) => s.cardId) as [string, string];
-    await promoteHero(db.pool, player, first, T0);
-    await promoteHero(db.pool, player, second, T0);
-    await db.pool.query("UPDATE heroes SET level = 3 WHERE player_id = $1", [player]);
-    await learnSkill(db.pool, player, first, "thrift");
-    for (let i = 0; i < 3; i++) await learnSkill(db.pool, player, second, "thrift");
-    const perRank = loadHeroSkills().skills.find((s) => s.id === "thrift")?.effect.perRank ?? 0;
-    expect((await playerHeroEffects(db.pool, player))["build-cost"]).toBeCloseTo(3 * perRank, 9);
-  });
-
   it("is out for a while after a lost battle, and back by itself", async () => {
     const player = await newPlayer("Переможений");
     const card = (await getSquad(db.pool, player)).slots[0]?.cardId as string;
@@ -207,8 +160,6 @@ describe.skipIf(!hasTestDatabase)("heroes (needs TEST_DATABASE_URL)", () => {
       expect(res.json()).toMatchObject({ heroes: [], maxHeroes: config.maxHeroes, battleLimit: 1 });
       const bad = await app.inject({ method: "POST", url: "/heroes", headers: { cookie }, payload: { cardId: "x" } });
       expect(bad.statusCode).toBe(400);
-      const skills = await app.inject({ method: "GET", url: "/heroes/skills", headers: { cookie } });
-      expect(skills.json().branches).toHaveLength(5);
     });
   });
 });

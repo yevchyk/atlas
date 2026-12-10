@@ -1,20 +1,9 @@
 import type { HeroInput } from "@atlas/battle";
-import {
-  battleLimit,
-  bestEffects,
-  type HeroEffects,
-  type HeroView,
-  heroEffects,
-  heroLevelFromXp,
-  type LearnProblem,
-  learnProblem,
-  skillPoints,
-  spentPoints,
-} from "@atlas/shared";
+import { battleLimit, type HeroView, heroLevelFromXp } from "@atlas/shared";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
-import { loadHeroConfig, loadHeroSkills } from "./config";
+import { loadHeroConfig } from "./config";
 
 export class HeroError extends Error {
   constructor(
@@ -28,8 +17,7 @@ export class HeroError extends Error {
       | "hero_busy"
       | "return_cooldown"
       | "nomad_cooldown"
-      | "no_free_hero"
-      | LearnProblem,
+      | "no_free_hero",
     message: string,
     public readonly details?: unknown,
   ) {
@@ -44,7 +32,6 @@ interface HeroRow {
   xp: number;
   promoted_at: Date;
   battle_id: string | null;
-  skills: Record<string, number>;
   out_until: Date | null;
 }
 
@@ -61,14 +48,10 @@ function toView(row: HeroRow, now = gameNow()): HeroView {
     returnAfter: new Date(row.promoted_at.getTime() + returnAfterHours * HOUR).toISOString(),
     battleId: row.battle_id,
     outUntil: row.out_until && row.out_until.getTime() > now ? row.out_until.toISOString() : null,
-    skills: row.skills,
-    points: skillPoints(row.level, loadHeroSkills()),
-    freePoints: skillPoints(row.level, loadHeroSkills()) - spentPoints(row.skills),
-    effects: heroEffects(row.skills, loadHeroSkills()),
   };
 }
 
-const selectHeroes = `SELECT h.card_id, c.creature_id, h.level, h.xp, h.promoted_at, h.battle_id, h.skills, h.out_until
+const selectHeroes = `SELECT h.card_id, c.creature_id, h.level, h.xp, h.promoted_at, h.battle_id, h.out_until
   FROM heroes h JOIN player_cards c ON c.id = h.card_id`;
 
 export async function listHeroes(db: Pool | PoolClient, playerId: string, now = gameNow()): Promise<HeroView[]> {
@@ -218,59 +201,21 @@ export async function addHeroXp(client: PoolClient, cardId: string, xp: number):
   ]);
 }
 
-const learnMessages: Record<LearnProblem, string> = {
-  unknown_skill: "Такої навички немає.",
-  max_rank: "Навичка вже найвищого рангу.",
-  no_points: "Немає вільних очок навичок: герой отримає їх із рівнем.",
-  tier_locked: "Спершу вклади більше очок у цю гілку.",
-};
-
-/** Spends one skill point of a hero on one rank of `skillId`. */
-export async function learnSkill(pool: Pool, playerId: string, cardId: string, skillId: string): Promise<HeroView> {
-  await withTransaction(pool, async (client) => {
-    const { rows } = await client.query<{ level: number; skills: Record<string, number> }>(
-      "SELECT level, skills FROM heroes WHERE card_id = $1 AND player_id = $2 FOR UPDATE",
-      [cardId, playerId],
-    );
-    const hero = rows[0];
-    if (!hero) throw new HeroError("not_a_hero", "Ця картка не герой.");
-    const problem = learnProblem(hero.level, hero.skills, skillId, loadHeroSkills());
-    if (problem) throw new HeroError(problem, learnMessages[problem]);
-    const skills = { ...hero.skills, [skillId]: (hero.skills[skillId] ?? 0) + 1 };
-    await client.query("UPDATE heroes SET skills = $2 WHERE card_id = $1", [cardId, JSON.stringify(skills)]);
-  });
-  return (await listHeroes(pool, playerId)).find((h) => h.cardId === cardId) as HeroView;
-}
-
-/** Effects that work for the player outside battle (building, view): the best among their heroes. */
-export async function playerHeroEffects(db: Pool | PoolClient, playerId: string): Promise<HeroEffects> {
-  const { rows } = await db.query<{ skills: Record<string, number> }>(
-    "SELECT skills FROM heroes WHERE player_id = $1",
-    [playerId],
-  );
-  return bestEffects(rows.map((row) => heroEffects(row.skills, loadHeroSkills())));
-}
-
-/**
- * The hero as the battle engine sees it (issue H3): the creature's name, its hero level, the battle
- * shares of its skills and the creature's hero ability.
- */
+/** The hero as the battle engine sees it (issue H3): the creature's name, its hero level and hero ability. */
 export async function heroForBattle(db: Pool | PoolClient, cardId: string): Promise<HeroInput> {
-  const { rows } = await db.query<{ level: number; skills: Record<string, number>; creature_id: string }>(
-    `SELECT h.level, h.skills, c.creature_id FROM heroes h JOIN player_cards c ON c.id = h.card_id
+  const { rows } = await db.query<{ level: number; creature_id: string }>(
+    `SELECT h.level, c.creature_id FROM heroes h JOIN player_cards c ON c.id = h.card_id
      WHERE h.card_id = $1`,
     [cardId],
   );
   const row = rows[0];
   if (!row) throw new HeroError("not_a_hero", "Ця картка не герой.");
   const creature = loadContent().creatureById.get(row.creature_id);
-  const effects = heroEffects(row.skills, loadHeroSkills());
   return {
     id: cardId,
     name: creature?.name ?? row.creature_id,
     creatureId: row.creature_id,
     level: row.level,
-    bonus: { attack: effects["battle-attack"] ?? 0, defense: effects["battle-defense"] ?? 0 },
     ...(creature?.heroAbility ? { ability: creature.heroAbility } : {}),
   };
 }

@@ -119,10 +119,6 @@ function fixture(now: number): { castle: CastleView; view: CastleBuildingsView; 
         returnAfter: at(-2 * 24 * HOUR),
         battleId: null,
         outUntil: null,
-        skills: { thrift: 2, onslaught: 1 },
-        points: 3,
-        freePoints: 0,
-        effects: { "build-cost": 0.1, "battle-attack": 0.03 },
       },
     ],
   };

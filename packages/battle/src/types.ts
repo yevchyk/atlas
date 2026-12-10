@@ -36,8 +36,8 @@ export interface UnitInput {
 
 /**
  * The hero who leads a side from behind the lines (issue H3). It is not a stack: it cannot be attacked.
- * Its skills give the whole side lasting attack/defense shares, and its ability can be used once per
- * battle as one of the side's moves.
+ * Its ability can be used once per battle as one of the side's moves. (Skill bonuses for the side come
+ * back with the skill branches later.)
  */
 export interface HeroInput {
   /** The hero's card id. */
@@ -45,8 +45,6 @@ export interface HeroInput {
   name: string;
   creatureId: string;
   level: number;
-  /** Shares added to every stack of the side for the whole battle (from the hero's skills). */
-  bonus: { attack: number; defense: number };
   /** The hero ability (an ability id); used once, whatever its trigger or energy. */
   ability?: string;
 }
@@ -95,7 +93,7 @@ export type BattleEvent =
   | { type: "stunned"; unit: string }
   | { type: "ability"; unit: string; ability: string }
   | { type: "heal"; unit: string; amount: number; hpLeft: number }
-  | { type: "bonus"; unit: string; source: "synergy" | "terrain" | "weather" | "hero"; attack: number; defense: number }
+  | { type: "bonus"; unit: string; source: "synergy" | "terrain" | "weather"; attack: number; defense: number }
   /** A side's hero used its ability (its effects follow as status/damage/heal events). */
   | { type: "hero"; side: SideId; hero: string; ability: string }
   | { type: "battle_end"; winner: SideId | "draw"; reason: "eliminated" | "max_rounds" };

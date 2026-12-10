@@ -18,7 +18,6 @@ export * from "./geo/cells";
 export * from "./geo/geo";
 export * from "./geo/movement";
 export * from "./heroes/heroes";
-export * from "./heroes/skills";
 export * from "./random/rng";
 export * from "./world/forbidden";
 export * from "./world/lairs";
