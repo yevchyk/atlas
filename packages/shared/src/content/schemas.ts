@@ -151,6 +151,8 @@ export const buildingLevelSchema = z.object({
   income: z.record(resourceIdSchema, z.number().min(0)).default({}),
   /** The castle's storage cap per resource at this level; the biggest cap among the buildings counts. */
   storage: z.record(resourceIdSchema, z.number().int().min(0)).default({}),
+  /** Cards of each creature the building unlocks that become available to recruit per week (issue C4). */
+  recruits: z.number().int().min(0).default(0),
 });
 export type BuildingLevel = z.infer<typeof buildingLevelSchema>;
 

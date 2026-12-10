@@ -2,7 +2,14 @@ import { latLngSchema } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Pool } from "../db/pool";
-import { BuildingError, cancelBuilding, collectCastleIncome, getCastleBuildings, startBuilding } from "./buildings";
+import {
+  BuildingError,
+  cancelBuilding,
+  collectCastleIncome,
+  getCastleBuildings,
+  recruitCard,
+  startBuilding,
+} from "./buildings";
 import { loadCastleRules } from "./config";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
@@ -33,7 +40,11 @@ const buildingStatusOf: Record<BuildingError["code"], number> = {
   already_building: 409,
   insufficient_resources: 409,
   not_building: 409,
+  not_recruitable: 409,
+  none_available: 409,
 };
+
+const recruitSchema = z.object({ creature: z.string().regex(/^[a-z0-9-]{1,64}$/) });
 
 const buildingParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) });
 
@@ -60,6 +71,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle/buildings/:id/build — start the next level (asking twice charges once).
  * POST /castle/buildings/:id/cancel — stop it and get part of the cost back.
  * POST /castle/collect — take the castle's income into the wallet.
+ * POST /castle/recruit {creature} — recruit one permanent card from the castle's dwellings.
  */
 export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
   app.get("/castle", async (request, reply) => {
@@ -127,6 +139,17 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
     try {
       return await collectCastleIncome(pool, request.player.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/castle/recruit", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = recruitSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібна creature." });
+    try {
+      return reply.code(201).send(await recruitCard(pool, request.player.id, parsed.data.creature));
     } catch (error) {
       return sendError(reply, error);
     }

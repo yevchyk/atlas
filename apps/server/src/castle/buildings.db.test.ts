@@ -2,12 +2,20 @@ import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
+import { listCards } from "../cards/service";
 import { loadConfig } from "../config";
 import { changeWallet, getBalances, getLedger } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { hasOsm2pgsql, importOsm } from "../world/import";
-import { BuildingError, cancelBuilding, collectCastleIncome, getCastleBuildings, startBuilding } from "./buildings";
+import {
+  BuildingError,
+  cancelBuilding,
+  collectCastleIncome,
+  getCastleBuildings,
+  recruitCard,
+  startBuilding,
+} from "./buildings";
 import { placeCastle } from "./service";
 
 const fixture = fileURLToPath(new URL("../../test/fixtures/osm/liechtenstein-2013-08-03.osm.pbf", import.meta.url));
@@ -25,6 +33,9 @@ const spots = [
   { lat: 47.1946, lng: 9.5321 },
   { lat: 47.1243, lng: 9.5179 },
   { lat: 47.2397, lng: 9.5584 },
+  { lat: 47.0631, lng: 9.5222 },
+  { lat: 47.2181, lng: 9.5413 },
+  { lat: 47.0752, lng: 9.5671 },
 ];
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -174,6 +185,62 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(view.income.stored.gold).toBeCloseTo((2 * 500 + 10 * 1000) / 24, 6);
       const { collected } = await collectCastleIncome(db.pool, player, T0 + 12 * HOUR);
       expect(collected).toEqual({ gold: 458 });
+    }, 60_000);
+
+    it("recruits permanent cards from the dwellings, as many as have grown", async () => {
+      const player = await castleOwner("Вербувальник");
+      await startBuilding(db.pool, player, "grove-dwelling-1", T0);
+      const built = T0 + 30 * MINUTE;
+      const offers = (await getCastleBuildings(db.pool, player, built)).recruits;
+      expect(offers).toEqual([
+        {
+          creature: "moss-sentinel",
+          name: expect.any(String),
+          rarity: "common",
+          available: 1,
+          perWeek: 1,
+          cap: 2,
+          cost: { gold: 300 },
+        },
+        {
+          creature: "willow-healer",
+          name: expect.any(String),
+          rarity: "rare",
+          available: 1,
+          perWeek: 1,
+          cap: 2,
+          cost: { gold: 900, crystal: 1 },
+        },
+      ]);
+      const before = (await getBalances(db.pool, player)).gold;
+      const cardsBefore = (await listCards(db.pool, player)).length;
+      const results = await Promise.allSettled(
+        [1, 2, 3].map(() => recruitCard(db.pool, player, "moss-sentinel", built)),
+      );
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+      expect(rejected.reason).toMatchObject({ code: "none_available" });
+      const cards = await listCards(db.pool, player);
+      expect(cards).toHaveLength(cardsBefore + 1);
+      expect(cards.filter((c) => c.creatureId === "moss-sentinel" && c.kind === "permanent").length).toBeGreaterThan(0);
+      expect(before - (await getBalances(db.pool, player)).gold).toBe(300);
+
+      const weekLater = built + 7 * 24 * HOUR;
+      const grown = (await getCastleBuildings(db.pool, player, weekLater)).recruits;
+      expect(grown.find((o) => o.creature === "moss-sentinel")?.available).toBe(1);
+      expect(grown.find((o) => o.creature === "willow-healer")?.available).toBe(2);
+      await expectError(recruitCard(db.pool, player, "cog-gunner", weekLater), "not_recruitable");
+    }, 60_000);
+
+    it("recruits nothing without resources", async () => {
+      const player = await castleOwner("Без грошей");
+      await startBuilding(db.pool, player, "grove-dwelling-1", T0);
+      const { gold = 0 } = await getBalances(db.pool, player);
+      await changeWallet(db.pool, player, { gold: -gold }, { reason: "dev_grant" });
+      const cardsBefore = (await listCards(db.pool, player)).length;
+      await expectError(recruitCard(db.pool, player, "moss-sentinel", T0 + HOUR), "insufficient_resources");
+      expect(await listCards(db.pool, player)).toHaveLength(cardsBefore);
+      expect((await getCastleBuildings(db.pool, player, T0 + HOUR)).recruits[0]?.available).toBe(1);
     }, 60_000);
 
     describe("over HTTP", () => {
