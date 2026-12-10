@@ -21,6 +21,8 @@ const statusRuleSchema = z.discriminatedUnion("behavior", [
   z.object({ behavior: z.literal("stun"), maxTurns: z.number().int().min(1) }),
   /** Absorbs up to `power` damage from attacks, then breaks. */
   z.object({ behavior: z.literal("shield"), maxTurns: z.number().int().min(1) }),
+  /** At the start of its owner's turn, hits a random enemy for `power` (shields absorb it). */
+  z.object({ behavior: z.literal("turret"), maxTurns: z.number().int().min(1) }),
   /** Changes attack and defense by these shares while active. */
   z.object({
     behavior: z.literal("modifier"),
@@ -31,8 +33,7 @@ const statusRuleSchema = z.discriminatedUnion("behavior", [
 ]);
 export type StatusRule = z.infer<typeof statusRuleSchema>;
 
-export const statusKinds = ["poison", "burn", "stun", "shield", "rage", "armor"] as const;
-export type StatusKind = (typeof statusKinds)[number];
+export { type StatusKindId as StatusKind, statusKindIds as statusKinds } from "@atlas/shared";
 
 export const battleRulesSchema = z.object({
   note: z.string().optional(),
@@ -67,6 +68,8 @@ export const battleRulesSchema = z.object({
     shield: statusRuleSchema,
     rage: statusRuleSchema,
     armor: statusRuleSchema,
+    turret: statusRuleSchema,
+    inspire: statusRuleSchema,
   }),
 });
 export type BattleRules = z.infer<typeof battleRulesSchema>;
@@ -97,5 +100,7 @@ export const defaultBattleRules: BattleRules = {
     shield: { behavior: "shield", maxTurns: 3 },
     rage: { behavior: "modifier", attack: 0.3, defense: -0.3, maxTurns: 3 },
     armor: { behavior: "modifier", defense: 0.5, maxTurns: 2 },
+    turret: { behavior: "turret", maxTurns: 5 },
+    inspire: { behavior: "modifier", attack: 0.15, maxTurns: 30 },
   },
 };

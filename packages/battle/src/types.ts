@@ -1,4 +1,4 @@
-import type { Creature } from "@atlas/shared";
+import type { Ability, Creature } from "@atlas/shared";
 import type { BattleRules, StatusKind } from "./rules";
 
 export type SideId = "a" | "b";
@@ -57,6 +57,8 @@ export interface UnitState extends UnitInput {
   /** Hit points left for the whole stack. The stack has ceil(hpLeft / stats.hp) creatures alive. */
   hpLeft: number;
   statuses: Status[];
+  /** One point per own turn; active abilities spend it. */
+  energy: number;
 }
 
 export type BattleEvent =
@@ -71,6 +73,8 @@ export type BattleEvent =
   | { type: "status_end"; unit: string; status: StatusKind }
   | { type: "shield_absorb"; unit: string; amount: number }
   | { type: "stunned"; unit: string }
+  | { type: "ability"; unit: string; ability: string }
+  | { type: "heal"; unit: string; amount: number; hpLeft: number }
   | { type: "battle_end"; winner: SideId | "draw"; reason: "eliminated" | "max_rounds" };
 
 export interface BattleResult {
@@ -79,7 +83,10 @@ export interface BattleResult {
 }
 
 /** What a player (or a strategy) does on a unit's turn. */
-export type BattleAction = { type: "skip"; unit: string } | { type: "attack"; unit: string; target: string };
+export type BattleAction =
+  | { type: "skip"; unit: string }
+  | { type: "attack"; unit: string; target: string }
+  | { type: "ability"; unit: string; ability: string };
 
 /** Everything about a battle in progress. Plain JSON: save it between moves, resume anywhere. */
 export interface BattleState {
@@ -100,4 +107,6 @@ export interface BattleState {
   log: BattleEvent[];
   /** The rules this battle runs by, so a saved battle finishes by the rules it started with. */
   rules: BattleRules;
+  /** Definitions of the abilities the stacks have, for the same reason. */
+  abilities: Record<string, Ability>;
 }

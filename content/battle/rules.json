@@ -38,7 +38,7 @@
     }
   },
   "statuses": {
-    "note": "Statuses last a number of the affected stack's own turns and tick at the start of its turn. Re-applying one refreshes it (longest duration, strongest power); it never stacks. 'power' comes from whatever applies the status (an ability).",
+    "note": "Statuses last a number of the affected stack's own turns and tick at the start of its turn. Re-applying one refreshes it (longest duration, strongest power); it never stacks. 'power' comes from whatever applies the status (an ability). A turret hits a random enemy for 'power' at the start of its owner's turn.",
     "poison": {
       "behavior": "dot",
       "maxTurns": 5
@@ -65,6 +65,15 @@
       "behavior": "modifier",
       "defense": 0.5,
       "maxTurns": 2
+    },
+    "turret": {
+      "behavior": "turret",
+      "maxTurns": 5
+    },
+    "inspire": {
+      "behavior": "modifier",
+      "attack": 0.15,
+      "maxTurns": 30
     }
   }
 }

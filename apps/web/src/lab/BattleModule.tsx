@@ -5,20 +5,26 @@ import {
   type BattleState,
   createBattle,
   currentUnit,
+  defaultBattleRules,
   type Row,
   type SideId,
   type StatusKind,
   skipTurn,
   statusKinds,
   unitFromCreature,
+  usableAbilities,
   validTargets,
   withStatus,
 } from "@atlas/battle";
-import type { Creature } from "@atlas/shared";
+import type { Ability, Creature } from "@atlas/shared";
 import { useMemo, useState } from "react";
+import abilitiesJson from "../../../../content/abilities.json";
 import cogGunner from "../../../../content/creatures/cog-gunner.json";
 import mossSentinel from "../../../../content/creatures/moss-sentinel.json";
 import willowHealer from "../../../../content/creatures/willow-healer.json";
+
+const library = abilitiesJson as Ability[];
+const abilityName = (id: string) => library.find((a) => a.id === id)?.name ?? id;
 
 const creatures = {
   sentinel: mossSentinel as Creature,
@@ -64,6 +70,8 @@ const statusNames: Record<StatusKind, string> = {
   shield: "щит",
   rage: "лють",
   armor: "броня",
+  turret: "турель",
+  inspire: "натхнення",
 };
 
 const describeEvent = (state: BattleState, event: BattleState["log"][number]) => {
@@ -91,6 +99,10 @@ const describeEvent = (state: BattleState, event: BattleState["log"][number]) =>
       return `  ${name(event.unit)}: щит поглинув ${event.amount}.`;
     case "stunned":
       return `${name(event.unit)} оглушений і пропускає хід.`;
+    case "ability":
+      return `${name(event.unit)}: «${abilityName(event.ability)}».`;
+    case "heal":
+      return `  ${name(event.unit)}: +${event.amount} HP.`;
     case "battle_end":
       return event.winner === "draw" ? "Нічия." : `Перемога: ${state.sideNames[event.winner]}.`;
   }
@@ -124,7 +136,7 @@ function SideView({ state, side, onTarget }: { state: BattleState; side: SideId;
                       <strong>{unit.name}</strong>
                     )}
                     <span>
-                      ×{aliveCount(unit)} · {unit.hpLeft} HP · швидкість {unit.stats.speed}
+                      ×{aliveCount(unit)} · {unit.hpLeft} HP · швидкість {unit.stats.speed} · енергія {unit.energy}
                       {unit.temporary ? " · тимчасові" : ""}
                     </span>
                     {unit.statuses.length > 0 && (
@@ -149,7 +161,7 @@ function SideView({ state, side, onTarget }: { state: BattleState; side: SideId;
 
 export function BattleModule() {
   const [seed, setSeed] = useState(42);
-  const initial = useMemo(() => createBattle(sampleInput(), seed), [seed]);
+  const initial = useMemo(() => createBattle(sampleInput(), seed, defaultBattleRules, library), [seed]);
   const [state, setState] = useState<BattleState>(initial);
   const [shownSeed, setShownSeed] = useState(seed);
   if (shownSeed !== seed) {
@@ -170,7 +182,8 @@ export function BattleModule() {
       <p className="muted">
         Модель бою (етап 2, крок 1): загони з карток, два ряди по 3 місця, черга ходів за швидкістю; рівні швидкості
         розводить seed. Атака (крок 2): натисни на ворога з ⚔ — це ті, кого поточний загін може вдарити за своїм типом
-        атаки. Стани (крок 3) поки накладаються вручну — потім це робитимуть здібності.
+        атаки. Стани (крок 3) можна накласти вручну. Здібності (крок 4) — з бібліотеки: пасивні спрацьовують самі (стіна
+        щитів на початку бою), активні (✦) з'являються, коли загін накопичить енергію — по одній за свій хід.
       </p>
       <p>
         Seed{" "}
@@ -184,6 +197,15 @@ export function BattleModule() {
         {actor && (
           <>
             Ходить <strong>{actor.name}</strong> ({attackNames[actor.attackKind]}).{" "}
+            {usableAbilities(state, actor.id).map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setState(applyAction(state, { type: "ability", unit: actor.id, ability: id }))}
+              >
+                ✦ {abilityName(id)}
+              </button>
+            ))}{" "}
           </>
         )}
         <button type="button" disabled={Boolean(state.result)} onClick={() => setState(skipTurn(state))}>
