@@ -18,6 +18,14 @@ cp .env.example .env
 pnpm dev          # база, Redis, сервер :3000, клієнт :5173
 ```
 
+Міграції бази: `pnpm --filter @atlas/server migrate` (бере `DATABASE_URL`).
+
+Тести з базою даних запускаються, якщо задано `TEST_DATABASE_URL` — адмін-підключення до PostgreSQL з PostGIS (кожен тестовий файл створює й видаляє власну базу):
+
+```sh
+TEST_DATABASE_URL=postgres://atlas:atlas@localhost:5432/postgres pnpm test
+```
+
 Лабораторія (лише в режимі розробки): http://localhost:5173/#/lab
 
 Перед PR: `pnpm check`.
