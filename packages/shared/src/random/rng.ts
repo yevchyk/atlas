@@ -11,6 +11,11 @@ export interface Rng {
   int(min: number, max: number): number;
   /** True with the given probability (0..1). */
   chance(probability: number): boolean;
+  /**
+   * The generator's position. `createRng(rng.state())` continues the exact same sequence,
+   * so a battle can be saved between two moves and resumed later on another machine.
+   */
+  state(): number;
 }
 
 /** mulberry32: small, fast, good enough for game rolls. Not for security. */
@@ -31,6 +36,9 @@ export function createRng(seed: number): Rng {
     },
     chance(probability) {
       return next() < probability;
+    },
+    state() {
+      return state;
     },
   };
 }

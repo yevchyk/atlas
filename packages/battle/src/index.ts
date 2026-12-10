@@ -1,6 +1,9 @@
 /**
  * Battle engine: pure TypeScript, no graphics, no I/O.
  * Runs on the server to resolve battles and in the client to replay them.
- * The engine itself arrives in phase 2; for now it exposes the deterministic RNG it will use.
+ * Randomness only from the seeded RNG kept in the state, so a battle can be saved and resumed.
  */
+export * from "./battle";
 export * from "./rng";
+export * from "./rules";
+export * from "./types";

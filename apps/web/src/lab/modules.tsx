@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BattleModule } from "./BattleModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { ForbiddenModule } from "./ForbiddenModule";
@@ -126,6 +127,12 @@ export const labModules: LabModule[] = [
     status: "ready",
     render: () => <OutpostModule />,
   },
-  { id: "battle", name: "Бій", description: "Етап 2: бій між двома готовими загонами.", status: "planned" },
+  {
+    id: "battle",
+    name: "Бій",
+    description: "Етап 2: бій між двома загонами — черга ходів, ряди, журнал.",
+    status: "ready",
+    render: () => <BattleModule />,
+  },
   { id: "castle", name: "Замок", description: "Етап 3: будівлі, найм, облога.", status: "planned" },
 ];

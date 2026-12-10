@@ -26,3 +26,12 @@ describe("pickWeighted", () => {
     expect(() => pickWeighted(createRng(1), [0, 0])).toThrow(RangeError);
   });
 });
+
+describe("rng state", () => {
+  it("resumes the same sequence from a saved state", () => {
+    const original = createRng(99);
+    for (let i = 0; i < 17; i++) original.next();
+    const resumed = createRng(original.state());
+    expect(Array.from({ length: 10 }, () => resumed.next())).toEqual(Array.from({ length: 10 }, () => original.next()));
+  });
+});
