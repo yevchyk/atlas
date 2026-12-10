@@ -15,6 +15,12 @@ interface ServerBattle {
   state: BattleState;
 }
 
+interface Reward {
+  resources: Record<string, number>;
+  recruit: { creatureId: string; count: number } | null;
+  xp: number;
+}
+
 interface LairSummary {
   id: string;
   kind: string;
@@ -32,6 +38,7 @@ export function ServerBattleModule() {
   const loggedIn = session.state.status === "player";
   const [lairs, setLairs] = useState<LairSummary[]>([]);
   const [battle, setBattle] = useState<ServerBattle | null>(null);
+  const [reward, setReward] = useState<Reward | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const run = async (action: () => Promise<unknown>) => {
@@ -61,25 +68,31 @@ export function ServerBattleModule() {
       // Stand next to the lair (dev simulator) so the server lets the battle start.
       simulateAt({ lat: lair.lat, lng: lair.lng });
       await api("/location", { method: "POST", body: { lat: lair.lat, lng: lair.lng, source: "simulator" } });
-      const result = await api<{ battle: ServerBattle }>("/battles", {
+      const result = await api<{ battle: ServerBattle; reward: Reward | null }>("/battles", {
         method: "POST",
         body: { lairId: lair.id, quick },
       });
       setBattle(result.battle);
+      setReward(result.reward);
     });
 
   const move = (action: BattleAction) =>
     run(async () => {
       if (!battle) return;
-      setBattle(
-        (await api<{ battle: ServerBattle }>(`/battles/${battle.id}/moves`, { method: "POST", body: { action } }))
-          .battle,
-      );
+      const result = await api<{ battle: ServerBattle; reward: Reward | null }>(`/battles/${battle.id}/moves`, {
+        method: "POST",
+        body: { action },
+      });
+      setBattle(result.battle);
+      setReward(result.reward);
     });
 
   const refresh = () =>
     run(async () => {
-      if (battle) setBattle((await api<{ battle: ServerBattle }>(`/battles/${battle.id}`)).battle);
+      if (!battle) return;
+      const result = await api<{ battle: ServerBattle; reward: Reward | null }>(`/battles/${battle.id}`);
+      setBattle(result.battle);
+      setReward(result.reward);
     });
 
   if (!loggedIn) {
@@ -137,9 +150,29 @@ export function ServerBattleModule() {
         <>
           <p>
             {battle.status === "finished" ? (
-              <strong>
-                {battle.winner === "a" ? "Перемога! Лігво зачищено." : battle.winner === "draw" ? "Нічия." : "Поразка."}
-              </strong>
+              <>
+                <strong>
+                  {battle.winner === "a"
+                    ? "Перемога! Лігво зачищено."
+                    : battle.winner === "draw"
+                      ? "Нічия."
+                      : "Поразка."}
+                </strong>
+                {reward && (
+                  <>
+                    {" "}
+                    Нагорода:{" "}
+                    {Object.entries(reward.resources)
+                      .map(([r, v]) => `${r} ${v}`)
+                      .join(", ") || "без ресурсів"}
+                    , досвід картам +{reward.xp}
+                    {reward.recruit
+                      ? `, приєдналися тимчасові: ${reward.recruit.creatureId} ×${reward.recruit.count}`
+                      : ""}
+                    .
+                  </>
+                )}
+              </>
             ) : (
               <>
                 {myTurn ? "Твій хід" : "Хід лігва"}: <strong>{actor?.name}</strong>. Час на хід — до{" "}

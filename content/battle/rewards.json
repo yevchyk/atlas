@@ -1,0 +1,9 @@
+{
+  "note": "What a battle pays (issue B11). Amounts scale with the lair's level; the dice are seeded by the battle id, so a reward is the same however often it is asked for — and it is paid once.",
+  "lair": {
+    "resources": { "gold": 150, "wood": 3, "ore": 3 },
+    "rare": { "chancePerLevel": 0.2, "amountPerLevel": 1 },
+    "recruit": { "chance": 0.5, "shareOfStack": 0.3 },
+    "xp": { "perLevel": 40, "lossShare": 0.25 }
+  }
+}
