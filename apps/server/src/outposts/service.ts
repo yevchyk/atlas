@@ -3,7 +3,6 @@ import {
   accrue,
   type CellId,
   cellOf,
-  cellSteps,
   type LatLng,
   type OutpostView,
   periodBounds,
@@ -16,7 +15,7 @@ import {
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
-import { getPlayerCell } from "../location/store";
+import { presenceProblem } from "../location/presence";
 import { placeInCell } from "../world/forbidden";
 import { objectsWithin } from "../world/generation";
 import { loadObjectsConfig } from "../world/objects-config";
@@ -54,25 +53,15 @@ interface OutpostRow {
 const selectOutpost = `SELECT id, owner_id, cell, ST_Y(location) AS lat, ST_X(location) AS lng, stored, accrued_at, created_at
   FROM outposts`;
 
-function withinSteps(a: CellId, b: CellId, max: number): boolean {
-  try {
-    return cellSteps(a, b) <= max;
-  } catch {
-    return false;
-  }
-}
-
 /** The player must have reported a fresh position close enough to `cell`. Uses real time, not game time. */
 async function requirePresence(pool: Pool, playerId: string, cell: CellId, maxSteps: number): Promise<void> {
   const { presence } = loadOutpostConfig();
-  const stored = await getPlayerCell(pool, playerId);
-  const ageMinutes = stored ? (Date.now() - stored.updatedAt.getTime()) / 60_000 : Number.POSITIVE_INFINITY;
-  if (!stored || ageMinutes > presence.maxLocationAgeMinutes) {
-    throw new OutpostError("location_required", "Спершу надішли своє місцезнаходження.");
-  }
-  if (!withinSteps(stored.cell, cell, maxSteps)) {
-    throw new OutpostError("too_far", "Ти задалеко від цього місця.");
-  }
+  const problem = await presenceProblem(pool, playerId, cell, {
+    maxAgeMinutes: presence.maxLocationAgeMinutes,
+    maxSteps,
+  });
+  if (problem === "location_required") throw new OutpostError(problem, "Спершу надішли своє місцезнаходження.");
+  if (problem === "too_far") throw new OutpostError(problem, "Ти задалеко від цього місця.");
 }
 
 /**

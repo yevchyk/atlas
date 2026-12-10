@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BattleModule } from "./BattleModule";
 import { BattleScreenModule } from "./BattleScreenModule";
 import { CardsModule } from "./CardsModule";
+import { CastleModule } from "./CastleModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { ForbiddenModule } from "./ForbiddenModule";
@@ -168,5 +169,12 @@ export const labModules: LabModule[] = [
     render: () => <BattleScreenModule />,
   },
 
-  { id: "castle", name: "Замок", description: "Етап 3: будівлі, найм, облога.", status: "planned" },
+  {
+    id: "castle",
+    name: "Замок",
+    description:
+      "Закласти замок там, де стоїш (вибір фракції), перенести раз на 30 днів, замки поруч — лише в публічних точках.",
+    status: "ready",
+    render: () => <CastleModule />,
+  },
 ];
