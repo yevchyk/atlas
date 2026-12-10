@@ -41,3 +41,31 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @atlas/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @atlas/web e2e
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-screenshots
+          path: apps/web/e2e-screenshots/
+          if-no-files-found: warn
+      - name: Summary
+        if: always()
+        run: |
+          echo "## Скріншоти лабораторії" >> "$GITHUB_STEP_SUMMARY"
+          echo "Завантаж артефакт **lab-screenshots** унизу сторінки запуску." >> "$GITHUB_STEP_SUMMARY"
+          ls apps/web/e2e-screenshots >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

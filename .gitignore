@@ -7,3 +7,6 @@ coverage/
 *.log
 .DS_Store
 .vite/
+e2e-results/
+e2e-screenshots/
+playwright-report/
