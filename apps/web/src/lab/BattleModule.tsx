@@ -2,7 +2,6 @@ import {
   aliveCount,
   applyAction,
   autoPlay,
-  type BattleInput,
   type BattleState,
   chooseAction,
   createBattle,
@@ -18,51 +17,13 @@ import {
   statusKinds,
   strategyIds,
   toRecord,
-  unitFromCreature,
   usableAbilities,
   validTargets,
   verifyReplay,
   withStatus,
 } from "@atlas/battle";
-import type { Ability, Creature } from "@atlas/shared";
 import { useEffect, useMemo, useState } from "react";
-import abilitiesJson from "../../../../content/abilities.json";
-import cogGunner from "../../../../content/creatures/cog-gunner.json";
-import mossSentinel from "../../../../content/creatures/moss-sentinel.json";
-import willowHealer from "../../../../content/creatures/willow-healer.json";
-
-const library = abilitiesJson as Ability[];
-const abilityName = (id: string) => library.find((a) => a.id === id)?.name ?? id;
-
-const creatures = {
-  sentinel: mossSentinel as Creature,
-  gunner: cogGunner as Creature,
-  healer: willowHealer as Creature,
-};
-
-/** Two fixed squads made of the content creatures. */
-function sampleInput(context: BattleInput["context"] = {}): BattleInput {
-  return {
-    context,
-    sides: {
-      a: {
-        name: "Вартові гаю",
-        units: [
-          unitFromCreature(creatures.sentinel, { id: "a1", count: 6, row: "front", slot: 1 }),
-          unitFromCreature(creatures.healer, { id: "a2", count: 4, row: "back", slot: 0 }),
-          unitFromCreature(creatures.gunner, { id: "a3", count: 3, row: "back", slot: 2 }),
-        ],
-      },
-      b: {
-        name: "Залізна гільдія",
-        units: [
-          unitFromCreature(creatures.sentinel, { id: "b1", count: 5, row: "front", slot: 0 }),
-          unitFromCreature(creatures.gunner, { id: "b2", count: 5, row: "back", slot: 1, temporary: true }),
-        ],
-      },
-    },
-  };
-}
+import { abilityName, abilityLibrary as library, sampleBattleInput as sampleInput } from "../battle-screen/sample";
 
 const attackNames: Record<string, string> = {
   melee: "ближня",

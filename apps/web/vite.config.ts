@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  // Phaser is big: pre-bundle it at start so the dev server does not reload the page on first use.
+  optimizeDeps: { include: ["phaser"] },
   server: {
     port: 5173,
     proxy: {

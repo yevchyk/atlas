@@ -1,8 +1,16 @@
-import { type BattleAction, type BattleState, currentUnit, usableAbilities } from "@atlas/battle";
+import {
+  type BattleAction,
+  type BattleRecord,
+  type BattleState,
+  currentUnit,
+  replayBattle,
+  usableAbilities,
+} from "@atlas/battle";
 import type { LatLng } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "../api";
 import { useSession } from "../auth/session";
+import { BattleScreen } from "../battle-screen/BattleScreen";
 import { getPosition, simulateAt } from "../location/store";
 import { describeEvent, SideView } from "./BattleModule";
 
@@ -38,6 +46,8 @@ export function ServerBattleModule() {
   const loggedIn = session.state.status === "player";
   const [lairs, setLairs] = useState<LairSummary[]>([]);
   const [battle, setBattle] = useState<ServerBattle | null>(null);
+  /** The finished battle rebuilt from its record, shown on the battle screen. */
+  const [replay, setReplay] = useState<BattleState | null>(null);
   const [reward, setReward] = useState<Reward | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -74,6 +84,7 @@ export function ServerBattleModule() {
       });
       setBattle(result.battle);
       setReward(result.reward);
+      setReplay(null);
     });
 
   const move = (action: BattleAction) =>
@@ -199,6 +210,22 @@ export function ServerBattleModule() {
               </>
             )}
           </p>
+          {battle.status === "finished" && (
+            <p>
+              <button
+                type="button"
+                onClick={() =>
+                  run(async () => {
+                    const { record } = await api<{ record: BattleRecord }>(`/battles/${battle.id}/record`);
+                    setReplay(replayBattle(record));
+                  })
+                }
+              >
+                Повтор на екрані бою
+              </button>
+            </p>
+          )}
+          {replay && battle.status === "finished" && <BattleScreen key={battle.id} state={replay} speed={2} />}
           <div className="battle-field">
             <SideView state={battle.state} side="a" onTarget={() => undefined} />
             <SideView
