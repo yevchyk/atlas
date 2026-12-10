@@ -1,6 +1,7 @@
 import { type UnitInput, unitFromCreature } from "@atlas/battle";
 import {
   type CardKind,
+  healWounds,
   levelFromXp,
   maxCardLevel,
   type PlayerCard,
@@ -9,12 +10,23 @@ import {
   squadProblems,
   squadSizeFor,
 } from "@atlas/shared";
+import { healingPerHour } from "../castle/healing";
+import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { changeWalletInTransaction } from "../economy/wallet";
 
 export class CardError extends Error {
   constructor(
-    public readonly code: "invalid_squad" | "not_your_card" | "card_busy" | "unknown_creature" | "empty_squad",
+    public readonly code:
+      | "invalid_squad"
+      | "not_your_card"
+      | "card_busy"
+      | "unknown_creature"
+      | "empty_squad"
+      | "card_wounded"
+      | "not_wounded"
+      | "insufficient_resources",
     message: string,
     public readonly problems: string[] = [],
   ) {
@@ -30,18 +42,31 @@ interface CardRow {
   xp: number;
   count: number | null;
   battle_id: string | null;
+  wounded: number;
+  wounded_at: Date | null;
 }
 
-function toCard(row: CardRow): PlayerCard {
+/** Wounds of a permanent card at `now`, healed lazily at `perHour` (no healing while it fights). */
+function woundsOf(row: CardRow, perHour: number, now: number) {
+  if (row.kind !== "permanent" || row.wounded <= 0) return { wounded: 0, since: now, healedAt: null };
+  if (row.battle_id) return { wounded: row.wounded, since: row.wounded_at?.getTime() ?? now, healedAt: null };
+  return healWounds(row.wounded, row.wounded_at?.getTime() ?? now, perHour, now);
+}
+
+function toCard(row: CardRow, perHour = 0, now = gameNow()): PlayerCard {
   const { cards } = loadContent();
+  const wounds = woundsOf(row, perHour, now);
   return {
     id: row.id,
     creatureId: row.creature_id,
     kind: row.kind,
     level: row.level,
     xp: row.xp,
-    count: row.kind === "temporary" ? (row.count ?? 0) : permanentStackSize(row.level, cards),
+    count:
+      row.kind === "temporary" ? (row.count ?? 0) : Math.max(0, permanentStackSize(row.level, cards) - wounds.wounded),
     battleId: row.battle_id,
+    wounded: wounds.wounded,
+    healedAt: wounds.healedAt === null ? null : new Date(wounds.healedAt).toISOString(),
   };
 }
 
@@ -76,14 +101,15 @@ export async function ensureStarterCards(pool: Pool, playerId: string): Promise<
   });
 }
 
-export async function listCards(pool: Pool, playerId: string): Promise<PlayerCard[]> {
+export async function listCards(pool: Pool, playerId: string, now = gameNow()): Promise<PlayerCard[]> {
   await ensureStarterCards(pool, playerId);
+  const perHour = await healingPerHour(pool, playerId, now);
   const { rows } = await pool.query<CardRow>(
-    `SELECT id, creature_id, kind, level, xp, count, battle_id FROM player_cards
+    `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at FROM player_cards
      WHERE player_id = $1 AND lost_at IS NULL ORDER BY created_at, id`,
     [playerId],
   );
-  return rows.map(toCard);
+  return rows.map((row) => toCard(row, perHour, now));
 }
 
 /** Adds a card: a recruited permanent one, or temporary creatures from a point. */
@@ -99,7 +125,7 @@ export async function grantCard(
   }
   const { rows } = await db.query<CardRow>(
     `INSERT INTO player_cards (player_id, creature_id, kind, count) VALUES ($1, $2, $3, $4)
-     RETURNING id, creature_id, kind, level, xp, count, battle_id`,
+     RETURNING id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at`,
     [playerId, creatureId, kind, kind === "temporary" ? Math.max(1, Math.trunc(count ?? 1)) : null],
   );
   return toCard(rows[0] as CardRow);
@@ -153,7 +179,7 @@ export async function lockSquadForBattle(
   if (slots.length === 0) throw new CardError("empty_squad", "Спершу збери загін.");
   const ids = slots.map((s) => s.cardId);
   const { rows } = await client.query<CardRow>(
-    `SELECT id, creature_id, kind, level, xp, count, battle_id FROM player_cards
+    `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at FROM player_cards
      WHERE player_id = $1 AND id = ANY($2::uuid[]) AND lost_at IS NULL ORDER BY id FOR UPDATE`,
     [playerId, ids],
   );
@@ -165,10 +191,32 @@ export async function lockSquadForBattle(
       "Деякі картки вже в іншому бою.",
       busy.map((r) => r.id),
     );
+  const now = gameNow();
+  const perHour = await healingPerHour(client, playerId, now);
+  const cardsNow = new Map(rows.map((row) => [row.id, toCard(row, perHour, now)]));
+  const empty = [...cardsNow.values()].filter((card) => card.count === 0);
+  if (empty.length > 0) {
+    throw new CardError(
+      "card_wounded",
+      "У деяких картках загону всі істоти поранені: вилікуй їх або прибери із загону.",
+      empty.map((card) => card.id),
+    );
+  }
+  // Save the healing so far: wounds stop healing while the card fights.
+  for (const row of rows) {
+    const wounds = woundsOf(row, perHour, now);
+    if (row.kind === "permanent" && row.wounded > 0) {
+      await client.query("UPDATE player_cards SET wounded = $2, wounded_at = $3 WHERE id = $1", [
+        row.id,
+        wounds.wounded,
+        new Date(wounds.since),
+      ]);
+    }
+  }
   await client.query("UPDATE player_cards SET battle_id = $2 WHERE id = ANY($1::uuid[])", [ids, battleId]);
 
   return slots.map((slot) => {
-    const card = toCard(rows.find((r) => r.id === slot.cardId) as CardRow);
+    const card = cardsNow.get(slot.cardId) as PlayerCard;
     const creature = content.creatureById.get(card.creatureId);
     if (!creature) throw new CardError("unknown_creature", `Немає істоти «${card.creatureId}».`);
     return unitFromCreature(creature, {
@@ -183,7 +231,7 @@ export async function lockSquadForBattle(
 
 /**
  * Frees the cards after a battle. Temporary cards keep only the creatures that survived; a temporary
- * card with none left is lost for good. Permanent cards come back whole.
+ * card with none left is lost for good. Permanent cards keep their dead as wounded, who heal with time.
  */
 export async function releaseCardsAfterBattle(
   client: PoolClient,
@@ -191,7 +239,7 @@ export async function releaseCardsAfterBattle(
   survivors: ReadonlyMap<string, number>,
 ): Promise<{ lost: string[] }> {
   const { rows } = await client.query<CardRow>(
-    "SELECT id, creature_id, kind, level, xp, count, battle_id FROM player_cards WHERE battle_id = $1 FOR UPDATE",
+    "SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at FROM player_cards WHERE battle_id = $1 FOR UPDATE",
     [battleId],
   );
   const lost: string[] = [];
@@ -204,7 +252,15 @@ export async function releaseCardsAfterBattle(
       );
       if (left === 0) lost.push(row.id);
     } else {
-      await client.query("UPDATE player_cards SET battle_id = NULL WHERE id = $1", [row.id]);
+      // Creatures that did not survive are wounded, not lost: they heal from now on.
+      const stack = permanentStackSize(row.level, loadContent().cards);
+      const survived = survivors.get(row.id);
+      const wounded = survived === undefined ? row.wounded : Math.max(0, stack - Math.max(0, survived));
+      await client.query("UPDATE player_cards SET battle_id = NULL, wounded = $2, wounded_at = $3 WHERE id = $1", [
+        row.id,
+        wounded,
+        new Date(gameNow()),
+      ]);
     }
   }
   return { lost };
@@ -215,7 +271,7 @@ export async function addCardXp(client: Pool | PoolClient, cardId: string, xp: n
   const { cards } = loadContent();
   const { rows } = await client.query<CardRow>(
     `UPDATE player_cards SET xp = xp + $2 WHERE id = $1
-     RETURNING id, creature_id, kind, level, xp, count, battle_id`,
+     RETURNING id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at`,
     [cardId, Math.max(0, Math.trunc(xp))],
   );
   const row = rows[0];
@@ -223,4 +279,48 @@ export async function addCardXp(client: Pool | PoolClient, cardId: string, xp: n
   const level = Math.min(maxCardLevel(cards), levelFromXp(row.xp, cards));
   if (level !== row.level) await client.query("UPDATE player_cards SET level = $2 WHERE id = $1", [cardId, level]);
   return toCard({ ...row, level });
+}
+
+/** Heals all wounded creatures of a permanent card at once, for the rarity's price per creature. */
+export async function healCard(pool: Pool, playerId: string, cardId: string, now = gameNow()): Promise<PlayerCard> {
+  const { cards, creatureById } = loadContent();
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query<CardRow>(
+      `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at FROM player_cards
+       WHERE id = $1 AND player_id = $2 AND lost_at IS NULL FOR UPDATE`,
+      [cardId, playerId],
+    );
+    const row = rows[0];
+    if (!row) throw new CardError("not_your_card", "Такої картки немає.");
+    if (row.battle_id) throw new CardError("card_busy", "Картка зараз у бою.");
+    const perHour = await healingPerHour(client, playerId, now);
+    const { wounded } = woundsOf(row, perHour, now);
+    if (wounded === 0) throw new CardError("not_wounded", "У картці немає поранених.");
+    const rarity = creatureById.get(row.creature_id)?.rarity ?? "common";
+    const price = cards.healing.costPerCreature[rarity] ?? {};
+    const debit = Object.fromEntries(
+      Object.entries(price)
+        .filter(([, amount]) => (amount ?? 0) > 0)
+        .map(([resource, amount]) => [resource, -(amount ?? 0) * wounded]),
+    );
+    if (Object.keys(debit).length > 0) {
+      try {
+        await changeWalletInTransaction(client, playerId, debit, {
+          reason: "healing",
+          ref: `card:${row.id}`,
+          idempotencyKey: `heal:${row.id}:${row.wounded_at?.toISOString() ?? ""}:${row.wounded}`,
+        });
+      } catch (error) {
+        const missing = (error as { missing?: unknown }).missing;
+        if (missing) {
+          throw new CardError("insufficient_resources", "Не вистачає ресурсів на лікування.", [
+            JSON.stringify(missing),
+          ]);
+        }
+        throw error;
+      }
+    }
+    await client.query("UPDATE player_cards SET wounded = 0, wounded_at = $2 WHERE id = $1", [row.id, new Date(now)]);
+    return toCard({ ...row, wounded: 0, wounded_at: new Date(now) }, perHour, now);
+  });
 }

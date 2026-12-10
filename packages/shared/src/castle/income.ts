@@ -30,6 +30,16 @@ export function castleStorage(all: readonly Building[], levels: BuildingLevels, 
   return caps;
 }
 
+/** Extra wounded creatures per hour per card the castle's buildings heal at these levels. */
+export function castleHealing(all: readonly Building[], levels: BuildingLevels): number {
+  let perHour = 0;
+  for (const building of all) {
+    const level = levels[building.id] ?? 0;
+    if (level > 0) perHour += building.levels[level - 1]?.healing ?? 0;
+  }
+  return perHour;
+}
+
 /** Cards per week of each creature the castle's dwellings make available at these levels. */
 export function castleRecruitRates(all: readonly Building[], levels: BuildingLevels): Counts {
   const rates: Counts = {};

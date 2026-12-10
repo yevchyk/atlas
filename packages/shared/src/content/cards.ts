@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { rarityIds, resourceIdSchema } from "./schemas";
 
 export const cardsConfigSchema = z.object({
   note: z.string().optional(),
@@ -14,6 +15,15 @@ export const cardsConfigSchema = z.object({
   starterFormation: z.array(
     z.object({ creature: z.string().min(1), row: z.enum(["front", "back"]), slot: z.number().int().min(0).max(2) }),
   ),
+  /**
+   * Permanent cards lose creatures in battle as wounded (issue C5). They come back by themselves at
+   * `perHour` creatures an hour per card (castle buildings with `healing` add to it), or at once for a
+   * price per wounded creature by rarity.
+   */
+  healing: z.object({
+    perHour: z.number().min(0),
+    costPerCreature: z.record(z.enum(rarityIds), z.record(resourceIdSchema, z.number().int().min(0))),
+  }),
 });
 export type CardsConfig = z.infer<typeof cardsConfigSchema>;
 
@@ -29,6 +39,32 @@ export interface PlayerCard {
   count: number;
   /** Set while the card fights; a card fights in one battle at a time. */
   battleId: string | null;
+  /** Permanent cards: creatures of the stack still wounded (not in `count`). */
+  wounded: number;
+  /** When the last wounded creature is back, or null if none is wounded. */
+  healedAt: string | null;
+}
+
+/**
+ * Lazy healing: `wounded` creatures as of `since`, healing at `perHour`. Returns what is still wounded
+ * at `now` and the moment to count from next time, moved on by exactly the time whole creatures took,
+ * so a creature half healed keeps its progress.
+ */
+export function healWounds(
+  wounded: number,
+  since: number,
+  perHour: number,
+  now: number,
+): { wounded: number; since: number; healedAt: number | null } {
+  const HOUR = 3_600_000;
+  if (wounded <= 0) return { wounded: 0, since: now, healedAt: null };
+  if (perHour <= 0 || now <= since)
+    return { wounded, since, healedAt: perHour > 0 ? since + (wounded / perHour) * HOUR : null };
+  const healed = Math.min(wounded, Math.floor(((now - since) / HOUR) * perHour + 1e-9));
+  const left = wounded - healed;
+  if (left === 0) return { wounded: 0, since: now, healedAt: null };
+  const next = since + (healed / perHour) * HOUR;
+  return { wounded: left, since: next, healedAt: next + (left / perHour) * HOUR };
 }
 
 export interface SquadSlot {

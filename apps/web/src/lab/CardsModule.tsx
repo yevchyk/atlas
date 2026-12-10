@@ -77,9 +77,10 @@ export function CardsModule() {
   return (
     <div>
       <p className="muted">
-        Постійні картки (найм у замку) мають загін за рівнем картки: 3 істоти + 1 за кожен рівень. Тимчасові (з точок)
-        мають скільки є; загиблі зникають назавжди, а без жодної істоти картка зникає. У загін іде стільки карток,
-        скільки дозволяє рівень гравця.
+        Постійні картки (найм у замку) мають загін за рівнем картки: 3 істоти + 1 за кожен рівень. Загиблі в бою стають
+        пораненими й одужують з часом (швидше з лазаретом у замку) або одразу за золото. Тимчасові (з точок) мають
+        скільки є; загиблі зникають назавжди, а без жодної істоти картка зникає. У загін іде стільки карток, скільки
+        дозволяє рівень гравця.
       </p>
       <h2>Мої картки</h2>
       <ul>
@@ -88,6 +89,28 @@ export function CardsModule() {
             <strong>{creatureName(card.creatureId)}</strong> — {card.kind === "permanent" ? "постійна" : "тимчасова"},
             рівень {card.level} ({card.xp} XP), загін ×{card.count}
             {card.battleId ? " · у бою" : ""}
+            {card.wounded > 0 && (
+              <>
+                {" "}
+                · поранених {card.wounded}
+                {card.healedAt ? `, усі одужають ${new Date(card.healedAt).toLocaleString("uk-UA")}` : ""}{" "}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setMessage(null);
+                    try {
+                      await api(`/cards/${card.id}/heal`, { method: "POST" });
+                      setMessage("Вилікувано.");
+                      await load();
+                    } catch (error) {
+                      setMessage(error instanceof ApiError ? error.message : String(error));
+                    }
+                  }}
+                >
+                  Вилікувати зараз
+                </button>
+              </>
+            )}
           </li>
         ))}
       </ul>

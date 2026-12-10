@@ -91,7 +91,7 @@ describe.skipIf(!hasTestDatabase)("cards and squads (needs TEST_DATABASE_URL)", 
     expect((await listCards(db.pool, player)).every((c) => c.battleId === null)).toBe(true);
   });
 
-  it("temporary cards lose their dead for good; permanent cards come back whole", async () => {
+  it("temporary cards lose their dead for good; permanent cards keep theirs as wounded", async () => {
     const player = await newPlayer("Найманець");
     const cards = await listCards(db.pool, player);
     const hired = await grantCard(db.pool, player, "cog-gunner", "temporary", 8);
@@ -119,7 +119,7 @@ describe.skipIf(!hasTestDatabase)("cards and squads (needs TEST_DATABASE_URL)", 
     const after = await listCards(db.pool, player);
     expect(after.find((c) => c.id === hired.id)?.count).toBe(5);
     expect(after.find((c) => c.id === doomed.id)).toBeUndefined();
-    expect(after.find((c) => c.id === permanent?.id)?.count).toBe(3);
+    expect(after.find((c) => c.id === permanent?.id)).toMatchObject({ count: 0, wounded: 3 });
     expect((await getSquad(db.pool, player)).slots.map((s) => s.cardId)).not.toContain(doomed.id);
   });
 
