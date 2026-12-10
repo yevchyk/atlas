@@ -4,14 +4,18 @@ import {
   type Faction,
   type LatLng,
   marketQuote,
+  type PlayerCard,
   type PublicCastleView,
   type ResourceId,
+  type SiegePreview,
+  type SquadSlot,
   type WalletChanges,
 } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import factionsJson from "../../../../content/factions.json";
 import { ApiError, api } from "../api";
 import { useSession } from "../auth/session";
+import { creatureName } from "../castle/CastlePage";
 import { WalletBar } from "../economy/WalletBar";
 import { refreshWallet, resources } from "../economy/wallet";
 import { getPosition, simulateAt } from "../location/store";
@@ -72,6 +76,9 @@ export function CastleModule() {
   const [faction, setFaction] = useState("grove-wardens");
   const [around, setAround] = useState<PublicCastleView[]>([]);
   const [buildings, setBuildings] = useState<CastleBuildings | null>(null);
+  const [sieges, setSieges] = useState<Record<string, SiegePreview>>({});
+  const [garrison, setGarrisonState] = useState<{ slots: SquadSlot[]; maxCards: number } | null>(null);
+  const [cards, setCards] = useState<PlayerCard[]>([]);
   const [trade, setTrade] = useState<{ give: ResourceId; amount: number; take: ResourceId }>({
     give: "wood",
     amount: 10,
@@ -94,6 +101,14 @@ export function CastleModule() {
     setCastle(mine.castle);
     setOffered(mine.factions);
     setBuildings(mine.castle ? await api<CastleBuildings>("/castle/buildings") : null);
+    if (mine.castle) {
+      const [g, c] = await Promise.all([
+        api<{ slots: SquadSlot[]; maxCards: number }>("/castle/garrison"),
+        api<{ cards: PlayerCard[] }>("/cards"),
+      ]);
+      setGarrisonState(g);
+      setCards(c.cards);
+    }
     await refreshWallet();
     const near = await api<{ castles: PublicCastleView[] }>(`/castles?lat=${at.lat}&lng=${at.lng}&radius=3000`);
     setAround(near.castles);
@@ -429,6 +444,49 @@ export function CastleModule() {
         </>
       )}
 
+      {castle && garrison && (
+        <>
+          <h3>Гарнізон</h3>
+          <p className="muted">
+            Картки, що обороняють замок, виходять із загону. Порожній гарнізон — обороняє ополчення (за рівнем ратуші).
+          </p>
+          <ul>
+            {cards
+              .filter((card) => !card.hero)
+              .map((card) => {
+                const inside = garrison.slots.some((slot) => slot.cardId === card.id);
+                return (
+                  <li key={card.id}>
+                    {creatureName(card.creatureId)} ×{card.count} {card.kind === "temporary" ? "(тимч.)" : ""}{" "}
+                    <button
+                      type="button"
+                      disabled={!inside && garrison.slots.length >= garrison.maxCards}
+                      onClick={() =>
+                        run(async () => {
+                          const ids = inside
+                            ? garrison.slots.filter((slot) => slot.cardId !== card.id).map((slot) => slot.cardId)
+                            : [...garrison.slots.map((slot) => slot.cardId), card.id];
+                          const places = (["front", "back"] as const).flatMap((row) =>
+                            [0, 1, 2].map((slot) => ({ row, slot })),
+                          );
+                          const slots = ids.map((cardId, i) => ({
+                            cardId,
+                            ...(places[i] as { row: "front"; slot: number }),
+                          }));
+                          await api("/castle/garrison", { method: "PUT", body: { slots } });
+                          await load(standing);
+                        })
+                      }
+                    >
+                      {inside ? "З гарнізону" : "У гарнізон"}
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        </>
+      )}
+
       <h3>Замки поруч (3 км)</h3>
       {around.length === 0 ? (
         <p className="muted">Поруч замків немає.</p>
@@ -438,6 +496,54 @@ export function CastleModule() {
             <li key={c.id}>
               {c.mine ? <strong>мій</strong> : c.ownerName} — {factionName(c.faction)}, {c.distance} м (точка{" "}
               {c.lat.toFixed(4)}, {c.lng.toFixed(4)})
+              {!c.mine && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      run(async () => {
+                        const { siege } = await api<{ siege: SiegePreview }>(`/castles/${c.id}/siege`);
+                        setSieges((all) => ({ ...all, [c.id]: siege }));
+                      })
+                    }
+                  >
+                    Облога?
+                  </button>
+                  {sieges[c.id] && (
+                    <>
+                      {" "}
+                      Машини: {costText(sieges[c.id]?.cost ?? {})}
+                      {sieges[c.id]?.distance !== null && `, до замку ${sieges[c.id]?.distance} м`}.{" "}
+                      {(sieges[c.id]?.problems.length ?? 0) > 0 ? (
+                        <span className="muted">Заважає: {sieges[c.id]?.problems.join(", ")}.</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            run(async () => {
+                              const { battle } = await api<{ battle: { winner: string | null } }>(
+                                `/castles/${c.id}/siege`,
+                                { method: "POST", body: { quick: true } },
+                              );
+                              setMessage(
+                                battle.winner === "a"
+                                  ? "Облогу виграно (наслідки — у задачі C9)."
+                                  : battle.winner === "draw"
+                                    ? "Облога: нічия."
+                                    : "Облогу програно.",
+                              );
+                              await load(standing);
+                            })
+                          }
+                        >
+                          Почати облогу (швидкий бій)
+                        </button>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
             </li>
           ))}
         </ul>

@@ -2,6 +2,38 @@ import { z } from "zod";
 import { idSchema, rarityIds, resourceIdSchema } from "../content/schemas";
 import { WORLD_CELL_RESOLUTION } from "../geo/cells";
 
+/** Sieges (issue C8): who may besiege, from how far, and what the siege engines cost. */
+export const siegeRulesSchema = z.object({
+  /**
+   * A siege starts from within this distance of the castle's public point (owner's decision: 1 km),
+   * so nobody has to come to another player's door.
+   */
+  radiusMeters: z.number().positive().max(10_000),
+  /** The attacker's player level needed to besiege. */
+  minPlayerLevel: z.number().int().min(1),
+  engineCost: z.object({
+    /** Siege engines against a castle whose owner has the same level. */
+    base: z.record(resourceIdSchema, z.number().int().min(0)),
+    /** Dearer by this share per level the defender is below the attacker. */
+    perLevelBelow: z.number().min(0),
+    /** Cheaper by this share per level the defender is above the attacker, down to `minShare`. */
+    perLevelAbove: z.number().min(0),
+    minShare: z.number().min(0).max(1),
+    /**
+     * Against a weaker defender the engines cost at least this many times the most a siege can take
+     * (the plunder ceiling): besieging the weak never pays.
+     */
+    weakerMargin: z.number().min(1),
+  }),
+  /** Share of the castle's storage a won siege can take at most (issue C9 uses it). */
+  plunderShare: z.number().min(0).max(1),
+  /** Defends a castle with no usable garrison: this creature, this many per town-hall level. */
+  militia: z.object({ creature: idSchema, perTownHallLevel: z.number().int().min(1) }),
+  /** How the defending side plays (it is not there to move). */
+  defenderStrategy: z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]),
+});
+export type SiegeRules = z.infer<typeof siegeRulesSchema>;
+
 /** Rules for placing castles (issue C1): content/castle/rules.json. */
 export const castleRulesSchema = z
   .object({
@@ -57,6 +89,8 @@ export const castleRulesSchema = z
     market: z.object({
       values: z.record(resourceIdSchema, z.number().positive()),
     }),
+    /** Sieges (issue C8). */
+    siege: siegeRulesSchema,
   })
   .refine((rules) => rules.publicResolution < WORLD_CELL_RESOLUTION, {
     message: "publicResolution must be coarser than the world cells, or the public point would give the cell away",

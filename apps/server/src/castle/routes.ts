@@ -1,6 +1,8 @@
 import { latLngSchema, resourceIdSchema } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
+import { squadSchema } from "../cards/routes";
+import { CardError } from "../cards/service";
 import type { Pool } from "../db/pool";
 import {
   BuildingError,
@@ -12,6 +14,7 @@ import {
   tradeAtMarket,
 } from "./buildings";
 import { loadCastleRules } from "./config";
+import { getGarrison, setGarrison } from "./garrison";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
 const point = {
@@ -84,6 +87,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle/collect — take the castle's income into the wallet.
  * POST /castle/recruit {creature} — recruit one permanent card from the castle's dwellings.
  * POST /castle/market {give, amount, take, requestId?} — exchange resources at the castle market.
+ * GET /castle/garrison, PUT /castle/garrison {slots} — the cards that defend the castle (issue C8).
  */
 export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
   app.get("/castle", async (request, reply) => {
@@ -176,6 +180,29 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     try {
       return await tradeAtMarket(pool, request.player.id, parsed.data);
     } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/castle/garrison", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    try {
+      return await getGarrison(pool, request.player.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.put("/castle/garrison", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = squadSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні slots." });
+    try {
+      return { slots: await setGarrison(pool, request.player.id, parsed.data.slots) };
+    } catch (error) {
+      if (error instanceof CardError) {
+        return reply.code(409).send({ error: error.code, message: error.message, problems: error.problems });
+      }
       return sendError(reply, error);
     }
   });

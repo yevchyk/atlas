@@ -11,12 +11,35 @@ import {
   InvalidActionError,
   type StrategyId,
   strategyIds,
+  type UnitInput,
+  unitFromCreature,
 } from "@atlas/battle";
-import { cellSteps } from "@atlas/shared";
-import { lockSquadForBattle, releaseCardsAfterBattle } from "../cards/service";
+import {
+  type BuildingLevels,
+  castleStorage,
+  cellCenter,
+  cellSteps,
+  distanceMeters,
+  plunderCeiling,
+  type ResourceId,
+  type SiegePreview,
+  type SiegeProblem,
+  type SquadSlot,
+  settleConstruction,
+  siegeEngineCost,
+} from "@atlas/shared";
+import {
+  CardError,
+  lockCardsForBattle,
+  lockSquadForBattle,
+  playerLevel,
+  releaseCardsAfterBattle,
+} from "../cards/service";
+import { loadCastleRules } from "../castle/config";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { changeWalletInTransaction, getBalances } from "../economy/wallet";
 import { assignHero, HeroError, heroForBattle, playerBattleLimit, releaseHero } from "../heroes/service";
 import { getPlayerCell } from "../location/store";
 import { clearObject, getLair, lairSide } from "../world/lairs";
@@ -31,6 +54,10 @@ export class BattleError extends Error {
       | "already_cleared"
       | "too_many_battles"
       | "no_free_hero"
+      | "own_castle"
+      | "level_too_low"
+      | "under_siege"
+      | "insufficient_resources"
       | "not_yours"
       | "finished"
       | "not_your_turn"
@@ -72,15 +99,23 @@ export function onBattleFinished(hook: FinishHook): void {
 }
 
 const PLAYER = "a";
+/** Prefix of a castle defender's card ids in a siege, so they never clash with the attacker's. */
+const DEFENDER = "d:";
+
 const turnMs = (kind: BattleKind) => loadBattleConfig().timing.turnSeconds[kind] * 1000;
 
 /** Plays the side the server controls (the lair) until it is the player's turn or the battle is over. */
-function advanceOpponent(state: BattleState): BattleState {
+/** How the side that is not the player plays: lairs attack; a castle's defenders follow the siege rules. */
+function opponentStrategy(kind: BattleKind): StrategyId {
+  return kind === "siege" ? loadCastleRules().siege.defenderStrategy : "aggressive";
+}
+
+function advanceOpponent(state: BattleState, strategy: StrategyId = "aggressive"): BattleState {
   let current = state;
   for (let guard = 0; guard < 10_000; guard++) {
     const unit = currentUnit(current);
     if (!unit || unit.side === PLAYER) return current;
-    current = applyAction(current, chooseAction(current, "aggressive"));
+    current = applyAction(current, chooseAction(current, strategy));
   }
   return current;
 }
@@ -94,7 +129,7 @@ function catchUp(row: BattleRow, now: number): { state: BattleState; deadline: D
   let state = row.state;
   let deadline = row.turn_deadline?.getTime() ?? null;
   while (!state.result && deadline !== null && deadline <= now) {
-    state = advanceOpponent(applyAction(state, chooseAction(state, row.strategy)));
+    state = advanceOpponent(applyAction(state, chooseAction(state, row.strategy)), opponentStrategy(row.kind));
     deadline += turnMs(row.kind);
   }
   return { state, deadline: state.result ? null : deadline === null ? null : new Date(deadline) };
@@ -102,9 +137,10 @@ function catchUp(row: BattleRow, now: number): { state: BattleState; deadline: D
 
 async function finish(client: PoolClient, row: BattleRow): Promise<void> {
   const state = row.state;
+  // Cards of both sides (a castle's defenders fight under a "d:" prefix); lairs and militia are not cards.
   const survivors = new Map<string, number>();
   for (const unit of Object.values(state.units)) {
-    if (unit.side === PLAYER) survivors.set(unit.id, aliveCount(unit));
+    survivors.set(unit.id.startsWith(DEFENDER) ? unit.id.slice(DEFENDER.length) : unit.id, aliveCount(unit));
   }
   await releaseCardsAfterBattle(client, row.id, survivors);
   // A hero whose battle is lost (not a draw) is out for a while.
@@ -250,7 +286,7 @@ export async function submitMove(
     if (!unit || unit.side !== PLAYER) throw new BattleError("not_your_turn", "Зараз не твій хід.");
     let state: BattleState;
     try {
-      state = advanceOpponent(applyAction(caught.state, action));
+      state = advanceOpponent(applyAction(caught.state, action), opponentStrategy(row.kind));
     } catch (error) {
       if (error instanceof InvalidActionError) throw new BattleError("invalid_move", error.message);
       throw error;
@@ -282,4 +318,244 @@ export async function listBattles(pool: Pool, playerId: string): Promise<BattleR
     [playerId],
   );
   return rows;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Sieges (issue C8)
+
+interface SiegeTarget {
+  id: string;
+  owner_id: string;
+  owner_name: string;
+  faction: string;
+  lat: number;
+  lng: number;
+  garrison: SquadSlot[];
+}
+
+async function findSiegeTarget(db: Pool | PoolClient, castleId: string): Promise<SiegeTarget | null> {
+  const { rows } = await db.query<SiegeTarget>(
+    `SELECT c.id, c.owner_id, p.name AS owner_name, c.faction, ST_Y(c.public_location) AS lat,
+            ST_X(c.public_location) AS lng, c.garrison
+     FROM castles c JOIN players p ON p.id = c.owner_id WHERE c.id = $1`,
+    [castleId],
+  );
+  return rows[0] ?? null;
+}
+
+/** A castle's building levels as of `now` (finished constructions count, lazily). */
+async function castleLevels(db: Pool | PoolClient, castleId: string, now: number): Promise<BuildingLevels> {
+  const levels = await db.query<{ building: string; level: number }>(
+    "SELECT building, level FROM castle_buildings WHERE castle_id = $1",
+    [castleId],
+  );
+  const queue = await db.query<{ building: string; level: number; started_at: Date; finishes_at: Date }>(
+    "SELECT building, level, started_at, finishes_at FROM castle_construction WHERE castle_id = $1",
+    [castleId],
+  );
+  return settleConstruction(
+    Object.fromEntries(levels.rows.map((r) => [r.building, r.level])),
+    queue.rows.map((r) => ({
+      building: r.building,
+      level: r.level,
+      startedAt: r.started_at.getTime(),
+      finishesAt: r.finishes_at.getTime(),
+    })),
+    now,
+  ).levels;
+}
+
+/**
+ * What a siege of `castleId` would cost the player and what stands in the way, without changing
+ * anything. The same checks guard `startSiege`.
+ */
+export async function previewSiege(
+  db: Pool | PoolClient,
+  playerId: string,
+  castleId: string,
+  now = gameNow(),
+): Promise<SiegePreview> {
+  const rules = loadCastleRules();
+  const target = await findSiegeTarget(db, castleId);
+  if (!target) return { castleId, defenderLevel: 0, cost: {}, distance: null, problems: ["not_found"] };
+  const problems: SiegeProblem[] = [];
+  if (target.owner_id === playerId) problems.push("own_castle");
+
+  const [attackerLevel, defenderLevel] = await Promise.all([
+    playerLevel(db, playerId),
+    playerLevel(db, target.owner_id),
+  ]);
+  if (attackerLevel < rules.siege.minPlayerLevel) problems.push("level_too_low");
+
+  const caps = castleStorage(loadContent().buildings, await castleLevels(db, castleId, now), rules.income.baseStorage);
+  const cost = siegeEngineCost(
+    attackerLevel,
+    defenderLevel,
+    plunderCeiling(caps, rules.market.values, rules.siege),
+    rules.market.values,
+    rules.siege,
+  );
+
+  // From within the radius of the castle's public point; the player's fresh cell is all we know.
+  const here = await getPlayerCell(db as Pool, playerId);
+  const age = here ? (Date.now() - here.updatedAt.getTime()) / 60_000 : Number.POSITIVE_INFINITY;
+  let distance: number | null = null;
+  if (!here || age > rules.presence.maxLocationAgeMinutes) problems.push("location_required");
+  else {
+    distance = Math.round(distanceMeters(cellCenter(here.cell), target));
+    if (distance > rules.siege.radiusMeters) problems.push("too_far");
+  }
+
+  const besieged = await db.query(
+    "SELECT 1 FROM battles WHERE kind = 'siege' AND target_id = $1 AND status = 'active' LIMIT 1",
+    [castleId],
+  );
+  if ((besieged.rowCount ?? 0) > 0) problems.push("under_siege");
+
+  const active = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM battles WHERE player_id = $1 AND status = 'active'",
+    [playerId],
+  );
+  if ((active.rows[0]?.n ?? 0) >= (await playerBattleLimit(db, playerId))) problems.push("too_many_battles");
+
+  const balances = await getBalances(db as Pool, playerId);
+  if (Object.entries(cost).some(([resource, amount]) => (balances[resource as ResourceId] ?? 0) < (amount ?? 0))) {
+    problems.push("insufficient_resources");
+  }
+  return { castleId, defenderLevel, cost, distance, problems };
+}
+
+const siegeMessages: Record<SiegeProblem, string> = {
+  not_found: "Такого замку немає.",
+  own_castle: "Це твій замок.",
+  level_too_low: "Облога відкривається з вищим рівнем гравця.",
+  location_required: "Спершу надішли своє місцезнаходження.",
+  too_far: "Облогу починають ближче до замку.",
+  under_siege: "Цей замок уже в облозі.",
+  too_many_battles: "Усі твої герої вже ведуть бої.",
+  insufficient_resources: "Не вистачає ресурсів на облогові машини.",
+};
+
+/**
+ * Besieges a castle: pays for the siege engines and starts a siege battle against its garrison
+ * (or militia if no garrison card can fight). The defenders play by the siege strategy; the attacker
+ * has up to a day per move (content/battle/timing.json).
+ */
+export async function startSiege(
+  pool: Pool,
+  playerId: string,
+  castleId: string,
+  options: { strategy?: StrategyId; quick?: boolean } = {},
+  now = gameNow(),
+): Promise<BattleRow> {
+  const rules = loadCastleRules();
+  const strategy = options.strategy ?? "aggressive";
+  if (!strategyIds.includes(strategy)) throw new BattleError("invalid_move", `Невідома стратегія ${strategy}.`);
+
+  return withTransaction(pool, async (client) => {
+    // One siege start at a time per castle and per attacker.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`siege:${castleId}`]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`battles:${playerId}`]);
+    const preview = await previewSiege(client, playerId, castleId, now);
+    const blocking = preview.problems.filter((p) => p !== "insufficient_resources");
+    const first = blocking[0];
+    if (first) {
+      const code = first === "not_found" ? "not_found" : first;
+      throw new BattleError(code, siegeMessages[first]);
+    }
+    const target = (await findSiegeTarget(client, castleId)) as SiegeTarget;
+
+    const id = (await client.query<{ id: string }>("SELECT gen_random_uuid() AS id")).rows[0]?.id as string;
+    try {
+      await changeWalletInTransaction(
+        client,
+        playerId,
+        Object.fromEntries(Object.entries(preview.cost).map(([resource, amount]) => [resource, -(amount ?? 0)])),
+        { reason: "siege", ref: `battle:${id}`, idempotencyKey: `siege:${id}` },
+      );
+    } catch (error) {
+      if ((error as { missing?: unknown }).missing) {
+        throw new BattleError("insufficient_resources", siegeMessages.insufficient_resources);
+      }
+      throw error;
+    }
+
+    const squad = await lockSquadForBattle(client, playerId, id);
+    let hero: string | null;
+    try {
+      hero = await assignHero(client, playerId, id, now);
+    } catch (error) {
+      if (error instanceof HeroError) throw new BattleError("no_free_hero", error.message);
+      throw error;
+    }
+    const leader = hero ? await heroForBattle(client, hero) : undefined;
+    const defenders = await lockDefenders(client, target, id, now);
+    const player = await client.query<{ name: string }>("SELECT name FROM players WHERE id = $1", [playerId]);
+
+    let state = createBattle(
+      {
+        sides: {
+          a: { name: player.rows[0]?.name ?? "Гравець", units: squad, ...(leader ? { hero: leader } : {}) },
+          b: { name: `Замок · ${target.owner_name}`, units: defenders },
+        },
+      },
+      randomInt(1, 2_147_483_647),
+      loadBattleConfig().rules,
+      loadContent().abilities,
+    );
+    const defence = rules.siege.defenderStrategy;
+    state = options.quick ? autoPlay(state, { a: strategy, b: defence }) : advanceOpponent(state, defence);
+    const deadline = state.result ? null : new Date(now + turnMs("siege"));
+    const { rows } = await client.query<BattleRow>(
+      `INSERT INTO battles (id, player_id, kind, target_id, strategy, state, turn_deadline, hero_id)
+       VALUES ($1, $2, 'siege', $3, $4, $5, $6, $7) RETURNING *`,
+      [id, playerId, castleId, strategy, JSON.stringify(state), deadline, hero],
+    );
+    return save(client, { ...(rows[0] as BattleRow), turn_deadline: null }, state, deadline);
+  });
+}
+
+/**
+ * The castle's defenders: the garrison cards that can fight now (not in another battle, not all
+ * wounded), under the defender prefix; militia when none can.
+ */
+async function lockDefenders(
+  client: PoolClient,
+  target: SiegeTarget,
+  battleId: string,
+  now: number,
+): Promise<UnitInput[]> {
+  const rules = loadCastleRules();
+  // Only cards that are still there, free and not heroes; the all-wounded ones drop out below.
+  const free = await client.query<{ id: string }>(
+    `SELECT id FROM player_cards WHERE player_id = $1 AND id = ANY($2::uuid[]) AND lost_at IS NULL
+       AND battle_id IS NULL AND NOT EXISTS (SELECT 1 FROM heroes h WHERE h.card_id = player_cards.id)`,
+    [target.owner_id, target.garrison.map((slot) => slot.cardId)],
+  );
+  const freeIds = new Set(free.rows.map((row) => row.id));
+  let slots = target.garrison.filter((slot) => freeIds.has(slot.cardId));
+  for (let attempt = 0; attempt < 3 && slots.length > 0; attempt++) {
+    try {
+      return await lockCardsForBattle(client, target.owner_id, slots, battleId, DEFENDER);
+    } catch (error) {
+      if (!(error instanceof CardError)) throw error;
+      // Drop the cards that cannot fight (busy, all wounded, gone) and try with the rest.
+      const bad = new Set(error.problems ?? []);
+      const kept = slots.filter((slot) => !bad.has(slot.cardId));
+      if (kept.length === slots.length) break;
+      slots = kept;
+    }
+  }
+  const townHall = (await castleLevels(client, target.id, now))["town-hall"] ?? 1;
+  const creature = loadContent().creatureById.get(rules.siege.militia.creature);
+  if (!creature) throw new Error(`militia creature ${rules.siege.militia.creature} is not in content`);
+  return [
+    unitFromCreature(creature, {
+      id: "militia-0",
+      count: rules.siege.militia.perTownHallLevel * Math.max(1, townHall),
+      row: "front",
+      slot: 1,
+      temporary: false,
+    }),
+  ];
 }
