@@ -3,6 +3,7 @@ import { BattleModule } from "./BattleModule";
 import { BattleScreenModule } from "./BattleScreenModule";
 import { CardsModule } from "./CardsModule";
 import { CastleModule } from "./CastleModule";
+import { CastleScreenModule } from "./CastleScreenModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { ForbiddenModule } from "./ForbiddenModule";
@@ -176,5 +177,12 @@ export const labModules: LabModule[] = [
       "Закласти замок там, де стоїш (вибір фракції), перенести раз на 30 днів, замки поруч — лише в публічних точках.",
     status: "ready",
     render: () => <CastleModule />,
+  },
+  {
+    id: "castle-screen",
+    name: "Екран замку",
+    description: "Екран замку гравця на фікстурі: скарбниця, будівлі з таймером, найм, ринок, герої.",
+    status: "ready",
+    render: () => <CastleScreenModule />,
   },
 ];

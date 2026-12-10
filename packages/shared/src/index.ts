@@ -4,6 +4,7 @@ export * from "./castle/buildings";
 export * from "./castle/castle";
 export * from "./castle/income";
 export * from "./castle/market";
+export * from "./castle/view";
 export * from "./content/cards";
 export * from "./content/credits";
 export * from "./content/schemas";

@@ -1,8 +1,8 @@
 import {
   type Amounts,
   type BuildingLevels,
-  type BuildingStatus,
   buildingStatuses,
+  type CastleBuildingsView,
   type CastleTimeline,
   type Construction,
   cancelRefund,
@@ -12,6 +12,7 @@ import {
   marketRate,
   type PlayerCard,
   planBuild,
+  type RecruitOffer,
   type ResourceId,
   runCastle,
   splitWhole,
@@ -129,36 +130,6 @@ export async function grantStartingBuildings(client: PoolClient, castleId: strin
       [castleId, building, level],
     );
   }
-}
-
-export interface CastleBuildingsView {
-  now: string;
-  levels: BuildingLevels;
-  buildings: BuildingStatus[];
-  income: {
-    /** What has come in and waits to be collected (fractions keep growing). */
-    stored: Amounts;
-    /** Whole units ready to collect. */
-    ready: Amounts;
-    perDay: Amounts;
-    caps: Amounts;
-    fullAt: string | null;
-  };
-  /** Creatures the castle's dwellings offer. */
-  recruits: RecruitOffer[];
-  /** The castle market: rate 0 means there is no market yet. */
-  market: { rate: number; values: Partial<Record<ResourceId, number>> };
-}
-
-export interface RecruitOffer {
-  creature: string;
-  name: string;
-  rarity: string;
-  /** Whole cards ready to recruit now. */
-  available: number;
-  perWeek: number;
-  cap: number;
-  cost: WalletChanges;
 }
 
 function recruitOffers(run: CastleTimeline): RecruitOffer[] {
