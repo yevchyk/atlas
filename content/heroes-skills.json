@@ -1,0 +1,114 @@
+{
+  "note": "Hero skill branches (issue H2). Free choice: points from any level go to any branch. Effects are only those the game can already apply; spells and travel effects come later. Starting values the owner can change.",
+  "pointsPerLevel": 1,
+  "tierPoints": [0, 2, 4],
+  "caps": { "battle-attack": 0.3, "battle-defense": 0.3, "build-cost": 0.4, "build-time": 0.5, "view-points": 12 },
+  "branches": [
+    { "id": "traveler", "name": "Мандрівник", "description": "Бачить далі й більше: точок поруч стає більше." },
+    { "id": "warlord", "name": "Полководець", "description": "Веде загін у бій: атака й захист загону." },
+    { "id": "builder", "name": "Будівничий", "description": "Дешевше й швидше будує в замку." },
+    { "id": "mage", "name": "Маг", "description": "Рунна магія. Поки — захисні руни; заклинання прийдуть пізніше." },
+    { "id": "technician", "name": "Технік", "description": "Механізми й дрони: точність загону й швидше будівництво." }
+  ],
+  "skills": [
+    {
+      "id": "far-sight",
+      "branch": "traveler",
+      "name": "Далекий погляд",
+      "description": "+2 точки поруч за ранг.",
+      "tier": 1,
+      "maxRank": 3,
+      "effect": { "kind": "view-points", "perRank": 2 }
+    },
+    {
+      "id": "star-map",
+      "branch": "traveler",
+      "name": "Зоряна карта",
+      "description": "+3 точки поруч за ранг.",
+      "tier": 2,
+      "maxRank": 2,
+      "effect": { "kind": "view-points", "perRank": 3 }
+    },
+    {
+      "id": "onslaught",
+      "branch": "warlord",
+      "name": "Натиск",
+      "description": "+3% атаки загону за ранг.",
+      "tier": 1,
+      "maxRank": 3,
+      "effect": { "kind": "battle-attack", "perRank": 0.03 }
+    },
+    {
+      "id": "formation",
+      "branch": "warlord",
+      "name": "Стрій",
+      "description": "+3% захисту загону за ранг.",
+      "tier": 1,
+      "maxRank": 3,
+      "effect": { "kind": "battle-defense", "perRank": 0.03 }
+    },
+    {
+      "id": "war-cry",
+      "branch": "warlord",
+      "name": "Бойовий клич",
+      "description": "+5% атаки загону за ранг.",
+      "tier": 2,
+      "maxRank": 2,
+      "effect": { "kind": "battle-attack", "perRank": 0.05 }
+    },
+    {
+      "id": "thrift",
+      "branch": "builder",
+      "name": "Ощадливість",
+      "description": "−5% ціни будівель за ранг.",
+      "tier": 1,
+      "maxRank": 3,
+      "effect": { "kind": "build-cost", "perRank": 0.05 }
+    },
+    {
+      "id": "haste",
+      "branch": "builder",
+      "name": "Поспіх",
+      "description": "−8% часу будівництва за ранг.",
+      "tier": 1,
+      "maxRank": 3,
+      "effect": { "kind": "build-time", "perRank": 0.08 }
+    },
+    {
+      "id": "master-builder",
+      "branch": "builder",
+      "name": "Майстер-будівничий",
+      "description": "−8% ціни будівель за ранг.",
+      "tier": 3,
+      "maxRank": 2,
+      "effect": { "kind": "build-cost", "perRank": 0.08 }
+    },
+    {
+      "id": "rune-ward",
+      "branch": "mage",
+      "name": "Захисні руни",
+      "description": "+4% захисту загону за ранг.",
+      "tier": 1,
+      "maxRank": 3,
+      "effect": { "kind": "battle-defense", "perRank": 0.04 }
+    },
+    {
+      "id": "calibration",
+      "branch": "technician",
+      "name": "Калібрування",
+      "description": "+2% атаки загону за ранг.",
+      "tier": 1,
+      "maxRank": 3,
+      "effect": { "kind": "battle-attack", "perRank": 0.02 }
+    },
+    {
+      "id": "repair-drones",
+      "branch": "technician",
+      "name": "Ремонтні дрони",
+      "description": "−5% часу будівництва за ранг.",
+      "tier": 2,
+      "maxRank": 3,
+      "effect": { "kind": "build-time", "perRank": 0.05 }
+    }
+  ]
+}

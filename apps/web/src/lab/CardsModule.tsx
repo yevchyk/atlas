@@ -1,4 +1,4 @@
-import type { Creature, HeroView, PlayerCard, SquadSlot } from "@atlas/shared";
+import type { Creature, HeroSkill, HeroView, PlayerCard, SquadSlot } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import cogGunner from "../../../../content/creatures/cog-gunner.json";
 import mossSentinel from "../../../../content/creatures/moss-sentinel.json";
@@ -8,6 +8,23 @@ import { useSession } from "../auth/session";
 
 const creatures = [mossSentinel, willowHealer, cogGunner] as Creature[];
 const creatureName = (id: string) => creatures.find((c) => c.id === id)?.name ?? id;
+const effectText = (kind: string, value: number) => {
+  const pct = `${Math.round(value * 100)}%`;
+  switch (kind) {
+    case "battle-attack":
+      return `атака загону +${pct}`;
+    case "battle-defense":
+      return `захист загону +${pct}`;
+    case "build-cost":
+      return `будівлі дешевші на ${pct}`;
+    case "build-time":
+      return `будівництво швидше на ${pct}`;
+    case "view-points":
+      return `+${value} точок поруч`;
+    default:
+      return `${kind} ${value}`;
+  }
+};
 const places = (["front", "back"] as const).flatMap((row) => [0, 1, 2].map((slot) => ({ row, slot })));
 
 export function CardsModule() {
@@ -18,13 +35,24 @@ export function CardsModule() {
   const [maxCards, setMaxCards] = useState(3);
   const [message, setMessage] = useState<string | null>(null);
   const [heroes, setHeroes] = useState<{ heroes: HeroView[]; maxHeroes: number; battleLimit: number } | null>(null);
+  const [skillBook, setSkillBook] = useState<{
+    branches: Array<{ id: string; name: string; description: string }>;
+    skills: HeroSkill[];
+    tierPoints: number[];
+  } | null>(null);
 
   const load = useCallback(async () => {
-    const [c, s, h] = await Promise.all([
+    const [c, s, h, k] = await Promise.all([
       api<{ cards: PlayerCard[] }>("/cards"),
       api<{ slots: SquadSlot[]; maxCards: number }>("/squad"),
       api<{ heroes: HeroView[]; maxHeroes: number; battleLimit: number }>("/heroes"),
+      api<{
+        branches: Array<{ id: string; name: string; description: string }>;
+        skills: HeroSkill[];
+        tierPoints: number[];
+      }>("/heroes/skills"),
     ]);
+    setSkillBook(k);
     setCards(c.cards);
     setSlots(s.slots);
     setMaxCards(s.maxCards);
@@ -175,6 +203,48 @@ export function CardsModule() {
                 >
                   Повернути в картки
                 </button>
+                <br />
+                <span className="muted">
+                  Очок навичок: {hero.freePoints} вільних з {hero.points}.
+                  {Object.keys(hero.effects).length > 0 && (
+                    <>
+                      {" "}
+                      Дає:{" "}
+                      {Object.entries(hero.effects)
+                        .map(([kind, value]) => effectText(kind, value ?? 0))
+                        .join(", ")}
+                      .
+                    </>
+                  )}
+                </span>
+                {skillBook && (
+                  <ul className="skills">
+                    {skillBook.branches.map((branch) => (
+                      <li key={branch.id}>
+                        <strong>{branch.name}</strong>:{" "}
+                        {skillBook.skills
+                          .filter((skill) => skill.branch === branch.id)
+                          .map((skill) => (
+                            <button
+                              key={skill.id}
+                              type="button"
+                              title={`${skill.description} Рівень гілки ${skill.tier}: потрібно ${skillBook.tierPoints[skill.tier - 1] ?? 0} очок у гілці.`}
+                              disabled={hero.freePoints <= 0 || (hero.skills[skill.id] ?? 0) >= skill.maxRank}
+                              onClick={() =>
+                                act(
+                                  () =>
+                                    api(`/heroes/${hero.cardId}/skills`, { method: "POST", body: { skill: skill.id } }),
+                                  `Вивчено: ${skill.name}.`,
+                                )
+                              }
+                            >
+                              {skill.name} {hero.skills[skill.id] ?? 0}/{skill.maxRank}
+                            </button>
+                          ))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

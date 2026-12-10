@@ -1,7 +1,18 @@
-import { battleLimit, type HeroView, heroLevelFromXp } from "@atlas/shared";
+import {
+  battleLimit,
+  bestEffects,
+  type HeroEffects,
+  type HeroView,
+  heroEffects,
+  heroLevelFromXp,
+  type LearnProblem,
+  learnProblem,
+  skillPoints,
+  spentPoints,
+} from "@atlas/shared";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
-import { loadHeroConfig } from "./config";
+import { loadHeroConfig, loadHeroSkills } from "./config";
 
 export class HeroError extends Error {
   constructor(
@@ -14,7 +25,8 @@ export class HeroError extends Error {
       | "not_a_hero"
       | "hero_busy"
       | "return_cooldown"
-      | "nomad_cooldown",
+      | "nomad_cooldown"
+      | LearnProblem,
     message: string,
     public readonly details?: unknown,
   ) {
@@ -29,6 +41,7 @@ interface HeroRow {
   xp: number;
   promoted_at: Date;
   battle_id: string | null;
+  skills: Record<string, number>;
 }
 
 const HOUR = 3_600_000;
@@ -43,10 +56,14 @@ function toView(row: HeroRow): HeroView {
     promotedAt: row.promoted_at.toISOString(),
     returnAfter: new Date(row.promoted_at.getTime() + returnAfterHours * HOUR).toISOString(),
     battleId: row.battle_id,
+    skills: row.skills,
+    points: skillPoints(row.level, loadHeroSkills()),
+    freePoints: skillPoints(row.level, loadHeroSkills()) - spentPoints(row.skills),
+    effects: heroEffects(row.skills, loadHeroSkills()),
   };
 }
 
-const selectHeroes = `SELECT h.card_id, c.creature_id, h.level, h.xp, h.promoted_at, h.battle_id
+const selectHeroes = `SELECT h.card_id, c.creature_id, h.level, h.xp, h.promoted_at, h.battle_id, h.skills
   FROM heroes h JOIN player_cards c ON c.id = h.card_id`;
 
 export async function listHeroes(db: Pool | PoolClient, playerId: string): Promise<HeroView[]> {
@@ -173,4 +190,37 @@ export async function addHeroXp(client: PoolClient, cardId: string, xp: number):
     cardId,
     heroLevelFromXp(total, loadHeroConfig()),
   ]);
+}
+
+const learnMessages: Record<LearnProblem, string> = {
+  unknown_skill: "Такої навички немає.",
+  max_rank: "Навичка вже найвищого рангу.",
+  no_points: "Немає вільних очок навичок: герой отримає їх із рівнем.",
+  tier_locked: "Спершу вклади більше очок у цю гілку.",
+};
+
+/** Spends one skill point of a hero on one rank of `skillId`. */
+export async function learnSkill(pool: Pool, playerId: string, cardId: string, skillId: string): Promise<HeroView> {
+  await withTransaction(pool, async (client) => {
+    const { rows } = await client.query<{ level: number; skills: Record<string, number> }>(
+      "SELECT level, skills FROM heroes WHERE card_id = $1 AND player_id = $2 FOR UPDATE",
+      [cardId, playerId],
+    );
+    const hero = rows[0];
+    if (!hero) throw new HeroError("not_a_hero", "Ця картка не герой.");
+    const problem = learnProblem(hero.level, hero.skills, skillId, loadHeroSkills());
+    if (problem) throw new HeroError(problem, learnMessages[problem]);
+    const skills = { ...hero.skills, [skillId]: (hero.skills[skillId] ?? 0) + 1 };
+    await client.query("UPDATE heroes SET skills = $2 WHERE card_id = $1", [cardId, JSON.stringify(skills)]);
+  });
+  return (await listHeroes(pool, playerId)).find((h) => h.cardId === cardId) as HeroView;
+}
+
+/** Effects that work for the player outside battle (building, view): the best among their heroes. */
+export async function playerHeroEffects(db: Pool | PoolClient, playerId: string): Promise<HeroEffects> {
+  const { rows } = await db.query<{ skills: Record<string, number> }>(
+    "SELECT skills FROM heroes WHERE player_id = $1",
+    [playerId],
+  );
+  return bestEffects(rows.map((row) => heroEffects(row.skills, loadHeroSkills())));
 }
