@@ -74,3 +74,25 @@ describe("validateContent", () => {
     expect(result.errors.some((e) => e.includes("missing from manifest"))).toBe(true);
   });
 });
+
+describe("map style in assets/map/style.json", () => {
+  const style = readJson(join(repoRoot, "assets", "map", "style.json")) as {
+    version: number;
+    sources: Record<string, { attribution?: string }>;
+    layers: Array<{ id: string; source?: string }>;
+  };
+
+  it("is a MapLibre style v8 with OpenStreetMap attribution", () => {
+    expect(style.version).toBe(8);
+    const attributions = Object.values(style.sources).map((s) => s.attribution ?? "");
+    expect(attributions.some((a) => a.includes("OpenStreetMap"))).toBe(true);
+  });
+
+  it("has unique layer ids that reference existing sources", () => {
+    const ids = style.layers.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const layer of style.layers) {
+      if (layer.source) expect(Object.keys(style.sources)).toContain(layer.source);
+    }
+  });
+});

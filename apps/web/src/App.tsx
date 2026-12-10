@@ -3,6 +3,7 @@ import { AuthPanel } from "./auth/AuthPanel";
 import { useSession } from "./auth/session";
 import { CreditsPage } from "./credits/CreditsPage";
 import { LabPage } from "./lab/LabPage";
+import { HomeMap } from "./map/HomeMap";
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
 
@@ -32,8 +33,9 @@ export function App() {
   return (
     <main className="page">
       <h1>Atlas</h1>
-      <p>Гра ще будується. Карта з'явиться на етапі 1.</p>
+      <p>Гра ще будується: поки що тут карта і вхід.</p>
       <AuthPanel state={session.state} onChange={session.setState} />
+      {session.state.status === "player" && <HomeMap />}
       <p>
         <a href="#/credits">Автори</a>
       </p>
