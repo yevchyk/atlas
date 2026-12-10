@@ -27,6 +27,7 @@ pnpm test        # vitest
 pnpm lint        # biome check
 pnpm format      # biome format --write
 pnpm --filter @atlas/web e2e   # Playwright: screenshots of every Lab module (CI artifact lab-screenshots)
+pnpm world:import <file.osm.pbf> # OSM extract → PostGIS via osm2pgsql (terrain, forbidden zones)
 ```
 
 ## Architecture rules

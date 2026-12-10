@@ -1,0 +1,94 @@
+{
+  "kinds": [
+    { "id": "forest", "name": "Ліс", "description": "Ліси й гаї." },
+    { "id": "water", "name": "Вода", "description": "Річки, озера, водосховища." },
+    { "id": "meadow", "name": "Луки", "description": "Луки, поля, парки, болота і незабудована земля." },
+    { "id": "mountains", "name": "Гори", "description": "Скелі, кар'єри і місця з кількома вершинами поруч." },
+    { "id": "residential", "name": "Житлові квартали", "description": "Житлова забудова міст і сіл." },
+    { "id": "industrial", "name": "Промзона", "description": "Заводи, склади, залізничні вузли." },
+    { "id": "center", "name": "Центр", "description": "Центри міст і торгові квартали." }
+  ],
+  "areaClasses": [
+    {
+      "id": "water",
+      "terrain": "water",
+      "match": [
+        { "key": "natural", "values": ["water"] },
+        { "key": "water", "values": ["*"] },
+        { "key": "waterway", "values": ["riverbank", "dock"] },
+        { "key": "landuse", "values": ["reservoir", "basin"] }
+      ]
+    },
+    {
+      "id": "forest",
+      "terrain": "forest",
+      "match": [{ "key": "landuse", "values": ["forest"] }, { "key": "natural", "values": ["wood"] }]
+    },
+    {
+      "id": "rock",
+      "terrain": "mountains",
+      "match": [
+        { "key": "natural", "values": ["bare_rock", "scree", "glacier", "shingle"] },
+        { "key": "landuse", "values": ["quarry"] }
+      ]
+    },
+    {
+      "id": "industrial",
+      "terrain": "industrial",
+      "match": [{ "key": "landuse", "values": ["industrial", "railway", "construction", "depot", "port"] }]
+    },
+    {
+      "id": "commercial",
+      "terrain": "center",
+      "match": [
+        { "key": "landuse", "values": ["commercial", "retail"] },
+        { "key": "amenity", "values": ["marketplace"] }
+      ]
+    },
+    {
+      "id": "residential",
+      "terrain": "residential",
+      "match": [{ "key": "landuse", "values": ["residential", "farmyard"] }]
+    },
+    {
+      "id": "meadow",
+      "terrain": "meadow",
+      "match": [
+        {
+          "key": "landuse",
+          "values": [
+            "meadow",
+            "grass",
+            "farmland",
+            "orchard",
+            "vineyard",
+            "allotments",
+            "village_green",
+            "recreation_ground"
+          ]
+        },
+        { "key": "natural", "values": ["grassland", "heath", "scrub", "wetland", "fell"] },
+        { "key": "leisure", "values": ["park", "garden", "pitch", "golf_course"] }
+      ]
+    }
+  ],
+  "rules": {
+    "waterDominatesAt": 0.5,
+    "minCoverage": 0.15,
+    "fallback": "meadow",
+    "mountains": {
+      "points": [{ "key": "natural", "values": ["peak", "volcano"] }],
+      "radiusMeters": 3000,
+      "minPoints": 2,
+      "notOver": ["water", "residential", "industrial", "center"]
+    },
+    "center": {
+      "placeRadiusMeters": { "city": 1500, "town": 600 },
+      "notOver": ["water", "forest"]
+    },
+    "settlement": {
+      "placeRadiusMeters": { "village": 300, "hamlet": 150 },
+      "terrain": "residential"
+    }
+  }
+}

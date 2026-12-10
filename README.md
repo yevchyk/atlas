@@ -20,6 +20,8 @@ pnpm dev          # база, Redis, сервер :3000, клієнт :5173
 
 Міграції бази: `pnpm migrate`. Тестові дані: `pnpm seed <сценарій>` (без назви — список сценаріїв; очищає базу, працює лише з `ATLAS_DEV_MODE=true`). Сервер читає `.env` з кореня репозиторію.
 
+Дані карти для типів місцевості: `pnpm world:import <файл.osm.pbf>` (потрібен `osm2pgsql`: `apt install osm2pgsql` або `brew install osm2pgsql`). Для пробі є маленький справжній витяг Ліхтенштейну: `pnpm world:import apps/server/test/fixtures/osm/liechtenstein-2013-08-03.osm.pbf`. Україна цілком — з https://download.geofabrik.de/europe/ukraine.html (≈1,5 ГБ, імпорт кілька хвилин).
+
 Тести з базою даних запускаються, якщо задано `TEST_DATABASE_URL` — адмін-підключення до PostgreSQL з PostGIS (кожен тестовий файл створює й видаляє власну базу):
 
 ```sh

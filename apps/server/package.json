@@ -9,7 +9,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json",
     "migrate": "tsx --env-file-if-exists=../../.env src/db/cli.ts",
-    "seed": "tsx --env-file-if-exists=../../.env src/db/seed-cli.ts"
+    "seed": "tsx --env-file-if-exists=../../.env src/db/seed-cli.ts",
+    "world:import": "tsx --env-file-if-exists=../../.env src/world/import-cli.ts"
   },
   "dependencies": {
     "@atlas/battle": "workspace:*",

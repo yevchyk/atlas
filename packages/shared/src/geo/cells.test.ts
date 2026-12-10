@@ -105,3 +105,13 @@ describe("cellsWithinRadius", () => {
     expect(() => cellsWithinRadius(kyiv, -1)).toThrow(RangeError);
   });
 });
+
+describe("isCell", () => {
+  it("checks validity and, optionally, the resolution", () => {
+    const cell = cellOf({ lat: 50.4501, lng: 30.5234 });
+    expect(isCell(cell)).toBe(true);
+    expect(isCell(cell, WORLD_CELL_RESOLUTION)).toBe(true);
+    expect(isCell(cell, REGION_CELL_RESOLUTION)).toBe(false);
+    expect(isCell("not-a-cell")).toBe(false);
+  });
+});

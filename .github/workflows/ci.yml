@@ -37,6 +37,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Install osm2pgsql (terrain tests import a real OSM extract)
+        run: sudo apt-get update -q && sudo apt-get install -y -q osm2pgsql
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

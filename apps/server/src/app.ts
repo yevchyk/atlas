@@ -4,6 +4,7 @@ import { registerAuthRoutes } from "./auth/routes";
 import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerLocationRoutes } from "./routes/location";
+import { registerWorldRoutes } from "./world/routes";
 
 export interface AppOptions {
   config: Config;
@@ -23,7 +24,10 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
   }));
 
   registerLocationRoutes(app, config);
-  if (pool) registerAuthRoutes(app, config, pool);
+  if (pool) {
+    registerAuthRoutes(app, config, pool);
+    registerWorldRoutes(app, pool);
+  }
 
   return app;
 }

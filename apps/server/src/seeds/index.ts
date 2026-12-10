@@ -9,12 +9,13 @@ export function findScenario(name: string): SeedScenario | undefined {
   return scenarios.find((scenario) => scenario.name === name);
 }
 
-/** Empties every game table (keeps migrations and PostGIS metadata). */
+/** Empties every game table. Keeps migrations, PostGIS metadata and the imported OSM data (osm_*, osm2pgsql_*). */
 export async function resetDatabase(pool: Pool): Promise<void> {
   const { rows } = await pool.query<{ table_name: string }>(
     `SELECT table_name FROM information_schema.tables
      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-       AND table_name NOT IN ('schema_migrations', 'spatial_ref_sys')`,
+       AND table_name NOT IN ('schema_migrations', 'spatial_ref_sys')
+       AND table_name NOT LIKE 'osm\\_%' AND table_name NOT LIKE 'osm2pgsql\\_%'`,
   );
   if (rows.length === 0) return;
   const list = rows.map((row) => `"${row.table_name}"`).join(", ");
