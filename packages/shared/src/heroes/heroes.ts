@@ -15,6 +15,15 @@ export const heroConfigSchema = z.object({
   levels: z.object({ xpToNext: z.array(z.number().int().positive()).min(1) }),
   /** The hero who leads a battle gets this share of the XP its cards get. */
   battleXpShare: z.number().min(0).max(5),
+  /** A hero whose battle is lost is out for a while (issue H4). */
+  defeat: z.object({
+    outHours: z.number().min(0),
+    /**
+     * While no hero is free: "allow" starts the battle without a hero (no hero bonuses or ability);
+     * "refuse" does not start it. A player who has no heroes at all always fights without one.
+     */
+    withoutHero: z.enum(["allow", "refuse"]),
+  }),
 });
 export type HeroConfig = z.infer<typeof heroConfigSchema>;
 
@@ -29,6 +38,8 @@ export interface HeroView {
   returnAfter: string;
   /** The battle this hero leads, if any. */
   battleId: string | null;
+  /** After a lost battle the hero is out until this moment (null: here). */
+  outUntil: string | null;
   /** Learned skills: skill id → rank (issue H2). */
   skills: Record<string, number>;
   /** Skill points the hero has in all, and still free. */

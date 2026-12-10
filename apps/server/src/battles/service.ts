@@ -17,7 +17,7 @@ import { lockSquadForBattle, releaseCardsAfterBattle } from "../cards/service";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
-import { assignHero, heroForBattle, playerBattleLimit, releaseHero } from "../heroes/service";
+import { assignHero, HeroError, heroForBattle, playerBattleLimit, releaseHero } from "../heroes/service";
 import { getPlayerCell } from "../location/store";
 import { clearObject, getLair, lairSide } from "../world/lairs";
 import { type BattleKind, loadBattleConfig } from "./config";
@@ -30,6 +30,7 @@ export class BattleError extends Error {
       | "not_found"
       | "already_cleared"
       | "too_many_battles"
+      | "no_free_hero"
       | "not_yours"
       | "finished"
       | "not_your_turn"
@@ -106,7 +107,8 @@ async function finish(client: PoolClient, row: BattleRow): Promise<void> {
     if (unit.side === PLAYER) survivors.set(unit.id, aliveCount(unit));
   }
   await releaseCardsAfterBattle(client, row.id, survivors);
-  await releaseHero(client, row.id);
+  // A hero whose battle is lost (not a draw) is out for a while.
+  await releaseHero(client, row.id, state.result?.winner === "b");
   if (row.kind === "lair" && state.result?.winner === PLAYER) await clearObject(client, row.target_id, row.player_id);
   for (const hook of finishHooks) await hook(client, row);
 }
@@ -194,7 +196,13 @@ export async function startLairBattle(
     }
     const id = (await client.query<{ id: string }>("SELECT gen_random_uuid() AS id")).rows[0]?.id as string;
     const squad = await lockSquadForBattle(client, playerId, id);
-    const hero = await assignHero(client, playerId, id);
+    let hero: string | null;
+    try {
+      hero = await assignHero(client, playerId, id, now);
+    } catch (error) {
+      if (error instanceof HeroError) throw new BattleError("no_free_hero", error.message);
+      throw error;
+    }
     const leader = hero ? await heroForBattle(client, hero) : undefined;
     const player = await client.query<{ name: string }>("SELECT name FROM players WHERE id = $1", [playerId]);
     let state = createBattle(
