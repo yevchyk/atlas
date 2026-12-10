@@ -1,6 +1,7 @@
-import type { LatLng, LocationAccepted } from "@atlas/shared";
-import { useEffect, useRef, useState } from "react";
-import { api } from "../api";
+import type { LatLng, LocationAccepted, NearbyResponse } from "@atlas/shared";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, api } from "../api";
 import { getGpsStatus, restartGps, startGps, subscribeGpsStatus } from "../location/gps";
 import { type GpsStatus, type ReportedFix, shouldReport } from "../location/gps-status";
 import { LocationNotice } from "../location/LocationNotice";
@@ -13,6 +14,7 @@ import {
   subscribePosition,
 } from "../location/store";
 import { GameMap } from "./GameMap";
+import { addObjectsLayer, objectName, setObjects } from "./objects-layer";
 
 const kyiv: LatLng = { lat: 50.4501, lng: 30.5234 };
 
@@ -22,6 +24,9 @@ export function HomeMap() {
   const [status, setStatus] = useState<GpsStatus>(getGpsStatus());
   const [mode, setModeState] = useState<PositionMode>(getMode());
   const lastReport = useRef<ReportedFix | null>(null);
+  const [nearby, setNearby] = useState<NearbyResponse | null>(null);
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [reports, setReports] = useState(0);
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -36,12 +41,42 @@ export function HomeMap() {
     api<LocationAccepted>("/location", {
       method: "POST",
       body: { lat: position.lat, lng: position.lng, accuracy: position.accuracy, source: position.source },
-    }).catch((error: unknown) => {
-      // Not fatal for the map; the next fix retries.
-      lastReport.current = null;
-      console.warn("location report failed", error);
-    });
+    })
+      .then(() => setReports((n) => n + 1))
+      .catch((error: unknown) => {
+        // Not fatal for the map; the next fix retries.
+        lastReport.current = null;
+        console.warn("location report failed", error);
+      });
   }, [position]);
+
+  // What is around: asked after every accepted report (the server keeps the set for the window).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch on accepted reports, not on every fix
+  useEffect(() => {
+    if (reports === 0 || !position) return;
+    api<NearbyResponse>(`/world/nearby?lat=${position.lat}&lng=${position.lng}`)
+      .then(setNearby)
+      .catch((error: unknown) => {
+        if (!(error instanceof ApiError && error.status === 409)) console.warn("nearby failed", error);
+      });
+  }, [reports]);
+
+  // Ask again when the set expires, even if the player stands still.
+  useEffect(() => {
+    if (!nearby) return;
+    const wait = new Date(nearby.refreshesAt).getTime() - Date.now() + 1_000;
+    const timer = setTimeout(() => setReports((n) => n + 1), Math.max(1_000, wait));
+    return () => clearTimeout(timer);
+  }, [nearby]);
+
+  const onReady = useCallback((instance: MapLibreMap) => {
+    addObjectsLayer(instance);
+    setMap(instance);
+  }, []);
+
+  useEffect(() => {
+    if (map && nearby) setObjects(map, nearby.objects);
+  }, [map, nearby]);
 
   return (
     <div>
@@ -52,7 +87,23 @@ export function HomeMap() {
       ) : (
         <LocationNotice status={status} onRetry={restartGps} />
       )}
-      <GameMap center={position ?? kyiv} player={position} follow height="70vh" />
+      <GameMap center={position ?? kyiv} player={position} follow height="70vh" onReady={onReady} />
+      {nearby && (
+        <details className="nearby-list">
+          <summary>
+            Поруч: {nearby.objects.length} · набір оновиться о{" "}
+            {new Date(nearby.refreshesAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}
+          </summary>
+          <ol>
+            {nearby.objects.map((o) => (
+              <li key={o.id}>
+                {objectName(o.kind)}, рівень {o.level} —{" "}
+                {o.distance < 1000 ? `${o.distance} м` : `${(o.distance / 1000).toFixed(1)} км`}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </div>
   );
 }

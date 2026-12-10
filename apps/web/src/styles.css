@@ -155,3 +155,7 @@ body {
   border-radius: 3px;
   vertical-align: -1px;
 }
+
+.nearby-list {
+  margin-top: 10px;
+}

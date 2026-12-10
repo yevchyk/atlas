@@ -1,0 +1,12 @@
+{
+  "note": "What a player sees around them: the N nearest generated objects, chosen once per window so they can plan a route. The set is rebuilt when the window ends or the player has travelled far.",
+  "count": 12,
+  "windowHours": 4,
+  "searchRadiusMeters": 1500,
+  "maxSearchRadiusMeters": 3000,
+  "maxDriftMeters": 3000,
+  "location": {
+    "maxAgeMinutes": 15,
+    "maxCellSteps": 2
+  }
+}

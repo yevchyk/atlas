@@ -5,6 +5,7 @@ import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
+import { NearbyModule } from "./NearbyModule";
 import { RngModule } from "./RngModule";
 import { TerrainModule } from "./TerrainModule";
 import { WorldObjectsModule } from "./WorldObjectsModule";
@@ -78,6 +79,13 @@ export const labModules: LabModule[] = [
     description: "Автогенерація млинів, шахт, скринь у комірках: за місцевістю, детерміновано за періодом.",
     status: "ready",
     render: () => <WorldObjectsModule />,
+  },
+  {
+    id: "nearby",
+    name: "Що поруч",
+    description: "Набір із N найближчих об'єктів, який бачить гравець, і як він оновлюється.",
+    status: "ready",
+    render: () => <NearbyModule />,
   },
   {
     id: "map",
