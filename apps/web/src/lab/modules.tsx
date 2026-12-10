@@ -7,6 +7,7 @@ import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
 import { RngModule } from "./RngModule";
 import { TerrainModule } from "./TerrainModule";
+import { WorldObjectsModule } from "./WorldObjectsModule";
 
 /**
  * Every game system registers a sandbox here so it can be tried on its own,
@@ -70,6 +71,13 @@ export const labModules: LabModule[] = [
     description: "Де гра ніколи не ставить об'єктів: залізниці, траси, вода, військові й приватні території, цвинтарі.",
     status: "ready",
     render: () => <ForbiddenModule />,
+  },
+  {
+    id: "world-objects",
+    name: "Об'єкти світу",
+    description: "Автогенерація млинів, шахт, скринь у комірках: за місцевістю, детерміновано за періодом.",
+    status: "ready",
+    render: () => <WorldObjectsModule />,
   },
   {
     id: "map",
