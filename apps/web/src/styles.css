@@ -90,3 +90,52 @@ body {
   border: 3px solid #fbf6e8;
   box-shadow: 0 0 0 2px #a3261c55;
 }
+
+.game-map-wrap {
+  position: relative;
+}
+
+.map-recenter {
+  position: absolute;
+  left: 12px;
+  bottom: 32px;
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1px solid #a3261c;
+  background: #fbf6e8;
+  color: #a3261c;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fbf3dc;
+  border: 1px solid #e0cf9e;
+}
+
+.notice-blocking {
+  background: #fff8ec;
+  border-color: #d9a45b;
+}
+
+.notice-blocking h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.notice-blocking ul {
+  padding-left: 20px;
+}
+
+.lab-preview {
+  margin-bottom: 16px;
+}
+
+.lab-preview h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: #6b5a3a;
+}

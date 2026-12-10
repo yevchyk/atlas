@@ -1,5 +1,5 @@
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { LatLng } from "@atlas/shared";
+import { distanceMeters, type LatLng } from "@atlas/shared";
 import { Map as MapLibreMap, Marker, NavigationControl, type StyleSpecification, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
@@ -27,13 +27,20 @@ export interface GameMapProps {
   height?: number | string;
   /** Where to draw the player's marker; omit to draw none. */
   player?: LatLng | null;
+  /**
+   * Keep the camera on the player as they move. Dragging the map pauses following;
+   * the «До мене» button resumes it.
+   */
+  follow?: boolean;
 }
 
-export function GameMap({ center, zoom = 15, onReady, height = 480, player }: GameMapProps) {
+export function GameMap({ center, zoom = 15, onReady, height = 480, player, follow = false }: GameMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [following, setFollowing] = useState(follow);
+  const { lat: centerLat, lng: centerLng } = center;
 
   // Create the map once; later center changes are handled by the effect below.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the map must be created exactly once
@@ -49,6 +56,10 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player }: Ga
       });
       instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
       instance.on("load", () => onReady?.(instance));
+      // Only drags by the player pause following; programmatic camera moves have no originalEvent.
+      instance.on("dragstart", (event) => {
+        if (event.originalEvent) setFollowing(false);
+      });
       map.current = instance;
     } catch (error) {
       setFailed((error as Error).message);
@@ -62,8 +73,14 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player }: Ga
   }, []);
 
   useEffect(() => {
-    map.current?.easeTo({ center: [center.lng, center.lat], duration: 500 });
-  }, [center.lat, center.lng]);
+    const instance = map.current;
+    if (!instance || (follow && !following)) return;
+    const current = instance.getCenter();
+    // Glide for walking-sized moves; jump when the first fix lands far from the default view.
+    const far = distanceMeters({ lat: current.lat, lng: current.lng }, { lat: centerLat, lng: centerLng }) > 5_000;
+    if (far) instance.jumpTo({ center: [centerLng, centerLat] });
+    else instance.easeTo({ center: [centerLng, centerLat], duration: 500 });
+  }, [centerLat, centerLng, follow, following]);
 
   useEffect(() => {
     const instance = map.current;
@@ -91,5 +108,14 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player }: Ga
     );
   }
 
-  return <div ref={container} className="game-map" style={{ height }} />;
+  return (
+    <div className="game-map-wrap">
+      <div ref={container} className="game-map" style={{ height }} />
+      {follow && !following && player && (
+        <button type="button" className="map-recenter" onClick={() => setFollowing(true)}>
+          До мене
+        </button>
+      )}
+    </div>
+  );
 }
