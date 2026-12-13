@@ -35,6 +35,8 @@ export interface SeasonCard {
   votes: number | null;
   myVote: boolean;
   mine: boolean;
+  /** Winner place, from the recorded results once voting has ended. Null for every other card. */
+  place: number | null;
 }
 
 export interface SeasonView {
@@ -73,13 +75,26 @@ export async function seasonView(pool: Pool, playerId: string | null, now = game
         )
       ).rows.map((r) => r.creature_id)
     : [];
-  const list = cards.map((c) => ({
+  // Winners are what was recorded when voting closed (see winners.ts), not the current order:
+  // a card with no votes is never framed as a winner, even if few cards got votes.
+  const places = new Map<string, number>();
+  if (phase === "finished") {
+    const { rows } = await pool.query<{ creature_id: string; place: number }>(
+      "SELECT creature_id, place FROM ugc_season_winners WHERE season_id = $1",
+      [season.id],
+    );
+    for (const row of rows) places.set(row.creature_id, row.place);
+  }
+  const list: SeasonCard[] = cards.map((c) => ({
     creature: c.creature,
     votes: phase === "finished" ? c.votes : null,
     myVote: mine.includes(c.id),
     mine: c.author_id !== null && c.author_id === playerId,
+    place: places.get(c.id) ?? null,
   }));
-  if (phase === "finished") list.sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0));
+  if (phase === "finished") {
+    list.sort((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity) || (b.votes ?? 0) - (a.votes ?? 0));
+  }
   return {
     season,
     phase,
