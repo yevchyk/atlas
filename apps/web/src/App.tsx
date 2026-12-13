@@ -8,6 +8,7 @@ import { WalletBar } from "./economy/WalletBar";
 import { FeedbackButton } from "./feedback/FeedbackForm";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
+import { ModerationPage } from "./moderation/ModerationPage";
 import { CreateCardPage } from "./ugc/CreateCardPage";
 import { loadPlayerCreatures } from "./ugc/playerCreatures";
 
@@ -35,6 +36,7 @@ export function App() {
   const feedback = session.state.status === "player" && <FeedbackButton />;
 
   if (path === "/credits") return <CreditsPage />;
+  if (path === "/moderation") return <ModerationPage session={session.state} />;
   if (path === "/create")
     return (
       <>
@@ -71,6 +73,11 @@ export function App() {
           <p>
             <a href="#/create">Створити картку →</a>
           </p>
+          {session.state.player.role !== "player" && (
+            <p>
+              <a href="#/moderation">Модерація →</a>
+            </p>
+          )}
           <HomeMap />
         </>
       )}

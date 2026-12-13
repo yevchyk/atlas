@@ -14,6 +14,7 @@ import { GeolocationModule } from "./GeolocationModule";
 import { LairsModule } from "./LairsModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
+import { ModerationModule } from "./ModerationModule";
 import { MovementModule } from "./MovementModule";
 import { NearbyModule } from "./NearbyModule";
 import { OutpostModule } from "./OutpostModule";
@@ -208,5 +209,13 @@ export const labModules: LabModule[] = [
     description: "Екран «Мої картки» на фіктивному сервері: нова картка, арт, умови, подання, відхилена картка.",
     status: "ready",
     render: () => <CreateCardModule />,
+  },
+  {
+    id: "moderation",
+    name: "Модерація",
+    description:
+      "Екран модератора на фіктивній черзі: картка за карткою, позначки фільтра, правки, причина відмови, відгуки.",
+    status: "ready",
+    render: () => <ModerationModule />,
   },
 ];
