@@ -23,7 +23,11 @@ export function AuthPanel({ state, onChange }: Props) {
     };
     return (
       <p>
-        Ти граєш як <strong>{state.player.name}</strong>.{" "}
+        Ти граєш як <strong>{state.player.name}</strong>
+        {state.player.role !== "player" && (
+          <span className="muted"> ({state.player.role === "admin" ? "адмін" : "модератор"})</span>
+        )}
+        .{" "}
         <button type="button" onClick={logout}>
           Вийти
         </button>
