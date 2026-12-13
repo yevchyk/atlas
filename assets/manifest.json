@@ -11,66 +11,66 @@
     },
     {
       "id": "icon-gold",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/icons/resources/gold.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "icon-wood",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/icons/resources/wood.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "icon-ore",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/icons/resources/ore.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "icon-mercury",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/icons/resources/mercury.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "icon-sulfur",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/icons/resources/sulfur.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "icon-crystal",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/icons/resources/crystal.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "icon-gems",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/icons/resources/gems.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "icon-shield-wall",
@@ -137,102 +137,291 @@
     },
     {
       "id": "object-sawmill",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/sawmill.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-ore-mine",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/ore-mine.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-fair",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/fair.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-water-mill",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/water-mill.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-windmill",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/windmill.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-alchemy-lab",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/alchemy-lab.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-sulfur-spring",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/sulfur-spring.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-crystal-cave",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/crystal-cave.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-gem-shoal",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/gem-shoal.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-chest",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/chest.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
     },
     {
       "id": "object-lair",
-      "path": "assets/icons/placeholder.svg",
+      "path": "assets/map/sprites/lair.png",
       "kind": "icon",
       "source": "atlas",
-      "author": "Atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
-      "placeholder": true
+      "placeholder": false
+    },
+    {
+      "id": "object-outpost",
+      "path": "assets/map/sprites/outpost.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "castle-volnytsia",
+      "path": "assets/map/sprites/castle-volnytsia.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "castle-zone",
+      "path": "assets/map/sprites/castle-zone.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "castle-principality",
+      "path": "assets/map/sprites/castle-principality.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "landmark-monastery",
+      "path": "assets/map/sprites/landmark-monastery.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-map",
+      "path": "assets/icons/ui/map.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-castle",
+      "path": "assets/icons/ui/castle.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-army",
+      "path": "assets/icons/ui/army.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-battles",
+      "path": "assets/icons/ui/battles.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-hero",
+      "path": "assets/icons/ui/hero.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-timer",
+      "path": "assets/icons/ui/timer.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-distance",
+      "path": "assets/icons/ui/distance.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-attack",
+      "path": "assets/icons/ui/attack.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-defend",
+      "path": "assets/icons/ui/defend.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-ability",
+      "path": "assets/icons/ui/ability.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "ui-settings",
+      "path": "assets/icons/ui/settings.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "status-poison",
+      "path": "assets/icons/ui/status-poison.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "status-burning",
+      "path": "assets/icons/ui/status-burning.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "status-stun",
+      "path": "assets/icons/ui/status-stun.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "status-shield",
+      "path": "assets/icons/ui/status-shield.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "status-rage",
+      "path": "assets/icons/ui/status-rage.png",
+      "kind": "icon",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
     }
   ]
 }
