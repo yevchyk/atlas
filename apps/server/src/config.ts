@@ -10,6 +10,8 @@ export interface Config {
   inviteOnly: boolean;
   /** Folder for player-uploaded card art (local disk storage). */
   uploadDir: string;
+  /** Content filter for player cards: the local word list ("stub") or none ("off"). */
+  contentFilter: "stub" | "off";
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -21,5 +23,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devMode: env.ATLAS_DEV_MODE === "true",
     inviteOnly: env.ATLAS_INVITE_ONLY === "true",
     uploadDir: env.ATLAS_UPLOAD_DIR ?? "./uploads",
+    contentFilter: env.ATLAS_CONTENT_FILTER === "off" ? "off" : "stub",
   };
 }
