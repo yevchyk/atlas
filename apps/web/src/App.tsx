@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { AuthPanel } from "./auth/AuthPanel";
+import { InvitesPanel } from "./auth/InvitesPanel";
 import { useSession } from "./auth/session";
 import { CastlePage } from "./castle/CastlePage";
 import { CreditsPage } from "./credits/CreditsPage";
 import { WalletBar } from "./economy/WalletBar";
+import { FeedbackButton } from "./feedback/FeedbackForm";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
 
@@ -24,8 +26,16 @@ export function App() {
   const path = useHashPath();
   const session = useSession();
 
+  const feedback = session.state.status === "player" && <FeedbackButton />;
+
   if (path === "/credits") return <CreditsPage />;
-  if (path === "/castle") return <CastlePage />;
+  if (path === "/castle")
+    return (
+      <>
+        <CastlePage />
+        {feedback}
+      </>
+    );
 
   if (path.startsWith("/lab")) {
     if (!import.meta.env.DEV) return <p className="page">Лабораторія доступна лише в режимі розробки.</p>;
@@ -40,6 +50,7 @@ export function App() {
       <AuthPanel state={session.state} onChange={session.setState} />
       {session.state.status === "player" && (
         <>
+          {session.state.player.role === "admin" && <InvitesPanel />}
           <WalletBar />
           <p>
             <a href="#/castle">Мій замок →</a>
@@ -55,6 +66,7 @@ export function App() {
           <a href="#/lab">Відкрити лабораторію →</a>
         </p>
       )}
+      {feedback}
     </main>
   );
 }
