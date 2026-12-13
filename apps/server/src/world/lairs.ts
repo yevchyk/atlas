@@ -5,6 +5,7 @@ import { type LairConfig, lairConfigSchema, lairStackCap, lairStackCount, period
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import type { Pool, PoolClient } from "../db/pool";
+import { playerLairEntries } from "../ugc/creatures";
 import { loadObjectsConfig } from "./objects-config";
 
 const file = fileURLToPath(new URL("../../../../content/world/lairs.json", import.meta.url));
@@ -76,7 +77,12 @@ export async function getLair(db: Pool | PoolClient, objectId: string, now = gam
   const { start } = periodBounds(row.period, loadObjectsConfig().config.periodHours);
   const hours = (now - start) / 3_600_000;
   const level = row.level;
-  const plan = planLair(row.id, row.terrain, level, config);
+  const base = config.byTerrain[row.terrain as keyof typeof config.byTerrain] ?? [];
+  const extra = playerLairEntries(
+    start,
+    base.reduce((sum, entry) => sum + entry.weight, 0),
+  );
+  const plan = planLair(row.id, row.terrain, level, config, extra);
   let front = 0;
   let back = 0;
   const stacks = plan.map((stack) => {

@@ -26,7 +26,13 @@ const statusOf: Record<ModerationError["code"], number> = {
 };
 
 /** The moderation queue for player cards: moderators and admins only. */
-export function registerModerationRoutes(app: FastifyInstance, pool: Pool, onApproved?: OnApproved): void {
+export function registerModerationRoutes(
+  app: FastifyInstance,
+  pool: Pool,
+  onApproved?: OnApproved,
+  /** After a decision is committed, e.g. to reload player creatures. */
+  afterDecision?: () => Promise<unknown>,
+): void {
   const run = async (reply: FastifyReply, action: () => Promise<void>) => {
     try {
       await action();
@@ -58,7 +64,10 @@ export function registerModerationRoutes(app: FastifyInstance, pool: Pool, onApp
     if (!UUID.test(request.params.id)) return reply.code(404).send({ error: "not_found", message: "Заявки немає." });
     const parsed = approveSchema.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Невірні правки." });
-    return run(reply, () => approveSubmission(pool, moderator.id, request.params.id, parsed.data, onApproved));
+    return run(reply, async () => {
+      await approveSubmission(pool, moderator.id, request.params.id, parsed.data, onApproved);
+      await afterDecision?.();
+    });
   });
 
   app.post<{ Params: { id: string } }>("/moderation/submissions/:id/reject", async (request, reply) => {

@@ -8,6 +8,7 @@ import { WalletBar } from "./economy/WalletBar";
 import { FeedbackButton } from "./feedback/FeedbackForm";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
+import { loadPlayerCreatures } from "./ugc/playerCreatures";
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
 
@@ -25,6 +26,10 @@ function useHashPath(): string {
 export function App() {
   const path = useHashPath();
   const session = useSession();
+  const signedIn = session.state.status === "player";
+  useEffect(() => {
+    if (signedIn) void loadPlayerCreatures();
+  }, [signedIn]);
 
   const feedback = session.state.status === "player" && <FeedbackButton />;
 

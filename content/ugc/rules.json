@@ -28,5 +28,9 @@
     "maxSide": 2048,
     "maxAspect": 1.5,
     "uploadsPerDay": 20
+  },
+  "inGame": {
+    "lairWeight": 0.5,
+    "lairMaxShare": 0.25
   }
 }

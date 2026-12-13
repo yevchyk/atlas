@@ -13,6 +13,8 @@ import { registerHeroRoutes } from "./heroes/routes";
 import { registerOutpostRoutes } from "./outposts/routes";
 import { registerLocationRoutes } from "./routes/location";
 import { registerArtRoutes } from "./ugc/art-routes";
+import { registerPlayerCreatureRoutes } from "./ugc/creature-routes";
+import { createPlayerCreature, refreshPlayerCreatures } from "./ugc/creatures";
 import { createContentFilter } from "./ugc/filter";
 import { registerModerationRoutes } from "./ugc/moderation-routes";
 import { type ArtStorage, diskArtStorage } from "./ugc/storage";
@@ -57,7 +59,15 @@ export function buildApp({ config, pool, logger = false, artStorage }: AppOption
     registerFeedbackRoutes(app, pool);
     registerArtRoutes(app, pool, artStorage ?? diskArtStorage(config.uploadDir));
     registerSubmissionRoutes(app, pool, createContentFilter(config.contentFilter));
-    registerModerationRoutes(app, pool);
+    registerModerationRoutes(
+      app,
+      pool,
+      async (client, approved) => {
+        await createPlayerCreature(client, approved);
+      },
+      () => refreshPlayerCreatures(pool),
+    );
+    registerPlayerCreatureRoutes(app);
   }
 
   return app;

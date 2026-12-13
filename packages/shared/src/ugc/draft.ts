@@ -28,6 +28,13 @@ export const ugcRulesSchema = z.object({
   submissionsPerWeek: z.number().int().min(1),
   /** Drafts a player may keep at once, so nobody fills the database with them. */
   maxOpenDrafts: z.number().int().min(1),
+  /** How approved player cards enter the world. */
+  inGame: z.object({
+    /** Lair weight of each player creature (content creatures have weights 1–3). */
+    lairWeight: z.number().min(0),
+    /** At most this share of a lair pool's weight goes to player creatures, however many there are. */
+    lairMaxShare: z.number().min(0).max(0.9),
+  }),
   /** What the author agrees to when submitting. A new version means players agree again. */
   terms: z.object({ version: z.string().min(1), points: z.array(z.string().min(1)).min(1) }),
   art: z.object({

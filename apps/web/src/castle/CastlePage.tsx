@@ -6,6 +6,7 @@ import { useSession } from "../auth/session";
 import { WalletBar } from "../economy/WalletBar";
 import { refreshWallet } from "../economy/wallet";
 import { getPosition } from "../location/store";
+import { playerCreature } from "../ugc/playerCreatures";
 import { CastleScreen } from "./CastleScreen";
 
 const factions = factionsJson as Faction[];
@@ -15,7 +16,8 @@ const creatureFiles = import.meta.glob("../../../../content/creatures/*.json", {
   import: "default",
   eager: true,
 }) as Record<string, Creature>;
-export const creatureName = (id: string) => Object.values(creatureFiles).find((c) => c.id === id)?.name ?? id;
+export const creatureName = (id: string) =>
+  Object.values(creatureFiles).find((c) => c.id === id)?.name ?? playerCreature(id)?.name ?? id;
 
 interface Loaded {
   castle: CastleView | null;
