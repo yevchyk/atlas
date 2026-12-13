@@ -128,15 +128,15 @@ describe.skipIf(!hasTestDatabase)("complaints about player cards (needs TEST_DAT
     ).toBe(403);
   });
 
-  it("limits complaints per day", async () => {
+  it("limits complaints per day, also when sent in parallel", async () => {
     const reporter = await register();
     const perDay = loadUgcRules().reports.perDay;
-    const results = [];
-    for (let i = 0; i <= perDay; i++) {
-      const { creatureId } = await approvedCard();
-      results.push(await post(reporter.cookie, `/ugc/cards/${creatureId}/report`, { reason: "other" }));
-    }
+    const cards = [];
+    for (let i = 0; i < perDay + 3; i++) cards.push((await approvedCard()).creatureId);
+    const results = await Promise.all(
+      cards.map((creatureId) => post(reporter.cookie, `/ugc/cards/${creatureId}/report`, { reason: "other" })),
+    );
     expect(results.filter((r) => r.statusCode === 201)).toHaveLength(perDay);
-    expect(results.at(-1)?.statusCode).toBe(429);
+    expect(results.filter((r) => r.statusCode === 429)).toHaveLength(3);
   });
 });

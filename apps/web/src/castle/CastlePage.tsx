@@ -6,7 +6,7 @@ import { useSession } from "../auth/session";
 import { WalletBar } from "../economy/WalletBar";
 import { refreshWallet } from "../economy/wallet";
 import { getPosition } from "../location/store";
-import { playerCreature } from "../ugc/playerCreatures";
+import { playerCreature, usePlayerCreaturesVersion } from "../ugc/playerCreatures";
 import { CastleScreen } from "./CastleScreen";
 
 const factions = factionsJson as Faction[];
@@ -29,6 +29,7 @@ interface Loaded {
 
 /** #/castle: the player's castle from the server, or placing one where they stand. */
 export function CastlePage() {
+  usePlayerCreaturesVersion(); // names of player cards that arrive after the first render
   const session = useSession();
   const loggedIn = session.state.status === "player";
   const [data, setData] = useState<Loaded | null>(null);

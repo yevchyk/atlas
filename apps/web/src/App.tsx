@@ -31,8 +31,17 @@ export function App() {
   const path = useHashPath();
   const session = useSession();
   const signedIn = session.state.status === "player";
+  // Cards approved while the page is open show up on the next screen change or when the tab comes back.
   useEffect(() => {
-    if (signedIn) void loadPlayerCreatures();
+    if (signedIn && path) void loadPlayerCreatures();
+  }, [signedIn, path]);
+  useEffect(() => {
+    if (!signedIn) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadPlayerCreatures();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [signedIn]);
 
   const feedback = session.state.status === "player" && <FeedbackButton />;

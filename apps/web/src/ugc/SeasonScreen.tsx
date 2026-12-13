@@ -6,7 +6,7 @@ import { CardPreview } from "./CardPreview";
 export interface SeasonView {
   season: { id: string; name: string; votingStart: string; votingEnd: string; winners: number };
   phase: "upcoming" | "voting" | "finished";
-  cards: { creature: Creature; votes: number | null; myVote: boolean; mine: boolean }[];
+  cards: { creature: Creature; votes: number | null; myVote: boolean; mine: boolean; place: number | null }[];
   votesPerPlayer: number;
   myVotesLeft: number;
   minPlayerLevel: number;
@@ -67,32 +67,34 @@ export function SeasonScreen({ client }: { client: SeasonClient }) {
       {view.phase === "upcoming" && <p>Голосування почнеться {date(view.season.votingStart)}.</p>}
       {view.phase === "voting" && (
         <p>
-          Голосування до {date(view.season.votingEnd)}. У тебе {view.myVotesLeft} з {view.votesPerPlayer} голосів (з{" "}
-          {view.minPlayerLevel} рівня). Кількість голосів побачимо після завершення.
+          Голосування до {date(view.season.votingEnd)}. У тебе {view.myVotesLeft} з {view.votesPerPlayer} голосів
+          {view.minPlayerLevel > 1 && ` (з ${view.minPlayerLevel} рівня)`}. Кількість голосів побачимо після завершення.
         </p>
       )}
       {view.phase === "finished" && (
-        <p>Голосування завершено. Перші {view.season.winners} — переможці сезону: особлива рамка й обмежений тираж.</p>
+        <p>
+          Голосування завершено.{" "}
+          {view.cards.some((card) => card.place !== null)
+            ? "Переможці сезону отримують особливу рамку й обмежений тираж."
+            : "Цього разу переможців немає: жодна картка не отримала голосів."}
+        </p>
       )}
       <p className="muted">Перемога дає оформлення, а не силу: характеристики картки не змінюються.</p>
       {error && <p className="error">{error}</p>}
       {view.cards.length === 0 && <p className="muted">Цього сезону ще немає карток.</p>}
-      {view.cards.map((card, index) => (
+      {view.cards.map((card) => (
         <div key={card.creature.id} className="gallery-item">
           {view.phase === "finished" && (
-            <p className={index < view.season.winners ? "winner-place" : "muted"}>
-              {index + 1} місце · {card.votes} голосів
+            <p className={card.place !== null ? "winner-place" : "muted"}>
+              {card.place !== null ? `${card.place} місце · ` : ""}
+              {card.votes} голосів
             </p>
           )}
           <CardPreview
             draft={card.creature}
             artUrl={card.creature.art.url}
             author={card.creature.author}
-            winner={
-              view.phase === "finished" && index < view.season.winners
-                ? { seasonName: view.season.name, place: index + 1 }
-                : null
-            }
+            winner={card.place !== null ? { seasonName: view.season.name, place: card.place } : null}
           />
           {view.phase === "voting" &&
             (card.mine ? (

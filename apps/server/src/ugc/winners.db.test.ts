@@ -3,7 +3,7 @@ import { loadContent } from "../content";
 import { withTransaction } from "../db/pool";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { clearPlayerCreatures, creatureFromDraft, listPlayerCreatures, refreshPlayerCreatures } from "./creatures";
-import { loadSeasons, vote } from "./seasons";
+import { loadSeasons, seasonView, vote } from "./seasons";
 import { sampleDraft } from "./test-images";
 import { ensureSeasonResults, takePrintNumber } from "./winners";
 
@@ -69,6 +69,15 @@ describe.skipIf(!hasTestDatabase)("season winners (needs TEST_DATABASE_URL)", ()
     expect(rows).toHaveLength(winners);
     expect(rows.map((r) => r.creature_id)).toEqual(cards.slice().reverse().slice(0, winners));
     expect(rows[0]).toMatchObject({ place: 1, votes: 4 });
+  });
+
+  it("frames only recorded winners on the finished season page", async () => {
+    const view = await seasonView(db.pool, null, after);
+    const winners = loadSeasons().seasons[0]?.winners ?? 0;
+    const placed = view?.cards.filter((c) => c.place !== null) ?? [];
+    expect(placed.map((c) => c.creature.id)).toEqual(cards.slice().reverse().slice(0, winners));
+    // Card 0 got no votes: listed, but never a winner, even if fewer cards had votes than winner places.
+    expect(view?.cards.find((c) => c.creature.id === cards[0])?.place).toBeNull();
   });
 
   it("gives winners a title but never changes their stats", async () => {
