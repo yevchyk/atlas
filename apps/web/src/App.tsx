@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AuthPanel } from "./auth/AuthPanel";
+import { InvitesPanel } from "./auth/InvitesPanel";
 import { useSession } from "./auth/session";
 import { CastlePage } from "./castle/CastlePage";
 import { CreditsPage } from "./credits/CreditsPage";
@@ -40,6 +41,7 @@ export function App() {
       <AuthPanel state={session.state} onChange={session.setState} />
       {session.state.status === "player" && (
         <>
+          {session.state.player.role === "admin" && <InvitesPanel />}
           <WalletBar />
           <p>
             <a href="#/castle">Мій замок →</a>

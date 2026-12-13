@@ -1,9 +1,11 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Config } from "../config";
-import type { Pool } from "../db/pool";
+import { type Pool, withTransaction } from "../db/pool";
 import { seedIds } from "../seeds/types";
+import { consumeInvite, createInvite, listInvites } from "./invites";
 import { hashPassword, verifyPassword } from "./password";
+import { requireRole } from "./roles";
 import {
   createSession,
   deleteSession,
@@ -17,7 +19,16 @@ const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   password: z.string().min(8).max(200),
   name: z.string().trim().min(1).max(40),
+  inviteCode: z.string().trim().max(40).optional(),
 });
+
+const createInviteSchema = z.object({
+  uses: z.number().int().min(1).max(100).default(1),
+  days: z.number().int().min(1).max(365).nullable().default(14),
+  note: z.string().trim().max(200).nullable().default(null),
+});
+
+class InvalidInvite extends Error {}
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -53,16 +64,32 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
     if (!parsed.success) {
       return reply.code(400).send({ error: "invalid_input", message: parsed.error.issues[0]?.message ?? "" });
     }
-    const { email, password, name } = parsed.data;
+    const { email, password, name, inviteCode } = parsed.data;
+    if (config.inviteOnly && !inviteCode) {
+      return reply.code(400).send({ error: "invite_required", message: "Потрібен код запрошення." });
+    }
+    const passwordHash = await hashPassword(password);
     try {
-      const { rows } = await pool.query<Player>(
-        "INSERT INTO players (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email, role",
-        [name, email, await hashPassword(password)],
-      );
-      const player = rows[0] as Player;
+      const player = await withTransaction(pool, async (client) => {
+        const { rows } = await client.query<Player>(
+          "INSERT INTO players (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email, role",
+          [name, email, passwordHash],
+        );
+        const created = rows[0] as Player;
+        if (config.inviteOnly && !(await consumeInvite(client, inviteCode ?? "", created.id))) {
+          throw new InvalidInvite();
+        }
+        return created;
+      });
       setSessionCookie(reply, await createSession(pool, player.id));
       return reply.code(201).send({ player });
     } catch (error) {
+      if (error instanceof InvalidInvite) {
+        return reply.code(400).send({
+          error: "invalid_invite",
+          message: "Код запрошення не підходить: невірний, використаний або прострочений.",
+        });
+      }
       if ((error as { code?: string }).code === "23505") {
         return reply.code(409).send({ error: "email_taken", message: "Цей email уже зареєстровано." });
       }
@@ -84,6 +111,27 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
     }
     setSessionCookie(reply, await createSession(pool, row.id));
     return { player: { id: row.id, name: row.name, email: row.email, role: row.role } };
+  });
+
+  /** What the registration form needs to know before the player has an account. */
+  app.get("/auth/config", async () => ({ inviteOnly: config.inviteOnly }));
+
+  app.post("/admin/invites", async (request, reply) => {
+    const admin = requireRole(request, reply, "admin");
+    if (!admin) return reply;
+    const parsed = createInviteSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", message: parsed.error.issues[0]?.message ?? "" });
+    }
+    const { uses, days, note } = parsed.data;
+    const expiresAt = days === null ? null : new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    const invite = await createInvite(pool, { createdBy: admin.id, uses, expiresAt, note });
+    return reply.code(201).send({ invite });
+  });
+
+  app.get("/admin/invites", async (request, reply) => {
+    if (!requireRole(request, reply, "admin")) return reply;
+    return { invites: await listInvites(pool) };
   });
 
   app.post("/auth/logout", async (request, reply) => {
