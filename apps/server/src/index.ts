@@ -5,6 +5,7 @@ import { loadConfig } from "./config";
 import { loadContent } from "./content";
 import { createPool } from "./db/pool";
 import { loadHeroConfig } from "./heroes/config";
+import { refreshPlayerCreatures } from "./ugc/creatures";
 
 const config = loadConfig();
 // Refuse to start on content the tests would reject.
@@ -13,6 +14,13 @@ loadCastleRules();
 loadHeroConfig();
 const pool = createPool(config.databaseUrl);
 const app = buildApp({ config, pool, logger: true });
+
+try {
+  const count = await refreshPlayerCreatures(pool);
+  app.log.info(`player creatures loaded: ${count}`);
+} catch (error) {
+  app.log.warn(`player creatures not loaded (run pnpm migrate?): ${(error as Error).message}`);
+}
 
 let stopTimers: (() => Promise<void>) | undefined;
 try {
