@@ -8,6 +8,7 @@ import { WalletBar } from "./economy/WalletBar";
 import { FeedbackButton } from "./feedback/FeedbackForm";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
+import { CreateCardPage } from "./ugc/CreateCardPage";
 import { loadPlayerCreatures } from "./ugc/playerCreatures";
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
@@ -34,6 +35,13 @@ export function App() {
   const feedback = session.state.status === "player" && <FeedbackButton />;
 
   if (path === "/credits") return <CreditsPage />;
+  if (path === "/create")
+    return (
+      <>
+        <CreateCardPage />
+        {feedback}
+      </>
+    );
   if (path === "/castle")
     return (
       <>
@@ -59,6 +67,9 @@ export function App() {
           <WalletBar />
           <p>
             <a href="#/castle">Мій замок →</a>
+          </p>
+          <p>
+            <a href="#/create">Створити картку →</a>
           </p>
           <HomeMap />
         </>

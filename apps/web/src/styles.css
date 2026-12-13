@@ -596,3 +596,137 @@ button.primary:disabled {
 .budget.over .budget-bar div {
   background: #b23b2a;
 }
+
+.create-card {
+  max-width: 560px;
+}
+
+.create-card button {
+  min-height: 2.5rem;
+  font: inherit;
+}
+
+.create-card button.primary,
+.create-actions button:last-child {
+  font-weight: bold;
+}
+
+.create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.8rem 0;
+}
+
+.create-actions button {
+  flex: 1 1 12rem;
+}
+
+.art-pick {
+  display: block;
+  margin: 0.6rem 0;
+}
+
+.art-pick input {
+  display: block;
+  margin-top: 0.3rem;
+  max-width: 100%;
+}
+
+.terms ul {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+
+.terms .check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: bold;
+}
+
+.terms .check input {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.card-preview {
+  border: 2px solid #8a7a55;
+  border-radius: 10px;
+  padding: 0.6rem;
+  background: #fbf7ec;
+  max-width: 320px;
+  margin: 0 auto 0.6rem;
+}
+
+.card-preview.rarity-rare {
+  border-color: #3a6ea5;
+}
+
+.card-preview.rarity-epic {
+  border-color: #7a3fa5;
+}
+
+.card-preview h3 {
+  margin: 0.4rem 0 0.2rem;
+}
+
+.card-preview p {
+  margin: 0.2rem 0;
+}
+
+.card-art {
+  aspect-ratio: 1;
+  background: #e0d5bb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-lore {
+  font-style: italic;
+}
+
+.submission-list {
+  list-style: none;
+  padding: 0;
+}
+
+.submission-list li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e0d5bb;
+}
+
+.submission-list img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.submission-list p {
+  margin: 0.3rem 0;
+}
+
+.state {
+  font-size: 0.9em;
+}
+
+.state-approved {
+  color: #3d7a2a;
+}
+
+.state-rejected,
+.state-ai_rejected {
+  color: #b23b2a;
+}

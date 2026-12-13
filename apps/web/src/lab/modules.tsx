@@ -7,6 +7,7 @@ import { CastleModule } from "./CastleModule";
 import { CastleScreenModule } from "./CastleScreenModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
+import { CreateCardModule } from "./CreateCardModule";
 import { FeedbackModule } from "./FeedbackModule";
 import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
@@ -200,5 +201,12 @@ export const labModules: LabModule[] = [
     description: "Чернетка картки гравця з живим бюджетом очок і правилами з content/ugc/rules.json, без сервера.",
     status: "ready",
     render: () => <CardBuilderModule />,
+  },
+  {
+    id: "create-card",
+    name: "Створити картку",
+    description: "Екран «Мої картки» на фіктивному сервері: нова картка, арт, умови, подання, відхилена картка.",
+    status: "ready",
+    render: () => <CreateCardModule />,
   },
 ];
