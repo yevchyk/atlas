@@ -717,7 +717,7 @@
       "source": "openmaptiles",
       "source-layer": "place",
       "minzoom": 12,
-      "filter": ["==", ["get", "class"], "suburb"],
+      "filter": ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood"]]],
       "layout": {
         "text-field": ["coalesce", ["get", "name:uk"], ["get", "name"], ""],
         "text-font": ["Noto Sans Regular"],
@@ -741,7 +741,7 @@
       "source": "openmaptiles",
       "source-layer": "place",
       "minzoom": 10,
-      "filter": ["==", ["get", "class"], "village"],
+      "filter": ["in", ["get", "class"], ["literal", ["village", "hamlet"]]],
       "layout": {
         "text-field": ["coalesce", ["get", "name:uk"], ["get", "name"], ""],
         "text-font": ["Noto Sans Regular"],
@@ -781,6 +781,30 @@
         "text-halo-width": 1.7,
         "text-halo-blur": 0.9,
         "text-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.9, 13, 1, 16, 0.84, 18, 0.74]
+      }
+    },
+    {
+      "id": "place-city",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "place",
+      "minzoom": 4,
+      "filter": ["==", ["get", "class"], "city"],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:uk"], ["get", "name"], ""],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 5, 13, 9, 16, 13, 19, 18, 21],
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.14,
+        "text-padding": 8,
+        "text-max-width": 12
+      },
+      "paint": {
+        "text-color": "#493B30",
+        "text-halo-color": "#F2EBD9",
+        "text-halo-width": 1.7,
+        "text-halo-blur": 0.9,
+        "text-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.9, 13, 1, 16, 0.8, 18, 0.7]
       }
     }
   ]
