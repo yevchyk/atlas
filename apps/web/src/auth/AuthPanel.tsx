@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { ApiError, api } from "../api";
 import type { Player, SessionState } from "./session";
 
@@ -13,6 +13,14 @@ export function AuthPanel({ state, onChange }: Props) {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [inviteCode, setInviteCode] = useState(() => new URLSearchParams(window.location.search).get("invite") ?? "");
+  const [inviteOnly, setInviteOnly] = useState(false);
+
+  useEffect(() => {
+    api<{ inviteOnly: boolean }>("/auth/config")
+      .then((config) => setInviteOnly(config.inviteOnly))
+      .catch(() => undefined);
+  }, []);
 
   if (state.status === "loading") return <p className="muted">Перевіряю сесію…</p>;
 
@@ -23,7 +31,11 @@ export function AuthPanel({ state, onChange }: Props) {
     };
     return (
       <p>
-        Ти граєш як <strong>{state.player.name}</strong>.{" "}
+        Ти граєш як <strong>{state.player.name}</strong>
+        {state.player.role !== "player" && (
+          <span className="muted"> ({state.player.role === "admin" ? "адмін" : "модератор"})</span>
+        )}
+        .{" "}
         <button type="button" onClick={logout}>
           Вийти
         </button>
@@ -35,7 +47,10 @@ export function AuthPanel({ state, onChange }: Props) {
     event.preventDefault();
     setError("");
     try {
-      const body = mode === "register" ? { email, password, name } : { email, password };
+      const body =
+        mode === "register"
+          ? { email, password, name, inviteCode: inviteCode.trim() || undefined }
+          : { email, password };
       const { player } = await api<{ player: Player }>(`/auth/${mode}`, { method: "POST", body });
       onChange({ status: "player", player });
     } catch (caught) {
@@ -58,6 +73,19 @@ export function AuthPanel({ state, onChange }: Props) {
           Реєстрація
         </button>
       </p>
+      {mode === "register" && inviteOnly && (
+        <label>
+          Код запрошення{" "}
+          <input
+            value={inviteCode}
+            onChange={(event) => setInviteCode(event.target.value)}
+            required
+            autoCapitalize="characters"
+            autoComplete="off"
+            placeholder="ABCD-EFGH"
+          />
+        </label>
+      )}
       {mode === "register" && (
         <label>
           Ім'я в грі <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={40} />

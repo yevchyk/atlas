@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool } from "../db/pool";
+import type { Role } from "./roles";
 
 export const SESSION_COOKIE = "atlas_session";
 export const SESSION_TTL_DAYS = 30;
@@ -8,6 +9,7 @@ export interface Player {
   id: string;
   name: string;
   email: string | null;
+  role: Role;
 }
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -26,7 +28,7 @@ export async function createSession(pool: Pool, playerId: string, now = new Date
 
 export async function findSessionPlayer(pool: Pool, token: string, now = new Date()): Promise<Player | null> {
   const { rows } = await pool.query<Player>(
-    `SELECT p.id, p.name, p.email
+    `SELECT p.id, p.name, p.email, p.role
      FROM sessions s JOIN players p ON p.id = s.player_id
      WHERE s.id = $1 AND s.expires_at > $2`,
     [hashToken(token), now],
