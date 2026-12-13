@@ -12,6 +12,7 @@
   },
   "submissionsPerWeek": 3,
   "maxOpenDrafts": 20,
+  "draftsPerDay": 30,
   "terms": {
     "version": "2026-12-13",
     "points": [
@@ -27,7 +28,8 @@
     "minSide": 256,
     "maxSide": 2048,
     "maxAspect": 1.5,
-    "uploadsPerDay": 20
+    "uploadsPerDay": 20,
+    "maxStored": 60
   },
   "inGame": {
     "lairWeight": 0.5,
