@@ -104,6 +104,7 @@ export function CardsModule() {
             рівень {card.level} ({card.xp} XP), загін ×{card.count}
             {card.battleId ? " · у бою" : ""}
             {card.hero ? " · герой" : ""}
+            {card.printNumber ? ` · копія №${card.printNumber}` : ""}
             {card.kind === "permanent" && !card.hero && !card.battleId && (
               <>
                 {" "}

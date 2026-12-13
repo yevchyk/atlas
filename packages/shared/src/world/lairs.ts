@@ -30,6 +30,29 @@ export const lairConfigSchema = z
   });
 export type LairConfig = z.infer<typeof lairConfigSchema>;
 
+export interface LairPoolEntry {
+  creature: string;
+  weight: number;
+}
+
+/**
+ * Weights for player creatures in a lair pool: `each` per creature, but together never more than `maxShare`
+ * of the whole pool, so a flood of new cards cannot push the game's own creatures out. Sorted by id, so the
+ * pool (and every lair drawn from it) is the same on every server.
+ */
+export function playerLairPool(
+  creatureIds: readonly string[],
+  baseWeight: number,
+  each: number,
+  maxShare: number,
+): LairPoolEntry[] {
+  if (creatureIds.length === 0 || each <= 0 || maxShare <= 0) return [];
+  const wanted = creatureIds.length * each;
+  const cap = (baseWeight * maxShare) / (1 - maxShare);
+  const weight = Math.min(wanted, cap) / creatureIds.length;
+  return [...creatureIds].sort().map((creature) => ({ creature, weight }));
+}
+
 export interface LairStack {
   creatureId: string;
   row: "front" | "back";
@@ -40,8 +63,16 @@ export interface LairStack {
  * The lair's line-up, fixed by its object id: as many stacks as its level (1–3), creatures that fit the
  * terrain. Front row first; a creature that fights from range goes to the back by the caller's choice.
  */
-export function planLair(objectId: string, terrain: string, level: number, config: LairConfig): LairStack[] {
-  const pool = config.byTerrain[terrain as (typeof terrainIds)[number]] ?? Object.values(config.byTerrain)[0] ?? [];
+export function planLair(
+  objectId: string,
+  terrain: string,
+  level: number,
+  config: LairConfig,
+  /** Extra creatures for every terrain (approved player cards), already weighted. */
+  extra: readonly LairPoolEntry[] = [],
+): LairStack[] {
+  const base = config.byTerrain[terrain as (typeof terrainIds)[number]] ?? Object.values(config.byTerrain)[0] ?? [];
+  const pool = [...base, ...extra];
   const rng = createRng(seedFromString(`lair:${objectId}`));
   const stacks = Math.min(3, Math.max(1, level));
   return Array.from({ length: stacks }, (_, i) => ({

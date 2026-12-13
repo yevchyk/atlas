@@ -130,6 +130,8 @@ export const creatureSchema = z.object({
   /** Asset manifest ids for this creature's art. */
   art: z.object({
     portrait: idSchema,
+    /** Player cards: the uploaded art, served by the game server. Content creatures use the manifest. */
+    url: z.string().startsWith("/api/ugc/art/").optional(),
   }),
   source: z.enum(["atlas", "wesnoth", "community"]),
   author: z.string().min(1),

@@ -45,6 +45,8 @@ export interface PlayerCard {
   healedAt: string | null;
   /** The card is a hero: it leads battles instead of fighting in the squad (issue H1). */
   hero: boolean;
+  /** Numbered copy of a season winner's limited print run, e.g. 7 of 100 (issue #123). */
+  printNumber?: number;
 }
 
 /**
