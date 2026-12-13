@@ -32,5 +32,9 @@
   "inGame": {
     "lairWeight": 0.5,
     "lairMaxShare": 0.25
+  },
+  "reports": {
+    "hideAfter": 3,
+    "perDay": 10
   }
 }

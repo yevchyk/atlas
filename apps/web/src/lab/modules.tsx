@@ -10,6 +10,7 @@ import { ContentModule } from "./ContentModule";
 import { CreateCardModule } from "./CreateCardModule";
 import { FeedbackModule } from "./FeedbackModule";
 import { ForbiddenModule } from "./ForbiddenModule";
+import { GalleryModule } from "./GalleryModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LairsModule } from "./LairsModule";
 import { LocationModule } from "./LocationModule";
@@ -217,5 +218,12 @@ export const labModules: LabModule[] = [
       "Екран модератора на фіктивній черзі: картка за карткою, позначки фільтра, правки, причина відмови, відгуки.",
     status: "ready",
     render: () => <ModerationModule />,
+  },
+  {
+    id: "gallery",
+    name: "Картки гравців",
+    description: "Галерея схвалених карток гравців з автором і кнопкою «Поскаржитись», на фікстурі.",
+    status: "ready",
+    render: () => <GalleryModule />,
   },
 ];

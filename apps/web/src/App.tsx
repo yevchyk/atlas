@@ -10,6 +10,7 @@ import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
 import { ModerationPage } from "./moderation/ModerationPage";
 import { CreateCardPage } from "./ugc/CreateCardPage";
+import { GalleryPage } from "./ugc/GalleryPage";
 import { loadPlayerCreatures } from "./ugc/playerCreatures";
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
@@ -36,6 +37,13 @@ export function App() {
   const feedback = session.state.status === "player" && <FeedbackButton />;
 
   if (path === "/credits") return <CreditsPage />;
+  if (path === "/cards")
+    return (
+      <>
+        <GalleryPage />
+        {feedback}
+      </>
+    );
   if (path === "/moderation") return <ModerationPage session={session.state} />;
   if (path === "/create")
     return (
@@ -71,7 +79,7 @@ export function App() {
             <a href="#/castle">Мій замок →</a>
           </p>
           <p>
-            <a href="#/create">Створити картку →</a>
+            <a href="#/create">Створити картку →</a> · <a href="#/cards">Картки гравців →</a>
           </p>
           {session.state.player.role !== "player" && (
             <p>

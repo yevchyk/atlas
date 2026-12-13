@@ -1,4 +1,4 @@
-import type { FeedbackItem, ModerationClient, QueueItem } from "./client";
+import type { FeedbackItem, ModerationClient, QueueItem, ReportedCard } from "./client";
 
 export const sampleQueue: QueueItem[] = [
   {
@@ -58,9 +58,41 @@ const sampleFeedback: FeedbackItem[] = [
   },
 ];
 
+const sampleReports: ReportedCard[] = [
+  {
+    creature: {
+      id: "ugc-0123456789ab",
+      name: "Болотяний вогник",
+      lore: "Заманює подорожніх у трясовину.",
+      faction: "grove-wardens",
+      element: "fire",
+      role: "mage",
+      attack: "magic-area",
+      rarity: "rare",
+      stats: { hp: 30, attack: 5, defense: 1, speed: 5 },
+      abilities: ["last-stand"],
+      art: { portrait: "portrait-placeholder" },
+      source: "community",
+      author: "Петро",
+    },
+    status: "hidden",
+    reports: [
+      {
+        reason: "stolen-art",
+        text: "Це арт з ArtStation",
+        reporterName: "Ірина",
+        createdAt: "2026-12-13T07:00:00.000Z",
+      },
+      { reason: "stolen-art", text: null, reporterName: "Богдан", createdAt: "2026-12-13T07:30:00.000Z" },
+      { reason: "other", text: null, reporterName: "Олег", createdAt: "2026-12-13T08:00:00.000Z" },
+    ],
+  },
+];
+
 /** In-memory moderation for the Lab: decisions take the card out of the queue. */
 export function fakeModerationClient(): ModerationClient {
   let queue = sampleQueue.map((item) => ({ ...item }));
+  let reports = [...sampleReports];
   return {
     queue: async () => queue,
     approve: async (id) => {
@@ -70,5 +102,9 @@ export function fakeModerationClient(): ModerationClient {
       queue = queue.filter((item) => item.id !== id);
     },
     feedback: async () => sampleFeedback,
+    reports: async () => reports,
+    decide: async (creatureId) => {
+      reports = reports.filter((card) => card.creature.id !== creatureId);
+    },
   };
 }

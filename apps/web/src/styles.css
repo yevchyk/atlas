@@ -823,3 +823,33 @@ button.primary:disabled {
   margin: 0.3rem 0;
   overflow-wrap: anywhere;
 }
+
+.gallery-item {
+  margin-bottom: 1.2rem;
+  max-width: 320px;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: #8a3b2a;
+  text-decoration: underline;
+  padding: 0.4rem 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.report-box label {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.4rem;
+}
+
+.report-box textarea {
+  font: inherit;
+  font-size: 16px;
+}
+
+.report-box button {
+  min-height: 2.5rem;
+}

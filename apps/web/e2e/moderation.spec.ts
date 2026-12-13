@@ -21,6 +21,11 @@ test.describe("moderator screen on a phone", () => {
     await page.getByRole("button", { name: "Схвалити" }).click();
     await expect(page.getByText("Черга порожня.")).toBeVisible();
 
+    await page.getByRole("tab", { name: /Скарги/ }).click();
+    await expect(page.getByText("Це арт з ArtStation")).toBeVisible();
+    await page.getByRole("button", { name: "Зняти з гри" }).click();
+    await expect(page.getByText("Знято з гри: Болотяний вогник")).toBeVisible();
+
     await page.getByRole("tab", { name: /Відгуки/ }).click();
     await expect(page.getByText("На карті не видно мого замку")).toBeVisible();
 

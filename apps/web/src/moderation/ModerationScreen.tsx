@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api";
 import { CardPreview } from "../ugc/CardPreview";
-import type { FeedbackItem, ModerationClient, QueueItem } from "./client";
+import { reportReasonNames } from "../ugc/GalleryScreen";
+import type { FeedbackItem, ModerationClient, QueueItem, ReportedCard } from "./client";
 
 const quickReasons = [
   "Арт чужий або знайдений в інтернеті.",
@@ -122,7 +123,8 @@ function QueueCard({
 
 /** Moderators' screen: the card queue (one card at a time, phone first) and testers' feedback. */
 export function ModerationScreen({ client }: { client: ModerationClient }) {
-  const [tab, setTab] = useState<"queue" | "feedback">("queue");
+  const [tab, setTab] = useState<"queue" | "reports" | "feedback">("queue");
+  const [reports, setReports] = useState<ReportedCard[] | null>(null);
   const [queue, setQueue] = useState<QueueItem[] | null>(null);
   const [feedback, setFeedback] = useState<FeedbackItem[] | null>(null);
   const [notice, setNotice] = useState("");
@@ -131,9 +133,10 @@ export function ModerationScreen({ client }: { client: ModerationClient }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [q, f] = await Promise.all([client.queue(), client.feedback()]);
+      const [q, f, r] = await Promise.all([client.queue(), client.feedback(), client.reports()]);
       setQueue(q);
       setFeedback(f);
+      setReports(r);
     } catch (caught) {
       setError(errorText(caught));
     }
@@ -150,6 +153,9 @@ export function ModerationScreen({ client }: { client: ModerationClient }) {
       <div className="tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "queue"} onClick={() => setTab("queue")}>
           Картки{queue ? ` (${queue.length})` : ""}
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "reports"} onClick={() => setTab("reports")}>
+          Скарги{reports ? ` (${reports.length})` : ""}
         </button>
         <button type="button" role="tab" aria-selected={tab === "feedback"} onClick={() => setTab("feedback")}>
           Відгуки{feedback ? ` (${feedback.length})` : ""}
@@ -174,6 +180,50 @@ export function ModerationScreen({ client }: { client: ModerationClient }) {
               }}
             />
           )}
+        </>
+      )}
+      {tab === "reports" && (
+        <>
+          {reports?.length === 0 && <p className="muted">Скарг немає.</p>}
+          {reports?.map((card) => (
+            <article key={card.creature.id} className="queue-card">
+              <CardPreview draft={card.creature} artUrl={card.creature.art.url} author={card.creature.author} />
+              {card.status === "hidden" && <p className="flags">Приховано з лігв до твого рішення.</p>}
+              <ul className="feedback-list">
+                {card.reports.map((r) => (
+                  <li key={`${r.reporterName}-${r.createdAt}`}>
+                    <strong>{reportReasonNames[r.reason as keyof typeof reportReasonNames] ?? r.reason}</strong> ·{" "}
+                    {r.reporterName}
+                    {r.text && <p>{r.text}</p>}
+                  </li>
+                ))}
+              </ul>
+              <div className="moderation-actions">
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={async () => {
+                    await client.decide(card.creature.id, "remove");
+                    setNotice(`Знято з гри: ${card.creature.name}`);
+                    setReports((list) => list?.filter((c) => c !== card) ?? null);
+                  }}
+                >
+                  Зняти з гри
+                </button>
+                <button
+                  type="button"
+                  className="approve"
+                  onClick={async () => {
+                    await client.decide(card.creature.id, "keep");
+                    setNotice(`Залишено: ${card.creature.name}`);
+                    setReports((list) => list?.filter((c) => c !== card) ?? null);
+                  }}
+                >
+                  Залишити
+                </button>
+              </div>
+            </article>
+          ))}
         </>
       )}
       {tab === "feedback" && (

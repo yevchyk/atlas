@@ -17,6 +17,7 @@ import { registerPlayerCreatureRoutes } from "./ugc/creature-routes";
 import { createPlayerCreature, refreshPlayerCreatures } from "./ugc/creatures";
 import { createContentFilter } from "./ugc/filter";
 import { registerModerationRoutes } from "./ugc/moderation-routes";
+import { registerReportRoutes } from "./ugc/report-routes";
 import { type ArtStorage, diskArtStorage } from "./ugc/storage";
 import { registerSubmissionRoutes } from "./ugc/submission-routes";
 import { registerLairRoutes } from "./world/lair-routes";
@@ -68,6 +69,7 @@ export function buildApp({ config, pool, logger = false, artStorage }: AppOption
       () => refreshPlayerCreatures(pool),
     );
     registerPlayerCreatureRoutes(app);
+    registerReportRoutes(app, pool);
   }
 
   return app;
