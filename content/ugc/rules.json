@@ -8,6 +8,7 @@
     "minSide": 256,
     "maxSide": 2048,
     "maxAspect": 1.5,
-    "uploadsPerDay": 20
+    "uploadsPerDay": 20,
+    "maxStored": 60
   }
 }
