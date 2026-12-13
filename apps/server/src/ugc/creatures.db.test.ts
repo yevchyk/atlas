@@ -12,7 +12,14 @@ import { loadConfig } from "../config";
 import { loadContent } from "../content";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { loadUgcRules } from "./config";
-import { clearPlayerCreatures, listPlayerCreatures, playerCreatureId, playerLairEntries } from "./creatures";
+import {
+  clearPlayerCreatures,
+  listPlayerCreatures,
+  playerCreatureId,
+  playerLairEntries,
+  refreshPlayerCreatures,
+  SET_STATUS_SQL,
+} from "./creatures";
 import { makePng, sampleDraft } from "./test-images";
 
 describe.skipIf(!hasTestDatabase)("approved player cards in the game (needs TEST_DATABASE_URL)", () => {
@@ -120,13 +127,22 @@ describe.skipIf(!hasTestDatabase)("approved player cards in the game (needs TEST
     expect(verifyReplay(first)).toBe(true);
   });
 
-  it("joins lair pools only from the next period and only while active", async () => {
+  it("joins lair pools only from the next period and only while active at the period start", async () => {
     const [player] = listPlayerCreatures();
     if (!player) throw new Error("no player creature");
+    const id = player.creature.id;
     expect(playerLairEntries(player.approvedAt - 1, 5)).toEqual([]);
-    expect(playerLairEntries(player.approvedAt + 1, 5).map((e) => e.creature)).toEqual([player.creature.id]);
-    player.status = "hidden";
-    expect(playerLairEntries(player.approvedAt + 1, 5)).toEqual([]);
-    player.status = "active";
+    expect(playerLairEntries(player.approvedAt + 1, 5).map((e) => e.creature)).toEqual([id]);
+
+    // Hidden now: the period that already started keeps the card, later periods do not.
+    const before = Date.now() - 1;
+    await db.pool.query(SET_STATUS_SQL, [id, "hidden"]);
+    await refreshPlayerCreatures(db.pool);
+    expect(playerLairEntries(before, 5).map((e) => e.creature)).toEqual([id]);
+    expect(playerLairEntries(Date.now() + 1000, 5)).toEqual([]);
+
+    await db.pool.query(SET_STATUS_SQL, [id, "active"]);
+    await refreshPlayerCreatures(db.pool);
+    expect(playerLairEntries(Date.now() + 1000, 5).map((e) => e.creature)).toEqual([id]);
   });
 });
