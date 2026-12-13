@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BattleModule } from "./BattleModule";
 import { BattleScreenModule } from "./BattleScreenModule";
+import { CardBuilderModule } from "./CardBuilderModule";
 import { CardsModule } from "./CardsModule";
 import { CastleModule } from "./CastleModule";
 import { CastleScreenModule } from "./CastleScreenModule";
@@ -192,5 +193,12 @@ export const labModules: LabModule[] = [
     description: "Форма «Повідомити про проблему» без сервера: що гравець бачить і що піде на сервер.",
     status: "ready",
     render: () => <FeedbackModule />,
+  },
+  {
+    id: "card-builder",
+    name: "Конструктор картки",
+    description: "Чернетка картки гравця з живим бюджетом очок і правилами з content/ugc/rules.json, без сервера.",
+    status: "ready",
+    render: () => <CardBuilderModule />,
   },
 ];

@@ -19,6 +19,7 @@ export * from "./geo/geo";
 export * from "./geo/movement";
 export * from "./heroes/heroes";
 export * from "./random/rng";
+export * from "./ugc/draft";
 export * from "./world/forbidden";
 export * from "./world/lairs";
 export * from "./world/nearby";

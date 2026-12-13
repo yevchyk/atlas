@@ -501,3 +501,98 @@ button.primary:disabled {
   font-weight: bold;
   outline: 2px solid currentcolor;
 }
+
+.draft-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 560px;
+}
+
+.draft-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.draft-form input,
+.draft-form textarea,
+.draft-form select {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 0.4rem;
+}
+
+.draft-form fieldset {
+  border: 1px solid #c9b98f;
+  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.draft-form fieldset button {
+  min-height: 2.5rem;
+  font: inherit;
+}
+
+.draft-form button[aria-pressed="true"] {
+  background: #2b2418;
+  color: #f4efe3;
+}
+
+.draft-form .ability-pick {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem;
+}
+
+.draft-form .ability-pick[aria-pressed="true"] .muted {
+  color: #d8ccb0;
+}
+
+.draft-form .stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.draft-form .stepper span {
+  flex: 1;
+}
+
+.draft-form .stepper button {
+  width: 2.75rem;
+}
+
+.draft-form .stepper strong {
+  min-width: 2.5rem;
+  text-align: center;
+}
+
+.budget {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f4efe3;
+  padding: 0.4rem 0;
+}
+
+.budget-bar {
+  height: 0.6rem;
+  background: #e0d5bb;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.budget-bar div {
+  height: 100%;
+  background: #5b8a3c;
+}
+
+.budget.over .budget-bar div {
+  background: #b23b2a;
+}
