@@ -12,6 +12,7 @@
   },
   "submissionsPerWeek": 3,
   "maxOpenDrafts": 20,
+  "draftsPerDay": 30,
   "terms": {
     "version": "2026-12-13",
     "points": [
