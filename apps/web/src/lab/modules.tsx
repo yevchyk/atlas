@@ -1,16 +1,21 @@
 import type { ReactNode } from "react";
 import { BattleModule } from "./BattleModule";
 import { BattleScreenModule } from "./BattleScreenModule";
+import { CardBuilderModule } from "./CardBuilderModule";
 import { CardsModule } from "./CardsModule";
 import { CastleModule } from "./CastleModule";
 import { CastleScreenModule } from "./CastleScreenModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
+import { CreateCardModule } from "./CreateCardModule";
+import { FeedbackModule } from "./FeedbackModule";
 import { ForbiddenModule } from "./ForbiddenModule";
+import { GalleryModule } from "./GalleryModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LairsModule } from "./LairsModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
+import { ModerationModule } from "./ModerationModule";
 import { MovementModule } from "./MovementModule";
 import { NearbyModule } from "./NearbyModule";
 import { OutpostModule } from "./OutpostModule";
@@ -184,5 +189,41 @@ export const labModules: LabModule[] = [
     description: "Екран замку гравця на фікстурі: скарбниця, будівлі з таймером, найм, ринок, герої.",
     status: "ready",
     render: () => <CastleScreenModule />,
+  },
+  {
+    id: "feedback",
+    name: "Відгуки",
+    description: "Форма «Повідомити про проблему» без сервера: що гравець бачить і що піде на сервер.",
+    status: "ready",
+    render: () => <FeedbackModule />,
+  },
+  {
+    id: "card-builder",
+    name: "Конструктор картки",
+    description: "Чернетка картки гравця з живим бюджетом очок і правилами з content/ugc/rules.json, без сервера.",
+    status: "ready",
+    render: () => <CardBuilderModule />,
+  },
+  {
+    id: "create-card",
+    name: "Створити картку",
+    description: "Екран «Мої картки» на фіктивному сервері: нова картка, арт, умови, подання, відхилена картка.",
+    status: "ready",
+    render: () => <CreateCardModule />,
+  },
+  {
+    id: "moderation",
+    name: "Модерація",
+    description:
+      "Екран модератора на фіктивній черзі: картка за карткою, позначки фільтра, правки, причина відмови, відгуки.",
+    status: "ready",
+    render: () => <ModerationModule />,
+  },
+  {
+    id: "gallery",
+    name: "Картки гравців",
+    description: "Галерея схвалених карток гравців з автором і кнопкою «Поскаржитись», на фікстурі.",
+    status: "ready",
+    render: () => <GalleryModule />,
   },
 ];
