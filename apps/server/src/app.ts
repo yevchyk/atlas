@@ -14,6 +14,7 @@ import { registerOutpostRoutes } from "./outposts/routes";
 import { registerLocationRoutes } from "./routes/location";
 import { registerArtRoutes } from "./ugc/art-routes";
 import { createContentFilter } from "./ugc/filter";
+import { registerModerationRoutes } from "./ugc/moderation-routes";
 import { type ArtStorage, diskArtStorage } from "./ugc/storage";
 import { registerSubmissionRoutes } from "./ugc/submission-routes";
 import { registerLairRoutes } from "./world/lair-routes";
@@ -56,6 +57,7 @@ export function buildApp({ config, pool, logger = false, artStorage }: AppOption
     registerFeedbackRoutes(app, pool);
     registerArtRoutes(app, pool, artStorage ?? diskArtStorage(config.uploadDir));
     registerSubmissionRoutes(app, pool, createContentFilter(config.contentFilter));
+    registerModerationRoutes(app, pool);
   }
 
   return app;
