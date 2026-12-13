@@ -71,7 +71,15 @@ describe.skipIf(!hasTestDatabase)("season votes (needs TEST_DATABASE_URL)", () =
     const author = await player();
     const own = await card(author);
     expect(await code(vote(db.pool, author, own, during))).toBe("own_card");
-    expect(await code(vote(db.pool, await player(1), own, during))).toBe("level_too_low");
+    // The level gate is data: off in the shipped config (players do not level up yet), on when set.
+    expect(loadSeasons().minPlayerLevel).toBe(1);
+    expect(await code(vote(db.pool, await player(1), own, during))).toBe("ok");
+    loadSeasons().minPlayerLevel = 2;
+    try {
+      expect(await code(vote(db.pool, await player(1), own, during))).toBe("level_too_low");
+    } finally {
+      loadSeasons().minPlayerLevel = 1;
+    }
     const old = await card(author, "2026-11-01T00:00:00Z");
     expect(await code(vote(db.pool, await player(), old, during))).toBe("not_in_season");
     expect(await code(vote(db.pool, await player(), own, after))).toBe("no_voting");

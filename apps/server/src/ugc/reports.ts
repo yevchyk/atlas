@@ -1,7 +1,7 @@
 import type { Creature } from "@atlas/shared";
 import { type Pool, withTransaction } from "../db/pool";
 import { loadUgcRules } from "./config";
-import type { PlayerCreatureStatus } from "./creatures";
+import { type PlayerCreatureStatus, SET_STATUS_SQL } from "./creatures";
 
 export const reportReasons = ["stolen-art", "offensive", "adult", "politics", "other"] as const;
 export type ReportReason = (typeof reportReasons)[number];
@@ -28,7 +28,9 @@ export async function reportCard(
 ): Promise<{ hidden: boolean }> {
   const rules = loadUgcRules().reports;
   return withTransaction(pool, async (client) => {
-    // Lock the card: counting and hiding happen one complaint at a time.
+    // Lock the reporter first: their daily quota is counted one complaint at a time, even across cards.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('ugc-report:' || $1::text))", [reporterId]);
+    // Then the card: counting and hiding happen one complaint at a time.
     const { rows } = await client.query<{ author_id: string | null; status: PlayerCreatureStatus }>(
       "SELECT author_id, status FROM ugc_creatures WHERE id = $1 FOR UPDATE",
       [creatureId],
@@ -57,7 +59,7 @@ export async function reportCard(
       [creatureId],
     );
     if ((open[0]?.n ?? 0) < rules.hideAfter) return { hidden: false };
-    await client.query("UPDATE ugc_creatures SET status = 'hidden' WHERE id = $1", [creatureId]);
+    await client.query(SET_STATUS_SQL, [creatureId, "hidden"]);
     return { hidden: true };
   });
 }
@@ -103,10 +105,8 @@ export async function decideReports(
     );
     if (!rows[0]) throw new ReportError("not_found", "Такої картки немає.");
     if (rows[0].status === "removed") throw new ReportError("already_decided", "Картку вже знято з гри.");
-    await client.query("UPDATE ugc_creatures SET status = $2 WHERE id = $1", [
-      creatureId,
-      decision === "keep" ? "active" : "removed",
-    ]);
+    const status = decision === "keep" ? "active" : "removed";
+    if (rows[0].status !== status) await client.query(SET_STATUS_SQL, [creatureId, status]);
     await client.query(
       `UPDATE ugc_reports SET state = $2, decided_by = $3, decided_at = now()
        WHERE creature_id = $1 AND state = 'open'`,

@@ -67,8 +67,8 @@ export function SeasonScreen({ client }: { client: SeasonClient }) {
       {view.phase === "upcoming" && <p>Голосування почнеться {date(view.season.votingStart)}.</p>}
       {view.phase === "voting" && (
         <p>
-          Голосування до {date(view.season.votingEnd)}. У тебе {view.myVotesLeft} з {view.votesPerPlayer} голосів (з{" "}
-          {view.minPlayerLevel} рівня). Кількість голосів побачимо після завершення.
+          Голосування до {date(view.season.votingEnd)}. У тебе {view.myVotesLeft} з {view.votesPerPlayer} голосів
+          {view.minPlayerLevel > 1 && ` (з ${view.minPlayerLevel} рівня)`}. Кількість голосів побачимо після завершення.
         </p>
       )}
       {view.phase === "finished" && (

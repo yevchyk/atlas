@@ -8,14 +8,38 @@ import { type WinnerInfo, winnerInfo } from "./winners";
 
 export type PlayerCreatureStatus = "active" | "hidden" | "removed";
 
+export interface StatusChange {
+  status: PlayerCreatureStatus;
+  /** Milliseconds since epoch. */
+  at: number;
+}
+
 export interface PlayerCreature {
   creature: Creature;
   status: PlayerCreatureStatus;
   /** Season winner title, if any: a frame and a badge, never stats. */
   winner: WinnerInfo | null;
+  /** Status changes after approval, oldest first. Before the first one the card was active. */
+  statusLog: StatusChange[];
   authorId: string | null;
   approvedAt: number;
 }
+
+/** The card's status at a moment, from its change log. */
+export function statusAt(player: PlayerCreature, at: number): PlayerCreatureStatus {
+  let status: PlayerCreatureStatus = "active";
+  for (const change of player.statusLog) {
+    if (change.at > at) break;
+    status = change.status;
+  }
+  return status;
+}
+
+/** SQL to set a card's status and log the change; $1 is the id, $2 the new status. */
+export const SET_STATUS_SQL = `UPDATE ugc_creatures
+  SET status = $2,
+      status_log = status_log || jsonb_build_array(jsonb_build_object('status', $2::text, 'at', now()))
+  WHERE id = $1`;
 
 /**
  * Approved player creatures, kept in memory next to the content creatures. The game finds a creature by id
@@ -71,7 +95,8 @@ export async function refreshPlayerCreatures(db: Pool | PoolClient): Promise<num
     status: PlayerCreatureStatus;
     author_id: string | null;
     approved_at: Date;
-  }>("SELECT id, creature, status, author_id, approved_at FROM ugc_creatures");
+    status_log: { status: PlayerCreatureStatus; at: string }[];
+  }>("SELECT id, creature, status, status_log, author_id, approved_at FROM ugc_creatures");
   const creatures = loadContent().creatureById;
   const winners = await winnerInfo(db);
   for (const row of rows) {
@@ -80,6 +105,9 @@ export async function refreshPlayerCreatures(db: Pool | PoolClient): Promise<num
       creature,
       status: row.status,
       winner: winners.get(row.id) ?? null,
+      statusLog: row.status_log
+        .map((change) => ({ status: change.status, at: Date.parse(change.at) }))
+        .sort((a, b) => a.at - b.at),
       authorId: row.author_id,
       approvedAt: row.approved_at.getTime(),
     });
@@ -94,13 +122,14 @@ export const listPlayerCreatures = (): PlayerCreature[] =>
   [...registry.values()].sort((a, b) => a.approvedAt - b.approvedAt);
 
 /**
- * Player creatures for a lair pool of the period starting at `periodStart`: only active ones approved
- * before the period began, so a lair never changes in the middle of its period.
+ * Player creatures for a lair pool of the period starting at `periodStart`: ones approved before the
+ * period began and active at that moment. Both are read as of the period start, so hiding or removing
+ * a card mid-period changes only the next periods and a lair never changes in the middle of its period.
  */
 export function playerLairEntries(periodStart: number, baseWeight: number): LairPoolEntry[] {
   const { lairWeight, lairMaxShare } = loadUgcRules().inGame;
   const ids = [...registry.values()]
-    .filter((p) => p.status === "active" && p.approvedAt <= periodStart)
+    .filter((p) => p.approvedAt <= periodStart && statusAt(p, periodStart) === "active")
     .map((p) => p.creature.id);
   return playerLairPool(ids, baseWeight, lairWeight, lairMaxShare);
 }

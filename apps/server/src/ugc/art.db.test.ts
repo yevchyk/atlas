@@ -105,6 +105,7 @@ describe.skipIf(!hasTestDatabase)("card art uploads (needs TEST_DATABASE_URL)", 
       headers: { cookie: other.cookie },
     });
     expect(asModerator.statusCode).toBe(200);
+    expect(asModerator.headers["cache-control"]).toBe("private, no-store");
 
     await db.pool.query("UPDATE ugc_art SET public = true WHERE id = $1", [art.id]);
     expect((await app.inject({ method: "GET", url: `/ugc/art/${art.id}` })).statusCode).toBe(200);
@@ -127,5 +128,18 @@ describe.skipIf(!hasTestDatabase)("card art uploads (needs TEST_DATABASE_URL)", 
     const results = await Promise.all(Array.from({ length: 5 }, () => upload(cookie, makePng(300, 300))));
     expect(results.filter((r) => r.statusCode === 201)).toHaveLength(2);
     expect(results.filter((r) => r.statusCode === 429)).toHaveLength(3);
+  });
+
+  it("limits how many pictures a player keeps in total", async () => {
+    const { cookie, id } = await register();
+    const { maxStored } = loadUgcRules().art;
+    await db.pool.query(
+      `INSERT INTO ugc_art (owner_id, mime, bytes, width, height, created_at)
+       SELECT $1, 'image/png', 1, 300, 300, now() - interval '30 days' FROM generate_series(1, $2)`,
+      [id, maxStored],
+    );
+    const res = await upload(cookie, makePng(300, 300));
+    expect(res.statusCode).toBe(429);
+    expect(res.json().error).toBe("too_many_stored");
   });
 });
