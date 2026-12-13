@@ -853,3 +853,21 @@ button.primary:disabled {
 .report-box button {
   min-height: 2.5rem;
 }
+
+.season button.vote,
+.season button.voted {
+  width: 100%;
+  min-height: 2.75rem;
+  font: inherit;
+}
+
+.season button.voted {
+  background: #c99a2e;
+  color: #2b2418;
+  font-weight: bold;
+}
+
+.winner-place {
+  font-weight: bold;
+  color: #a47512;
+}

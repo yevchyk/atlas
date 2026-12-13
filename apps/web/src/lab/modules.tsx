@@ -20,6 +20,7 @@ import { MovementModule } from "./MovementModule";
 import { NearbyModule } from "./NearbyModule";
 import { OutpostModule } from "./OutpostModule";
 import { RngModule } from "./RngModule";
+import { SeasonModule } from "./SeasonModule";
 import { ServerBattleModule } from "./ServerBattleModule";
 import { TerrainModule } from "./TerrainModule";
 import { TradeModule } from "./TradeModule";
@@ -225,5 +226,12 @@ export const labModules: LabModule[] = [
     description: "Галерея схвалених карток гравців з автором і кнопкою «Поскаржитись», на фікстурі.",
     status: "ready",
     render: () => <GalleryModule />,
+  },
+  {
+    id: "season",
+    name: "Конкурс карток",
+    description: "Сезонне голосування за картки гравців на фікстурі: голоси, ліміт, підсумки з місцями.",
+    status: "ready",
+    render: () => <SeasonModule />,
   },
 ];

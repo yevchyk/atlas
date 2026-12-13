@@ -12,6 +12,7 @@ import { ModerationPage } from "./moderation/ModerationPage";
 import { CreateCardPage } from "./ugc/CreateCardPage";
 import { GalleryPage } from "./ugc/GalleryPage";
 import { loadPlayerCreatures } from "./ugc/playerCreatures";
+import { SeasonPage } from "./ugc/SeasonPage";
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
 
@@ -41,6 +42,13 @@ export function App() {
     return (
       <>
         <GalleryPage />
+        {feedback}
+      </>
+    );
+  if (path === "/vote")
+    return (
+      <>
+        <SeasonPage />
         {feedback}
       </>
     );
@@ -79,7 +87,8 @@ export function App() {
             <a href="#/castle">Мій замок →</a>
           </p>
           <p>
-            <a href="#/create">Створити картку →</a> · <a href="#/cards">Картки гравців →</a>
+            <a href="#/create">Створити картку →</a> · <a href="#/cards">Картки гравців →</a> ·{" "}
+            <a href="#/vote">Конкурс →</a>
           </p>
           {session.state.player.role !== "player" && (
             <p>

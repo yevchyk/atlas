@@ -21,6 +21,7 @@ export * from "./heroes/heroes";
 export * from "./random/rng";
 export * from "./ugc/draft";
 export * from "./ugc/filter";
+export * from "./ugc/seasons";
 export * from "./ugc/submission";
 export * from "./world/forbidden";
 export * from "./world/lairs";
