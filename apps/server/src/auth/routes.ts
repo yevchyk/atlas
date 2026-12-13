@@ -56,7 +56,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
     const { email, password, name } = parsed.data;
     try {
       const { rows } = await pool.query<Player>(
-        "INSERT INTO players (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email",
+        "INSERT INTO players (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email, role",
         [name, email, await hashPassword(password)],
       );
       const player = rows[0] as Player;
@@ -74,7 +74,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні email і пароль." });
     const { rows } = await pool.query<Player & { password_hash: string | null }>(
-      "SELECT id, name, email, password_hash FROM players WHERE lower(email) = $1",
+      "SELECT id, name, email, role, password_hash FROM players WHERE lower(email) = $1",
       [parsed.data.email],
     );
     const row = rows[0];
@@ -83,7 +83,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
       return reply.code(401).send({ error: "invalid_credentials", message: "Невірний email або пароль." });
     }
     setSessionCookie(reply, await createSession(pool, row.id));
-    return { player: { id: row.id, name: row.name, email: row.email } };
+    return { player: { id: row.id, name: row.name, email: row.email, role: row.role } };
   });
 
   app.post("/auth/logout", async (request, reply) => {
@@ -104,7 +104,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
     await pool.query("INSERT INTO players (id, name) VALUES ($1, 'Тестовий гравець') ON CONFLICT (id) DO NOTHING", [
       seedIds.testPlayer,
     ]);
-    const { rows } = await pool.query<Player>("SELECT id, name, email FROM players WHERE id = $1", [
+    const { rows } = await pool.query<Player>("SELECT id, name, email, role FROM players WHERE id = $1", [
       seedIds.testPlayer,
     ]);
     setSessionCookie(reply, await createSession(pool, seedIds.testPlayer));
