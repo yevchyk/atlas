@@ -6,6 +6,7 @@ import { CastleModule } from "./CastleModule";
 import { CastleScreenModule } from "./CastleScreenModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
+import { FeedbackModule } from "./FeedbackModule";
 import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LairsModule } from "./LairsModule";
@@ -184,5 +185,12 @@ export const labModules: LabModule[] = [
     description: "Екран замку гравця на фікстурі: скарбниця, будівлі з таймером, найм, ринок, герої.",
     status: "ready",
     render: () => <CastleScreenModule />,
+  },
+  {
+    id: "feedback",
+    name: "Відгуки",
+    description: "Форма «Повідомити про проблему» без сервера: що гравець бачить і що піде на сервер.",
+    status: "ready",
+    render: () => <FeedbackModule />,
   },
 ];
