@@ -37,6 +37,8 @@ export const ugcRulesSchema = z.object({
   }),
   /** Complaints: a card leaves new lairs and recruiting after this many players complain, until a moderator decides. */
   reports: z.object({ hideAfter: z.number().int().min(1), perDay: z.number().int().min(1) }),
+  /** Drafts a player may start in 24 hours, withdrawn ones included, so start-and-withdraw has a bound too. */
+  draftsPerDay: z.number().int().min(1),
   /** What the author agrees to when submitting. A new version means players agree again. */
   terms: z.object({ version: z.string().min(1), points: z.array(z.string().min(1)).min(1) }),
   art: z.object({
@@ -46,6 +48,8 @@ export const ugcRulesSchema = z.object({
     /** Longer side / shorter side. 1 = only squares. */
     maxAspect: z.number().min(1),
     uploadsPerDay: z.number().int().min(1),
+    /** All uploads a player may keep on the server, so the disk cannot be filled day after day. */
+    maxStored: z.number().int().min(1),
   }),
 });
 export type UgcRules = z.infer<typeof ugcRulesSchema>;

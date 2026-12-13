@@ -107,9 +107,17 @@ export async function createDraft(
       "SELECT count(*)::int AS n FROM ugc_submissions WHERE author_id = $1 AND state = 'draft'",
       [authorId],
     );
-    const max = loadUgcRules().maxOpenDrafts;
+    const rules = loadUgcRules();
+    const max = rules.maxOpenDrafts;
     if ((open[0]?.n ?? 0) >= max) {
       throw new SubmissionError("too_many_drafts", `Не більше ${max} чернеток. Подай або видали старі.`);
+    }
+    const { rows: today } = await client.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM ugc_submissions WHERE author_id = $1 AND created_at > now() - interval '1 day'",
+      [authorId],
+    );
+    if ((today[0]?.n ?? 0) >= rules.draftsPerDay) {
+      throw new SubmissionError("too_many_drafts", `Не більше ${rules.draftsPerDay} нових чернеток на добу.`);
     }
     await assertOwnArt(client, authorId, artId);
     const { rows } = await client.query<Row>(
