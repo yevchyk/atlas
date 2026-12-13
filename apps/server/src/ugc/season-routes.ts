@@ -2,7 +2,9 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { requireRole } from "../auth/roles";
 import type { Pool } from "../db/pool";
+import { refreshPlayerCreatures } from "./creatures";
 import { seasonView, unvote, VoteError, vote } from "./seasons";
+import { ensureSeasonResults } from "./winners";
 
 const statusOf: Record<VoteError["code"], number> = {
   no_voting: 409,
@@ -27,7 +29,10 @@ export function registerSeasonRoutes(app: FastifyInstance, pool: Pool): void {
     }
   };
 
-  app.get("/ugc/season/current", async (request) => ({ season: await seasonView(pool, request.player?.id ?? null) }));
+  app.get("/ugc/season/current", async (request) => {
+    if ((await ensureSeasonResults(pool)).length > 0) await refreshPlayerCreatures(pool);
+    return { season: await seasonView(pool, request.player?.id ?? null) };
+  });
 
   app.post("/ugc/season/vote", async (request, reply) => {
     const player = requireRole(request, reply, "player");

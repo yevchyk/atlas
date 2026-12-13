@@ -871,3 +871,17 @@ button.primary:disabled {
   font-weight: bold;
   color: #a47512;
 }
+
+.card-preview.winner {
+  border: 3px solid #c99a2e;
+  box-shadow:
+    0 0 0 3px #f3dfa2,
+    0 4px 14px rgb(164 117 18 / 35%);
+  background: linear-gradient(180deg, #fff8e1, #fbf7ec 40%);
+}
+
+.winner-badge {
+  font-weight: bold;
+  color: #a47512;
+  text-align: center;
+}

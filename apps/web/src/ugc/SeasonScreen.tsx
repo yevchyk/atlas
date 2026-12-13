@@ -84,7 +84,16 @@ export function SeasonScreen({ client }: { client: SeasonClient }) {
               {index + 1} місце · {card.votes} голосів
             </p>
           )}
-          <CardPreview draft={card.creature} artUrl={card.creature.art.url} author={card.creature.author} />
+          <CardPreview
+            draft={card.creature}
+            artUrl={card.creature.art.url}
+            author={card.creature.author}
+            winner={
+              view.phase === "finished" && index < view.season.winners
+                ? { seasonName: view.season.name, place: index + 1 }
+                : null
+            }
+          />
           {view.phase === "voting" &&
             (card.mine ? (
               <p className="muted">Твоя картка</p>

@@ -18,6 +18,7 @@ const cards: PlayerCreature[] = [
     source: "community",
     author: "Тарас",
     status: "active",
+    winner: { seasonName: "Зима альфи 2026", place: 1, printRun: 100, printed: 7 },
   },
 ];
 

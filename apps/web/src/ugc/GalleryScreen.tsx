@@ -91,7 +91,7 @@ export function GalleryScreen({ client }: { client: GalleryClient }) {
       {cards?.length === 0 && <p className="muted">Ще жодної схваленої картки. Твоя може бути першою!</p>}
       {cards?.map((card) => (
         <div key={card.id} className="gallery-item">
-          <CardPreview draft={card} artUrl={card.art.url} author={card.author} />
+          <CardPreview draft={card} artUrl={card.art.url} author={card.author} winner={card.winner} />
           <ReportBox id={card.id} client={client} />
         </div>
       ))}

@@ -1,7 +1,18 @@
 import type { Creature } from "@atlas/shared";
 import { api } from "../api";
 
-export type PlayerCreature = Creature & { status: "active" | "hidden" | "removed" };
+export interface WinnerTitle {
+  seasonName: string;
+  place: number;
+  printRun: number;
+  printed: number;
+}
+
+export type PlayerCreature = Creature & {
+  status: "active" | "hidden" | "removed";
+  /** Season winner: a frame and a badge, never stats. */
+  winner?: WinnerTitle | null;
+};
 
 /**
  * Approved player creatures from the server. Content creatures ship with the web app; these arrive at

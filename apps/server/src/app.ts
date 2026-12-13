@@ -69,7 +69,7 @@ export function buildApp({ config, pool, logger = false, artStorage }: AppOption
       },
       () => refreshPlayerCreatures(pool),
     );
-    registerPlayerCreatureRoutes(app);
+    registerPlayerCreatureRoutes(app, pool);
     registerReportRoutes(app, pool);
     registerSeasonRoutes(app, pool);
   }

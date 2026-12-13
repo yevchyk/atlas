@@ -4,12 +4,15 @@ import type { Pool, PoolClient } from "../db/pool";
 import { artUrl } from "./art-routes";
 import { loadUgcRules } from "./config";
 import type { ApprovedSubmission } from "./moderation";
+import { type WinnerInfo, winnerInfo } from "./winners";
 
 export type PlayerCreatureStatus = "active" | "hidden" | "removed";
 
 export interface PlayerCreature {
   creature: Creature;
   status: PlayerCreatureStatus;
+  /** Season winner title, if any: a frame and a badge, never stats. */
+  winner: WinnerInfo | null;
   authorId: string | null;
   approvedAt: number;
 }
@@ -70,11 +73,13 @@ export async function refreshPlayerCreatures(db: Pool | PoolClient): Promise<num
     approved_at: Date;
   }>("SELECT id, creature, status, author_id, approved_at FROM ugc_creatures");
   const creatures = loadContent().creatureById;
+  const winners = await winnerInfo(db);
   for (const row of rows) {
     const creature = creatureSchema.parse(row.creature);
     registry.set(row.id, {
       creature,
       status: row.status,
+      winner: winners.get(row.id) ?? null,
       authorId: row.author_id,
       approvedAt: row.approved_at.getTime(),
     });
