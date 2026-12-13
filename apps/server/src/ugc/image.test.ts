@@ -17,4 +17,21 @@ describe("readImageInfo", () => {
     expect(readImageInfo(makePng(300, 300).subarray(0, 20))).toBeNull();
     expect(readImageInfo(Buffer.from([0xff, 0xd8, 0xff, 0xd9]))).toBeNull();
   });
+
+  it("refuses files cut after a valid header", () => {
+    const png = makePng(300, 300);
+    expect(readImageInfo(png.subarray(0, 33))).toBeNull();
+    expect(readImageInfo(png.subarray(0, png.length - 12))).toBeNull(); // no IEND
+    const broken = Buffer.from(png);
+    broken[40] = (broken[40] as number) ^ 0xff; // damaged chunk: CRC no longer matches
+    expect(readImageInfo(broken)).toBeNull();
+
+    const jpeg = makeJpegHeader(800, 600);
+    expect(readImageInfo(jpeg.subarray(0, jpeg.length - 2))).toBeNull(); // no end marker
+    expect(readImageInfo(jpeg.subarray(0, 41))).toBeNull(); // header only, no scan
+
+    const webp = makeWebpHeader(512, 512);
+    expect(readImageInfo(webp.subarray(0, 30))).toBeNull();
+    expect(readImageInfo(webp.subarray(0, webp.length - 2))).toBeNull();
+  });
 });
