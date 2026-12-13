@@ -6,7 +6,6 @@ import {
   type CastleTimeline,
   type Construction,
   cancelRefund,
-  castleRecruitRates,
   createRng,
   marketQuote,
   marketRate,
@@ -27,6 +26,8 @@ import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
+import { playerCreatureInfo, playerRecruitRates } from "../ugc/creatures";
+import { takePrintNumber } from "../ugc/winners";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
 
@@ -102,6 +103,7 @@ async function timeline(db: Pool | PoolClient, castle: CastleRow, now: number) {
     debuff: castle.debuff_until
       ? { until: castle.debuff_until.getTime(), share: loadCastleRules().siege.consequences.debuffShare }
       : null,
+    extraRecruitRates: (working) => playerRecruitRates(castle.faction, working, loadContent().buildings),
   });
   const running = new Set(run.running.map((item) => item.building));
   return { run, rows: state.rows.filter((r) => running.has(r.building)) };
@@ -136,6 +138,7 @@ async function settle(client: PoolClient, castle: CastleRow, now: number) {
     rows,
     stored: run.stored,
     recruits: run.recruits,
+    recruitRates: run.recruitRates,
   };
 }
 
@@ -155,7 +158,10 @@ function recruitOffers(run: CastleTimeline): RecruitOffer[] {
   return Object.entries(run.recruitRates).map(([id, perWeek]) => {
     const creature = creatureById.get(id);
     const rarity = creature?.rarity ?? "common";
+    const player = playerCreatureInfo(id);
     return {
+      ...(player ? { author: player.creature.author } : {}),
+      ...(player?.winner ? { printLeft: player.winner.printRun - player.winner.printed } : {}),
       creature: id,
       name: creature?.name ?? id,
       rarity,
@@ -396,7 +402,7 @@ export async function recruitCard(
   const card = await withTransaction(pool, async (client) => {
     const castle = await findCastle(client, playerId, true);
     const state = await settle(client, castle, now);
-    const rates = castleRecruitRates(loadContent().buildings, state.working);
+    const rates = state.recruitRates;
     if (!(rates[creatureId] && rates[creatureId] > 0)) {
       throw new BuildingError("not_recruitable", "Жодне житло твого замку не наймає цю істоту.");
     }
@@ -407,6 +413,12 @@ export async function recruitCard(
     const creature = loadContent().creatureById.get(creatureId);
     const price = rules.recruit.cost[creature?.rarity ?? "common"] ?? {};
     const card = await grantCard(client, playerId, creatureId, "permanent");
+    // Season winners come in a numbered, limited print run.
+    if (playerCreatureInfo(creatureId)?.winner) {
+      const number = await takePrintNumber(client, creatureId);
+      if (number === null) throw new BuildingError("none_available", "Тираж цієї картки-переможця вичерпано.");
+      await client.query("UPDATE player_cards SET print_number = $2 WHERE id = $1", [card.id, number]);
+    }
     const debit = Object.fromEntries(
       Object.entries(price)
         .filter(([, amount]) => (amount ?? 0) > 0)

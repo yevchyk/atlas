@@ -34,4 +34,8 @@ export interface RecruitOffer {
   perWeek: number;
   cap: number;
   cost: WalletChanges;
+  /** Player cards: who made it. */
+  author?: string;
+  /** Season winners: numbered copies left of the limited print run. */
+  printLeft?: number;
 }

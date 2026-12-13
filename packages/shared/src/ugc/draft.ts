@@ -34,6 +34,8 @@ export const ugcRulesSchema = z.object({
     lairWeight: z.number().min(0),
     /** At most this share of a lair pool's weight goes to player creatures, however many there are. */
     lairMaxShare: z.number().min(0).max(0.9),
+    /** Cards per week of each active player creature in a castle of its faction that has a working dwelling. */
+    recruitPerWeek: z.number().min(0),
   }),
   /** Complaints: a card leaves new lairs and recruiting after this many players complain, until a moderator decides. */
   reports: z.object({ hideAfter: z.number().int().min(1), perDay: z.number().int().min(1) }),

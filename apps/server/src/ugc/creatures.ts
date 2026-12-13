@@ -1,4 +1,11 @@
-import { type Creature, type CreatureDraft, creatureSchema, type LairPoolEntry, playerLairPool } from "@atlas/shared";
+import {
+  type Building,
+  type Creature,
+  type CreatureDraft,
+  creatureSchema,
+  type LairPoolEntry,
+  playerLairPool,
+} from "@atlas/shared";
 import { loadContent } from "../content";
 import type { Pool, PoolClient } from "../db/pool";
 import { artUrl } from "./art-routes";
@@ -104,6 +111,31 @@ export function playerLairEntries(periodStart: number, baseWeight: number): Lair
     .map((p) => p.creature.id);
   return playerLairPool(ids, baseWeight, lairWeight, lairMaxShare);
 }
+
+/**
+ * Player cards in castle recruiting: every active player creature of the castle's faction, at
+ * `recruitPerWeek`, once the castle has a working dwelling of that faction (issue #123).
+ */
+export function playerRecruitRates(
+  faction: string,
+  working: Readonly<Record<string, number>>,
+  buildings: readonly Building[],
+): Record<string, number> {
+  const perWeek = loadUgcRules().inGame.recruitPerWeek;
+  if (perWeek <= 0) return {};
+  const hasDwelling = buildings.some((b) => {
+    const level = working[b.id] ?? 0;
+    return b.faction === faction && level > 0 && (b.levels[level - 1]?.recruits ?? 0) > 0;
+  });
+  if (!hasDwelling) return {};
+  const rates: Record<string, number> = {};
+  for (const p of registry.values()) {
+    if (p.status === "active" && p.creature.faction === faction) rates[p.creature.id] = perWeek;
+  }
+  return rates;
+}
+
+export const playerCreatureInfo = (id: string): PlayerCreature | undefined => registry.get(id);
 
 /** Tests only: forget what earlier tests approved. */
 export function clearPlayerCreatures(): void {

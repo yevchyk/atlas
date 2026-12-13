@@ -116,9 +116,18 @@ export function runCastle(input: {
   damaged?: readonly string[];
   /** After a lost siege, income and recruit growth run at `share` until `until` (issue C9). */
   debuff?: { until: number; share: number } | null;
+  /** More cards per week on top of the dwellings', e.g. approved player cards (issue #123). */
+  extraRecruitRates?: (working: BuildingLevels) => Counts;
 }): CastleTimeline {
   const { all, baseStorage, now } = input;
   const growth = input.growth ?? { capWeeks: 1, firstWeekAtOnce: false };
+  const recruitRatesAt = (levels: BuildingLevels): Counts => {
+    const rates = castleRecruitRates(all, levels);
+    for (const [creature, perWeek] of Object.entries(input.extraRecruitRates?.(levels) ?? {})) {
+      if (perWeek > 0) rates[creature] = (rates[creature] ?? 0) + perWeek;
+    }
+    return rates;
+  };
   const damaged = new Set(input.damaged ?? []);
   const working = (levels: BuildingLevels): BuildingLevels =>
     Object.fromEntries(Object.entries(levels).filter(([id]) => !damaged.has(id)));
@@ -133,7 +142,7 @@ export function runCastle(input: {
     const active = working(levels);
     const income = castleIncome(all, active);
     stored = accrue(stored, perHour(scaleAmounts(income, share)), hours, castleStorage(all, active, baseStorage));
-    const rates = castleRecruitRates(all, active);
+    const rates = recruitRatesAt(active);
     recruits = accrueCounts(recruits, scale(rates, share / (7 * 24)), hours, scale(rates, growth.capWeeks));
     from = to;
   };
@@ -146,10 +155,10 @@ export function runCastle(input: {
   // settleConstruction returns finished jobs in finishing order.
   for (const job of settled.finished) {
     advance(job.finishesAt);
-    const before = castleRecruitRates(all, working(levels));
+    const before = recruitRatesAt(working(levels));
     levels = { ...levels, [job.building]: Math.max(levels[job.building] ?? 0, job.level) };
     if (growth.firstWeekAtOnce && job.level === 1) {
-      const after = castleRecruitRates(all, working(levels));
+      const after = recruitRatesAt(working(levels));
       for (const [creature, perWeek] of Object.entries(after)) {
         const added = perWeek - (before[creature] ?? 0);
         if (added > 0) recruits[creature] = Math.min(perWeek * growth.capWeeks, (recruits[creature] ?? 0) + added);
@@ -161,7 +170,7 @@ export function runCastle(input: {
   const debuffed = input.debuff && now < input.debuff.until ? input.debuff.share : 1;
   const income = scaleAmounts(castleIncome(all, active), debuffed);
   const caps = castleStorage(all, active, baseStorage);
-  const recruitRates = castleRecruitRates(all, active);
+  const recruitRates = recruitRatesAt(active);
   return {
     levels,
     working: active,
