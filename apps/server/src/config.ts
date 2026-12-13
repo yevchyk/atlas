@@ -8,6 +8,8 @@ export interface Config {
   devMode: boolean;
   /** Closed alpha: registration needs an invite code. */
   inviteOnly: boolean;
+  /** Folder for player-uploaded card art (local disk storage). */
+  uploadDir: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -18,5 +20,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     redisUrl: env.REDIS_URL ?? "redis://localhost:6379",
     devMode: env.ATLAS_DEV_MODE === "true",
     inviteOnly: env.ATLAS_INVITE_ONLY === "true",
+    uploadDir: env.ATLAS_UPLOAD_DIR ?? "./uploads",
   };
 }

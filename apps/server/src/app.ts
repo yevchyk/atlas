@@ -12,6 +12,8 @@ import { registerFeedbackRoutes } from "./feedback/routes";
 import { registerHeroRoutes } from "./heroes/routes";
 import { registerOutpostRoutes } from "./outposts/routes";
 import { registerLocationRoutes } from "./routes/location";
+import { registerArtRoutes } from "./ugc/art-routes";
+import { type ArtStorage, diskArtStorage } from "./ugc/storage";
 import { registerLairRoutes } from "./world/lair-routes";
 import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
@@ -21,10 +23,12 @@ export interface AppOptions {
   /** Database pool. Routes that need the database are registered only when it is given. */
   pool?: Pool;
   logger?: boolean;
+  /** Where uploaded card art is kept. Defaults to a folder on disk (config.uploadDir). */
+  artStorage?: ArtStorage;
 }
 
 /** Builds the HTTP app without listening, so tests can call it with app.inject(). */
-export function buildApp({ config, pool, logger = false }: AppOptions): FastifyInstance {
+export function buildApp({ config, pool, logger = false, artStorage }: AppOptions): FastifyInstance {
   const app = Fastify({ logger });
   app.register(cookie);
 
@@ -48,6 +52,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerCastleRoutes(app, pool);
     registerHeroRoutes(app, pool);
     registerFeedbackRoutes(app, pool);
+    registerArtRoutes(app, pool, artStorage ?? diskArtStorage(config.uploadDir));
   }
 
   return app;
