@@ -59,13 +59,18 @@ export function registerArtRoutes(app: FastifyInstance, pool: Pool, storage: Art
           .send({ error: "invalid_aspect", message: "Картинка надто витягнута: потрібна майже квадратна." });
       }
 
-      const id = await withTransaction(pool, async (client) => {
+      const result = await withTransaction(pool, async (client) => {
         await client.query("SELECT pg_advisory_xact_lock(hashtext('ugc-art:' || $1::text))", [player.id]);
         const { rows: today } = await client.query<{ n: number }>(
           "SELECT count(*)::int AS n FROM ugc_art WHERE owner_id = $1 AND created_at > now() - interval '1 day'",
           [player.id],
         );
-        if ((today[0]?.n ?? 0) >= rules.art.uploadsPerDay) return null;
+        if ((today[0]?.n ?? 0) >= rules.art.uploadsPerDay) return "per_day" as const;
+        const { rows: stored } = await client.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM ugc_art WHERE owner_id = $1",
+          [player.id],
+        );
+        if ((stored[0]?.n ?? 0) >= rules.art.maxStored) return "stored" as const;
         const { rows } = await client.query<{ id: string }>(
           `INSERT INTO ugc_art (owner_id, mime, bytes, width, height) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
           [player.id, info.mime, data.length, info.width, info.height],
@@ -73,13 +78,20 @@ export function registerArtRoutes(app: FastifyInstance, pool: Pool, storage: Art
         const created = rows[0]?.id as string;
         // Written inside the transaction: if storage fails, no row points at missing bytes.
         await storage.put(created, data);
-        return created;
+        return { created };
       });
-      if (!id) {
+      if (result === "per_day") {
         return reply
           .code(429)
           .send({ error: "too_many", message: `Не більше ${rules.art.uploadsPerDay} картинок на добу.` });
       }
+      if (result === "stored") {
+        return reply.code(429).send({
+          error: "too_many_stored",
+          message: `У тебе вже ${rules.art.maxStored} картинок: це межа на гравця в альфі. Напиши нам через «?».`,
+        });
+      }
+      const id = result.created;
       const art: UgcArt = {
         id,
         url: artUrl(id),
@@ -106,11 +118,14 @@ export function registerArtRoutes(app: FastifyInstance, pool: Pool, storage: Art
     if (!allowed) return notFound();
     const data = await storage.get(request.params.id);
     if (!data) return notFound();
-    return reply
-      .header("content-type", row.mime)
-      .header("x-content-type-options", "nosniff")
-      .header("content-security-policy", "default-src 'none'")
-      .header("cache-control", row.public ? "public, max-age=86400" : "private, max-age=300")
-      .send(data);
+    return (
+      reply
+        .header("content-type", row.mime)
+        .header("x-content-type-options", "nosniff")
+        .header("content-security-policy", "default-src 'none'")
+        // Unapproved art is checked per account on every request: a shared browser must not keep a copy.
+        .header("cache-control", row.public ? "public, max-age=86400" : "private, no-store")
+        .send(data)
+    );
   });
 }

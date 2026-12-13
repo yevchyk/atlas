@@ -37,6 +37,8 @@ export const ugcRulesSchema = z.object({
     /** Longer side / shorter side. 1 = only squares. */
     maxAspect: z.number().min(1),
     uploadsPerDay: z.number().int().min(1),
+    /** All uploads a player may keep on the server, so the disk cannot be filled day after day. */
+    maxStored: z.number().int().min(1),
   }),
 });
 export type UgcRules = z.infer<typeof ugcRulesSchema>;
