@@ -26,7 +26,7 @@ import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
-import { playerCreatureInfo, playerRecruitRates } from "../ugc/creatures";
+import { notePrinted, playerCreatureInfo, playerRecruitRateChanges, playerRecruitRates } from "../ugc/creatures";
 import { takePrintNumber } from "../ugc/winners";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
@@ -103,7 +103,8 @@ async function timeline(db: Pool | PoolClient, castle: CastleRow, now: number) {
     debuff: castle.debuff_until
       ? { until: castle.debuff_until.getTime(), share: loadCastleRules().siege.consequences.debuffShare }
       : null,
-    extraRecruitRates: (working) => playerRecruitRates(castle.faction, working, loadContent().buildings),
+    extraRecruitRates: (working, at) => playerRecruitRates(castle.faction, working, loadContent().buildings, at),
+    extraRateChanges: playerRecruitRateChanges(castle.faction),
   });
   const running = new Set(run.running.map((item) => item.building));
   return { run, rows: state.rows.filter((r) => running.has(r.building)) };
@@ -399,6 +400,7 @@ export async function recruitCard(
     if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
     if (problem === "too_far") throw new CastleError(problem, "Наймати можна лише в замку.");
   }
+  let printed: number | null = null;
   const card = await withTransaction(pool, async (client) => {
     const castle = await findCastle(client, playerId, true);
     const state = await settle(client, castle, now);
@@ -418,6 +420,8 @@ export async function recruitCard(
       const number = await takePrintNumber(client, creatureId);
       if (number === null) throw new BuildingError("none_available", "Тираж цієї картки-переможця вичерпано.");
       await client.query("UPDATE player_cards SET print_number = $2 WHERE id = $1", [card.id, number]);
+      card.printNumber = number;
+      printed = number;
     }
     const debit = Object.fromEntries(
       Object.entries(price)
@@ -443,6 +447,8 @@ export async function recruitCard(
     ]);
     return card;
   });
+  // Committed: the offer shows the copies left from now on, without waiting for a full refresh.
+  if (printed !== null) notePrinted(creatureId, printed);
   return { card, castle: await getCastleBuildings(pool, playerId, now) };
 }
 

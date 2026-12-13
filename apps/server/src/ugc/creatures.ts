@@ -142,13 +142,15 @@ export function playerLairEntries(periodStart: number, baseWeight: number): Lair
 }
 
 /**
- * Player cards in castle recruiting: every active player creature of the castle's faction, at
- * `recruitPerWeek`, once the castle has a working dwelling of that faction (issue #123).
+ * Player cards in castle recruiting: every player creature of the castle's faction that was approved
+ * and active at moment `at`, at `recruitPerWeek`, once the castle has a working dwelling of that faction
+ * (issue #123). Rates change only at the moments `playerRecruitRateChanges` lists.
  */
 export function playerRecruitRates(
   faction: string,
   working: Readonly<Record<string, number>>,
   buildings: readonly Building[],
+  at: number,
 ): Record<string, number> {
   const perWeek = loadUgcRules().inGame.recruitPerWeek;
   if (perWeek <= 0) return {};
@@ -159,12 +161,30 @@ export function playerRecruitRates(
   if (!hasDwelling) return {};
   const rates: Record<string, number> = {};
   for (const p of registry.values()) {
-    if (p.status === "active" && p.creature.faction === faction) rates[p.creature.id] = perWeek;
+    if (p.creature.faction === faction && p.approvedAt <= at && statusAt(p, at) === "active") {
+      rates[p.creature.id] = perWeek;
+    }
   }
   return rates;
 }
 
+/** Moments when the faction's player recruit rates change: approvals and status changes. */
+export function playerRecruitRateChanges(faction: string): number[] {
+  const moments: number[] = [];
+  for (const p of registry.values()) {
+    if (p.creature.faction !== faction) continue;
+    moments.push(p.approvedAt, ...p.statusLog.map((change) => change.at));
+  }
+  return moments;
+}
+
 export const playerCreatureInfo = (id: string): PlayerCreature | undefined => registry.get(id);
+
+/** After a numbered copy of a winner was handed out: copy `number` is taken, so at least that many are printed. */
+export function notePrinted(id: string, number: number): void {
+  const winner = registry.get(id)?.winner;
+  if (winner) winner.printed = Math.max(winner.printed, number);
+}
 
 /** Tests only: forget what earlier tests approved. */
 export function clearPlayerCreatures(): void {

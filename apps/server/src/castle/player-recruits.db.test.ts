@@ -1,9 +1,17 @@
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadContent } from "../content";
 import { changeWallet } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
-import { clearPlayerCreatures, creatureFromDraft, refreshPlayerCreatures } from "../ugc/creatures";
+import {
+  clearPlayerCreatures,
+  creatureFromDraft,
+  playerCreatureInfo,
+  playerRecruitRates,
+  refreshPlayerCreatures,
+  SET_STATUS_SQL,
+} from "../ugc/creatures";
 import { sampleDraft } from "../ugc/test-images";
 import { hasOsm2pgsql, importOsm } from "../world/import";
 import { BuildingError, getCastleBuildings, recruitCard, startBuilding } from "./buildings";
@@ -15,6 +23,7 @@ const spots = [
   { lat: 47.1705, lng: 9.514 },
   { lat: 47.1393, lng: 9.5228 },
   { lat: 47.2108, lng: 9.5205 },
+  { lat: 47.0712, lng: 9.5263 },
 ];
 const HOUR = 3_600_000;
 const WEEK = 7 * 24 * HOUR;
@@ -50,8 +59,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       );
       const creature = creatureFromDraft(rows[0]?.id as string, { ...sampleDraft, faction, name }, "Оксана", null);
       await db.pool.query(
-        "INSERT INTO ugc_creatures (id, submission_id, author_id, creature) VALUES ($1, $2, $3, $4)",
-        [creature.id, rows[0]?.id, author, creature],
+        "INSERT INTO ugc_creatures (id, submission_id, author_id, creature, approved_at) VALUES ($1, $2, $3, $4, $5)",
+        [creature.id, rows[0]?.id, author, creature, new Date(T0)],
       );
       return creature.id;
     };
@@ -87,13 +96,34 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
 
     it("stops recruiting a hidden card", async () => {
       const player = await castleOwner("Обережний");
-      await db.pool.query("UPDATE ugc_creatures SET status = 'hidden' WHERE id = $1", [grove]);
+      await db.pool.query(SET_STATUS_SQL, [grove, "hidden"]);
       await refreshPlayerCreatures(db.pool);
       const promise = recruitCard(db.pool, player, grove, T0 + 4 * WEEK);
       await expect(promise).rejects.toBeInstanceOf(BuildingError);
       await expect(promise).rejects.toMatchObject({ code: "not_recruitable" });
-      await db.pool.query("UPDATE ugc_creatures SET status = 'active' WHERE id = $1", [grove]);
+      await db.pool.query(SET_STATUS_SQL, [grove, "active"]);
       await refreshPlayerCreatures(db.pool);
+    }, 60_000);
+
+    it("grows player cards only while they are approved and active", async () => {
+      const at = Date.parse("2027-03-01T00:00:00Z");
+      const info = playerCreatureInfo(grove);
+      if (!info) throw new Error("no player creature");
+      const saved = { approvedAt: info.approvedAt, statusLog: info.statusLog };
+      try {
+        // Approved a week before `at`: half a week of growth at 0.5 per week, not a whole one from T0.
+        info.approvedAt = at - WEEK;
+        info.statusLog = [];
+        const player = await castleOwner("Новачок");
+        const offer = (await getCastleBuildings(db.pool, player, at)).recruits.find((o) => o.creature === grove);
+        expect(offer?.available).toBe(0);
+        expect(
+          playerRecruitRates("grove-wardens", { "grove-dwelling-1": 1 }, loadContent().buildings, at - 2 * WEEK),
+        ).toEqual({});
+      } finally {
+        info.approvedAt = saved.approvedAt;
+        info.statusLog = saved.statusLog;
+      }
     }, 60_000);
 
     it("numbers copies of a season winner and stops at the print run", async () => {
@@ -111,7 +141,11 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       const { card } = await recruitCard(db.pool, player, grove, later);
       const { rows } = await db.pool.query("SELECT print_number FROM player_cards WHERE id = $1", [card.id]);
       expect(rows[0].print_number).toBe(1);
-      await refreshPlayerCreatures(db.pool);
+      expect(card.printNumber).toBe(1);
+      // The offer knows the run is sold out right away, without a refresh.
+      expect(
+        (await getCastleBuildings(db.pool, player, later)).recruits.find((o) => o.creature === grove)?.printLeft,
+      ).toBe(0);
       await expect(recruitCard(db.pool, player, grove, later)).rejects.toMatchObject({ code: "none_available" });
     }, 60_000);
   },

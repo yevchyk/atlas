@@ -134,8 +134,11 @@ export function CastlePage() {
           }
           onRecruit={(creature) =>
             run(
-              () => api("/castle/recruit", { method: "POST", body: { creature } }),
-              () => `Найнято: ${creatureName(creature)}.`,
+              () => api<{ card: { printNumber?: number } }>("/castle/recruit", { method: "POST", body: { creature } }),
+              (result) => {
+                const number = (result as { card?: { printNumber?: number } }).card?.printNumber;
+                return `Найнято: ${creatureName(creature)}${number ? `, копія №${number}` : ""}.`;
+              },
             )
           }
           onCollect={() =>
