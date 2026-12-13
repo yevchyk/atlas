@@ -1,4 +1,5 @@
 import { crc32, deflateSync } from "node:zlib";
+import type { CreatureDraft } from "@atlas/shared";
 
 /** A real, decodable PNG of the given size (grey pixels). For tests. */
 export function makePng(width: number, height: number): Buffer {
@@ -46,3 +47,16 @@ export function makeWebpHeader(width: number, height: number): Buffer {
   data.writeUIntLE(height - 1, 27, 3);
   return data;
 }
+
+/** A valid common creature draft. For tests. */
+export const sampleDraft: CreatureDraft = {
+  name: "Дністровий рак-вартовий",
+  lore: "Живе під кручами Дністра й стереже броди від чужинців.",
+  faction: "grove-wardens",
+  element: "water",
+  role: "tank",
+  attack: "melee",
+  rarity: "common",
+  stats: { hp: 60, attack: 3, defense: 4, speed: 2 },
+  abilities: ["shield-wall"],
+};

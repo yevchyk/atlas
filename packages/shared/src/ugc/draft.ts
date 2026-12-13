@@ -26,6 +26,10 @@ export const ugcRulesSchema = z.object({
   abilities: z.object({ min: z.number().int().min(0), max: z.number().int().min(1).max(3) }),
   /** Submissions a player may send in any 7 days (rolling window). */
   submissionsPerWeek: z.number().int().min(1),
+  /** Drafts a player may keep at once, so nobody fills the database with them. */
+  maxOpenDrafts: z.number().int().min(1),
+  /** What the author agrees to when submitting. A new version means players agree again. */
+  terms: z.object({ version: z.string().min(1), points: z.array(z.string().min(1)).min(1) }),
   art: z.object({
     maxBytes: z.number().int().min(1024),
     minSide: z.number().int().min(16),
