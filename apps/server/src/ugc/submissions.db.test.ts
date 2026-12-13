@@ -144,6 +144,19 @@ describe.skipIf(!hasTestDatabase)("card submissions (needs TEST_DATABASE_URL)", 
     expect((await call(cookie, "POST", "/ugc/submissions", { draft: {} })).json().error).toBe("too_many_drafts");
   });
 
+  it("caps new drafts per day, withdrawn ones included", async () => {
+    const { cookie, id } = await register();
+    const perDay = loadUgcRules().draftsPerDay;
+    await db.pool.query(
+      "INSERT INTO ugc_submissions (author_id, draft, state) SELECT $1, '{}'::jsonb, 'withdrawn' FROM generate_series(1, $2)",
+      [id, perDay],
+    );
+    const res = await call(cookie, "POST", "/ugc/submissions", { draft: {} });
+    expect(res.json().error).toBe("too_many_drafts");
+    await db.pool.query("UPDATE ugc_submissions SET created_at = created_at - interval '2 days'");
+    expect((await call(cookie, "POST", "/ugc/submissions", { draft: {} })).statusCode).toBe(201);
+  });
+
   it("refuses guests and serves the terms", async () => {
     expect((await app.inject({ method: "POST", url: "/ugc/submissions", payload: { draft: {} } })).statusCode).toBe(
       401,
