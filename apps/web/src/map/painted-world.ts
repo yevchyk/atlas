@@ -1,4 +1,4 @@
-import type { GeoJSONSource, LngLat, MapGeoJSONFeature, Map as MapLibreMap } from "maplibre-gl";
+import type { GeoJSONSource, MapGeoJSONFeature, Map as MapLibreMap } from "maplibre-gl";
 
 /**
  * The «illustrated atlas» look: real OSM data drawn with Codex's painted stamps.
@@ -8,7 +8,8 @@ import type { GeoJSONSource, LngLat, MapGeoJSONFeature, Map as MapLibreMap } fro
  * Stamps sit on a world grid (~6.5 m) and every choice is a hash of the grid cell, so the same street
  * looks the same on every pan, zoom and device.
  *
- * Game objects claim the building plot they stand on: stamps are cleared there and the plot glows.
+ * Game things stand in a natural clearing (sawdust, cobbles, grass): houses keep out of it, and only
+ * a warm light and a few fireflies give it away.
  *
  * Relies on layer ids of assets/map/style.json: blocks, park, wood, meadow, water, road, path.
  */
@@ -64,15 +65,62 @@ export function cellPoint(i: number, j: number, latBand: number): [number, numbe
   return [(i + offset + (cellHash(i, j, 1) - 0.5) * 0.5) * dLng, (j + (cellHash(i, j, 2) - 0.5) * 0.4) * dLat];
 }
 
+/** Ground the clearing under a thing is painted with: a texture of assets/map/textures. */
+export type ClearingGround = "yard" | "road" | "lawn" | "sand";
+
 interface Claim {
   key: string;
   lng: number;
   lat: number;
+  ground?: ClearingGround;
 }
-interface Plot {
-  ring: [number, number][];
-  /** Stamps are kept out of this box (lng/lat), a bit taller than the plot so roofs do not poke in. */
-  box: [number, number, number, number];
+
+/** Radius of the clearing a thing stands in, metres. */
+const clearingMeters = 13;
+const metresBetween = (aLng: number, aLat: number, bLng: number, bLat: number) => {
+  const dx = (aLng - bLng) * metresPerDegree * Math.cos((bLat * Math.PI) / 180);
+  const dy = (aLat - bLat) * metresPerDegree;
+  return Math.hypot(dx, dy);
+};
+const keyHash = (key: string) => {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (Math.imul(h, 31) + key.charCodeAt(i)) | 0;
+  return h;
+};
+
+/** An irregular, soft-edged patch of ground around a thing: no frame, it just looks like a clearing. */
+function clearingRing(c: Claim): [number, number][] {
+  const h = keyHash(c.key);
+  const ring: [number, number][] = [];
+  const steps = 14;
+  for (let k = 0; k <= steps; k++) {
+    const a = ((k % steps) / steps) * Math.PI * 2;
+    const r = clearingMeters * (0.8 + 0.35 * cellHash(h, k % steps, 7));
+    const dx = (Math.cos(a) * r) / (metresPerDegree * Math.cos((c.lat * Math.PI) / 180));
+    const dy = (Math.sin(a) * r * 0.85) / metresPerDegree;
+    ring.push([c.lng + dx, c.lat + dy]);
+  }
+  return ring;
+}
+
+/** A few fireflies drifting around a thing. */
+function fireflies(c: Claim): Feature[] {
+  const h = keyHash(c.key);
+  return Array.from({ length: 5 }, (_, k) => {
+    const a = cellHash(h, k, 8) * Math.PI * 2;
+    const r = clearingMeters * (0.25 + 0.55 * cellHash(h, k, 9));
+    return {
+      type: "Feature" as const,
+      properties: { phase: cellHash(h, k, 10) * Math.PI * 2, speed: 0.6 + cellHash(h, k, 11) },
+      geometry: {
+        type: "Point" as const,
+        coordinates: [
+          c.lng + (Math.cos(a) * r) / (metresPerDegree * Math.cos((c.lat * Math.PI) / 180)),
+          c.lat + (Math.sin(a) * r) / metresPerDegree + 4 / metresPerDegree,
+        ] as [number, number],
+      },
+    };
+  });
 }
 
 interface Feature {
@@ -83,7 +131,7 @@ interface Feature {
 const collection = (features: Feature[]) => ({ type: "FeatureCollection" as const, features });
 
 export interface PaintedWorld {
-  /** Points of one kind of game thing (objects, castles); each takes the building plot under it. */
+  /** Points of one kind of game thing (objects, castles); each stands in its own clearing. */
   setClaims(group: string, points: Claim[]): void;
 }
 
@@ -119,25 +167,35 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
     ...Object.entries(stampUrls).map(([path, url]) => load(`stamp-${fileId(path)}`, url)),
   ]);
 
-  map.addSource("plots", { type: "geojson", data: collection([]) });
+  // Clearings: a soft textured edge under a textured patch, then warm light and fireflies.
+  map.addSource("clearings", { type: "geojson", data: collection([]) });
   map.addLayer({
-    id: "plot-glow",
+    id: "clearing-edge",
     type: "line",
-    source: "plots",
-    paint: { "line-color": "#fff0c0", "line-width": 18, "line-blur": 14, "line-opacity": 0.75 },
+    source: "clearings",
+    paint: {
+      "line-pattern": ["concat", "tex-", ["get", "ground"]],
+      "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, 3, 17, 12],
+      "line-blur": ["interpolate", ["exponential", 2], ["zoom"], 15, 2, 17, 8],
+    },
   });
-  map.addLayer({ id: "plot", type: "fill", source: "plots", paint: { "fill-pattern": "tex-yard" } });
   map.addLayer({
-    id: "plot-light",
+    id: "clearing",
     type: "fill",
-    source: "plots",
-    paint: { "fill-color": "#fff3cf", "fill-opacity": 0.22 },
+    source: "clearings",
+    paint: { "fill-pattern": ["concat", "tex-", ["get", "ground"]], "fill-antialias": false },
   });
+  map.addSource("clearing-lights", { type: "geojson", data: collection([]) });
   map.addLayer({
-    id: "plot-edge",
-    type: "line",
-    source: "plots",
-    paint: { "line-color": "#fff6dc", "line-width": 2, "line-blur": 1, "line-opacity": 0.9 },
+    id: "clearing-light",
+    type: "circle",
+    source: "clearing-lights",
+    paint: {
+      "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 15, 8, 17, 34],
+      "circle-color": "#ffd27a",
+      "circle-blur": 1,
+      "circle-opacity": 0.35,
+    },
   });
   map.addSource("stamps", { type: "geojson", data: collection([]) });
   map.addLayer({
@@ -163,98 +221,63 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
     },
   });
 
+  map.addSource("fireflies", { type: "geojson", data: collection([]) });
+  map.addLayer({
+    id: "fireflies",
+    type: "circle",
+    source: "fireflies",
+    minzoom: 15,
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 15, 1, 18, 2.6],
+      "circle-color": "#fff1a8",
+      "circle-blur": 0.7,
+      "circle-opacity": 0.8,
+    },
+  });
+  // Fireflies blink, each at its own pace. One cheap paint update a few times a second.
+  const blink = window.setInterval(() => {
+    if (!map.getLayer("fireflies")) return;
+    const t = performance.now() / 1000;
+    map.setPaintProperty("fireflies", "circle-opacity", [
+      "*",
+      0.9,
+      ["abs", ["sin", ["+", ["get", "phase"], ["*", t, ["get", "speed"]]]]],
+    ]);
+  }, 120);
+  map.on("remove", () => window.clearInterval(blink));
+
   const placed = new Map<string, Feature | null>();
   const specialBuildings = new Set<string | number>();
   const groups = new Map<string, Claim[]>();
   let claims: Claim[] = [];
-  const plots = new Map<string, Plot>();
 
   const layersAt = (point: { x: number; y: number }, layers: string[]) =>
     map.queryRenderedFeatures([point.x, point.y], { layers });
 
-  /** The building plot a claim stands on, or a small square when it is in the open. */
-  const plotFor = (claim: Claim): Plot | null => {
-    const { x, y } = map.project([claim.lng, claim.lat]);
-    const { clientWidth: w, clientHeight: h } = map.getCanvas();
-    if (x < 0 || y < 0 || x > w || y > h) return null;
-    let best: { ring: [number, number][]; bb: [number, number, number, number] } | null = null;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    for (const f of map.queryRenderedFeatures(
-      [
-        [x - 40, y - 40],
-        [x + 40, y + 40],
-      ],
-      { layers: ["blocks"] },
-    )) {
-      const ring = outerRing(f);
-      if (!ring) continue;
-      const pts = ring.map((c) => map.project(c));
-      const xs = pts.map((p) => p.x);
-      const ys = pts.map((p) => p.y);
-      const bb: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-      const bw = bb[2] - bb[0];
-      const bh = bb[3] - bb[1];
-      if (bw < 30 || bh < 30 || bw > 220 || bh > 220) continue;
-      // Only the building the thing stands on (or touches) becomes its plot: the plot must surround it.
-      const inside = x > bb[0] - 6 && x < bb[2] + 6 && y > bb[1] - 6 && y < bb[3] + 6;
-      if (!inside) continue;
-      const d = Math.hypot((bb[0] + bb[2]) / 2 - x, (bb[1] + bb[3]) / 2 - y);
-      if (d < bestDistance) {
-        bestDistance = d;
-        best = { ring, bb };
-      }
-    }
-    const bb: [number, number, number, number] = best?.bb ?? [x - 46, y - 46, x + 46, y + 46];
-    const unproject = (px: number, py: number): [number, number] => {
-      const l: LngLat = map.unproject([px, py]);
-      return [l.lng, l.lat];
-    };
-    const ring = best?.ring ?? [
-      unproject(bb[0], bb[1]),
-      unproject(bb[2], bb[1]),
-      unproject(bb[2], bb[3]),
-      unproject(bb[0], bb[3]),
-      unproject(bb[0], bb[1]),
-    ];
-    const [west, north] = unproject(bb[0] - 14, bb[1] - 6);
-    const [east, south] = unproject(bb[2] + 14, bb[3] + 34);
-    return { ring, box: [west, south, east, north] };
-  };
+  /** Houses keep out of clearings; those just south of one are kept further out, their roofs rise into it. */
+  const inClearing = (lng: number, lat: number) =>
+    claims.some((c) => metresBetween(lng, lat, c.lng, c.lat) < clearingMeters + (lat < c.lat ? 9 : 3));
 
-  const inPlot = (lng: number, lat: number) => {
-    for (const { box } of plots.values()) {
-      if (lng > box[0] && lng < box[2] && lat > box[1] && lat < box[3]) return true;
-    }
-    return false;
-  };
-
-  const refreshPlots = () => {
-    let changed = false;
-    for (const claim of claims) {
-      if (plots.has(claim.key)) continue;
-      const plot = plotFor(claim);
-      if (!plot) continue;
-      plots.set(claim.key, plot);
-      changed = true;
-      // Stamps already placed inside the new plot go away.
-      for (const [key, f] of placed) {
-        if (f?.geometry.type === "Point" && inPlot(f.geometry.coordinates[0] ?? 0, f.geometry.coordinates[1] ?? 0)) {
-          placed.set(key, null);
-        }
-      }
-    }
-    if (changed) {
-      (map.getSource("plots") as GeoJSONSource).setData(
-        collection(
-          [...plots.values()].map((p) => ({
-            type: "Feature",
-            properties: {},
-            geometry: { type: "Polygon", coordinates: [p.ring] },
-          })),
-        ),
-      );
-    }
-    return changed;
+  const publishClearings = () => {
+    (map.getSource("clearings") as GeoJSONSource).setData(
+      collection(
+        claims.map((c) => ({
+          type: "Feature",
+          properties: { ground: c.ground ?? "yard" },
+          geometry: { type: "Polygon", coordinates: [clearingRing(c)] },
+        })),
+      ),
+    );
+    (map.getSource("clearing-lights") as GeoJSONSource).setData(
+      collection(
+        claims.map((c) => ({
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates: [c.lng, c.lat] },
+        })),
+      ),
+    );
+    (map.getSource("fireflies") as GeoJSONSource).setData(collection(claims.flatMap(fireflies)));
   };
 
   const placeChurches = () => {
@@ -284,7 +307,7 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
     const r2 = cellHash(i, j, 4);
     let id: string | null = null;
     let size = 1;
-    if (inPlot(lng, lat) || hits.has("road")) return null;
+    if (inClearing(lng, lat) || hits.has("road")) return null;
     if (hits.has("water")) {
       const e = (cellMeters * 0.8) / metresPerDegree;
       const nearShore = [
@@ -322,11 +345,7 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
   };
 
   const place = () => {
-    const plotsChanged = refreshPlots();
-    if (map.getZoom() < stampsMinZoom) {
-      if (plotsChanged) publish();
-      return;
-    }
+    if (map.getZoom() < stampsMinZoom) return;
     placeChurches();
     const bounds = map.getBounds();
     const latBand = Math.round(bounds.getCenter().lat);
@@ -372,30 +391,17 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
         points.map((p) => ({ ...p, key: `${group}:${p.key}` })),
       );
       claims = [...groups.values()].flat();
-      const keys = new Set(claims.map((p) => p.key));
-      let removed = false;
-      for (const key of plots.keys()) {
-        if (!keys.has(key)) {
-          plots.delete(key);
-          removed = true;
-        }
+      publishClearings();
+      // Clearings changed: houses already placed inside one go, empty cells are decided again.
+      for (const [key, f] of placed) {
+        if (f === null) placed.delete(key);
+        else if (f.geometry.type === "Point" && inClearing(f.geometry.coordinates[0], f.geometry.coordinates[1]))
+          placed.set(key, null);
       }
-      // A removed claim leaves its plot's cells undecided, so they fill with houses again.
-      if (removed) {
-        for (const [key, f] of placed) if (f === null) placed.delete(key);
-        (map.getSource("plots") as GeoJSONSource).setData(collection([]));
-        plots.clear();
-      }
+      publish();
       schedule();
     },
   };
   worlds.set(map, world);
   return world;
-}
-
-function outerRing(f: MapGeoJSONFeature): [number, number][] | null {
-  const g = f.geometry;
-  if (g.type === "Polygon") return g.coordinates[0] as [number, number][];
-  if (g.type === "MultiPolygon") return (g.coordinates[0]?.[0] as [number, number][]) ?? null;
-  return null;
 }

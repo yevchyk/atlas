@@ -1,7 +1,7 @@
 import type { WorldObjectsConfig } from "@atlas/shared";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import objectsJson from "../../../../content/world/objects.json";
-import { paintedWorldOf } from "./painted-world";
+import { type ClearingGround, paintedWorldOf } from "./painted-world";
 
 export const objectCatalogue = objectsJson as WorldObjectsConfig;
 
@@ -40,6 +40,22 @@ export const spriteSize = (scale: number): ExpressionSpecification => [
   0.25 * scale,
 ];
 
+/** What the ground looks like around each kind of thing. */
+const clearingGround: Record<string, ClearingGround> = {
+  sawmill: "yard",
+  "ore-mine": "yard",
+  lair: "yard",
+  windmill: "lawn",
+  fair: "road",
+  outpost: "road",
+  "water-mill": "sand",
+  "gem-shoal": "sand",
+  chest: "lawn",
+  "crystal-cave": "yard",
+  "alchemy-lab": "road",
+  "sulfur-spring": "sand",
+};
+
 export interface MapObject {
   id: string;
   kind: string;
@@ -68,7 +84,7 @@ export function addObjectsLayer(map: MapLibreMap, sourceId = "world-objects"): v
     id: `${sourceId}-labels`,
     type: "symbol",
     source: sourceId,
-    minzoom: 15,
+    minzoom: 17.5,
     layout: {
       "text-field": ["get", "label"],
       "text-font": ["Noto Sans Regular"],
@@ -95,6 +111,6 @@ export function setObjects(map: MapLibreMap, objects: MapObject[], sourceId = "w
   });
   paintedWorldOf(map)?.setClaims(
     sourceId,
-    objects.map((o) => ({ key: o.id, lng: o.lng, lat: o.lat })),
+    objects.map((o) => ({ key: o.id, lng: o.lng, lat: o.lat, ground: clearingGround[o.kind] ?? "yard" })),
   );
 }
