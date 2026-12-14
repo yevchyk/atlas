@@ -82,13 +82,28 @@ body {
   overflow: hidden;
 }
 
-.player-marker {
-  width: 18px;
-  height: 18px;
+/* The player: a painted traveller with a red scarf. A soft warm pool of light keeps them findable. */
+.player-traveller {
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+}
+.player-traveller::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 36px;
+  height: 14px;
+  transform: translateX(-50%);
   border-radius: 50%;
-  background: #a3261c;
-  border: 3px solid #fbf6e8;
-  box-shadow: 0 0 0 2px #a3261c55;
+  background: radial-gradient(ellipse, rgb(255 226 150 / 0.55), rgb(255 226 150 / 0) 70%);
+}
+.player-traveller img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .game-map-wrap {

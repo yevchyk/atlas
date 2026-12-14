@@ -130,9 +130,27 @@ interface Feature {
 }
 const collection = (features: Feature[]) => ({ type: "FeatureCollection" as const, features });
 
+export type TimeOfDay = "day" | "dusk" | "night";
+
+/** The phase of the day at a local hour: dusk around sunset and dawn, night in between. */
+export function timeOfDayAt(hour: number): TimeOfDay {
+  if (hour >= 22 || hour < 5) return "night";
+  if (hour >= 18 || hour < 7) return "dusk";
+  return "day";
+}
+
+/** Evening light: a warm violet veil at dusk, a deep blue one at night. */
+const veil: Record<TimeOfDay, { color: string; opacity: number }> = {
+  day: { color: "#3a2a58", opacity: 0 },
+  dusk: { color: "#4a2f63", opacity: 0.22 },
+  night: { color: "#101a3a", opacity: 0.52 },
+};
+
 export interface PaintedWorld {
   /** Points of one kind of game thing (objects, castles); each stands in its own clearing. */
   setClaims(group: string, points: Claim[]): void;
+  /** Light of the scene; by default it follows the phone's clock. */
+  setTimeOfDay(phase: TimeOfDay | "auto"): void;
 }
 
 const worlds = new WeakMap<MapLibreMap, PaintedWorld>();
@@ -246,6 +264,104 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
   }, 120);
   map.on("remove", () => window.clearInterval(blink));
 
+  // Evening: a blue veil over the town; lanterns, windows, clearings and fireflies shine through it.
+  map.addSource("night-veil", {
+    type: "geojson",
+    data: collection([
+      {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [-180, -85],
+              [180, -85],
+              [180, 85],
+              [-180, 85],
+              [-180, -85],
+            ],
+          ],
+        },
+      },
+    ]),
+  });
+  map.addLayer({
+    id: "night-veil",
+    type: "fill",
+    source: "night-veil",
+    paint: { "fill-color": "#1c2448", "fill-opacity": 0, "fill-opacity-transition": { duration: 1500 } },
+  });
+  map.addLayer({
+    id: "windows",
+    type: "circle",
+    source: "stamps",
+    minzoom: stampsMinZoom,
+    filter: ["all", ["==", ["get", "h"], 1], ["<", ["get", "w"], 0.35]],
+    layout: { visibility: "none" },
+    paint: {
+      "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 15.5, 1, 17, 2.4],
+      "circle-color": "#ffcf6e",
+      "circle-blur": 0.6,
+      "circle-translate": [
+        "interpolate",
+        ["exponential", 2],
+        ["zoom"],
+        15.5,
+        ["literal", [0, -4]],
+        17,
+        ["literal", [0, -13]],
+      ],
+    },
+  });
+  map.addLayer({
+    id: "lamp-glow",
+    type: "circle",
+    source: "stamps",
+    minzoom: stampsMinZoom,
+    filter: ["==", ["get", "lamp"], 1],
+    layout: { visibility: "none" },
+    paint: {
+      "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 15.5, 5, 17, 20],
+      "circle-color": "#ffc861",
+      "circle-blur": 1,
+      "circle-opacity": 0.55,
+      "circle-translate": [
+        "interpolate",
+        ["exponential", 2],
+        ["zoom"],
+        15.5,
+        ["literal", [0, -3]],
+        17,
+        ["literal", [0, -11]],
+      ],
+    },
+  });
+  for (const id of ["night-veil", "clearing-light", "windows", "lamp-glow", "fireflies"]) map.moveLayer(id);
+
+  let phaseOverride: TimeOfDay | null = null;
+  let phase: TimeOfDay | null = null;
+  const applyTimeOfDay = () => {
+    const next = phaseOverride ?? timeOfDayAt(new Date().getHours());
+    if (next === phase || !map.getLayer("night-veil")) return;
+    phase = next;
+    const lit = next !== "day";
+    map.setPaintProperty("night-veil", "fill-color", veil[next].color);
+    map.setPaintProperty("night-veil", "fill-opacity", veil[next].opacity);
+    map.setLayoutProperty("windows", "visibility", next === "night" ? "visible" : "none");
+    map.setLayoutProperty("lamp-glow", "visibility", lit ? "visible" : "none");
+    map.setPaintProperty("clearing-light", "circle-opacity", lit ? 0.6 : 0.35);
+    map.setLayoutProperty("stamps", "icon-image", [
+      "case",
+      ["==", ["get", "lamp"], 1],
+      lit ? "stamp-lantern-on" : "stamp-lantern-off",
+      ["get", "i"],
+    ]);
+  };
+  applyTimeOfDay();
+  const clock = window.setInterval(applyTimeOfDay, 60_000);
+  map.on("remove", () => window.clearInterval(clock));
+
   const placed = new Map<string, Feature | null>();
   const specialBuildings = new Set<string | number>();
   const groups = new Map<string, Claim[]>();
@@ -298,6 +414,17 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
     }
   };
 
+  /** A street or footpath within a few metres: lanterns stand at the side, never on the way. */
+  const nearRoad = (lng: number, lat: number) => {
+    const e = 4 / metresPerDegree;
+    return [
+      [e, 0],
+      [-e, 0],
+      [0, e],
+      [0, -e],
+    ].some(([dx = 0, dy = 0]) => layersAt(map.project([lng + dx, lat + dy]), ["road", "path"]).length > 0);
+  };
+
   const stampFor = (i: number, j: number, lng: number, lat: number): Feature | null => {
     const point = map.project([lng, lat]);
     const hits = new Map(
@@ -336,10 +463,26 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
     } else if (!hits.has("path") && r < 0.05) {
       id = pick(stamps.trees, r2);
     }
+    if (!id && !hits.has("water") && !hits.has("wood") && !hits.has("path") && r2 < 0.34 && nearRoad(lng, lat)) {
+      // Roadside life: mostly lanterns, now and then townsfolk or a cart.
+      const lamp = r2 < 0.26;
+      return {
+        type: "Feature",
+        properties: lamp
+          ? { i: "stamp-lantern-off", lamp: 1, s: 0.42 }
+          : { i: `stamp-${pick(["townsfolk", "cart", "townsfolk"], r)}`, s: 0.36 },
+        geometry: { type: "Point", coordinates: [lng, lat] },
+      };
+    }
     if (!id) return null;
     return {
       type: "Feature",
-      properties: { i: `stamp-${id}`, s: size * (0.9 + r2 * 0.2) },
+      properties: {
+        i: `stamp-${id}`,
+        s: size * (0.9 + r2 * 0.2),
+        h: id.startsWith("h") ? 1 : 0,
+        w: cellHash(i, j, 5),
+      },
       geometry: { type: "Point", coordinates: [lng, lat] },
     };
   };
@@ -385,6 +528,11 @@ export async function addPaintedWorld(map: MapLibreMap, sourceId: string): Promi
   schedule();
 
   const world: PaintedWorld = {
+    setTimeOfDay(next) {
+      phaseOverride = next === "auto" ? null : next;
+      phase = null;
+      applyTimeOfDay();
+    },
     setClaims(group, points) {
       groups.set(
         group,

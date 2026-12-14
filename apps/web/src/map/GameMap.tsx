@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import styleJson from "../../../../assets/map/style.json";
 import { loadSprites } from "./objects-layer";
 import { addPaintedWorld, loadTexturesOnDemand } from "./painted-world";
+import { createTraveller, type Traveller } from "./traveller";
 
 /**
  * The map style lives in assets/map/style.json (Codex's territory): swapping that file
@@ -40,6 +41,8 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
+  const traveller = useRef<Traveller | null>(null);
+  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [following, setFollowing] = useState(follow);
   const { lat: centerLat, lng: centerLng } = center;
@@ -70,6 +73,7 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
           console.warn("painted map art failed to load", error),
         );
         onReady?.(instance);
+        setReady(true);
       });
       // Only drags by the player pause following; programmatic camera moves have no originalEvent.
       instance.on("dragstart", (event) => {
@@ -80,6 +84,8 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
       setFailed((error as Error).message);
     }
     return () => {
+      traveller.current?.remove();
+      traveller.current = null;
       marker.current?.remove();
       marker.current = null;
       map.current?.remove();
@@ -99,21 +105,24 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
 
   useEffect(() => {
     const instance = map.current;
-    if (!instance) return;
+    if (!instance || !ready) return;
     if (!player) {
+      traveller.current?.remove();
+      traveller.current = null;
       marker.current?.remove();
       marker.current = null;
       return;
     }
-    if (!marker.current) {
-      const dot = document.createElement("div");
-      dot.className = "player-marker";
-      dot.title = "Ти тут";
-      marker.current = new Marker({ element: dot }).setLngLat([player.lng, player.lat]).addTo(instance);
+    if (!marker.current || !traveller.current) {
+      traveller.current = createTraveller(instance);
+      marker.current = new Marker({ element: traveller.current.element, anchor: "bottom" })
+        .setLngLat([player.lng, player.lat])
+        .addTo(instance);
     } else {
       marker.current.setLngLat([player.lng, player.lat]);
     }
-  }, [player]);
+    traveller.current.moveTo(player);
+  }, [player, ready]);
 
   if (failed) {
     return (
