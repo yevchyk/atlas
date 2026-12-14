@@ -1052,6 +1052,168 @@
       "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
       "placeholder": false
+    },
+    {
+      "id": "sprite-traveller-back",
+      "path": "assets/map/sprites/traveller-back.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "sprite-traveller-map",
+      "path": "assets/map/sprites/traveller-map.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "sprite-traveller-walk-1",
+      "path": "assets/map/sprites/traveller-walk-1.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "sprite-traveller-walk-2",
+      "path": "assets/map/sprites/traveller-walk-2.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-cart",
+      "path": "assets/map/stamps/cart.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-cat",
+      "path": "assets/map/stamps/cat.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-lamplighter",
+      "path": "assets/map/stamps/lamplighter.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-lantern-off",
+      "path": "assets/map/stamps/lantern-off.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-lantern-on",
+      "path": "assets/map/stamps/lantern-on.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-poppy-1",
+      "path": "assets/map/stamps/poppy-1.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-poppy-2",
+      "path": "assets/map/stamps/poppy-2.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-poppy-3",
+      "path": "assets/map/stamps/poppy-3.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-poppy-4",
+      "path": "assets/map/stamps/poppy-4.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-post-lantern-off",
+      "path": "assets/map/stamps/post-lantern-off.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-post-lantern-on",
+      "path": "assets/map/stamps/post-lantern-on.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-townsfolk",
+      "path": "assets/map/stamps/townsfolk.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-path",
+      "path": "assets/map/textures/path.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-road-wet",
+      "path": "assets/map/textures/road-wet.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
     }
   ]
 }

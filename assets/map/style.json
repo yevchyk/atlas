@@ -198,7 +198,7 @@
           28.6
         ],
         "line-blur": 3,
-        "line-opacity": 0.7
+        "line-opacity": 0.85
       }
     },
     {
@@ -262,14 +262,41 @@
         ],
         "path"
       ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
       "paint": {
-        "line-color": "#e6cf9f",
-        "line-width": 2,
-        "line-dasharray": [
-          2,
-          1.5
+        "line-pattern": "tex-path",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.8,
+          17,
+          3,
+          19,
+          7
         ],
-        "line-opacity": 0.9
+        "line-opacity": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.35,
+          17,
+          0.6
+        ],
+        "line-blur": 0.6
       }
     },
     {
