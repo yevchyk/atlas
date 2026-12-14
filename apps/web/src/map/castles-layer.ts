@@ -1,21 +1,23 @@
 import type { PublicCastleView } from "@atlas/shared";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import { spriteSize } from "./objects-layer";
+import { paintedWorldOf } from "./painted-world";
 
 /**
- * Castles on the map, at their public points (never an owner's address). Until Codex's castle icons
- * arrive (issue C10), a square-ish marker: dark for others, gold for mine.
+ * Castles on the map, at their public points (never an owner's address), drawn with Codex's painted
+ * castle. Castles still carry the old faction ids, so every castle uses the Volnytsia sprite for now.
  */
 export function addCastlesLayer(map: MapLibreMap, sourceId = "castles"): void {
   map.addSource(sourceId, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({
     id: `${sourceId}-marks`,
-    type: "circle",
+    type: "symbol",
     source: sourceId,
-    paint: {
-      "circle-radius": 11,
-      "circle-color": ["case", ["get", "mine"], "#d4a017", "#4a3b2a"],
-      "circle-stroke-color": "#fbf6e8",
-      "circle-stroke-width": 3,
+    layout: {
+      "icon-image": "sprite-castle-volnytsia",
+      "icon-size": spriteSize(1.1),
+      "icon-anchor": "center",
+      "icon-allow-overlap": true,
     },
   });
   map.addLayer({
@@ -27,7 +29,7 @@ export function addCastlesLayer(map: MapLibreMap, sourceId = "castles"): void {
       "text-field": ["get", "label"],
       "text-font": ["Noto Sans Regular"],
       "text-size": 12,
-      "text-offset": [0, 1.6],
+      "text-offset": [0, 2.4],
       "text-anchor": "top",
     },
     paint: { "text-color": "#3d2f17", "text-halo-color": "#fbf6e8", "text-halo-width": 1.5 },
@@ -43,4 +45,8 @@ export function setCastles(map: MapLibreMap, castles: PublicCastleView[], source
       geometry: { type: "Point", coordinates: [castle.lng, castle.lat] },
     })),
   });
+  paintedWorldOf(map)?.setClaims(
+    sourceId,
+    castles.map((castle) => ({ key: castle.id, lng: castle.lng, lat: castle.lat })),
+  );
 }

@@ -1,6 +1,7 @@
 import type { WorldObjectsConfig } from "@atlas/shared";
-import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import objectsJson from "../../../../content/world/objects.json";
+import { paintedWorldOf } from "./painted-world";
 
 export const objectCatalogue = objectsJson as WorldObjectsConfig;
 
@@ -8,23 +9,36 @@ export function objectName(kind: string): string {
   return objectCatalogue.objects.find((o) => o.id === kind)?.name ?? kind;
 }
 
-/**
- * Temporary marker colours until Codex's object icons arrive (assets/manifest.json, object-* ids).
- * Then this layer switches to a symbol layer with icon-image = the object's icon id.
- */
-export const objectColors: Record<string, string> = {
-  sawmill: "#3f7d3a",
-  "ore-mine": "#6b5a4a",
-  fair: "#d4a017",
-  "water-mill": "#3c7fb8",
-  windmill: "#9fb34f",
-  "alchemy-lab": "#7a4e9c",
-  "sulfur-spring": "#c9b22e",
-  "crystal-cave": "#4fb3c9",
-  "gem-shoal": "#c2452d",
-  chest: "#8a5a2b",
-  lair: "#a3261c",
-};
+const spriteUrls = import.meta.glob<string>("../../../../assets/map/sprites/*.png", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+/** Codex's painted sprite for a map thing (assets/map/sprites/<name>.png), registered as `sprite-<name>`. */
+export async function loadSprites(map: MapLibreMap): Promise<void> {
+  await Promise.all(
+    Object.entries(spriteUrls).map(async ([path, url]) => {
+      const id = `sprite-${path.slice(path.lastIndexOf("/") + 1, -".png".length)}`;
+      if (map.hasImage(id)) return;
+      const { data } = await map.loadImage(url);
+      if (!map.hasImage(id)) map.addImage(id, data);
+    }),
+  );
+}
+
+/** Sprite sizes at zoom 15 and 17: objects blend into the painted town, only their plot glows. */
+export const spriteSize = (scale: number): ExpressionSpecification => [
+  "interpolate",
+  ["exponential", 2],
+  ["zoom"],
+  13,
+  0.05 * scale,
+  15,
+  0.1 * scale,
+  17,
+  0.25 * scale,
+];
 
 export interface MapObject {
   id: string;
@@ -38,14 +52,16 @@ export interface MapObject {
 export function addObjectsLayer(map: MapLibreMap, sourceId = "world-objects"): void {
   map.addSource(sourceId, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({
-    id: `${sourceId}-circles`,
-    type: "circle",
+    id: `${sourceId}-sprites`,
+    type: "symbol",
     source: sourceId,
-    paint: {
-      "circle-radius": ["+", 5, ["*", 2, ["get", "level"]]],
-      "circle-color": ["get", "color"],
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": 2,
+    layout: {
+      "icon-image": ["get", "icon"],
+      "icon-size": spriteSize(1),
+      // Centred on the point, so it sits in the middle of its glowing plot.
+      "icon-anchor": "center",
+      "icon-allow-overlap": true,
+      "symbol-z-order": "viewport-y",
     },
   });
   map.addLayer({
@@ -57,7 +73,7 @@ export function addObjectsLayer(map: MapLibreMap, sourceId = "world-objects"): v
       "text-field": ["get", "label"],
       "text-font": ["Noto Sans Regular"],
       "text-size": 11,
-      "text-offset": [0, 1.4],
+      "text-offset": [0, 2.4],
       "text-anchor": "top",
     },
     paint: { "text-color": "#3d2f17", "text-halo-color": "#fbf6e8", "text-halo-width": 1.5 },
@@ -70,11 +86,15 @@ export function setObjects(map: MapLibreMap, objects: MapObject[], sourceId = "w
     features: objects.map((o) => ({
       type: "Feature",
       properties: {
-        color: objectColors[o.kind] ?? "#555555",
+        icon: `sprite-${o.kind}`,
         level: o.level,
         label: `${objectName(o.kind)} ${o.level}`,
       },
       geometry: { type: "Point", coordinates: [o.lng, o.lat] },
     })),
   });
+  paintedWorldOf(map)?.setClaims(
+    sourceId,
+    objects.map((o) => ({ key: o.id, lng: o.lng, lat: o.lat })),
+  );
 }

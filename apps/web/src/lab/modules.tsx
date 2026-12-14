@@ -14,6 +14,7 @@ import { MapModule } from "./MapModule";
 import { MovementModule } from "./MovementModule";
 import { NearbyModule } from "./NearbyModule";
 import { OutpostModule } from "./OutpostModule";
+import { PaintedMapModule } from "./PaintedMapModule";
 import { RngModule } from "./RngModule";
 import { ServerBattleModule } from "./ServerBattleModule";
 import { TerrainModule } from "./TerrainModule";
@@ -125,6 +126,13 @@ export const labModules: LabModule[] = [
     description: "Карта MapLibre + OpenFreeMap зі стилем із репозиторію.",
     status: "ready",
     render: () => <MapModule />,
+  },
+  {
+    id: "map-painted",
+    name: "Мальована карта",
+    description: "Будинки, парки й береги з OpenStreetMap, намальовані штампами; об'єкти на своїх ділянках.",
+    status: "ready",
+    render: () => <PaintedMapModule />,
   },
   {
     id: "outposts",

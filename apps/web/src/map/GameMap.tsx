@@ -4,6 +4,8 @@ import { Map as MapLibreMap, Marker, NavigationControl, type StyleSpecification,
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
 import styleJson from "../../../../assets/map/style.json";
+import { loadSprites } from "./objects-layer";
+import { addPaintedWorld, loadTexturesOnDemand } from "./painted-world";
 
 /**
  * The map style lives in assets/map/style.json (Codex's territory): swapping that file
@@ -52,10 +54,23 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
         style: mapStyle,
         center: [center.lng, center.lat],
         zoom,
+        // Stamps and sprites are painted from one fixed angle: no tilt, no rotation.
+        pitch: 0,
+        maxPitch: 0,
+        dragRotate: false,
+        pitchWithRotate: false,
         attributionControl: { compact: false, customAttribution: osmAttribution },
       });
       instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      instance.on("load", () => onReady?.(instance));
+      instance.touchZoomRotate.disableRotation();
+      loadTexturesOnDemand(instance);
+      instance.on("load", async () => {
+        const source = Object.keys(instance.getStyle().sources)[0] ?? "openmaptiles";
+        await Promise.all([addPaintedWorld(instance, source), loadSprites(instance)]).catch((error: Error) =>
+          console.warn("painted map art failed to load", error),
+        );
+        onReady?.(instance);
+      });
       // Only drags by the player pause following; programmatic camera moves have no originalEvent.
       instance.on("dragstart", (event) => {
         if (event.originalEvent) setFollowing(false);
