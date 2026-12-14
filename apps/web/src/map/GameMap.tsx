@@ -114,7 +114,7 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
       return;
     }
     if (!marker.current || !traveller.current) {
-      traveller.current = createTraveller(instance);
+      traveller.current = createTraveller();
       marker.current = new Marker({ element: traveller.current.element, anchor: "bottom" })
         .setLngLat([player.lng, player.lat])
         .addTo(instance);
