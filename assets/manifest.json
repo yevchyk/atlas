@@ -422,6 +422,636 @@
       "author": "Atlas (generated with OpenAI Codex)",
       "license": "proprietary",
       "placeholder": false
+    },
+    {
+      "id": "stamp-h00",
+      "path": "assets/map/stamps/h00.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h01",
+      "path": "assets/map/stamps/h01.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h02",
+      "path": "assets/map/stamps/h02.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h03",
+      "path": "assets/map/stamps/h03.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h04",
+      "path": "assets/map/stamps/h04.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h05",
+      "path": "assets/map/stamps/h05.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h06",
+      "path": "assets/map/stamps/h06.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h07",
+      "path": "assets/map/stamps/h07.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h08",
+      "path": "assets/map/stamps/h08.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h09",
+      "path": "assets/map/stamps/h09.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h10",
+      "path": "assets/map/stamps/h10.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h11",
+      "path": "assets/map/stamps/h11.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h12",
+      "path": "assets/map/stamps/h12.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h13",
+      "path": "assets/map/stamps/h13.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h14",
+      "path": "assets/map/stamps/h14.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h15",
+      "path": "assets/map/stamps/h15.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h16",
+      "path": "assets/map/stamps/h16.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h17",
+      "path": "assets/map/stamps/h17.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h18",
+      "path": "assets/map/stamps/h18.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h19",
+      "path": "assets/map/stamps/h19.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h20",
+      "path": "assets/map/stamps/h20.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h21",
+      "path": "assets/map/stamps/h21.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h22",
+      "path": "assets/map/stamps/h22.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h23",
+      "path": "assets/map/stamps/h23.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h24",
+      "path": "assets/map/stamps/h24.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h25",
+      "path": "assets/map/stamps/h25.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h26",
+      "path": "assets/map/stamps/h26.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h27",
+      "path": "assets/map/stamps/h27.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h28",
+      "path": "assets/map/stamps/h28.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h29",
+      "path": "assets/map/stamps/h29.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h30",
+      "path": "assets/map/stamps/h30.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-h31",
+      "path": "assets/map/stamps/h31.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n00",
+      "path": "assets/map/stamps/n00.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n01",
+      "path": "assets/map/stamps/n01.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n02",
+      "path": "assets/map/stamps/n02.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n03",
+      "path": "assets/map/stamps/n03.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n04",
+      "path": "assets/map/stamps/n04.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n05",
+      "path": "assets/map/stamps/n05.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n06",
+      "path": "assets/map/stamps/n06.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n07",
+      "path": "assets/map/stamps/n07.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n08",
+      "path": "assets/map/stamps/n08.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n09",
+      "path": "assets/map/stamps/n09.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n10",
+      "path": "assets/map/stamps/n10.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n11",
+      "path": "assets/map/stamps/n11.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n12",
+      "path": "assets/map/stamps/n12.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n13",
+      "path": "assets/map/stamps/n13.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n14",
+      "path": "assets/map/stamps/n14.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n15",
+      "path": "assets/map/stamps/n15.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n16",
+      "path": "assets/map/stamps/n16.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n17",
+      "path": "assets/map/stamps/n17.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n18",
+      "path": "assets/map/stamps/n18.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n19",
+      "path": "assets/map/stamps/n19.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n20",
+      "path": "assets/map/stamps/n20.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n21",
+      "path": "assets/map/stamps/n21.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n22",
+      "path": "assets/map/stamps/n22.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n23",
+      "path": "assets/map/stamps/n23.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n24",
+      "path": "assets/map/stamps/n24.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n25",
+      "path": "assets/map/stamps/n25.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n26",
+      "path": "assets/map/stamps/n26.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n27",
+      "path": "assets/map/stamps/n27.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n28",
+      "path": "assets/map/stamps/n28.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n29",
+      "path": "assets/map/stamps/n29.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n30",
+      "path": "assets/map/stamps/n30.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "stamp-n31",
+      "path": "assets/map/stamps/n31.png",
+      "kind": "sprite",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-yard",
+      "path": "assets/map/textures/yard.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-road",
+      "path": "assets/map/textures/road.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-meadow",
+      "path": "assets/map/textures/meadow.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-lawn",
+      "path": "assets/map/textures/lawn.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-water",
+      "path": "assets/map/textures/water.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
+    },
+    {
+      "id": "map-tex-sand",
+      "path": "assets/map/textures/sand.png",
+      "kind": "map-texture",
+      "source": "atlas",
+      "author": "Atlas (generated with OpenAI Codex)",
+      "license": "proprietary",
+      "placeholder": false
     }
   ]
 }
