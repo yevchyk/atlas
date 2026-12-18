@@ -1,4 +1,4 @@
-import { cellCenter, cellOf } from "@atlas/shared";
+import { cellCenter, cellOf, parentCell } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -9,6 +9,7 @@ import { changeWallet, getBalances } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { startBuilding } from "./buildings";
+import { loadCastleRules } from "./config";
 import { placeCastle } from "./service";
 
 /**
@@ -232,11 +233,11 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
   describe("GET /castles shows other castles without giving away where their owners live", () => {
     it("lists castles at their public points, with no owner id or cell", async () => {
       const me = await castleOwner("Я");
-      const { rows } = await db.pool.query<{ owner_id: string; cell: string }>(
-        "SELECT owner_id, cell FROM castles WHERE owner_id = $1",
+      const { rows } = await db.pool.query<{ owner_id: string; cell: string; lat: number; lng: number }>(
+        "SELECT owner_id, cell, ST_Y(public_location) AS lat, ST_X(public_location) AS lng FROM castles WHERE owner_id = $1",
         [me.id],
       );
-      const stored = rows[0] as { owner_id: string; cell: string };
+      const stored = rows[0] as { owner_id: string; cell: string; lat: number; lng: number };
 
       const response = await me.call("GET", `/castles?lat=${me.at.lat}&lng=${me.at.lng}&radius=1500`);
       expect(response.statusCode).toBe(200);
@@ -250,7 +251,10 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
       const shown = { lat: mine?.lat as number, lng: mine?.lng as number };
       expect(shown).not.toEqual(me.at);
       expect(shown).not.toEqual(cellCenter(stored.cell));
-      expect(cellOf(shown)).not.toBe(stored.cell);
+      // It is the stored public point, somewhere in the coarser cell (possibly the owner's own fine cell, by chance).
+      expect(shown).toEqual({ lat: stored.lat, lng: stored.lng });
+      const coarse = loadCastleRules().publicResolution;
+      expect(parentCell(cellOf(shown), coarse)).toBe(parentCell(stored.cell, coarse));
 
       const body = response.body;
       expect(body).not.toContain(me.id);
