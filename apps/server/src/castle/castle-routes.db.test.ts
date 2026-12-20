@@ -254,7 +254,9 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
       // It is the stored public point, somewhere in the coarser cell (possibly the owner's own fine cell, by chance).
       expect(shown).toEqual({ lat: stored.lat, lng: stored.lng });
       const coarse = loadCastleRules().publicResolution;
-      expect(parentCell(cellOf(shown), coarse)).toBe(parentCell(stored.cell, coarse));
+      // The point is drawn inside the coarse cell's polygon. H3 children do not nest exactly inside their parent,
+      // so look the point up at the coarse resolution directly instead of via its fine cell's parent.
+      expect(cellOf(shown, coarse)).toBe(parentCell(stored.cell, coarse));
 
       const body = response.body;
       expect(body).not.toContain(me.id);
