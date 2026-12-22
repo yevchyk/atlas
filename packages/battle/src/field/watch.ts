@@ -1,0 +1,80 @@
+import { commandSide } from "./commander";
+import { formatOf, stepField } from "./engine";
+import type { FieldGrid } from "./grid";
+import { giveOrder } from "./orders";
+import { type FieldBattle, type FieldContext, type FieldEvent, type FieldSide, otherSide } from "./types";
+
+/** What a player may see: no random generator, no orders and purse of the other side. */
+export type FieldView = Omit<FieldBattle, "rng">;
+
+export function viewField(battle: FieldBattle, side: FieldSide): FieldView {
+  const { rng: _hidden, ...open } = structuredClone(battle);
+  const foe = otherSide(side);
+  for (const s of open.squads) {
+    if (s.side !== foe) continue;
+    // Plans stay secret; what a squad visibly does (moves, fights, shoots) does not.
+    s.order = { kind: "none" };
+    s.condition = null;
+    s.way = [];
+    s.wayTo = null;
+    s.post = { x: s.x, y: s.y };
+  }
+  // A trap is seen only once it has gone off.
+  open.structures = open.structures.filter((t) => t.kind !== "trap" || t.side === side || t.spent);
+  open.sides[foe] = { ...open.sides[foe], points: 0, mana: 0, spent: 0 };
+  open.waiting = open.waiting.filter((w) => w.side === side);
+  return open;
+}
+
+/** Ticks that have passed on the clock: lets the server play them only when somebody looks. */
+export function ticksDue(battle: FieldBattle, startedAt: number, now: number, tickSeconds: number): number {
+  return Math.max(0, Math.floor((now - startedAt) / (tickSeconds * 1000)) - battle.tick);
+}
+
+/** Plays up to `ticks` ticks; sides without a player are led by the commander. */
+export function playField(
+  battle: FieldBattle,
+  grid: FieldGrid,
+  context: FieldContext,
+  ticks: number,
+  bots: readonly FieldSide[],
+  onTick?: (events: FieldEvent[]) => boolean | undefined,
+): void {
+  for (let i = 0; i < ticks && battle.phase !== "over"; i++) {
+    for (const side of bots) {
+      const order = commandSide(battle, side, grid, context);
+      if (order) giveOrder(battle, side, order, context);
+    }
+    const events = stepField(battle, grid, context);
+    if (onTick?.(events) === true) return;
+  }
+}
+
+/** Things worth waking a player up for. */
+const important = (e: FieldEvent, own: ReadonlySet<string>) =>
+  e.type === "over" ||
+  e.type === "breach" ||
+  ((e.type === "shaken" || e.type === "fled" || e.type === "dead" || e.type === "condition") && own.has(e.squad));
+
+/**
+ * Looks ahead without new orders: how many ticks until something the player should know about.
+ * The server sets its timer by this and forgets the forecast when an order comes.
+ */
+export function forecast(
+  battle: FieldBattle,
+  grid: FieldGrid,
+  context: FieldContext,
+  side: FieldSide,
+  bots: readonly FieldSide[],
+): { ticks: number; event: FieldEvent } | null {
+  const copy = structuredClone(battle);
+  const own = new Set(copy.squads.filter((s) => s.side === side).map((s) => s.id));
+  const found: FieldEvent[] = [];
+  const limit = formatOf(context.rules, copy.format).maxTicks;
+  playField(copy, grid, context, limit, bots, (events) => {
+    found.push(...events.filter((e) => important(e, own)));
+    return found.length > 0;
+  });
+  const [event] = found;
+  return event ? { ticks: copy.tick - battle.tick, event } : null;
+}

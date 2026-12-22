@@ -1,0 +1,260 @@
+import { z } from "zod";
+import { idSchema } from "./schemas";
+
+/**
+ * Big battles on a piece of a real city: the rules, the troops and the fields.
+ * Everything is a whole number, because the server and every phone must get exactly the same battle:
+ * distances are centimetres, shares are percent, facings are one of 16 directions.
+ */
+
+const whole = z.number().int();
+const percent = whole.min(0).max(1000);
+
+export const battleFormatIds = ["quick", "medium", "long"] as const;
+export type BattleFormatId = (typeof battleFormatIds)[number];
+
+export const troopClassIds = [
+  "infantry",
+  "spears",
+  "ranged",
+  "cavalry",
+  "flyer",
+  "monster",
+  "swarm",
+  "support",
+] as const;
+export type TroopClassId = (typeof troopClassIds)[number];
+
+export const troopTraitIds = [
+  /** Set spears: a frontal charge breaks on them, and they hit horses and monsters harder. */
+  "brace",
+  /** Runs in with a crash: the first blow after a run-up is stronger and shakes the enemy. */
+  "charge",
+  /** Crosses houses, rivers and walls. */
+  "flies",
+  /** Enemies next to it lose heart. */
+  "fear",
+  /** Hits several fighters at once: not limited to the front ranks. */
+  "sweep",
+  /** Hides in parks: cannot be shot at there until it strikes. */
+  "stalker",
+  /** Mends the most wounded friend nearby. */
+  "mender",
+  /** Breaks walls and gates faster. */
+  "breaker",
+  /** Never runs away, fights to the last one. */
+  "fearless",
+] as const;
+export type TroopTraitId = (typeof troopTraitIds)[number];
+
+export const troopSchema = z
+  .object({
+    id: idSchema,
+    name: z.string().min(1),
+    /** Recipe in content/models. */
+    model: idSchema,
+    class: z.enum(troopClassIds),
+    attack: z.enum(["melee", "ranged", "magic-area", "piercing", "assassin"]),
+    /** Fighters in a full squad. */
+    count: whole.min(1).max(80),
+    /** Of one fighter. */
+    hp: whole.min(1),
+    power: whole.min(1),
+    defense: whole.min(0),
+    /** Metres per tick, before the base speed from the rules. */
+    speed: whole.min(0).max(20),
+    traits: z.array(z.enum(troopTraitIds)).default([]),
+    /** Room one fighter needs on the screen, centimetres. */
+    spacing: whole.min(60).max(1500).default(140),
+    lore: z.string().default(""),
+  })
+  .strict();
+export type Troop = z.infer<typeof troopSchema>;
+export const troopListSchema = z.array(troopSchema).min(1);
+
+export const spellIds = ["fire-rain", "thorn-wall", "fog", "regrowth", "rally-call", "stone-skin"] as const;
+export type SpellId = (typeof spellIds)[number];
+
+const spellSchema = z
+  .object({
+    name: z.string().min(1),
+    mana: whole.min(0),
+    ticks: whole.min(0),
+    /** Where it is thrown: a place, an own squad, or around the hero. */
+    aim: z.enum(["place", "own-squad", "hero"]),
+    /** Centimetres: radius of a circle or half the length of a strip. */
+    size: whole.min(0),
+    /** Damage per fighter per tick, healing in percent, or a bonus in percent. */
+    power: whole.min(0),
+    about: z.string().default(""),
+  })
+  .strict();
+
+export const structureKinds = ["fence", "gate", "archer-tower", "cannon", "moat", "trap"] as const;
+export type StructureKind = (typeof structureKinds)[number];
+
+export const fieldRulesSchema = z
+  .object({
+    note: z.string().optional(),
+    formats: z.record(
+      z.enum(battleFormatIds),
+      z.object({ tickSeconds: whole.min(1), maxTicks: whole.min(1) }).strict(),
+    ),
+    command: z
+      .object({
+        start: whole,
+        cap: whole,
+        /** A unique squad that leads without a hero. */
+        leaderCap: whole,
+        ticksPerPoint: whole.min(1),
+        costs: z
+          .object({
+            move: whole,
+            attack: whole,
+            hold: whole,
+            stance: whole,
+            group: whole,
+            disengage: whole,
+            rally: whole,
+            cast: whole,
+            condition: whole,
+          })
+          .strict(),
+        groupMax: whole.min(1),
+        /** Squads of a joint order stand no farther from each other than this. */
+        groupReach: whole.min(0),
+        maxWaypoints: whole.min(1),
+      })
+      .strict(),
+    move: z
+      .object({
+        /** Added to every troop's speed, centimetres per tick. */
+        base: whole,
+        street: percent,
+        park: percent,
+        moat: percent,
+        fleeing: percent,
+        /** Passing through friends slows both. */
+        crowd: percent,
+        /** Facing steps (of 16) a marching squad can turn in one tick. */
+        turn: whole.min(1).max(8),
+      })
+      .strict(),
+    body: z
+      .object({
+        /** Two squads fight when their centres are this close. */
+        contact: whole,
+        /** Friends keep this far apart when they stand. */
+        gap: whole,
+      })
+      .strict(),
+    damage: z
+      .object({
+        /** The card formula times this percent. */
+        scale: percent,
+        spread: percent,
+        bonusPerPoint: percent,
+        maxMultiplier: percent,
+        penaltyPerPoint: percent,
+        minMultiplier: percent,
+        /** Only this many fighters reach the enemy hand to hand. */
+        frontRanks: whole.min(1),
+        flank: percent,
+        rear: percent,
+        rangedClose: percent,
+        rangedPark: percent,
+        rangedCover: percent,
+        rangedMoving: percent,
+        charge: percent,
+        braceReturn: percent,
+        braceVsLarge: percent,
+        assassinFlank: percent,
+        sweep: percent,
+      })
+      .strict(),
+    range: z.object({ bow: whole, magic: whole, magicRadius: whole, charge: whole }).strict(),
+    morale: z
+      .object({
+        full: whole,
+        /** Morale points lost for each percent of the squad killed. */
+        perLoss: percent,
+        flank: percent,
+        rear: percent,
+        charge: whole,
+        fear: percent,
+        friendFlees: whole,
+        friendReach: whole,
+        /** Hundredths of a point per tick away from the fight. */
+        rest: whole,
+        heroRest: whole,
+        heroReach: whole,
+        /** What a rallied squad starts again with. */
+        rallied: whole,
+        shaken: whole,
+      })
+      .strict(),
+    /** A side is beaten when no more than this share of its squads still stands in line. */
+    defeatPercent: percent,
+    /** `reach`: how far from the hero a spell can be thrown. */
+    mana: z.object({ start: whole, cap: whole, ticksPerPoint: whole.min(1), reach: whole }).strict(),
+    spells: z.record(z.enum(spellIds), spellSchema),
+    conditions: z.object({ enemyNear: whole, moraleLow: whole }).strict(),
+    structures: z
+      .object({
+        fence: z.object({ hp: whole, length: whole }).strict(),
+        gate: z.object({ hp: whole, length: whole }).strict(),
+        "archer-tower": z
+          .object({ hp: whole, range: whole, silent: whole, power: whole, every: whole.min(1) })
+          .strict(),
+        cannon: z
+          .object({ hp: whole, range: whole, silent: whole, power: whole, radius: whole, every: whole.min(1) })
+          .strict(),
+        moat: z.object({ length: whole }).strict(),
+        trap: z.object({ radius: whole, power: whole }).strict(),
+        /** What each fighter does to walls, percent of the usual damage. */
+        siege: z.object({ usual: percent, breaker: percent }).strict(),
+      })
+      .strict(),
+  })
+  .strict();
+export type FieldRules = z.infer<typeof fieldRulesSchema>;
+
+/** A flat list x0, y0, x1, y1… in centimetres from the north-west corner; y grows to the south. */
+const outline = z.array(whole).min(4);
+
+export const fieldMapSchema = z
+  .object({
+    id: idSchema,
+    name: z.string().min(1),
+    city: z.string().min(1),
+    /** Side of the square, centimetres. */
+    size: whole.min(1000),
+    credit: z.string().min(1),
+    buildings: z.array(
+      z
+        .object({
+          outline,
+          /** Decimetres from the ground to the eaves. */
+          height: whole.min(10).max(1500),
+          kind: z.enum(["house", "large", "church", "civic", "tower"]),
+        })
+        .strict(),
+    ),
+    water: z.array(outline),
+    parks: z.array(outline),
+    squares: z.array(outline),
+    streets: z.array(
+      z.object({ line: outline, width: whole.min(50), kind: z.enum(["street", "lane", "path"]) }).strict(),
+    ),
+    bridges: z.array(z.object({ line: outline, width: whole.min(100) }).strict()),
+    trees: z.array(whole),
+    /** Where the armies line up: centre, half sizes, and the facing (0..15, 0 = north, clockwise). */
+    zones: z
+      .object({
+        attacker: z.object({ x: whole, y: whole, w: whole, h: whole, facing: whole.min(0).max(15) }).strict(),
+        defender: z.object({ x: whole, y: whole, w: whole, h: whole, facing: whole.min(0).max(15) }).strict(),
+      })
+      .strict(),
+  })
+  .strict();
+export type FieldMap = z.infer<typeof fieldMapSchema>;

@@ -1,0 +1,134 @@
+{
+  "note": "Rules of the big battles on a city field. Distances in centimetres, shares in percent, time in ticks. First numbers from the design doc «Atlas: великі битви»; tune them here, never in code.",
+  "formats": {
+    "quick": { "tickSeconds": 2, "maxTicks": 240 },
+    "medium": { "tickSeconds": 60, "maxTicks": 240 },
+    "long": { "tickSeconds": 300, "maxTicks": 240 }
+  },
+  "command": {
+    "start": 10,
+    "cap": 10,
+    "leaderCap": 6,
+    "ticksPerPoint": 3,
+    "costs": {
+      "move": 1,
+      "attack": 1,
+      "hold": 1,
+      "stance": 1,
+      "group": 2,
+      "disengage": 2,
+      "rally": 2,
+      "cast": 1,
+      "condition": 1
+    },
+    "groupMax": 4,
+    "groupReach": 6000,
+    "maxWaypoints": 4
+  },
+  "move": { "base": 200, "street": 125, "park": 75, "moat": 50, "fleeing": 130, "crowd": 60, "turn": 4 },
+  "body": { "contact": 900, "gap": 1050 },
+  "damage": {
+    "scale": 25,
+    "spread": 10,
+    "bonusPerPoint": 5,
+    "maxMultiplier": 300,
+    "penaltyPerPoint": 3,
+    "minMultiplier": 30,
+    "frontRanks": 20,
+    "flank": 150,
+    "rear": 200,
+    "rangedClose": 50,
+    "rangedPark": 70,
+    "rangedCover": 70,
+    "rangedMoving": 0,
+    "charge": 200,
+    "braceReturn": 200,
+    "braceVsLarge": 150,
+    "assassinFlank": 140,
+    "sweep": 100
+  },
+  "range": { "bow": 6000, "magic": 5000, "magicRadius": 1500, "charge": 1500 },
+  "morale": {
+    "full": 100,
+    "perLoss": 130,
+    "flank": 140,
+    "rear": 180,
+    "charge": 8,
+    "fear": 60,
+    "friendFlees": 6,
+    "friendReach": 5000,
+    "rest": 60,
+    "heroRest": 150,
+    "heroReach": 4000,
+    "rallied": 45,
+    "shaken": 30
+  },
+  "defeatPercent": 30,
+  "mana": { "start": 40, "cap": 100, "ticksPerPoint": 2, "reach": 12000 },
+  "spells": {
+    "fire-rain": {
+      "name": "Вогняний дощ",
+      "mana": 35,
+      "ticks": 3,
+      "aim": "place",
+      "size": 2000,
+      "power": 3,
+      "about": "Коло 20 м горить 3 тіки. Палить і своїх."
+    },
+    "thorn-wall": {
+      "name": "Стіна терну",
+      "mana": 25,
+      "ticks": 10,
+      "aim": "place",
+      "size": 2000,
+      "power": 0,
+      "about": "Смуга 40 м перекриває вулицю на 10 тіків."
+    },
+    "fog": {
+      "name": "Туман",
+      "mana": 20,
+      "ticks": 10,
+      "aim": "place",
+      "size": 4000,
+      "power": 0,
+      "about": "Стрільці не бачать крізь нього 10 тіків."
+    },
+    "regrowth": {
+      "name": "Відростання",
+      "mana": 25,
+      "ticks": 5,
+      "aim": "own-squad",
+      "size": 0,
+      "power": 4,
+      "about": "Лікує загін 5 тіків."
+    },
+    "rally-call": {
+      "name": "Заклик",
+      "mana": 25,
+      "ticks": 8,
+      "aim": "hero",
+      "size": 4000,
+      "power": 30,
+      "about": "Свої біля героя б'ють на 30% сильніше."
+    },
+    "stone-skin": {
+      "name": "Кам'яна шкіра",
+      "mana": 20,
+      "ticks": 5,
+      "aim": "own-squad",
+      "size": 0,
+      "power": 50,
+      "about": "Захист загону +50% на 5 тіків."
+    }
+  },
+  "conditions": { "enemyNear": 5000, "moraleLow": 30 },
+  "structures": {
+    "fence": { "hp": 700, "length": 1000 },
+    "gate": { "hp": 420, "length": 1000 },
+    "archer-tower": { "hp": 1400, "range": 8000, "silent": 900, "power": 34, "every": 1 },
+    "cannon": { "hp": 1400, "range": 12000, "silent": 2500, "power": 160, "radius": 1000, "every": 5 },
+    "moat": { "length": 1000 },
+    "trap": { "radius": 700, "power": 220 },
+    "siege": { "usual": 40, "breaker": 200 }
+  }
+}
