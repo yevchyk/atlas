@@ -1,0 +1,277 @@
+import { MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
+
+const floor = new Plane(new Vector3(0, 1, 0), 0);
+
+export interface TapInfo {
+  /** Pixels from the corner of the screen. */
+  x: number;
+  y: number;
+  /** The place on the ground, metres from the middle of the field. */
+  ground: Vector3 | null;
+  /** A second finger, a right click or a long press: the other meaning of a tap. */
+  other: boolean;
+}
+
+/**
+ * The camera of a commander: hangs over a point of the field. One finger drags the ground, two fingers
+ * pinch and turn; a mouse drags, zooms to the pointer and turns with the right button.
+ * The closer it is, the lower it looks, so faces are seen near by and streets from above.
+ */
+export class FieldCamera {
+  readonly camera = new PerspectiveCamera(36, 1, 0.6, 900);
+  private goal = { x: 0, z: 0, far: 90, turn: 0, lean: 0 };
+  private now = { x: 0, z: 0, far: 90, turn: 0, lean: 0 };
+  private fingers = new Map<number, { x: number; y: number }>();
+  private start = { x: 0, y: 0, time: 0, moved: false, button: 0, many: false };
+  private speed = { x: 0, z: 0 };
+  private keys = new Set<string>();
+  private ray = new Raycaster();
+  private undo: Array<() => void> = [];
+  private hold: ReturnType<typeof setTimeout> | null = null;
+  onTap: ((tap: TapInfo) => void) | null = null;
+  onDrag: ((phase: "start" | "move" | "end", tap: TapInfo) => boolean) | null = null;
+  private dragging = false;
+
+  constructor(
+    private readonly element: HTMLElement,
+    private readonly half: number,
+    private readonly limits = { near: 13, far: 235 },
+  ) {
+    const on = <K extends keyof HTMLElementEventMap>(
+      name: K,
+      f: (e: HTMLElementEventMap[K]) => void,
+      passive = true,
+    ) => {
+      element.addEventListener(name, f, { passive });
+      this.undo.push(() => element.removeEventListener(name, f));
+    };
+    element.style.touchAction = "none";
+    on("pointerdown", (e) => this.down(e));
+    on("pointermove", (e) => this.move(e));
+    on("pointerup", (e) => this.up(e));
+    on("pointercancel", (e) => this.up(e, true));
+    on("contextmenu", (e) => e.preventDefault(), false);
+    on(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const step = Math.exp(MathUtils.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.008 : 0.0016));
+        this.zoom(step, e.clientX, e.clientY);
+      },
+      false,
+    );
+    const key = (down: boolean) => (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (down) this.keys.add(e.code);
+      else this.keys.delete(e.code);
+    };
+    const [press, release, clear] = [key(true), key(false), () => this.keys.clear()];
+    window.addEventListener("keydown", press);
+    window.addEventListener("keyup", release);
+    window.addEventListener("blur", clear);
+    this.undo.push(() => {
+      window.removeEventListener("keydown", press);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", clear);
+    });
+  }
+
+  resize(width: number, height: number): void {
+    this.camera.aspect = width / Math.max(1, height);
+    // A tall phone screen sees as much of the field across as a wide one sees down.
+    this.camera.fov = this.camera.aspect < 0.8 ? 46 : 34;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Flies to a place. Without `jump` the way there is smooth. */
+  look(x: number, z: number, far?: number, turn?: number, jump = false): void {
+    this.goal.x = x;
+    this.goal.z = z;
+    if (far !== undefined) this.goal.far = far;
+    if (turn !== undefined) this.goal.turn = turn;
+    this.speed.x = this.speed.z = 0;
+    this.limit();
+    if (jump) this.now = { ...this.goal };
+  }
+
+  get turn(): number {
+    return this.now.turn;
+  }
+  get distance(): number {
+    return this.now.far;
+  }
+  get middle(): { x: number; z: number } {
+    return { x: this.now.x, z: this.now.z };
+  }
+
+  /** The point of the ground under a pixel. */
+  pick(x: number, y: number): Vector3 | null {
+    const box = this.element.getBoundingClientRect();
+    const at = new Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
+    this.ray.setFromCamera(at, this.camera);
+    return this.ray.ray.intersectPlane(floor, new Vector3());
+  }
+
+  /** The four corners of what is seen, on the ground. Null while the horizon is in sight. */
+  corners(): Vector3[] | null {
+    const box = this.element.getBoundingClientRect();
+    const [l, t, r, b] = [box.left, box.top, box.right, box.bottom];
+    const found = [this.pick(l, t), this.pick(r, t), this.pick(r, b), this.pick(l, b)];
+    return found.every((p) => p !== null) ? (found as Vector3[]) : null;
+  }
+
+  private tap(e: PointerEvent, other = false): TapInfo {
+    return { x: e.clientX, y: e.clientY, ground: this.pick(e.clientX, e.clientY), other };
+  }
+
+  private down(e: PointerEvent): void {
+    this.element.setPointerCapture?.(e.pointerId);
+    this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.speed.x = this.speed.z = 0;
+    if (this.fingers.size > 1) {
+      this.start.many = true;
+      this.start.moved = true;
+      if (this.hold) clearTimeout(this.hold);
+      if (this.dragging) this.onDrag?.("end", this.tap(e));
+      this.dragging = false;
+      return;
+    }
+    this.start = { x: e.clientX, y: e.clientY, time: performance.now(), moved: false, button: e.button, many: false };
+    this.dragging = e.button === 0 && this.onDrag?.("start", this.tap(e)) === true;
+    if (e.pointerType === "touch" && !this.dragging) {
+      this.hold = setTimeout(() => {
+        if (this.start.moved || this.fingers.size !== 1) return;
+        this.start.moved = true;
+        this.onTap?.(this.tap(e, true));
+      }, 480);
+    }
+  }
+
+  private move(e: PointerEvent): void {
+    const old = this.fingers.get(e.pointerId);
+    if (!old) return;
+    const [dx, dy] = [e.clientX - old.x, e.clientY - old.y];
+    if (Math.hypot(e.clientX - this.start.x, e.clientY - this.start.y) > (e.pointerType === "touch" ? 11 : 5)) {
+      if (!this.start.moved && this.hold) clearTimeout(this.hold);
+      this.start.moved = true;
+    }
+    if (this.dragging) {
+      old.x = e.clientX;
+      old.y = e.clientY;
+      this.onDrag?.("move", this.tap(e));
+      return;
+    }
+    if (!this.start.moved) return;
+    if (this.fingers.size === 1) {
+      if (this.start.button === 2) {
+        this.goal.turn -= dx * 0.006;
+        this.goal.lean = MathUtils.clamp(this.goal.lean + dy * 0.004, -0.5, 0.5);
+      } else this.pan(old.x, old.y, e.clientX, e.clientY);
+    } else if (this.fingers.size === 2) {
+      const other = [...this.fingers.entries()].find(([id]) => id !== e.pointerId)?.[1];
+      if (other) {
+        const [ax, ay, bx, by] = [old.x - other.x, old.y - other.y, e.clientX - other.x, e.clientY - other.y];
+        const [cx, cy] = [(e.clientX + other.x) / 2, (e.clientY + other.y) / 2];
+        this.zoom(Math.hypot(ax, ay) / Math.max(12, Math.hypot(bx, by)), cx, cy);
+        let turn = Math.atan2(by, bx) - Math.atan2(ay, ax);
+        if (turn > Math.PI) turn -= Math.PI * 2;
+        if (turn < -Math.PI) turn += Math.PI * 2;
+        this.goal.turn += turn;
+        this.pan(cx - dx / 2, cy - dy / 2, cx, cy);
+      }
+    }
+    old.x = e.clientX;
+    old.y = e.clientY;
+  }
+
+  private up(e: PointerEvent, cancelled = false): void {
+    if (!this.fingers.delete(e.pointerId)) return;
+    if (this.hold) clearTimeout(this.hold);
+    if (this.dragging) {
+      this.dragging = false;
+      this.onDrag?.("end", this.tap(e));
+      if (this.start.moved) return;
+    }
+    if (this.fingers.size > 0) return;
+    if (!this.start.moved && !cancelled) this.onTap?.(this.tap(e, this.start.button === 2));
+  }
+
+  /** The ground stays under the finger. */
+  private pan(x0: number, y0: number, x1: number, y1: number): void {
+    const [a, b] = [this.pick(x0, y0), this.pick(x1, y1)];
+    if (!a || !b) return;
+    const [dx, dz] = [a.x - b.x, a.z - b.z];
+    const most = this.now.far * 0.4;
+    const k = Math.min(1, most / (Math.hypot(dx, dz) || 1));
+    for (const p of [this.goal, this.now]) {
+      p.x += dx * k;
+      p.z += dz * k;
+    }
+    this.speed.x = this.speed.x * 0.6 + dx * k * 0.4 * 60;
+    this.speed.z = this.speed.z * 0.6 + dz * k * 0.4 * 60;
+    this.limit();
+    this.place();
+  }
+
+  zoom(step: number, x?: number, y?: number): void {
+    const before = this.goal.far;
+    this.goal.far = MathUtils.clamp(before * step, this.limits.near, this.limits.far);
+    if (x === undefined || y === undefined) return;
+    const at = this.pick(x, y);
+    if (!at) return;
+    const k = 1 - this.goal.far / before;
+    this.goal.x += (at.x - this.goal.x) * k;
+    this.goal.z += (at.z - this.goal.z) * k;
+    this.limit();
+  }
+
+  private limit(): void {
+    const edge = this.half * 0.97;
+    this.goal.x = MathUtils.clamp(this.goal.x, -edge, edge);
+    this.goal.z = MathUtils.clamp(this.goal.z, -edge, edge);
+  }
+
+  private place(): void {
+    const { x, z, far, turn, lean } = this.now;
+    const t = MathUtils.smoothstep(Math.log(far), Math.log(this.limits.near), Math.log(150));
+    const pitch = MathUtils.clamp(0.42 + t * 0.62 + lean, 0.16, 1.45);
+    this.camera.position.set(
+      x + Math.sin(turn) * Math.cos(pitch) * far,
+      Math.sin(pitch) * far + 0.6,
+      z + Math.cos(turn) * Math.cos(pitch) * far,
+    );
+    this.camera.lookAt(x, 0.6, z);
+    this.camera.updateMatrixWorld();
+  }
+
+  update(dt: number): void {
+    const go = this.now.far * 0.9 * dt;
+    const [sin, cos] = [Math.sin(this.now.turn), Math.cos(this.now.turn)];
+    const step = (right: number, down: number) => {
+      this.goal.x += (cos * right + sin * down) * go;
+      this.goal.z += (cos * down - sin * right) * go;
+    };
+    if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) step(0, -1);
+    if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) step(0, 1);
+    if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) step(-1, 0);
+    if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) step(1, 0);
+    if (this.keys.has("KeyQ")) this.goal.turn += dt * 1.6;
+    if (this.keys.has("KeyE")) this.goal.turn -= dt * 1.6;
+    if (this.fingers.size === 0) {
+      this.goal.x += this.speed.x * dt;
+      this.goal.z += this.speed.z * dt;
+      const slow = Math.exp(-dt * 5);
+      this.speed.x *= slow;
+      this.speed.z *= slow;
+    }
+    this.limit();
+    const ease = 1 - Math.exp(-dt * 9);
+    for (const k of ["x", "z", "far", "turn", "lean"] as const) this.now[k] += (this.goal[k] - this.now[k]) * ease;
+    this.place();
+  }
+
+  dispose(): void {
+    if (this.hold) clearTimeout(this.hold);
+    for (const f of this.undo) f();
+  }
+}

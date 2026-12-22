@@ -1,0 +1,105 @@
+import type { FieldView, Squad } from "@atlas/battle/field";
+import type { TagPlace } from "./view";
+
+export interface TagInfo {
+  squad: Squad;
+  own: boolean;
+  count: number;
+  /** svg markup of the class icon. */
+  icon: string;
+  name: string;
+}
+
+interface Tag {
+  root: HTMLButtonElement;
+  count: HTMLElement;
+  name: HTMLElement;
+  morale: HTMLElement;
+  text: string;
+  y: number;
+}
+
+/**
+ * Labels over squads: a class icon, how many are left and their morale. They move every frame,
+ * so they are kept out of React and only get a new `transform`.
+ */
+export class Tags {
+  private tags = new Map<string, Tag>();
+  private info = new Map<string, TagInfo>();
+  chosen = new Set<string>();
+
+  constructor(
+    private readonly layer: HTMLElement,
+    private readonly onTap: (id: string) => void,
+  ) {}
+
+  private make(id: string, info: TagInfo): Tag {
+    const root = document.createElement("button");
+    root.type = "button";
+    root.className = `fb-tag ${info.own ? "own" : "foe"}`;
+    root.setAttribute("aria-label", info.name);
+    root.innerHTML = `<span class="fb-tag-row">${info.icon}<b></b><span class="fb-tag-name"></span></span><span class="fb-tag-morale"><i></i></span>`;
+    root.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.onTap(id);
+    });
+    this.layer.append(root);
+    const find = (q: string) => root.querySelector(q) as HTMLElement;
+    const tag: Tag = { root, count: find("b"), name: find(".fb-tag-name"), morale: find("i"), text: "", y: 0 };
+    tag.name.textContent = info.name;
+    this.tags.set(id, tag);
+    return tag;
+  }
+
+  sync(list: readonly TagInfo[], battle: FieldView): void {
+    this.info = new Map(list.map((i) => [i.squad.id, i]));
+    for (const i of list) {
+      const { squad } = i;
+      const tag = this.tags.get(squad.id) ?? this.make(squad.id, i);
+      const mood =
+        squad.status === "fleeing" ? "fleeing" : squad.morale < 3000 ? "shaken" : squad.fighting ? "fighting" : "calm";
+      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${this.chosen.has(squad.id)}`;
+      if (text === tag.text) continue;
+      tag.text = text;
+      tag.count.textContent = String(i.count);
+      tag.morale.style.width = `${Math.max(3, squad.morale / 100)}%`;
+      tag.root.dataset.mood = mood;
+      tag.root.classList.toggle("chosen", this.chosen.has(squad.id));
+      tag.root.classList.toggle("lead", squad.hero !== null);
+    }
+    void battle;
+  }
+
+  /** Puts the labels on their places; those that would cover each other step up. */
+  place(places: readonly TagPlace[]): void {
+    const taken: Array<{ x: number; y: number }> = [];
+    const order = [...places].sort(
+      (a, b) => Number(this.chosen.has(b.id)) - Number(this.chosen.has(a.id)) || b.y - a.y,
+    );
+    for (const p of order) {
+      const tag = this.tags.get(p.id);
+      if (!tag) continue;
+      const known = this.info.get(p.id);
+      const shown = p.shown && known !== undefined && known.count > 0;
+      if (tag.root.hidden === shown) tag.root.hidden = !shown;
+      if (!shown) continue;
+      let y = p.y;
+      for (let round = 0; round < 5; round++) {
+        const hit = taken.find((t) => Math.abs(t.x - p.x) < 58 && Math.abs(t.y - y) < 27);
+        if (!hit) break;
+        y = hit.y - 28;
+      }
+      taken.push({ x: p.x, y });
+      // Steps aside smoothly, follows the squad at once.
+      const lift = y - p.y;
+      tag.y += (lift - tag.y) * 0.2;
+      tag.root.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y + tag.y).toFixed(1)}px) translate(-50%, -100%)`;
+      tag.root.style.zIndex = String(1000 - Math.round(p.away));
+    }
+  }
+
+  dispose(): void {
+    for (const t of this.tags.values()) t.root.remove();
+    this.tags.clear();
+  }
+}

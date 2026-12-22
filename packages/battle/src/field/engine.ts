@@ -914,7 +914,8 @@ function fight(
         }
       }
       // A squad turns towards the one it fights, but slowly: the back stays open for a while.
-      if (fresh || !s.moving) turned.set(s, turnTo(s.dir, facing(foe.x - s.x, foe.y - s.y), fresh ? rules.move.turn : 1));
+      if (fresh || !s.moving)
+        turned.set(s, turnTo(s.dir, facing(foe.x - s.x, foe.y - s.y), fresh ? rules.move.turn : 1));
       s.runUp = 0;
       s.shooting = null;
       continue;
@@ -1095,7 +1096,7 @@ function spirit(
 }
 
 /** Share of a side's strength that is still in line, in thousandths. */
-export function strengthLeft(battle: FieldBattle, side: FieldSide): number {
+export function strengthLeft(battle: Pick<FieldBattle, "squads">, side: FieldSide): number {
   let now = 0;
   let all = 0;
   for (const s of battle.squads) {

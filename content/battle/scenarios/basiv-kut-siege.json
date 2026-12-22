@@ -1,0 +1,390 @@
+{
+  "id": "basiv-kut-siege",
+  "name": "Оборона Басового Кута",
+  "about": "Дика орда йде на твій замок через обидва мости. Паркани, вежі й гармата тримають, доки тримаєшся ти.",
+  "map": "basiv-kut",
+  "format": "quick",
+  "player": "defender",
+  "castle": {
+    "x": 21300,
+    "y": 15600,
+    "size": 1500
+  },
+  "zones": {
+    "attacker": {
+      "x": 5200,
+      "y": 13500,
+      "w": 4200,
+      "h": 9500,
+      "facing": 4
+    },
+    "defender": {
+      "x": 21300,
+      "y": 15600,
+      "w": 3300,
+      "h": 3300,
+      "facing": 12
+    }
+  },
+  "attacker": {
+    "name": "Дика орда",
+    "doctrine": "aggressive",
+    "squads": [
+      {
+        "troop": "vepr"
+      },
+      {
+        "troop": "bear"
+      },
+      {
+        "troop": "wolf"
+      },
+      {
+        "troop": "wolf"
+      },
+      {
+        "troop": "chort"
+      },
+      {
+        "troop": "chort",
+        "hero": {
+          "id": "lys",
+          "name": "Чорний Провідник",
+          "model": "stalker"
+        }
+      },
+      {
+        "troop": "rats"
+      },
+      {
+        "troop": "kruky"
+      },
+      {
+        "troop": "moss-sentinel"
+      },
+      {
+        "troop": "stone-giant"
+      },
+      {
+        "troop": "stalker"
+      }
+    ]
+  },
+  "defender": {
+    "name": "Вольниця",
+    "doctrine": "defensive",
+    "squads": [
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "kharakternyk",
+        "hero": {
+          "id": "yarema",
+          "name": "Ярема Сивий",
+          "model": "kharakternyk"
+        }
+      },
+      {
+        "troop": "strilets"
+      },
+      {
+        "troop": "strilets"
+      },
+      {
+        "troop": "strilchynia"
+      },
+      {
+        "troop": "mavka"
+      },
+      {
+        "troop": "vershnyk"
+      }
+    ]
+  },
+  "structures": [
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 21300,
+        "y": 12000
+      },
+      "b": {
+        "x": 22339,
+        "y": 12600
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 22339,
+        "y": 12600
+      },
+      "b": {
+        "x": 23379,
+        "y": 13200
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 23379,
+        "y": 13200
+      },
+      "b": {
+        "x": 24418,
+        "y": 13800
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 24418,
+        "y": 13800
+      },
+      "b": {
+        "x": 24418,
+        "y": 15000
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 24418,
+        "y": 15000
+      },
+      "b": {
+        "x": 24418,
+        "y": 16200
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 24418,
+        "y": 16200
+      },
+      "b": {
+        "x": 24418,
+        "y": 17400
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 24418,
+        "y": 17400
+      },
+      "b": {
+        "x": 23379,
+        "y": 18000
+      }
+    },
+    {
+      "kind": "gate",
+      "side": "defender",
+      "a": {
+        "x": 23379,
+        "y": 18000
+      },
+      "b": {
+        "x": 22339,
+        "y": 18600
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 22339,
+        "y": 18600
+      },
+      "b": {
+        "x": 21300,
+        "y": 19200
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 21300,
+        "y": 19200
+      },
+      "b": {
+        "x": 20261,
+        "y": 18600
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 20261,
+        "y": 18600
+      },
+      "b": {
+        "x": 19221,
+        "y": 18000
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 19221,
+        "y": 18000
+      },
+      "b": {
+        "x": 18182,
+        "y": 17400
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 18182,
+        "y": 17400
+      },
+      "b": {
+        "x": 18182,
+        "y": 16200
+      }
+    },
+    {
+      "kind": "gate",
+      "side": "defender",
+      "a": {
+        "x": 18182,
+        "y": 16200
+      },
+      "b": {
+        "x": 18182,
+        "y": 15000
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 18182,
+        "y": 15000
+      },
+      "b": {
+        "x": 18182,
+        "y": 13800
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 18182,
+        "y": 13800
+      },
+      "b": {
+        "x": 19221,
+        "y": 13200
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 19221,
+        "y": 13200
+      },
+      "b": {
+        "x": 20261,
+        "y": 12600
+      }
+    },
+    {
+      "kind": "fence",
+      "side": "defender",
+      "a": {
+        "x": 20261,
+        "y": 12600
+      },
+      "b": {
+        "x": 21300,
+        "y": 12000
+      }
+    },
+    {
+      "kind": "archer-tower",
+      "side": "defender",
+      "a": {
+        "x": 18463,
+        "y": 13962
+      }
+    },
+    {
+      "kind": "archer-tower",
+      "side": "defender",
+      "a": {
+        "x": 18463,
+        "y": 17238
+      }
+    },
+    {
+      "kind": "archer-tower",
+      "side": "defender",
+      "a": {
+        "x": 21300,
+        "y": 18876
+      }
+    },
+    {
+      "kind": "archer-tower",
+      "side": "defender",
+      "a": {
+        "x": 21300,
+        "y": 12324
+      }
+    },
+    {
+      "kind": "cannon",
+      "side": "defender",
+      "a": {
+        "x": 19492,
+        "y": 16644
+      }
+    },
+    {
+      "kind": "trap",
+      "side": "defender",
+      "a": {
+        "x": 17300,
+        "y": 8900
+      }
+    },
+    {
+      "kind": "trap",
+      "side": "defender",
+      "a": {
+        "x": 18600,
+        "y": 27000
+      }
+    },
+    {
+      "kind": "trap",
+      "side": "defender",
+      "a": {
+        "x": 16600,
+        "y": 15000
+      }
+    }
+  ]
+}

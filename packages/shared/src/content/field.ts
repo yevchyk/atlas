@@ -236,7 +236,7 @@ export const fieldMapSchema = z
           outline,
           /** Decimetres from the ground to the eaves. */
           height: whole.min(10).max(1500),
-          kind: z.enum(["house", "large", "church", "civic", "tower"]),
+          kind: z.enum(["house", "large", "church", "civic", "tower", "castle"]),
         })
         .strict(),
     ),
@@ -258,3 +258,69 @@ export const fieldMapSchema = z
   })
   .strict();
 export type FieldMap = z.infer<typeof fieldMapSchema>;
+
+const place = z.object({ x: whole, y: whole }).strict();
+
+const armySchema = z
+  .object({
+    name: z.string().min(1),
+    doctrine: z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]),
+    squads: z
+      .array(
+        z
+          .object({
+            troop: idSchema,
+            /** Fighters alive now; a full squad by default. */
+            count: whole.min(1).optional(),
+            temporary: z.boolean().optional(),
+            hero: z
+              .object({ id: idSchema, name: z.string().min(1), model: idSchema })
+              .strict()
+              .optional(),
+            at: z
+              .object({ x: whole, y: whole, dir: whole.min(0).max(15).optional() })
+              .strict()
+              .optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(12),
+  })
+  .strict();
+
+/** A ready battle: who meets whom and where. content/battle/scenarios/<id>.json */
+export const fieldScenarioSchema = z
+  .object({
+    id: idSchema,
+    name: z.string().min(1),
+    about: z.string().min(1),
+    /** Field in content/battle/fields. */
+    map: idSchema,
+    format: z.enum(battleFormatIds).default("quick"),
+    /** The side the player leads. */
+    player: z.enum(["attacker", "defender"]).default("attacker"),
+    /** The castle's keep: stands at its public point, never at anyone's real home. */
+    castle: place
+      .extend({ size: whole.min(600).max(4000) })
+      .strict()
+      .optional(),
+    /** Zones of this battle, when the map's own ones do not fit. */
+    zones: fieldMapSchema.shape.zones.optional(),
+    attacker: armySchema,
+    defender: armySchema,
+    structures: z
+      .array(
+        z
+          .object({
+            kind: z.enum(structureKinds),
+            side: z.enum(["attacker", "defender"]),
+            a: place,
+            b: place.optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+  })
+  .strict();
+export type FieldScenario = z.infer<typeof fieldScenarioSchema>;

@@ -1,0 +1,180 @@
+import type { TroopClassId } from "@atlas/shared";
+import type { ReactNode } from "react";
+
+/** Line icons of the battle screen, 24×24, one stroke width. */
+const paths: Record<string, ReactNode> = {
+  infantry: (
+    <>
+      <path d="M5 4c5 2 10 7 13 13" />
+      <path d="M19 4C14 6 9 11 6 17" />
+      <path d="M4 15l5 5M20 15l-5 5" />
+    </>
+  ),
+  spears: (
+    <>
+      <path d="M12 21V8" />
+      <path d="M12 2l3 6h-6z" />
+      <path d="M5 10v5c0 3 3 5 7 6 4-1 7-3 7-6v-5" />
+    </>
+  ),
+  ranged: (
+    <>
+      <path d="M6 3c9 2 13 9 12 18" />
+      <path d="M6 3l12 18" />
+      <path d="M4 20L19 6M19 6h-5M19 6v5" />
+    </>
+  ),
+  cavalry: (
+    <>
+      <path d="M6 21c0-5 3-6 3-10L5 13l-2-3 6-6 1-2 2 2c5 1 8 6 8 17" />
+      <path d="M10 7.5h.01" />
+    </>
+  ),
+  flyer: (
+    <>
+      <path d="M12 9c-2-4-6-5-10-4 1 5 4 8 8 9l2 6 2-6c4-1 7-4 8-9-4-1-8 0-10 4z" />
+    </>
+  ),
+  monster: (
+    <>
+      <path d="M4 5c1 4 2 5 4 6M20 5c-1 4-2 5-4 6" />
+      <path d="M7 10c3-2 7-2 10 0l1 5c-1 4-3 6-6 6s-5-2-6-6z" />
+      <path d="M9.5 14h.01M14.5 14h.01M10 18l2-1 2 1" />
+    </>
+  ),
+  swarm: (
+    <>
+      <path d="M12 13c-3 0-5 2-5 4.5 0 2 2 2.5 5 2.5s5-.5 5-2.5c0-2.5-2-4.5-5-4.5z" />
+      <path d="M6 9.5v1.5M10 5v2M14 5v2M18 9.5v1.5" />
+    </>
+  ),
+  support: (
+    <>
+      <path d="M5 20C4 11 9 5 20 4c0 11-6 16-13 14" />
+      <path d="M4 21c3-6 6-9 11-12" />
+    </>
+  ),
+  hold: (
+    <>
+      <path d="M12 3l7 3v6c0 5-3 7-7 9-4-2-7-4-7-9V6z" />
+    </>
+  ),
+  attack: (
+    <>
+      <path d="M20 4l-9 9M20 4h-5M20 4v5" />
+      <path d="M8 12l4 4M10 14l-6 6" />
+    </>
+  ),
+  quiet: (
+    <>
+      <path d="M6 3c9 2 13 9 12 18" />
+      <path d="M4 4l16 16" />
+    </>
+  ),
+  retreat: (
+    <>
+      <path d="M10 6l-6 6 6 6" />
+      <path d="M4 12h11c3 0 5 2 5 5" />
+    </>
+  ),
+  rally: (
+    <>
+      <path d="M6 21V4" />
+      <path d="M6 5h11l-3 4 3 4H6" />
+    </>
+  ),
+  group: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <path d="M16.5 14v5M14 16.5h5" />
+    </>
+  ),
+  mana: <path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />,
+  pause: <path d="M8 5v14M16 5v14" />,
+  play: <path d="M7 4l12 8-12 8z" />,
+  bell: (
+    <>
+      <path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4z" />
+      <path d="M10 21h4" />
+    </>
+  ),
+  "fire-rain": (
+    <>
+      <path d="M12 21c-4 0-6-2-6-5 0-4 4-5 4-10 4 2 8 6 8 10 0 3-2 5-6 5z" />
+      <path d="M12 21c-2-1-2-4 0-6 2 2 2 5 0 6z" />
+    </>
+  ),
+  "thorn-wall": (
+    <>
+      <path d="M3 18c5-1 4-10 9-10s4 9 9 10" />
+      <path d="M7 13l-3-2M10 9L8 5M14 9l2-4M17 13l3-2" />
+    </>
+  ),
+  fog: <path d="M4 8c3-3 5 2 8 0s5-2 8 0M4 13c3-3 5 2 8 0s5-2 8 0M4 18c3-3 5 2 8 0s5-2 8 0" />,
+  regrowth: (
+    <>
+      <path d="M12 21v-9" />
+      <path d="M12 13C12 8 9 6 4 6c0 5 3 7 8 7zM12 11c0-4 3-6 8-6 0 4-3 7-8 7" />
+    </>
+  ),
+  "rally-call": (
+    <>
+      <path d="M4 10v4l9 4V6z" />
+      <path d="M16 9c1 2 1 4 0 6M19 7c2 3 2 7 0 10" />
+    </>
+  ),
+  "stone-skin": (
+    <>
+      <path d="M12 3l7 4v6l-3 6H8l-3-6V7z" />
+      <path d="M5 7l7 4 7-4M12 11v8" />
+    </>
+  ),
+  skull: (
+    <>
+      <path d="M5 11a7 7 0 0 1 14 0c0 3-2 4-2 6H7c0-2-2-3-2-6z" />
+      <path d="M9.5 11.5h.01M14.5 11.5h.01M10 20v-3M14 20v-3" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  back: <path d="M15 5l-7 7 7 7" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  star: <path d="M12 3l2.6 6 6.4.5-5 4 1.7 6.5L12 16.5 6.3 20 8 13.5l-5-4 6.4-.5z" />,
+  dice: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" />
+    </>
+  ),
+  download: <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />,
+  upload: <path d="M12 16V5M7 9l5-5 5 5M5 20h14" />,
+  copy: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+    </>
+  ),
+  trash: <path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" />,
+};
+
+export type IconName = keyof typeof paths | TroopClassId;
+
+export function Icon({ name, size = 20 }: { name: string; size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name] ?? null}
+    </svg>
+  );
+}

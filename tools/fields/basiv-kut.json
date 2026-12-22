@@ -2,10 +2,7 @@
   "id": "basiv-kut",
   "name": "Басів Кут",
   "city": "Рівне",
-  "center": [
-    50.59376,
-    26.23765
-  ],
+  "center": [50.59376, 26.23765],
   "floors": 1,
   "bridgeWidth": 800,
   "zones": {

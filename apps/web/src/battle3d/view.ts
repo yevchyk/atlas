@@ -1,0 +1,405 @@
+import {
+  cellAt,
+  type FieldEvent,
+  type FieldGrid,
+  type FieldSide,
+  type FieldView,
+  ground,
+  solid,
+} from "@atlas/battle/field";
+import { nationPalettes } from "@atlas/models";
+import type { FieldMap, ModelRecipe, Troop } from "@atlas/shared";
+import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
+import { Armies, type Body } from "./armies";
+import { FieldCamera, type TapInfo } from "./camera";
+import { Puffs, Shots } from "./effects";
+import { Fort } from "./fort";
+import { createGround, type Ground } from "./ground";
+import { type Daylight, daylight, haze } from "./light";
+import { Frame, Standards, type Way, Ways } from "./marks";
+import { createTown, seeThrough, type Town } from "./town";
+import { createTrees, type Trees, treePlaces } from "./trees";
+
+export interface ViewOptions {
+  canvas: HTMLCanvasElement;
+  map: FieldMap;
+  grid: FieldGrid;
+  troops: Record<string, Troop>;
+  recipes: Record<string, ModelRecipe>;
+  /** Whose side the player leads: friends are drawn in calm colours, enemies in warm ones. */
+  side: FieldSide;
+  /** Draw plainer: phones and weak graphics. */
+  plain: boolean;
+}
+
+export const sideColors = { own: "#8fd3e8", foe: "#ff8f70", chosen: "#ffd98a" } as const;
+
+/** A label over a squad: where it is on the screen this frame. */
+export interface TagPlace {
+  id: string;
+  x: number;
+  y: number;
+  /** Metres from the camera. */
+  away: number;
+  shown: boolean;
+}
+
+/** The battlefield on the screen: the city, the armies and everything that flies. Knows nothing about rules. */
+export class FieldScene {
+  readonly camera: FieldCamera;
+  readonly armies: Armies;
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private light: Daylight;
+  private ground: Ground | null = null;
+  private town: Town | null = null;
+  private trees: Trees | null = null;
+  private fort = new Fort();
+  private puffs: Puffs;
+  private shots: Shots;
+  private standards = new Standards();
+  private frames: Frame[] = [];
+  private ways = new Ways();
+  private battle: FieldView | null = null;
+  private clock = 0;
+  private half: number;
+  private width = 1;
+  private height = 1;
+  private sharpness = 1;
+  private slow = 0;
+  private point = new Vector3();
+  /** Squads with a bright frame, squads aimed at, and lines to draw. The screen sets them. */
+  chosen = new Set<string>();
+  aimed: string | null = null;
+  lines: Way[] = [];
+  zone: { x: number; y: number; w: number; h: number } | null = null;
+  private zoneFrame = new Frame();
+  onTags: ((tags: TagPlace[]) => void) | null = null;
+
+  constructor(private readonly o: ViewOptions) {
+    this.half = o.map.size / 200;
+    const renderer = new WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer = renderer;
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+    haze(this.scene, 170, 430);
+    this.light = daylight(renderer, this.scene, {
+      reach: this.half * 1.08,
+      shadowPixels: o.plain ? 2048 : 4096,
+      still: true,
+    });
+    this.camera = new FieldCamera(o.canvas, this.half);
+    this.puffs = new Puffs(o.plain ? 260 : 520);
+    this.shots = new Shots(o.plain ? 260 : 420);
+    this.armies = new Armies({ ...o, puffs: this.puffs, shots: this.shots });
+    this.scene.add(
+      this.armies.group,
+      this.puffs.mesh,
+      this.shots.mesh,
+      this.standards.group,
+      this.ways.mesh,
+      this.fort.group,
+      this.zoneFrame.mesh,
+    );
+  }
+
+  /** Builds the city and the figures. `onStep` gets 0..1. */
+  async prepare(battle: FieldView, onStep: (share: number, what: "city" | "army") => void): Promise<void> {
+    const { map, grid, plain } = this.o;
+    const breath = () => new Promise((r) => setTimeout(r));
+    onStep(0.02, "city");
+    await breath();
+    const castle = battle.siege
+      ? map.buildings
+          .filter((b) => b.kind === "castle")
+          .map((b) => {
+            const [x, y] = [0, 1].map((k) => ((b.outline[k] as number) + (b.outline[k + 4] as number)) / 2) as [
+              number,
+              number,
+            ];
+            return [x, y, 3300] as const;
+          })
+      : [];
+    this.ground = await createGround(map, { detail: plain ? 1536 : 2560, castle });
+    this.scene.add(this.ground.mesh);
+    onStep(0.2, "city");
+    await breath();
+    this.town = await createTown(map);
+    this.scene.add(this.town.group);
+    onStep(0.34, "city");
+    await breath();
+    const walls = battle.structures;
+    const free = (x: number, y: number, reach: number) => {
+      const cell = cellAt(grid, { x, y });
+      const kind = grid.ground[cell];
+      if (solid(grid, cell) || kind === ground.street || kind === ground.bridge || (grid.room[cell] as number) < reach)
+        return false;
+      return (
+        castle.every(([cx, cy, r]) => Math.hypot(x - cx, y - cy) > r + 900) &&
+        walls.every((w) => Math.hypot(x - w.a.x, y - w.a.y) > 700)
+      );
+    };
+    this.trees = await createTrees(treePlaces(map, free, plain ? 0.62 : 1));
+    this.scene.add(this.trees.group);
+    await this.fort.build(battle, map.size);
+    onStep(0.45, "army");
+    await breath();
+    await this.armies.prepare(battle, (done, all) => onStep(0.45 + (0.5 * done) / all, "army"));
+    this.light.sun.shadow.needsUpdate = true;
+    this.renderer.compile(this.scene, this.camera.camera);
+    onStep(1, "army");
+  }
+
+  resize(width: number, height: number, density: number): void {
+    this.width = width;
+    this.height = height;
+    const most = this.o.plain ? 2 : 2;
+    this.sharpness = Math.min(density, most);
+    this.renderer.setPixelRatio(this.sharpness);
+    this.renderer.setSize(width, height, false);
+    this.camera.resize(width, height);
+  }
+
+  /** The new state after a tick; `seconds` is how long the way to it takes on the screen. */
+  sync(battle: FieldView, seconds: number, events: readonly FieldEvent[] = []): void {
+    this.battle = battle;
+    this.armies.sync(battle, seconds, events);
+    if (this.fort.sync(battle)) this.light.sun.shadow.needsUpdate = true;
+  }
+
+  /** The squad under a finger: the closest one within a fingertip. */
+  squadAt(tap: Pick<TapInfo, "x" | "y" | "ground">, side?: FieldSide): string | null {
+    let best: string | null = null;
+    let least = Number.POSITIVE_INFINITY;
+    const box = this.o.canvas.getBoundingClientRect();
+    for (const b of this.armies.bodies.values()) {
+      if (b.count === 0 || b.gone || (side && b.side !== side)) continue;
+      const { wide, deep } = this.armies.sizeOf(b);
+      const reach = Math.max(wide, deep) + 0.8;
+      const near = tap.ground
+        ? Math.hypot(tap.ground.x - b.x - b.pressX, tap.ground.z - b.z - b.pressZ)
+        : Number.POSITIVE_INFINITY;
+      this.point.set(b.x + b.pressX, b.lift + b.crowd.model.height * 0.5, b.z + b.pressZ).project(this.camera.camera);
+      const pixels = Math.hypot(
+        ((this.point.x + 1) / 2) * box.width + box.left - tap.x,
+        ((1 - this.point.y) / 2) * box.height + box.top - tap.y,
+      );
+      const score = Math.min(near / reach, pixels / 34);
+      if (score < 1 && score < least) {
+        least = score;
+        best = b.id;
+      }
+    }
+    return best;
+  }
+
+  private colorOf(b: Body): string {
+    return b.side === this.o.side ? sideColors.own : sideColors.foe;
+  }
+
+  private marks(): void {
+    let n = 0;
+    const far = this.camera.distance;
+    const thick = Math.max(0.13, far * 0.0032);
+    const next = () => {
+      let f = this.frames[n];
+      if (!f) {
+        f = new Frame();
+        this.frames.push(f);
+        this.scene.add(f.mesh);
+      }
+      n++;
+      return f;
+    };
+    for (const b of this.armies.bodies.values()) {
+      if (b.count === 0 || b.gone) continue;
+      const { wide, deep } = this.armies.sizeOf(b);
+      const chosen = this.chosen.has(b.id);
+      const aimed = this.aimed === b.id;
+      const color = chosen ? sideColors.chosen : this.colorOf(b);
+      const pulse = aimed ? 0.75 + Math.sin(this.clock * 7) * 0.25 : 1;
+      if (b.squad.status === "fleeing" && !chosen) continue;
+      const loud = chosen || aimed;
+      // In a fight the fighters matter, not their frames.
+      if (!loud && b.squad.fighting) continue;
+      next().show(
+        b.x + b.pressX,
+        b.z + b.pressZ,
+        b.angle,
+        wide + 0.3,
+        deep + 0.3,
+        color,
+        chosen ? 0.16 : aimed ? 0.12 : 0.04,
+        (loud ? 1 : 0.26) * pulse,
+        loud ? thick * 1.2 : thick * 0.7,
+      );
+    }
+    for (let i = n; i < this.frames.length; i++) (this.frames[i] as Frame).mesh.visible = false;
+    if (this.zone) {
+      const { x, y, w, h } = this.zone;
+      this.zoneFrame.show(
+        x / 100 - this.half,
+        y / 100 - this.half,
+        0,
+        w / 100,
+        h / 100,
+        sideColors.own,
+        0.07,
+        0.75,
+        thick * 1.4,
+      );
+    } else this.zoneFrame.mesh.visible = false;
+    this.ways.show(this.lines, Math.max(1, far / 55), this.clock);
+    this.standards.begin(this.clock);
+    for (const b of this.armies.bodies.values()) {
+      if (b.count === 0 || b.gone) continue;
+      const nation = b.crowd.model.recipe.nation;
+      const cloth = nationPalettes[nation];
+      const { deep } = this.armies.sizeOf(b);
+      const [sin, cos] = [Math.sin(b.angle), Math.cos(b.angle)];
+      const [x, z] = [b.x + b.pressX - sin * deep * 0.4, b.z + b.pressZ + cos * deep * 0.4];
+      const flag = nation === "wild" ? "#6b4a2a" : cloth.cloth;
+      this.standards.show(
+        b.id,
+        x,
+        b.lift,
+        z,
+        this.camera.turn * 0.6 + 0.25,
+        flag,
+        cloth.metal2,
+        Math.max(1, Math.min(2.6, far / 62)),
+      );
+    }
+  }
+
+  /** Opens the walls between the camera and the squads: own ones first, then the nearest enemies. */
+  private lookThrough(): void {
+    const eye = this.camera.camera.position;
+    const seen = [...this.armies.bodies.values()]
+      .filter((b) => b.count > 0 && !b.gone && b.lift < 6)
+      .map((b) => ({ b, away: eye.distanceTo(this.point.set(b.x, 1, b.z)) - (this.chosen.has(b.id) ? 1000 : 0) }))
+      .sort((p, q) => p.away - q.away);
+    seeThrough.spots.value.forEach((spot, i) => {
+      const b = seen[i]?.b;
+      if (!b) spot.w = 0;
+      else {
+        const { wide, deep } = this.armies.sizeOf(b);
+        spot.set(b.x + b.pressX, 1, b.z + b.pressZ, Math.max(4, Math.max(wide, deep)));
+      }
+    });
+  }
+
+  private weather(dt: number): void {
+    for (const z of this.battle?.zones ?? []) {
+      const [x, y] = [z.at.x / 100 - this.half, z.at.y / 100 - this.half];
+      const r = z.size / 100;
+      const scatter = (rate: number, f: (px: number, pz: number) => void) => {
+        let n = rate * dt;
+        while (n > 0) {
+          if (Math.random() < n) {
+            const a = Math.random() * 6.283;
+            const s = Math.sqrt(Math.random()) * r;
+            f(x + Math.cos(a) * s, y + Math.sin(a) * s);
+          }
+          n--;
+        }
+      };
+      if (z.kind === "fire-rain") {
+        scatter(26, (px, pz) =>
+          this.shots.add("orb", [px + 6, 26, pz + 3], [px, 0.2, pz], 0, () =>
+            this.puffs.burst("fire", 4, px, 0.4, pz, 2.4, 1.3),
+          ),
+        );
+        scatter(30, (px, pz) => this.puffs.add("fire", px, 0.3, pz, [0, 1.4, 0], 1.2));
+        scatter(9, (px, pz) => this.puffs.add("smoke", px, 1.6, pz, [0.8, 1.4, 0.4], 1.1));
+      } else if (z.kind === "fog") scatter(7, (px, pz) => this.puffs.add("fog", px, 1.4, pz, [0.5, 0, 0.2]));
+    }
+  }
+
+  /**
+   * Draws a frame. `dt` is real seconds, `pace` how much faster the battle runs than the clock on the wall
+   * (0 while it is paused: the camera still moves).
+   */
+  frame(dt: number, pace: number): void {
+    this.clock += dt * Math.max(0.25, pace);
+    const time = Math.min(dt * pace, 0.25);
+    this.camera.update(dt);
+    if (time > 0) {
+      // Long steps are cut up, or runners would jump over their places.
+      const steps = Math.ceil(time / 0.05);
+      for (let i = 0; i < steps; i++) this.armies.update(time / steps, this.clock);
+      this.shots.update(time);
+      this.puffs.update(time);
+      this.weather(time);
+    }
+    this.ground?.setTime(this.clock);
+    this.trees?.setTime(this.clock);
+    this.marks();
+    this.lookThrough();
+    this.armies.draw(this.camera.camera, this.height * this.sharpness);
+    this.tags();
+    this.renderer.render(this.scene, this.camera.camera);
+    this.adapt(dt);
+  }
+
+  private tags(): void {
+    if (!this.onTags) return;
+    const list: TagPlace[] = [];
+    const eye = this.camera.camera.position;
+    for (const b of this.armies.bodies.values()) {
+      const top = b.lift + Math.min(b.crowd.model.height, 6) + 1.1 + this.camera.distance * 0.012;
+      this.point.set(b.x + b.pressX, top, b.z + b.pressZ);
+      const away = this.point.distanceTo(eye);
+      this.point.project(this.camera.camera);
+      const { x, y, z } = this.point;
+      list.push({
+        id: b.id,
+        x: ((x + 1) / 2) * this.width,
+        y: ((1 - y) / 2) * this.height,
+        away,
+        shown: b.count > 0 && !b.gone && z < 1 && Math.abs(x) < 1.08 && Math.abs(y) < 1.1,
+      });
+    }
+    this.onTags(list);
+  }
+
+  /** Too few frames for a while: draw fewer pixels. The picture gets softer, the battle stays smooth. */
+  private adapt(dt: number): void {
+    this.slow += dt > 1 / 26 ? dt : -dt * 0.7;
+    this.slow = Math.max(-2, Math.min(3, this.slow));
+    if (this.slow < 2.4 || this.sharpness <= 1) return;
+    this.slow = 0;
+    this.sharpness = Math.max(1, this.sharpness * 0.82);
+    this.renderer.setPixelRatio(this.sharpness);
+    this.renderer.setSize(this.width, this.height, false);
+  }
+
+  get info(): { triangles: number; calls: number; sharpness: number } {
+    const { triangles, calls } = this.renderer.info.render;
+    return { triangles, calls, sharpness: this.sharpness };
+  }
+
+  set background(color: string) {
+    this.scene.background = new Color(color);
+  }
+
+  dispose(): void {
+    this.onTags = null;
+    this.camera.dispose();
+    this.armies.dispose();
+    this.fort.dispose();
+    this.town?.dispose();
+    this.trees?.dispose();
+    this.ground?.dispose();
+    this.puffs.dispose();
+    this.shots.dispose();
+    this.standards.dispose();
+    this.ways.dispose();
+    this.zoneFrame.dispose();
+    for (const f of this.frames) f.dispose();
+    this.light.dispose();
+    this.renderer.dispose();
+  }
+}

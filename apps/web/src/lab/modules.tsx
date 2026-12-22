@@ -6,6 +6,7 @@ import { CastleModule } from "./CastleModule";
 import { CastleScreenModule } from "./CastleScreenModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
+import { FieldBattleModule } from "./FieldBattleModule";
 import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LairsModule } from "./LairsModule";
@@ -184,5 +185,12 @@ export const labModules: LabModule[] = [
     description: "Екран замку гравця на фікстурі: скарбниця, будівлі з таймером, найм, ринок, герої.",
     status: "ready",
     render: () => <CastleScreenModule />,
+  },
+  {
+    id: "field-battle",
+    name: "Великі битви",
+    description: "Загони у 3D на полі зі справжнього міста: накази за очки, стрій, дух, облога замку.",
+    status: "ready",
+    render: () => <FieldBattleModule />,
   },
 ];

@@ -17,7 +17,7 @@ export type SquadOrder =
   | { kind: "retreat"; path: Point[] };
 
 /** One standing condition a squad carries: it reacts by itself while the phone is in a pocket. */
-export type SquadCondition = { when: "enemy-near"; then: "attack" } | { when: "morale-low"; then: "retreat" };
+export type SquadCondition = { when: "enemy-near"; act: "attack" } | { when: "morale-low"; act: "retreat" };
 
 export interface SquadEffect {
   kind: "regrowth" | "stone-skin" | "rally-call" | "burn";

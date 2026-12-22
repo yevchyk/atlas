@@ -1,0 +1,86 @@
+{
+  "id": "basiv-kut-meadow",
+  "name": "Бій на Басовому Куті",
+  "about": "Козаки проти князівської дружини. Між вами річка: мостів два, а птахам міст не потрібен.",
+  "map": "basiv-kut",
+  "format": "quick",
+  "player": "attacker",
+  "attacker": {
+    "name": "Вольниця",
+    "doctrine": "aggressive",
+    "squads": [
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "kharakternyk",
+        "hero": {
+          "id": "yarema",
+          "name": "Ярема Сивий",
+          "model": "kharakternyk"
+        }
+      },
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "strilets"
+      },
+      {
+        "troop": "strilchynia"
+      },
+      {
+        "troop": "vershnyk"
+      },
+      {
+        "troop": "vershnyk"
+      },
+      {
+        "troop": "vidma"
+      },
+      {
+        "troop": "stone-giant",
+        "temporary": true
+      }
+    ]
+  },
+  "defender": {
+    "name": "Князівство",
+    "doctrine": "defensive",
+    "squads": [
+      {
+        "troop": "druzhynnyk"
+      },
+      {
+        "troop": "druzhynnyk"
+      },
+      {
+        "troop": "polianytsia"
+      },
+      {
+        "troop": "voievodynia",
+        "hero": {
+          "id": "olha",
+          "name": "Воєводиня Ольга",
+          "model": "voievodynia"
+        }
+      },
+      {
+        "troop": "luchnytsia"
+      },
+      {
+        "troop": "luchnytsia"
+      },
+      {
+        "troop": "vytiaz"
+      },
+      {
+        "troop": "litavytsia"
+      },
+      {
+        "troop": "gryphon",
+        "temporary": true
+      }
+    ]
+  }
+}

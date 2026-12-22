@@ -121,7 +121,14 @@ const outlines = (features, keep, least, margin = 1500) =>
     polygonsOf(f.geometry).flatMap((rings) => {
       const [outer, ...holes] = rings.map((r) => clip(simplifyRing(r.map(project), keep), margin));
       if (!outer || outer.length < 3 || Math.abs(area(outer)) < least) return [];
-      return [flat(withHoles(outer, holes.filter((h) => h.length > 2 && Math.abs(area(h)) > least)))];
+      return [
+        flat(
+          withHoles(
+            outer,
+            holes.filter((h) => h.length > 2 && Math.abs(area(h)) > least),
+          ),
+        ),
+      ];
     }),
   );
 
@@ -146,7 +153,16 @@ for (const f of load("building")) {
   }
 }
 
-const widths = { primary: 1100, secondary: 1000, tertiary: 850, residential: 700, pedestrian: 700, living_street: 600, service: 450, unclassified: 600 };
+const widths = {
+  primary: 1100,
+  secondary: 1000,
+  tertiary: 850,
+  residential: 700,
+  pedestrian: 700,
+  living_street: 600,
+  service: 450,
+  unclassified: 600,
+};
 const streets = [];
 const bridges = [];
 const touches = (line) => line.some(([x, y]) => x > -500 && y > -500 && x < size + 500 && y < size + 500);
@@ -157,7 +173,10 @@ const cut = (line, from, to) => {
   }
   const total = parts[parts.length - 1];
   const at = (d) => {
-    const i = Math.max(1, parts.findIndex((x) => x >= d));
+    const i = Math.max(
+      1,
+      parts.findIndex((x) => x >= d),
+    );
     const t = (d - parts[i - 1]) / (parts[i] - parts[i - 1] || 1);
     return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t];
   };
@@ -178,18 +197,45 @@ for (const f of load("segment")) {
   for (const flag of f.properties.road_flags ?? []) {
     if (!(flag.values ?? []).includes("is_bridge")) continue;
     const part = cut(line, flag.between?.[0] ?? 0, flag.between?.[1] ?? 1);
-    if (touches(part)) bridges.push({ line: flat(simplify(part, 30)), width: Math.max(spec.bridgeWidth ?? 800, width ?? 0) });
+    if (touches(part))
+      bridges.push({ line: flat(simplify(part, 30)), width: Math.max(spec.bridgeWidth ?? 800, width ?? 0) });
   }
 }
 for (const b of spec.bridges ?? []) bridges.push(b);
 
+// Booths and gates that stand on a bridge would close it for the armies.
+const onBridge = ({ outline }) =>
+  bridges.some(({ line: [ax, ay, bx, by], width }) => {
+    for (let i = 0; i < outline.length; i += 2) {
+      const [x, y] = [outline[i], outline[i + 1]];
+      const long = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long));
+      if (Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) < width / 2 + 200) return true;
+    }
+    return false;
+  });
+
 const use = load("land_use");
 const land = load("land");
 const parks = [
-  ...outlines(use.filter((f) => ["park", "managed", "horticulture"].includes(f.properties.subtype) && f.properties.class !== "cemetery"), 60, 600000),
-  ...outlines(land.filter((f) => ["forest", "shrub"].includes(f.properties.subtype)), 80, 600000),
+  ...outlines(
+    use.filter(
+      (f) => ["park", "managed", "horticulture"].includes(f.properties.subtype) && f.properties.class !== "cemetery",
+    ),
+    60,
+    600000,
+  ),
+  ...outlines(
+    land.filter((f) => ["forest", "shrub"].includes(f.properties.subtype)),
+    80,
+    600000,
+  ),
 ];
-const squares = outlines(use.filter((f) => f.properties.subtype === "pedestrian"), 40, 500000);
+const squares = outlines(
+  use.filter((f) => f.properties.subtype === "pedestrian"),
+  40,
+  500000,
+);
 const water = outlines(load("water"), 50, 300000, 2500);
 const trees = load("land")
   .filter((f) => f.geometry.type === "Point" && f.properties.subtype === "tree")
@@ -202,7 +248,7 @@ const field = {
   city: spec.city,
   size,
   credit: "© OpenStreetMap contributors, Overture Maps Foundation (ODbL)",
-  buildings,
+  buildings: buildings.filter((b) => !onBridge(b)),
   water,
   parks,
   squares,
