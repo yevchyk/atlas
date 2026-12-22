@@ -1,5 +1,6 @@
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
+import { registerArmyRoutes } from "./army/routes";
 import { registerAuthRoutes } from "./auth/routes";
 import { registerBattleRoutes } from "./battles/routes";
 import { registerCardRoutes } from "./cards/routes";
@@ -8,6 +9,7 @@ import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerWalletRoutes } from "./economy/routes";
 import { registerTradeRoutes } from "./economy/trade-routes";
+import { registerFieldRoutes } from "./field/routes";
 import { registerHeroRoutes } from "./heroes/routes";
 import { registerOutpostRoutes } from "./outposts/routes";
 import { registerLocationRoutes } from "./routes/location";
@@ -46,6 +48,8 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerBattleRoutes(app, pool);
     registerCastleRoutes(app, pool);
     registerHeroRoutes(app, pool);
+    registerArmyRoutes(app, pool);
+    registerFieldRoutes(app, pool);
   }
 
   return app;

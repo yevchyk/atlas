@@ -1,0 +1,35 @@
+import type { OrderProblem } from "@atlas/battle/field";
+
+/** The game said no. `code` goes to the API as the error code. */
+export class FieldError extends Error {
+  constructor(
+    public readonly code:
+      | "unknown_scenario"
+      | "too_few_squads"
+      | "bad_squad"
+      | "not_enough_fighters"
+      | "no_nation"
+      | "too_many_battles"
+      | "not_found"
+      | "finished"
+      | "refused",
+    message: string,
+    /** Why the engine refused an order. */
+    public readonly problem?: OrderProblem,
+  ) {
+    super(message);
+  }
+}
+
+export const fieldStatusOf: Record<FieldError["code"], number> = {
+  unknown_scenario: 404,
+  too_few_squads: 400,
+  bad_squad: 400,
+  not_enough_fighters: 409,
+  no_nation: 409,
+  too_many_battles: 409,
+  // Somebody else's battle looks the same as one that never was.
+  not_found: 404,
+  finished: 409,
+  refused: 409,
+};

@@ -302,6 +302,8 @@ export const fieldScenarioSchema = z
     /** Field in content/battle/fields. */
     map: idSchema,
     format: z.enum(battleFormatIds).default("quick"),
+    /** Strength of the enemy against the player's own army, percent: walls and streets change what is even. */
+    foeShare: whole.min(20).max(400).default(100),
     /** The side the player leads. */
     player: z.enum(["attacker", "defender"]).default("attacker"),
     /** The castle's keep: stands at its public point, never at anyone's real home. */

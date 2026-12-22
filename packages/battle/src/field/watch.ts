@@ -56,9 +56,26 @@ const important = (e: FieldEvent, own: ReadonlySet<string>) =>
   e.type === "breach" ||
   ((e.type === "shaken" || e.type === "fled" || e.type === "dead" || e.type === "condition") && own.has(e.squad));
 
+/** What of the last tick a player of `side` may hear: the enemy's standing conditions are its own secret. */
+export function heardBy(battle: Pick<FieldBattle, "squads">, side: FieldSide, events: FieldEvent[]): FieldEvent[] {
+  const own = new Set(battle.squads.filter((s) => s.side === side).map((s) => s.id));
+  return events.filter((e) => e.type !== "condition" || own.has(e.squad));
+}
+
+/** The event worth waking the player of `side` up for, if there is one. The end of the battle comes first. */
+export function worthTelling(
+  battle: Pick<FieldBattle, "squads">,
+  side: FieldSide,
+  events: readonly FieldEvent[],
+): FieldEvent | null {
+  const own = new Set(battle.squads.filter((s) => s.side === side).map((s) => s.id));
+  return events.find((e) => e.type === "over") ?? events.find((e) => important(e, own)) ?? null;
+}
+
 /**
  * Looks ahead without new orders: how many ticks until something the player should know about.
- * The server sets its timer by this and forgets the forecast when an order comes.
+ * The server sets its timer by this and forgets the forecast when an order comes. Before the tick `from`
+ * only the end of the battle counts.
  */
 export function forecast(
   battle: FieldBattle,
@@ -66,13 +83,14 @@ export function forecast(
   context: FieldContext,
   side: FieldSide,
   bots: readonly FieldSide[],
+  from = 0,
 ): { ticks: number; event: FieldEvent } | null {
   const copy = structuredClone(battle);
   const own = new Set(copy.squads.filter((s) => s.side === side).map((s) => s.id));
   const found: FieldEvent[] = [];
   const limit = formatOf(context.rules, copy.format).maxTicks;
   playField(copy, grid, context, limit, bots, (events) => {
-    found.push(...events.filter((e) => important(e, own)));
+    found.push(...events.filter((e) => e.type === "over" || (copy.tick >= from && important(e, own))));
     return found.length > 0;
   });
   const [event] = found;

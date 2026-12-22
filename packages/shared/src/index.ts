@@ -1,5 +1,8 @@
+export * from "./api/army";
 export * from "./api/location";
 export * from "./api/outposts";
+export * from "./army/army";
+export * from "./army/wilds";
 export * from "./castle/buildings";
 export * from "./castle/castle";
 export * from "./castle/dwellings";
@@ -7,6 +10,7 @@ export * from "./castle/income";
 export * from "./castle/market";
 export * from "./castle/siege";
 export * from "./castle/view";
+export * from "./content/campaign";
 export * from "./content/cards";
 export * from "./content/credits";
 export * from "./content/dwellings";

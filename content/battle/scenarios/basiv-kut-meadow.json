@@ -4,6 +4,7 @@
   "about": "Козаки проти князівської дружини. Між вами річка: мостів два, а птахам міст не потрібен.",
   "map": "basiv-kut",
   "format": "quick",
+  "foeShare": 120,
   "player": "attacker",
   "attacker": {
     "name": "Вольниця",

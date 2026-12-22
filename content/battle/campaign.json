@@ -1,0 +1,28 @@
+{
+  "note": "What a battle costs and brings a player, and how fighters are met on the map. Shares in percent. First numbers; tune them here, never in code.",
+  "parallel": 4,
+  "squadsMin": 2,
+  "starter": {
+    "volnytsia": { "kozak": 80, "strilets": 72, "vershnyk": 20, "kharakternyk": 24 },
+    "kniazivstvo": { "druzhynnyk": 80, "luchnytsia": 68, "vytiaz": 16, "polianytsia": 24 },
+    "zona": { "stalker": 56, "shukachka": 52, "pes": 72, "vepr": 5 }
+  },
+  "foeSpread": 10,
+  "returnShare": 50,
+  "joinShare": 20,
+  "cardChance": 25,
+  "rewards": {
+    "quick": { "gold": 150, "wood": 1, "ore": 1 },
+    "medium": { "gold": 600, "wood": 4, "ore": 4 },
+    "long": { "gold": 1500, "wood": 8, "ore": 8, "crystal": 2 }
+  },
+  "wild": {
+    "chance": 45,
+    "periodHours": 24,
+    "restMinutes": 30,
+    "showSteps": 2,
+    "takeSteps": 0,
+    "maxLocationAgeMinutes": 5
+  },
+  "notify": { "quietSeconds": 90, "gapMinutes": 20 }
+}

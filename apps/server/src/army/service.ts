@@ -1,0 +1,298 @@
+import {
+  type Army,
+  type ArmyView,
+  addToArmy,
+  type CellId,
+  cellSteps,
+  type DwellingState,
+  type DwellingView,
+  dwellingStock,
+  type LatLng,
+  nearbyCells,
+  type PlayerNation,
+  raiseDwelling,
+  seedFromString,
+  type Terrain,
+  type TroopDwelling,
+  takeFromDwelling,
+  type WalletChanges,
+  type WildBand,
+  type WildView,
+  wildBandAt,
+} from "@atlas/shared";
+import { gameNow } from "../clock";
+import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { changeWalletInTransaction, InsufficientResourcesError } from "../economy/wallet";
+import { loadFieldContent } from "../field/content";
+import { getPlayerCell } from "../location/store";
+import { placeInCell } from "../world/forbidden";
+import { getCellTerrain } from "../world/terrain";
+import { ArmyError } from "./errors";
+import { gameSources } from "./forge";
+
+export interface ArmyRow {
+  player_id: string;
+  nation: PlayerNation;
+  army: Army;
+  cards: string[];
+  wild_cell: string | null;
+  wild_at: Date | null;
+}
+
+async function findArmy(db: Pool | PoolClient, playerId: string, lock: boolean): Promise<ArmyRow | null> {
+  const { rows } = await db.query<ArmyRow>(
+    `SELECT player_id, nation, army, cards, wild_cell, wild_at FROM army_players
+     WHERE player_id = $1${lock ? " FOR UPDATE" : ""}`,
+    [playerId],
+  );
+  return rows[0] ?? null;
+}
+
+/** Locks the player's army until the end of the transaction: every change to it goes through here. */
+export async function lockArmy(client: PoolClient, playerId: string): Promise<ArmyRow> {
+  const row = await findArmy(client, playerId, true);
+  if (!row) throw new ArmyError("no_nation", "Спершу обери фракцію.");
+  return row;
+}
+
+export async function saveArmy(client: PoolClient, playerId: string, army: Army): Promise<void> {
+  await client.query("UPDATE army_players SET army = $2 WHERE player_id = $1", [playerId, JSON.stringify(army)]);
+}
+
+async function readDwellings(db: Pool | PoolClient, playerId: string): Promise<Map<string, DwellingState>> {
+  const { rows } = await db.query<{ dwelling: string; level: number; since: Record<string, number> }>(
+    "SELECT dwelling, level, since FROM army_dwellings WHERE player_id = $1",
+    [playerId],
+  );
+  return new Map(rows.map((r) => [r.dwelling, { level: r.level, since: r.since }]));
+}
+
+/** Fighters the forge has added to a building after it was built start gathering when they are first seen. */
+const known = (d: TroopDwelling, state: DwellingState, now: number): DwellingState => ({
+  level: state.level,
+  since: Object.fromEntries(d.fighters.map((f) => [f.troop, state.since[f.troop] ?? now])),
+});
+
+function dwellingView(d: TroopDwelling, row: ArmyRow, state: DwellingState | undefined, now: number): DwellingView {
+  const level = state?.level ?? 0;
+  const cost = d.cost[level];
+  return {
+    id: d.id,
+    level,
+    open: !d.needsCard || row.cards.includes(d.id),
+    cost: cost ? { ...cost } : null,
+    stock: dwellingStock(d, state ? known(d, state, now) : { level: 1, since: {} }, now),
+  };
+}
+
+async function fightersAway(db: Pool | PoolClient, playerId: string): Promise<Army> {
+  const { rows } = await db.query<{ sent: Army }>(
+    "SELECT sent FROM field_battles WHERE player_id = $1 AND status = 'active'",
+    [playerId],
+  );
+  return rows.reduce<Army>((all, r) => addToArmy(all, r.sent), {});
+}
+
+/** The player's fighters and buildings as of `now`. Nothing is written: what has gathered is computed. */
+export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Promise<ArmyView> {
+  const row = await findArmy(pool, playerId, false);
+  const at = new Date(now).toISOString();
+  if (!row) return { now: at, nation: null, canChange: true, army: {}, away: {}, dwellings: [] };
+  const [{ dwellings }, built, away] = await Promise.all([
+    gameSources(pool),
+    readDwellings(pool, playerId),
+    fightersAway(pool, playerId),
+  ]);
+  return {
+    now: at,
+    nation: row.nation,
+    canChange: built.size === 0,
+    army: row.army,
+    away,
+    dwellings: dwellings.filter((d) => d.nation === row.nation).map((d) => dwellingView(d, row, built.get(d.id), now)),
+  };
+}
+
+/** The first choice brings the starting army. The nation can be changed until something is built. */
+export async function chooseNation(pool: Pool, playerId: string, nation: PlayerNation): Promise<ArmyView> {
+  await withTransaction(pool, async (client) => {
+    const starter = loadFieldContent().campaign.starter[nation] ?? {};
+    const made = await client.query(
+      "INSERT INTO army_players (player_id, nation, army) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+      [playerId, nation, JSON.stringify(starter)],
+    );
+    if (made.rowCount === 1) return;
+    const row = await lockArmy(client, playerId);
+    if (row.nation === nation) return;
+    if ((await readDwellings(client, playerId)).size > 0) {
+      throw new ArmyError("nation_settled", "Ти вже збудувався тут: фракцію не змінити.");
+    }
+    await client.query("UPDATE army_players SET nation = $2 WHERE player_id = $1", [playerId, nation]);
+  });
+  return getArmy(pool, playerId);
+}
+
+async function ownDwelling(client: PoolClient, row: ArmyRow, id: string): Promise<TroopDwelling> {
+  const found = (await gameSources(client)).dwellings.find((d) => d.id === id && d.nation === row.nation);
+  if (!found) throw new ArmyError("unknown_dwelling", "Такої будівлі твоя фракція не має.");
+  return found;
+}
+
+/**
+ * Builds a building or raises it by one level. `toLevel` is what the player saw on the button: a second tap
+ * on the same button changes nothing and costs nothing.
+ */
+export async function raiseOwnDwelling(
+  pool: Pool,
+  playerId: string,
+  id: string,
+  toLevel: number,
+  now = gameNow(),
+): Promise<ArmyView> {
+  await withTransaction(pool, async (client) => {
+    const row = await lockArmy(client, playerId);
+    const dwelling = await ownDwelling(client, row, id);
+    if (dwelling.needsCard && !row.cards.includes(id)) {
+      throw new ArmyError("needs_card", "Цю будівлю відкриває картка. Її знаходять у битвах.");
+    }
+    const state = (await readDwellings(client, playerId)).get(id);
+    const level = state?.level ?? 0;
+    if (toLevel <= level) return;
+    const cost = dwelling.cost[level];
+    if (!cost || toLevel !== level + 1) throw new ArmyError("max_level", "Вище вже не збудувати.");
+    const debit = Object.fromEntries(
+      Object.entries(cost).flatMap(([resource, n]) => (n && n > 0 ? [[resource, -n]] : [])),
+    ) as WalletChanges;
+    if (Object.keys(debit).length > 0) {
+      try {
+        await changeWalletInTransaction(client, playerId, debit, {
+          reason: "building",
+          ref: `dwelling:${id}:${toLevel}`,
+          idempotencyKey: `dwelling:${id}:${toLevel}`,
+        });
+      } catch (error) {
+        if (error instanceof InsufficientResourcesError) {
+          throw new ArmyError("insufficient_resources", "Не вистачає ресурсів.", { missing: error.missing });
+        }
+        throw error;
+      }
+    }
+    const next = state
+      ? raiseDwelling(dwelling, known(dwelling, state, now), now)
+      : { level: 1, since: Object.fromEntries(dwelling.fighters.map((f) => [f.troop, now])) };
+    await writeDwelling(client, playerId, id, next);
+  });
+  return getArmy(pool, playerId, now);
+}
+
+async function writeDwelling(client: PoolClient, playerId: string, id: string, state: DwellingState): Promise<void> {
+  await client.query(
+    `INSERT INTO army_dwellings (player_id, dwelling, level, since) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (player_id, dwelling) DO UPDATE SET level = EXCLUDED.level, since = EXCLUDED.since`,
+    [playerId, id, state.level, JSON.stringify(state.since)],
+  );
+}
+
+/** Everybody who has gathered in a building goes to the player's army. */
+export async function takeFighters(
+  pool: Pool,
+  playerId: string,
+  id: string,
+  now = gameNow(),
+): Promise<{ taken: Army; army: ArmyView }> {
+  const taken = await withTransaction(pool, async (client) => {
+    const row = await lockArmy(client, playerId);
+    const dwelling = await ownDwelling(client, row, id);
+    const state = (await readDwellings(client, playerId)).get(id);
+    if (!state) throw new ArmyError("not_built", "Спершу збудуй цю будівлю.");
+    const result = takeFromDwelling(dwelling, known(dwelling, state, now), now);
+    await writeDwelling(client, playerId, id, result.state);
+    if (Object.keys(result.taken).length > 0) await saveArmy(client, playerId, addToArmy(row.army, result.taken));
+    return result.taken;
+  });
+  return { taken, army: await getArmy(pool, playerId, now) };
+}
+
+/** Where the player is now, if they have said so recently enough. */
+async function freshCell(pool: Pool, playerId: string): Promise<CellId | null> {
+  const here = await getPlayerCell(pool, playerId);
+  if (!here) return null;
+  const minutes = (Date.now() - here.updatedAt.getTime()) / 60_000;
+  return minutes <= loadFieldContent().campaign.wild.maxLocationAgeMinutes ? here.cell : null;
+}
+
+/** The band of a cell and the spot where it waits: never at a cemetery, a memorial or a military object. */
+async function bandIn(pool: Pool, cell: CellId, now: number): Promise<(WildBand & { at: LatLng }) | null> {
+  const [{ terrain }, { wilds }] = await Promise.all([getCellTerrain(pool, cell), gameSources(pool)]);
+  const band = wildBandAt(cell, terrain as Terrain, now, wilds, loadFieldContent().campaign.wild);
+  if (!band) return null;
+  const { points } = await placeInCell(pool, cell, { count: 1, seed: seedFromString(`wild:${cell}:${band.until}`) });
+  return points[0] ? { ...band, at: points[0] } : null;
+}
+
+const restEnds = (row: ArmyRow | null): number =>
+  row?.wild_at ? row.wild_at.getTime() + loadFieldContent().campaign.wild.restMinutes * 60_000 : 0;
+
+/** The band the player has already called in this period is gone for them. */
+const alreadyMet = (row: ArmyRow | null, band: WildBand): boolean =>
+  row?.wild_cell === band.cell &&
+  (row.wild_at?.getTime() ?? 0) >= band.until - loadFieldContent().campaign.wild.periodHours * 3_600_000;
+
+/** Fighters who wait on the map around the player. */
+export async function wildAround(pool: Pool, playerId: string, now = gameNow()): Promise<WildView> {
+  const { wild } = loadFieldContent().campaign;
+  const [here, row] = await Promise.all([freshCell(pool, playerId), findArmy(pool, playerId, false)]);
+  const rest = restEnds(row);
+  const view = { restUntil: rest > now ? new Date(rest).toISOString() : null, takeSteps: wild.takeSteps };
+  if (!here) return { ...view, bands: null };
+  const found = await Promise.all(
+    nearbyCells(here, wild.showSteps).map(async (cell) => {
+      const band = await bandIn(pool, cell, now);
+      if (!band || alreadyMet(row, band)) return [];
+      return [
+        {
+          cell,
+          at: band.at,
+          troop: band.troop,
+          count: band.count,
+          until: new Date(band.until).toISOString(),
+          steps: cellSteps(here, cell),
+        },
+      ];
+    }),
+  );
+  return { ...view, bands: found.flat().sort((a, b) => a.steps - b.steps) };
+}
+
+/** Calls the band of a cell to the player's army. The player must stand there now. */
+export async function meetWild(
+  pool: Pool,
+  playerId: string,
+  cell: CellId,
+  now = gameNow(),
+): Promise<{ taken: Army; army: ArmyView }> {
+  const { wild } = loadFieldContent().campaign;
+  const here = await freshCell(pool, playerId);
+  if (!here) throw new ArmyError("location_required", "Спершу надішли своє місцезнаходження.");
+  if (!nearbyCells(here, wild.takeSteps).includes(cell)) throw new ArmyError("too_far", "Підійди ближче до них.");
+  const band = await bandIn(pool, cell, now);
+  const taken = await withTransaction(pool, async (client) => {
+    const row = await lockArmy(client, playerId);
+    if (!band || alreadyMet(row, band)) throw new ArmyError("nobody_here", "Тут уже нікого немає.");
+    const rest = restEnds(row);
+    if (rest > now) {
+      throw new ArmyError("rest", "Нові люди ще звикають до твоїх. Зачекай трохи.", {
+        until: new Date(rest).toISOString(),
+      });
+    }
+    const joined = { [band.troop]: band.count };
+    await saveArmy(client, playerId, addToArmy(row.army, joined));
+    await client.query("UPDATE army_players SET wild_cell = $2, wild_at = $3 WHERE player_id = $1", [
+      playerId,
+      cell,
+      new Date(now),
+    ]);
+    return joined;
+  });
+  return { taken, army: await getArmy(pool, playerId, now) };
+}

@@ -9,6 +9,7 @@ const kurin: TroopDwelling = {
   nation: "volnytsia",
   about: "Хата.",
   needsCard: false,
+  cost: [{ gold: 1000 }, { gold: 2500 }],
   holdsDays: 3,
   fighters: [
     { troop: "kozak", perDay: [8, 12] },

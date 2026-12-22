@@ -1,0 +1,66 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import {
+  type Campaign,
+  campaignSchema,
+  type FieldMap,
+  type FieldRules,
+  type FieldScenario,
+  fieldMapSchema,
+  fieldRulesSchema,
+  fieldScenarioSchema,
+  type Troop,
+  type TroopDwelling,
+  type TroopSources,
+  type TroopWilds,
+  troopDwellingListSchema,
+  troopListSchema,
+  troopWildsSchema,
+} from "@atlas/shared";
+
+const dir = fileURLToPath(new URL("../../../../content/battle/", import.meta.url));
+const read = (path: string): unknown => JSON.parse(readFileSync(`${dir}${path}`, "utf8"));
+const names = (folder: string) =>
+  readdirSync(`${dir}${folder}`)
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+
+export interface FieldContent extends TroopSources {
+  rules: FieldRules;
+  campaign: Campaign;
+  scenarios: Map<string, FieldScenario>;
+  maps: Map<string, FieldMap>;
+}
+
+let cached: FieldContent | undefined;
+
+/** Everything about the big battles in content/battle, validated once per process. */
+export function loadFieldContent(): FieldContent {
+  if (cached) return cached;
+  const troops: Record<string, Troop> = Object.fromEntries(
+    troopListSchema.parse(read("troops.json")).map((t) => [t.id, t]),
+  );
+  const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(read("dwellings.json"));
+  const wilds: TroopWilds = troopWildsSchema.parse(read("wilds.json"));
+  const campaign = campaignSchema.parse(read("campaign.json"));
+  const scenarios = new Map(
+    names("scenarios").map((f) => {
+      const s = fieldScenarioSchema.parse(read(`scenarios/${f}`));
+      return [s.id, s] as const;
+    }),
+  );
+  const maps = new Map(
+    names("fields").map((f) => {
+      const m = fieldMapSchema.parse(read(`fields/${f}`));
+      return [m.id, m] as const;
+    }),
+  );
+  for (const s of scenarios.values()) if (!maps.has(s.map)) throw new Error(`scenario ${s.id}: no field "${s.map}"`);
+  for (const [nation, army] of Object.entries(campaign.starter)) {
+    for (const id of Object.keys(army)) {
+      if (!troops[id]) throw new Error(`campaign.json: ${nation} starts with an unknown troop "${id}"`);
+    }
+  }
+  cached = { rules: fieldRulesSchema.parse(read("field.json")), troops, dwellings, wilds, campaign, scenarios, maps };
+  return cached;
+}

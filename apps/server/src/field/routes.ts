@@ -1,0 +1,182 @@
+import { type FieldOrder, type FieldStart, strategyIds } from "@atlas/battle/field";
+import { battleFormatIds, idSchema, spellIds } from "@atlas/shared";
+import type { FastifyInstance, FastifyReply } from "fastify";
+import { z } from "zod";
+import type { Pool } from "../db/pool";
+import { FieldError, fieldStatusOf } from "./errors";
+import { listNotes, readNotes } from "./notes";
+import {
+  leaveFieldBattle,
+  listFieldBattles,
+  lookAtFieldBattle,
+  orderFieldBattle,
+  replyOf,
+  setFieldAuto,
+  startFieldBattle,
+  summaryOf,
+} from "./service";
+
+const whole = z.number().int().min(-1_000_000).max(1_000_000);
+const point = z.object({ x: whole, y: whole }).strict();
+const dir = z.number().int().min(0).max(15);
+
+const startSchema = z
+  .object({
+    scenario: idSchema,
+    army: z.enum(["own", "scenario"]),
+    format: z.enum(battleFormatIds).optional(),
+    doctrine: z.enum(strategyIds),
+    squads: z
+      .array(
+        z
+          .object({
+            troop: idSchema,
+            count: z.number().int().min(1).max(1000),
+            at: point.extend({ dir: dir.optional() }).strict().optional(),
+          })
+          .strict(),
+      )
+      .max(12)
+      .default([]),
+  })
+  .strict();
+
+const squads = z.array(z.string().min(1).max(16)).min(1).max(12);
+const path = z.array(point).min(1).max(8);
+const condition = z
+  .union([
+    z.object({ when: z.literal("enemy-near"), act: z.literal("attack") }).strict(),
+    z.object({ when: z.literal("morale-low"), act: z.literal("retreat") }).strict(),
+  ])
+  .optional();
+
+/** Only the shape: whether an order can be given now is for the engine to say. */
+const orderSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("move"), squads, path, condition }).strict(),
+  z.object({ type: z.literal("attack"), squads, target: z.string().min(1).max(16), condition }).strict(),
+  z.object({ type: z.literal("hold"), squads, condition }).strict(),
+  z
+    .object({ type: z.literal("stance"), squads, stance: z.enum(["attack", "defend", "hold-fire"]), condition })
+    .strict(),
+  z.object({ type: z.literal("disengage"), squads, path }).strict(),
+  z.object({ type: z.literal("rally"), squads }).strict(),
+  z
+    .object({
+      type: z.literal("cast"),
+      spell: z.enum(spellIds),
+      at: point.optional(),
+      to: point.optional(),
+      squad: z.string().min(1).max(16).optional(),
+    })
+    .strict(),
+]);
+
+const params = z.object({ id: z.string().uuid() });
+const sinceQuery = z.object({ since: z.coerce.number().int().min(0).default(0) });
+const unauthorized = { error: "unauthorized", message: "Потрібно увійти." };
+const missing = { error: "not_found", message: "Такої битви немає." };
+const invalid = (message: string) => ({ error: "invalid_input", message });
+
+function sendError(reply: FastifyReply, error: unknown) {
+  if (!(error instanceof FieldError)) throw error;
+  return reply
+    .code(fieldStatusOf[error.code])
+    .send({ error: error.code, message: error.message, ...(error.problem ? { problem: error.problem } : {}) });
+}
+
+/**
+ * POST /field/battles {scenario, army, format?, doctrine, squads} — start a big battle.
+ * GET /field/battles — mine: those that go on, then the latest finished.
+ * GET /field/battles/:id?since= — the field as I may see it, with events after the tick `since`.
+ * POST /field/battles/:id/orders {order} — an order for command points, from the next tick.
+ * POST /field/battles/:id/auto {on} — let the game's commander lead my side, or take it back.
+ * POST /field/battles/:id/leave — give up the field: a defeat, the living come home.
+ * GET /notes, POST /notes/read {last} — what happened while I was not looking.
+ */
+export function registerFieldRoutes(app: FastifyInstance, pool: Pool): void {
+  app.post("/field/battles", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const body = startSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send(invalid("Битву не почати: перевір загони."));
+    try {
+      const row = await startFieldBattle(pool, request.player.id, body.data as FieldStart);
+      return reply.code(201).send({ battle: replyOf(row) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/battles", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    return { battles: (await listFieldBattles(pool, request.player.id)).map(summaryOf) };
+  });
+
+  app.get("/field/battles/:id", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const [id, query] = [params.safeParse(request.params), sinceQuery.safeParse(request.query)];
+    if (!id.success) return reply.code(404).send(missing);
+    if (!query.success) return reply.code(400).send(invalid("since — номер тіку."));
+    try {
+      const row = await lookAtFieldBattle(pool, request.player.id, id.data.id);
+      return { battle: replyOf(row, query.data.since) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/battles/:id/orders", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    const [body, query] = [
+      z.object({ order: orderSchema }).safeParse(request.body),
+      sinceQuery.safeParse(request.query),
+    ];
+    if (!body.success || !query.success) return reply.code(400).send(invalid("Незрозумілий наказ."));
+    try {
+      const row = await orderFieldBattle(pool, request.player.id, id.data.id, body.data.order as FieldOrder);
+      return { battle: replyOf(row, query.data.since) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/battles/:id/auto", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    const body = z.object({ on: z.boolean() }).safeParse(request.body);
+    const query = sinceQuery.safeParse(request.query);
+    if (!body.success || !query.success) return reply.code(400).send(invalid("Потрібно on: true або false."));
+    try {
+      const row = await setFieldAuto(pool, request.player.id, id.data.id, body.data.on);
+      return { battle: replyOf(row, query.data.since) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/battles/:id/leave", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    try {
+      return { battle: replyOf(await leaveFieldBattle(pool, request.player.id, id.data.id)) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/notes", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    return { notes: await listNotes(pool, request.player.id) };
+  });
+
+  app.post("/notes/read", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const body = z.object({ last: z.number().int().min(0) }).safeParse(request.body);
+    if (!body.success) return reply.code(400).send(invalid("Потрібен номер останньої прочитаної."));
+    await readNotes(pool, request.player.id, body.data.last);
+    return { notes: await listNotes(pool, request.player.id) };
+  });
+}

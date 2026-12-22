@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { nationSchema } from "./models";
-import { idSchema, terrainSchema } from "./schemas";
+import { idSchema, resourceIdSchema, terrainSchema } from "./schemas";
 
 /**
  * Where players get fighters of the big battles. Nobody assembles a fighter by hand (only an admin does, in the
@@ -16,6 +16,11 @@ export const troopDwellingSchema = z
     about: z.string().min(1),
     /** The building can be raised only by those who found its card. */
     needsCard: z.boolean().default(false),
+    /** Price of every level. */
+    cost: z
+      .array(z.record(resourceIdSchema, z.number().int().min(0)))
+      .min(1)
+      .max(5),
     fighters: z
       .array(
         z
@@ -33,6 +38,9 @@ export const troopDwellingSchema = z
   .strict()
   .refine((d) => new Set(d.fighters.map((f) => f.perDay.length)).size === 1, {
     message: "every fighter of a building needs a number for each of its levels",
+  })
+  .refine((d) => d.fighters.every((f) => f.perDay.length === d.cost.length), {
+    message: "every level of a building needs a price",
   });
 export type TroopDwelling = z.infer<typeof troopDwellingSchema>;
 export const troopDwellingListSchema = z.array(troopDwellingSchema).min(1);

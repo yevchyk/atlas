@@ -45,6 +45,11 @@ export function cellNeighbors(cell: CellId): CellId[] {
   return gridDisk(cell, 1).filter((c) => c !== cell);
 }
 
+/** The cell itself and every cell at most `steps` away from it. */
+export function nearbyCells(cell: CellId, steps: number): CellId[] {
+  return gridDisk(cell, steps);
+}
+
 /** Number of cell steps between two cells of the same resolution. */
 export function cellSteps(a: CellId, b: CellId): number {
   return gridDistance(a, b);
