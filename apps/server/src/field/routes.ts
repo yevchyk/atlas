@@ -1,4 +1,4 @@
-import { type FieldOrder, type FieldStart, strategyIds } from "@atlas/battle/field";
+import { type FieldBegin, type FieldOrder, type FieldStart, strategyIds } from "@atlas/battle/field";
 import { battleFormatIds, idSchema, spellIds } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import type { Pool } from "../db/pool";
 import { FieldError, fieldStatusOf } from "./errors";
 import { listNotes, readNotes } from "./notes";
 import {
+  beginFieldBattle,
   leaveFieldBattle,
   listFieldBattles,
   lookAtFieldBattle,
@@ -18,23 +19,25 @@ import {
 
 const whole = z.number().int().min(-1_000_000).max(1_000_000);
 const point = z.object({ x: whole, y: whole }).strict();
-const dir = z.number().int().min(0).max(15);
 
 const startSchema = z
   .object({
     scenario: idSchema,
     army: z.enum(["own", "scenario"]),
     format: z.enum(battleFormatIds).optional(),
-    doctrine: z.enum(strategyIds),
     squads: z
+      .array(z.object({ troop: idSchema, count: z.number().int().min(1).max(1000) }).strict())
+      .max(12)
+      .default([]),
+  })
+  .strict();
+
+const beginSchema = z
+  .object({
+    doctrine: z.enum(strategyIds),
+    places: z
       .array(
-        z
-          .object({
-            troop: idSchema,
-            count: z.number().int().min(1).max(1000),
-            at: point.extend({ dir: dir.optional() }).strict().optional(),
-          })
-          .strict(),
+        point.extend({ squad: z.string().min(1).max(16), dir: z.number().int().min(0).max(15).optional() }).strict(),
       )
       .max(12)
       .default([]),
@@ -85,7 +88,8 @@ function sendError(reply: FastifyReply, error: unknown) {
 }
 
 /**
- * POST /field/battles {scenario, army, format?, doctrine, squads} — start a big battle.
+ * POST /field/battles {scenario, army, format?, squads} — call my squads to the field.
+ * POST /field/battles/:id/begin {doctrine, places} — they take their places and the clock starts.
  * GET /field/battles — mine: those that go on, then the latest finished.
  * GET /field/battles/:id?since= — the field as I may see it, with events after the tick `since`.
  * POST /field/battles/:id/orders {order} — an order for command points, from the next tick.
@@ -119,6 +123,20 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool): void {
     try {
       const row = await lookAtFieldBattle(pool, request.player.id, id.data.id);
       return { battle: replyOf(row, query.data.since) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/battles/:id/begin", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    const body = beginSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send(invalid("Потрібні доктрина й місця загонів."));
+    try {
+      const row = await beginFieldBattle(pool, request.player.id, id.data.id, body.data as FieldBegin);
+      return { battle: replyOf(row) };
     } catch (error) {
       return sendError(reply, error);
     }

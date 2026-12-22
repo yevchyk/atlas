@@ -6,10 +6,13 @@ import { buildApp } from "../app";
 import { chooseNation, getArmy } from "../army/service";
 import { createSession, SESSION_COOKIE } from "../auth/sessions";
 import { loadConfig } from "../config";
+import type { Pool } from "../db/pool";
 import { getBalances } from "../economy/wallet";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { loadFieldContent } from "./content";
 import {
+  beginFieldBattle,
+  startFieldBattle as callToField,
   type FieldBattleRow,
   leaveFieldBattle,
   lookAtFieldBattle,
@@ -17,16 +20,23 @@ import {
   orderFieldBattle,
   refreshFieldBattle,
   setFieldAuto,
-  startFieldBattle,
 } from "./service";
 
 const MINUTE = 60_000;
-const tryout: FieldStart = { scenario: "basiv-kut-meadow", army: "scenario", doctrine: "aggressive", squads: [] };
+
+/** Calls the squads and starts the clock at once, as somebody does who does not care who stands where. */
+async function startFieldBattle(pool: Pool, player: string, start: FieldStart, now = Date.now()) {
+  const { id } = await callToField(pool, player, start);
+  return beginFieldBattle(pool, player, id, { doctrine: "aggressive", places: [] }, now) as Promise<
+    FieldBattleRow & { clock_from: Date }
+  >;
+}
+
+const tryout: FieldStart = { scenario: "basiv-kut-meadow", army: "scenario", squads: [] };
 const own: FieldStart = {
   scenario: "rynok-streets",
   army: "own",
   format: "medium",
-  doctrine: "defensive",
   squads: [
     { troop: "kozak", count: 40 },
     { troop: "kozak", count: 40 },
@@ -139,7 +149,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
         JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 }),
       ]);
       const now = Date.now();
-      const battle = await startFieldBattle(db.pool, id, { ...own, doctrine: "aggressive" }, now);
+      const battle = await startFieldBattle(db.pool, id, own, now);
       await setFieldAuto(db.pool, id, battle.id, true, now);
       const gold = (await getBalances(db.pool, id)).gold;
       const done = await refreshFieldBattle(db.pool, battle.id, now + 250 * MINUTE);
@@ -200,20 +210,34 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       loadFieldContent().scenarios.get("basiv-kut-meadow") as Parameters<typeof scenarioMap>[1],
     );
     const zone = zones.attacker;
-    const usual = await startFieldBattle(db.pool, id, tryout);
-    const squads = usual.state.squads.filter((s) => s.side === "attacker");
+    const called = await callToField(db.pool, id, tryout);
+    expect(called).toMatchObject({ state: { phase: "deploy", tick: 0 }, clock_from: null });
+    expect(await nextLook(db.pool, called.id)).toBeNull();
+    // The clock stands while the squads take their places.
+    expect((await lookAtFieldBattle(db.pool, id, called.id, Date.now() + 60 * MINUTE)).state.tick).toBe(0);
+    const first = called.state.squads.find((s) => s.id === "a1");
+    const foe = called.state.squads.find((s) => s.side === "defender");
     const at = { x: zone.x, y: zone.y };
-    const moved = await startFieldBattle(db.pool, id, {
-      ...tryout,
-      squads: squads.map((s, i) => ({
-        troop: s.troop,
-        count: 1,
-        ...(i === 0 ? { at } : i === 1 ? { at: { x: zone.x + 20_000, y: zone.y } } : {}),
-      })),
-    });
-    const [first, second] = moved.state.squads;
-    expect(Math.hypot((first?.post.x ?? 0) - at.x, (first?.post.y ?? 0) - at.y)).toBeLessThan(1500);
-    expect(second?.post).toEqual(squads[1]?.post);
+    const places = [
+      { squad: "a1", ...at },
+      { squad: "a2", x: zone.x + 20_000, y: zone.y },
+      { squad: foe?.id as string, ...at },
+    ];
+    const begun = await beginFieldBattle(db.pool, id, called.id, { doctrine: "defensive", places });
+    const post = (squad?: string) => begun.state.squads.find((s) => s.id === squad)?.post;
+    expect(post("a1")).not.toEqual(first?.post);
+    expect(Math.hypot((post("a1")?.x ?? 0) - at.x, (post("a1")?.y ?? 0) - at.y)).toBeLessThan(1500);
+    // Too far to the side: the second one is not there, but still in the zone.
+    expect(Math.abs((post("a2")?.x ?? 0) - zone.x)).toBeLessThanOrEqual(zone.w);
+    // Somebody else's squad cannot be moved: it has only made its first steps.
+    expect(Math.hypot((post(foe?.id)?.x ?? 0) - (foe?.x ?? 0), (post(foe?.id)?.y ?? 0) - (foe?.y ?? 0))).toBeLessThan(
+      1500,
+    );
+    expect(begun.state).toMatchObject({ phase: "fight", tick: 1, sides: { attacker: { doctrine: "defensive" } } });
+    // A second tap does not move anybody and does not start the clock again.
+    const again = await beginFieldBattle(db.pool, id, called.id, { doctrine: "aggressive", places: [] });
+    expect(again.state.sides.attacker.doctrine).toBe("defensive");
+    expect(again.clock_from).toEqual(begun.clock_from);
   });
 
   describe("orders", () => {
@@ -310,9 +334,12 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
   describe("over HTTP", () => {
     it("hides the future and the enemy's plans", async () => {
       const { call } = await player();
-      const started = await call("POST", "/field/battles", { ...own, doctrine: "aggressive" });
+      const started = await call("POST", "/field/battles", own);
       expect(started.statusCode).toBe(201);
       const { battle } = started.json<{ battle: FieldBattleReply }>();
+      expect(battle).toMatchObject({ status: "active", tick: 0, nextTickAt: null });
+      const begun = await call("POST", `/field/battles/${battle.id}/begin`, { doctrine: "aggressive" });
+      expect(begun.json().battle).toMatchObject({ tick: 1 });
       const { battle: seen } = (await call("GET", `/field/battles/${battle.id}`)).json<{ battle: FieldBattleReply }>();
       expect(seen.view).not.toHaveProperty("rng");
       expect(JSON.stringify(seen)).not.toMatch(/"rng"|"seed"/);
@@ -334,6 +361,8 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
       expect((await second.call("GET", "/field/battles")).json()).toEqual({ battles: [] });
       expect((await first.call("GET", "/field/battles")).json().battles).toHaveLength(1);
+      expect((await second.call("POST", `${url}/begin`, { doctrine: "aggressive" })).statusCode).toBe(404);
+      expect((await first.call("POST", `${url}/begin`, { doctrine: "aggressive" })).statusCode).toBe(200);
       expect((await first.call("POST", `${url}/orders`, order)).statusCode).toBe(200);
     });
 
@@ -346,6 +375,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       for (const order of [null, { type: "win" }, { type: "move", squads: ["a1"], path: [{ x: 1.5, y: 2 }] }]) {
         expect((await call("POST", `${url}/orders`, { order })).statusCode).toBe(400);
       }
+      expect((await call("POST", `${url}/begin`, { doctrine: "lazy" })).statusCode).toBe(400);
       const refused = await call("POST", `${url}/orders`, { order: { type: "rally", squads: ["a1"] } });
       expect(refused.statusCode).toBe(409);
       expect(refused.json()).toMatchObject({ error: "refused", problem: "not-fleeing" });

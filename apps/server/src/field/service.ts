@@ -4,6 +4,7 @@ import {
   type FieldBattle,
   type FieldBattleReply,
   type FieldBattleSummary,
+  type FieldBegin,
   type FieldContext,
   type FieldEvent,
   type FieldGrid,
@@ -65,7 +66,8 @@ export interface FieldBattleRow {
   state: FieldBattle;
   events: LoggedEvent[];
   auto: boolean;
-  clock_from: Date;
+  /** Null while the squads take places. */
+  clock_from: Date | null;
   seen_at: Date;
   noted_at: Date | null;
   winner: FieldSide | "draw" | null;
@@ -152,15 +154,10 @@ function ownArmyScenario(
 }
 
 /**
- * Starts a battle. With `army: "own"` the fighters leave home at once, so nobody fights in two battles; those
+ * Calls the squads to the field. The battle itself starts with `beginFieldBattle`. With `army: "own"` the fighters leave home at once, so nobody fights in two battles; those
  * who live come back when it ends. The enemy is always led by the game.
  */
-export async function startFieldBattle(
-  pool: Pool,
-  playerId: string,
-  start: FieldStart,
-  now = gameNow(),
-): Promise<FieldBattleRow> {
+export async function startFieldBattle(pool: Pool, playerId: string, start: FieldStart): Promise<FieldBattleRow> {
   const { campaign } = loadFieldContent();
   const base = scenarioOf(start.scenario);
   const context = await contextOf(pool);
@@ -206,54 +203,44 @@ export async function startFieldBattle(
     const id = randomUUID();
     const map = loadFieldContent().maps.get(scenario.map);
     if (!map) throw new Error(`no field "${scenario.map}"`);
-    const { battle, grid } = startScenario(map, scenario, context, id, seed);
-    const side = scenario.player;
-    // Places outside the zone are ignored: the squad stays where the line-up has put it.
-    battle.squads
-      .filter((s) => s.side === side)
-      .forEach((s, i) => {
-        const at = start.squads[i]?.at;
-        if (at) deploy(battle, grid, s.id, { x: at.x, y: at.y }, at.dir);
-      });
-    setDoctrine(battle, side, start.doctrine);
-
-    // The first tick is played at once: from now on the battle goes by the clock.
-    const row = {
-      id,
-      player_id: playerId,
-      scenario: scenario.id,
-      side,
-      army: start.army,
-      sent,
-      status: "active",
-      state: battle,
-      events: [],
-      auto: false,
-    } as unknown as FieldBattleRow;
-    row.clock_from = new Date(now - tickMs(row));
-    const played = playTicks(row, 1, context);
+    const { battle } = startScenario(map, scenario, context, id, seed);
     const { rows } = await client.query<FieldBattleRow>(
-      `INSERT INTO field_battles (id, player_id, scenario, side, army, sent, state, events, clock_from)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-      [
-        id,
-        playerId,
-        row.scenario,
-        side,
-        row.army,
-        JSON.stringify(sent),
-        JSON.stringify(played.state),
-        JSON.stringify(played.events),
-        row.clock_from,
-      ],
+      `INSERT INTO field_battles (id, player_id, scenario, side, army, sent, state)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [id, playerId, scenario.id, scenario.player, start.army, JSON.stringify(sent), JSON.stringify(battle)],
     );
     return rows[0] as FieldBattleRow;
   });
-  watch(row.id);
   return row;
 }
 
-function setDoctrine(battle: FieldBattle, side: FieldSide, doctrine: FieldStart["doctrine"]): void {
+/** The squads stand where the player wants them, the first tick is played, and the clock starts. */
+export async function beginFieldBattle(
+  pool: Pool,
+  playerId: string,
+  battleId: string,
+  { doctrine, places }: FieldBegin,
+  now = gameNow(),
+): Promise<FieldBattleRow> {
+  return withBattle(pool, battleId, playerId, now, (row, context) => {
+    // A second tap on the button changes nothing.
+    if (row.status === "finished" || row.state.phase !== "deploy") return;
+    const grid = gridOf(scenarioOf(row.scenario));
+    for (const { squad, x, y, dir } of places) {
+      // Places outside the zone are ignored: the squad stays where the line-up has put it.
+      if (row.state.squads.some((s) => s.id === squad && s.side === row.side)) {
+        deploy(row.state, grid, squad, { x, y }, dir);
+      }
+    }
+    setDoctrine(row.state, row.side, doctrine);
+    row.clock_from = new Date(now - tickMs(row));
+    const played = playTicks(row, 1, context);
+    row.state = played.state;
+    row.events = played.events;
+  });
+}
+
+function setDoctrine(battle: FieldBattle, side: FieldSide, doctrine: FieldBegin["doctrine"]): void {
   battle.sides[side].doctrine = doctrine;
   const stance = doctrine === "aggressive" || doctrine === "focus-strongest" ? "attack" : "defend";
   for (const s of battle.squads) if (s.side === side) s.stance = stance;
@@ -303,7 +290,7 @@ async function withBattle(
     }
     const context = await contextOf(client);
     const before = JSON.stringify([row.state.tick, row.auto]);
-    const due = ticksDue(row.state, row.clock_from.getTime(), now, tickMs(row) / 1000);
+    const due = row.clock_from ? ticksDue(row.state, row.clock_from.getTime(), now, tickMs(row) / 1000) : 0;
     let fresh: LoggedEvent[] = [];
     if (due > 0) {
       const played = playTicks(row, due, context);
@@ -328,7 +315,7 @@ async function withBattle(
     if (row.state.phase === "over") await finish(client, row, context);
     await client.query(
       `UPDATE field_battles SET state = $2, events = $3, auto = $4, seen_at = $5, noted_at = $6, status = $7,
-         winner = $8, result = $9, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
+         winner = $8, result = $9, clock_from = $10, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
        WHERE id = $1`,
       [
         row.id,
@@ -340,6 +327,7 @@ async function withBattle(
         row.status,
         row.winner,
         row.result === null ? null : JSON.stringify(row.result),
+        row.clock_from,
       ],
     );
     return row;
@@ -373,7 +361,7 @@ export async function nextLook(pool: Pool, battleId: string): Promise<{ at: numb
     battleId,
   ]);
   const row = rows[0];
-  if (!row) return null;
+  if (!row?.clock_from) return null;
   const length = tickMs(row);
   // Notes that would not be sent anyway are not worth a timer: a quick battle is only told about at its end.
   const { quietSeconds, gapMinutes } = loadFieldContent().campaign.notify;
@@ -569,7 +557,9 @@ export function summaryOf(row: FieldBattleRow): FieldBattleSummary {
     tick: state.tick,
     tickSeconds: length / 1000,
     nextTickAt:
-      row.status === "active" ? new Date(row.clock_from.getTime() + (state.tick + 1) * length).toISOString() : null,
+      row.status === "active" && row.clock_from
+        ? new Date(row.clock_from.getTime() + (state.tick + 1) * length).toISOString()
+        : null,
     winner: row.winner,
     points: state.sides[side].points,
     own: Math.round(strengthLeft(state, side) / 10),

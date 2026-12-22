@@ -62,14 +62,27 @@ export function heardBy(battle: Pick<FieldBattle, "squads">, side: FieldSide, ev
   return events.filter((e) => e.type !== "condition" || own.has(e.squad));
 }
 
-/** The event worth waking the player of `side` up for, if there is one. The end of the battle comes first. */
+const weight: Partial<Record<FieldEvent["type"], number>> = {
+  over: 6,
+  breach: 5,
+  dead: 4,
+  fled: 3,
+  shaken: 2,
+  condition: 1,
+};
+
+/** The event worth waking the player of `side` up for, if there is one: the heaviest, the end above all. */
 export function worthTelling(
   battle: Pick<FieldBattle, "squads">,
   side: FieldSide,
   events: readonly FieldEvent[],
 ): FieldEvent | null {
   const own = new Set(battle.squads.filter((s) => s.side === side).map((s) => s.id));
-  return events.find((e) => e.type === "over") ?? events.find((e) => important(e, own)) ?? null;
+  let best: FieldEvent | null = null;
+  for (const e of events) {
+    if (important(e, own) && (weight[e.type] ?? 0) > (best ? (weight[best.type] ?? 0) : 0)) best = e;
+  }
+  return best;
 }
 
 /**

@@ -15,8 +15,8 @@ CREATE TABLE field_battles (
   events jsonb NOT NULL DEFAULT '[]',
   -- The commander leads the player's side too.
   auto boolean NOT NULL DEFAULT false,
-  -- Tick n happens at clock_from + n × the length of a tick (game time).
-  clock_from timestamptz NOT NULL,
+  -- Tick n happens at clock_from + n × the length of a tick (game time). Null while the squads take places.
+  clock_from timestamptz,
   -- When the player last looked, and when they were last told something about this battle (real time).
   seen_at timestamptz NOT NULL DEFAULT now(),
   noted_at timestamptz,

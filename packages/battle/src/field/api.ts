@@ -11,9 +11,14 @@ export interface FieldStart {
   /** `own`: my fighters, with losses and rewards. `scenario`: the army of the scenario, a try-out. */
   army: "own" | "scenario";
   format?: BattleFormatId;
+  /** My squads; not needed with the army of the scenario. */
+  squads: Array<{ troop: string; count: number }>;
+}
+
+/** POST /field/battles/:id/begin: the squads stand where the player wants them, the clock starts. */
+export interface FieldBegin {
   doctrine: StrategyId;
-  /** My squads in the order they stand in, and where; with the scenario's army only the places matter. */
-  squads: Array<{ troop: string; count: number; at?: { x: number; y: number; dir?: number } }>;
+  places: Array<{ squad: string; x: number; y: number; dir?: number }>;
 }
 
 export interface FieldResult {
@@ -36,7 +41,7 @@ export interface FieldBattleSummary {
   status: "active" | "finished";
   tick: number;
   tickSeconds: number;
-  /** Null when the battle is over. */
+  /** Null while the squads take places and when the battle is over. */
   nextTickAt: string | null;
   winner: FieldSide | "draw" | null;
   /** Command points now, and what is left of both armies, in percent. */
