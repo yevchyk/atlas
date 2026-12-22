@@ -977,3 +977,174 @@
   font-size: 11px;
   line-height: 1.15;
 }
+
+/* Pages of the hall */
+.fb-tabs {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.fb .fb-tabs button {
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--dim);
+}
+.fb .fb-tabs button.on {
+  color: var(--ink);
+  background: rgb(255 255 255 / 8%);
+}
+.fb-segment {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 24%);
+}
+.fb .fb-segment button {
+  flex: 1 1 0;
+  padding: 9px 6px;
+  border-radius: 8px;
+  color: var(--dim);
+}
+.fb .fb-segment button.on {
+  background: rgb(240 210 140 / 20%);
+  color: var(--gold);
+}
+.fb-barracks {
+  display: grid;
+  gap: 22px;
+}
+.fb-barracks > section {
+  min-width: 0;
+}
+.fb-barracks h2 {
+  font-size: 18px;
+}
+.fb-barracks .fb-cards {
+  padding: 8px 0 2px;
+}
+.fb-barracks .fb-card-foot small,
+.fb-barracks .fb-card-foot b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fb-barracks .fb-card-foot b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.fb-dwellings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.fb-dwellings article {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #1a2d33;
+}
+.fb-dwellings article.built {
+  background: #20363d;
+}
+.fb-dwellings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+}
+.fb-dwellings h3 {
+  font-size: 18px;
+}
+.fb-dwellings p {
+  color: var(--dim);
+  font-size: 13px;
+}
+.fb-levels {
+  display: flex;
+  gap: 4px;
+}
+.fb-levels i {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1px solid var(--gold);
+}
+.fb-levels i.full {
+  background: var(--gold);
+}
+.fb-coming {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.fb-coming img {
+  width: 40px;
+  height: 48px;
+  object-fit: cover;
+  object-position: 50% 14%;
+  border-radius: 6px;
+}
+.fb-coming b,
+.fb-coming small {
+  display: block;
+}
+.fb-coming small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.fb-coming .fb-bar {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 5px;
+}
+.fb-coming strong {
+  min-width: 26px;
+  text-align: right;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.fb-dwellings footer {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: auto;
+  padding: 4px 0 0;
+  border: 0;
+}
+.fb .fb-main:disabled {
+  background: rgb(255 255 255 / 9%);
+  color: var(--dim);
+  cursor: default;
+}
+.fb-wilds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 14px 20px;
+  margin-top: 8px;
+}
+.fb-wilds h3 {
+  font:
+    500 13.5px system-ui,
+    sans-serif;
+  color: var(--dim);
+}
+.fb-hall-forge {
+  position: relative;
+  grid-row: 2 / -1;
+  min-height: 0;
+}
+@media (max-width: 480px) {
+  .fb-hall header {
+    padding-right: 8px;
+    gap: 8px;
+  }
+  .fb .fb-tabs button {
+    padding: 9px 9px;
+  }
+}

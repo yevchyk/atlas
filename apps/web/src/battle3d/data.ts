@@ -7,11 +7,18 @@ import {
   fieldScenarioSchema,
   type ModelRecipe,
   modelRecipeSchema,
+  type Terrain,
   type Troop,
+  type TroopDwelling,
+  type TroopWilds,
+  troopDwellingListSchema,
   troopListSchema,
+  troopWildsSchema,
 } from "@atlas/shared";
+import dwellingsJson from "../../../../content/battle/dwellings.json";
 import rulesJson from "../../../../content/battle/field.json";
 import troopsJson from "../../../../content/battle/troops.json";
+import wildsJson from "../../../../content/battle/wilds.json";
 
 const byId = <T extends { id: string }>(list: readonly T[]): Record<string, T> =>
   Object.fromEntries(list.map((x) => [x.id, x]));
@@ -30,6 +37,8 @@ const portraitFiles = import.meta.glob("./art/cards/*.webp", {
 
 export const rules = fieldRulesSchema.parse(rulesJson);
 export const troopList: Troop[] = troopListSchema.parse(troopsJson);
+export const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(dwellingsJson);
+export const wilds: TroopWilds = troopWildsSchema.parse(wildsJson);
 export const recipeList: ModelRecipe[] = Object.values(recipeFiles).map((r) => modelRecipeSchema.parse(r));
 export const recipes = byId(recipeList);
 export const scenarios: FieldScenario[] = Object.values(scenarioFiles)
@@ -58,6 +67,8 @@ export interface OwnFighter {
   portrait?: string;
   /** A painted texture over the figure, data url. */
   skin?: string;
+  /** Where players get it. */
+  source?: { kind: "map"; terrain: Terrain[] } | { kind: "building"; dwelling: string; perDay: number };
 }
 
 const storageKey = "atlas.forge.fighters";
@@ -86,6 +97,28 @@ export function saveFighters(list: readonly OwnFighter[]): boolean {
   }
 }
 
+/** Buildings and places on the map together with the fighters an admin has made on this device. */
+export function sources(own: readonly OwnFighter[]): { dwellings: TroopDwelling[]; wilds: TroopWilds } {
+  const byTerrain = { ...wilds.byTerrain };
+  let houses = dwellings;
+  for (const { recipe, source, base } of own) {
+    if (source?.kind === "building") {
+      const { dwelling, perDay } = source;
+      houses = houses.map((d) => {
+        const levels = d.fighters[0]?.perDay.length ?? 1;
+        const rates = Array.from({ length: levels }, (_, i) => Math.round(perDay * (1 + i * 0.5)));
+        return d.id === dwelling ? { ...d, fighters: [...d.fighters, { troop: recipe.id, perDay: rates }] } : d;
+      });
+    } else if (source) {
+      const most = Math.max(1, Math.round((troopList.find((t) => t.id === base)?.count ?? 8) * 0.4));
+      for (const t of source.terrain) {
+        byTerrain[t] = [{ troop: recipe.id, weight: 3, joins: [Math.ceil(most / 2), most] }, ...(byTerrain[t] ?? [])];
+      }
+    }
+  }
+  return { dwellings: houses, wilds: { ...wilds, byTerrain } };
+}
+
 export interface Roster {
   troops: Record<string, Troop>;
   recipes: Record<string, ModelRecipe>;
@@ -94,9 +127,9 @@ export interface Roster {
   context: FieldContext;
 }
 
-/** All troops of the game plus the fighters made on this phone. */
-export function roster(): Roster {
-  const own = loadFighters();
+/** All troops of the game plus the fighters made on this phone; `more` are not saved yet. */
+export function roster(more: readonly OwnFighter[] = []): Roster {
+  const own = [...loadFighters().filter((f) => more.every((m) => m.recipe.id !== f.recipe.id)), ...more];
   const troops = byId(troopList);
   const models = { ...recipes };
   const portraits: Record<string, string> = {};

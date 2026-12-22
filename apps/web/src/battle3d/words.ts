@@ -1,4 +1,5 @@
 import type { FieldEvent, FieldSide, FieldView, OrderProblem, Squad, Stance, StrategyId } from "@atlas/battle/field";
+import type { NationId, Terrain } from "@atlas/shared";
 
 /** Everything the battle screen says. */
 
@@ -107,3 +108,20 @@ export function newsOf(
       return null;
   }
 }
+
+export const nations: Record<NationId, string> = {
+  volnytsia: "Вольниця",
+  kniazivstvo: "Князівство",
+  zona: "Зона",
+  wild: "Дикі",
+};
+
+export const terrains: Record<Terrain, string> = {
+  forest: "у лісі",
+  water: "біля води",
+  meadow: "на луках",
+  mountains: "у горах",
+  residential: "у дворах",
+  industrial: "на промзоні",
+  center: "у центрі міста",
+};

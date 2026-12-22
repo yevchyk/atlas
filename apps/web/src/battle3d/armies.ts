@@ -9,11 +9,22 @@ import {
   type Squad,
   solid,
 } from "@atlas/battle/field";
-import { type BakedModel, buildModel, type ClipName, Crowd, type Lod, lodFor, pixelsTall } from "@atlas/models";
+import {
+  type BakedModel,
+  buildModel,
+  type ClipName,
+  Crowd,
+  type Lod,
+  lodFor,
+  type Palette,
+  paletteOf,
+  pixelsTall,
+} from "@atlas/models";
 import type { ModelRecipe, Troop } from "@atlas/shared";
 import {
   type Camera,
   CanvasTexture,
+  Color,
   DynamicDrawUsage,
   Frustum,
   Group,
@@ -23,6 +34,9 @@ import {
   PlaneGeometry,
   Quaternion,
   Sphere,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
   Vector3,
 } from "three";
 import type { Puffs, Shots } from "./effects";
@@ -127,10 +141,29 @@ const widths: Record<Troop["class"], number> = {
 
 const maxFallen = 320;
 
+/** The same clothes, washed out and darkened: nobody takes the enemy's squad for their own. */
+function foreign(own: Palette): Palette {
+  const next = { ...own };
+  const ash = new Color("#2d2f2c");
+  for (const [slot, much] of [
+    ["cloth", 0.72],
+    ["cloth2", 0.5],
+    ["trim", 0.55],
+    ["hide", 0.45],
+  ] as const) {
+    next[slot] = `#${new Color(own[slot]).lerp(ash, much).getHexString()}`;
+  }
+  return next;
+}
+
 export interface ArmiesOptions {
   grid: FieldGrid;
   troops: Record<string, Troop>;
   recipes: Record<string, ModelRecipe>;
+  /** Painted textures by model, urls. */
+  skins: Record<string, string>;
+  /** The player's side: the other one changes colours when both field the same fighters. */
+  side: FieldSide;
   puffs: Puffs;
   shots: Shots;
   /** Phones draw plainer figures sooner. */
@@ -142,6 +175,9 @@ export class Armies {
   readonly bodies = new Map<string, Body>();
   private crowds = new Map<string, Crowd>();
   private fallen: Array<{ crowd: Crowd; soldier: Soldier; body: Body }> = [];
+  private skins: Texture[] = [];
+  /** Models that stand on both sides: enemies wear the second palette. */
+  private twins = new Set<string>();
   private shadows: InstancedMesh;
   private shadowTurn = new Quaternion();
   private matrix = new Matrix4();
@@ -193,18 +229,43 @@ export class Armies {
       if (!recipe) throw new Error(`no model "${model}"`);
       crowd = new Crowd(modelOf(recipe));
       crowd.castShadow = false;
+      const own = paletteOf(recipe);
+      crowd.setPalettes([own, foreign(own)]);
+      const skin = this.o.skins[model];
+      if (skin) this.wear(crowd, skin);
       this.crowds.set(model, crowd);
       this.group.add(crowd.group);
     }
     return crowd;
   }
 
+  private wear(crowd: Crowd, url: string): void {
+    new TextureLoader()
+      .loadAsync(url)
+      .then((texture) => {
+        texture.colorSpace = SRGBColorSpace;
+        texture.flipY = false;
+        this.skins.push(texture);
+        crowd.setSkin(texture);
+      })
+      .catch(() => {
+        // The figure keeps the colours of its palette.
+      });
+  }
+
   /** Bakes the figures one by one, so that a phone can show how far it is. */
   async prepare(battle: FieldView, onStep: (done: number, all: number) => void): Promise<void> {
     const need = new Set<string>();
+    const ours = new Set<string>();
     for (const s of battle.squads) {
-      need.add(this.o.troops[s.troop]?.model ?? s.troop);
-      if (s.hero) need.add(s.hero.model);
+      for (const model of [this.o.troops[s.troop]?.model ?? s.troop, ...(s.hero ? [s.hero.model] : [])]) {
+        need.add(model);
+        if (s.side === this.o.side) ours.add(model);
+      }
+    }
+    for (const s of battle.squads) {
+      const model = this.o.troops[s.troop]?.model ?? s.troop;
+      if (s.side !== this.o.side && ours.has(model)) this.twins.add(model);
     }
     let done = 0;
     for (const id of need) {
@@ -685,18 +746,18 @@ export class Armies {
       for (const s of b.soldiers) {
         if (s.state !== "alive") continue;
         const crowd = s.hero && b.heroCrowd ? b.heroCrowd : b.crowd;
-        crowd.add(s.variant, s.hero && lod === 2 ? 1 : lod, this.item(s));
+        crowd.add(s.variant, s.hero && lod === 2 ? 1 : lod, this.item(s, b));
         shadow(s.x, s.y, s.z, s.hero ? crowd.model.radius : radius, height);
         drawn++;
       }
     }
-    for (const { crowd, soldier } of this.fallen) {
+    for (const { crowd, soldier, body } of this.fallen) {
       this.ball.center.set(soldier.x, 0, soldier.z);
       this.ball.radius = crowd.model.height;
       if (!this.frustum.intersectsSphere(this.ball)) continue;
       const away = eye.distanceTo(this.ball.center);
       const pixels = pixelsTall(Math.max(crowd.model.height, 1.6), away, camera, screenHeight);
-      crowd.add(soldier.variant, lodFor(pixels, near * 1.4, far * 1.5), this.item(soldier));
+      crowd.add(soldier.variant, lodFor(pixels, near * 1.4, far * 1.5), this.item(soldier, body));
       drawn++;
     }
     for (const c of this.crowds.values()) c.end();
@@ -705,8 +766,9 @@ export class Armies {
     return drawn;
   }
 
-  private item(s: Soldier) {
+  private item(s: Soldier, b: Body) {
     return {
+      palette: b.side !== this.o.side && this.twins.has(b.crowd.model.recipe.id) ? 1 : 0,
       x: s.x,
       y: s.state === "alive" ? s.y : Math.max(0, s.y - s.time * s.time * 6),
       z: s.z,
@@ -723,6 +785,7 @@ export class Armies {
   dispose(): void {
     // Geometry comes back to the graphics card by itself if the same figures are needed again.
     for (const c of this.crowds.values()) c.dispose();
+    for (const t of this.skins) t.dispose();
     this.shadows.geometry.dispose();
     const material = this.shadows.material as MeshBasicMaterial;
     material.map?.dispose();

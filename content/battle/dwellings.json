@@ -1,0 +1,166 @@
+[
+  {
+    "id": "kurin",
+    "name": "Курінь",
+    "nation": "volnytsia",
+    "about": "Довга хата, казан на вогні й шаблі на стіні. Сюди приходять ті, кому тісно вдома.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "kozak",
+        "perDay": [8, 12, 18]
+      },
+      {
+        "troop": "kharakternyk",
+        "perDay": [0, 2, 4]
+      }
+    ]
+  },
+  {
+    "id": "strilets-yard",
+    "name": "Стрілецький двір",
+    "nation": "volnytsia",
+    "about": "Мішені на плоту, запах пороху. Хто влучить тричі, той лишається.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "strilets",
+        "perDay": [6, 9, 13]
+      },
+      {
+        "troop": "strilchynia",
+        "perDay": [4, 6, 9]
+      }
+    ]
+  },
+  {
+    "id": "steppe-stable",
+    "name": "Степова стайня",
+    "nation": "volnytsia",
+    "about": "Коні тут вибирають вершників, а не навпаки.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "vershnyk",
+        "perDay": [3, 5, 7]
+      }
+    ]
+  },
+  {
+    "id": "mavka-grove",
+    "name": "Мавчин гай",
+    "nation": "volnytsia",
+    "about": "Стара верба, під якою вода не замерзає. Гай знаходять, а не будують.",
+    "needsCard": true,
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "mavka",
+        "perDay": [2, 3, 4]
+      },
+      {
+        "troop": "vidma",
+        "perDay": [1, 2, 2]
+      }
+    ]
+  },
+  {
+    "id": "hrydnytsia",
+    "name": "Гридниця",
+    "nation": "kniazivstvo",
+    "about": "Зала з довгими столами. Щити висять за старшинством.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "druzhynnyk",
+        "perDay": [8, 12, 18]
+      },
+      {
+        "troop": "polianytsia",
+        "perDay": [2, 4, 6]
+      }
+    ]
+  },
+  {
+    "id": "archer-gallery",
+    "name": "Лучницька галерея",
+    "nation": "kniazivstvo",
+    "about": "Критий хід уздовж муру. Стріли тут рахують поштучно.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "luchnytsia",
+        "perDay": [6, 9, 13]
+      }
+    ]
+  },
+  {
+    "id": "prince-stable",
+    "name": "Княжа стайня",
+    "nation": "kniazivstvo",
+    "about": "Ковалі працюють уночі, щоб удосвіта полк виїхав цілим.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "vytiaz",
+        "perDay": [2, 4, 5]
+      },
+      {
+        "troop": "voievodynia",
+        "perDay": [0, 1, 2]
+      }
+    ]
+  },
+  {
+    "id": "falcon-tower",
+    "name": "Соколина вежа",
+    "nation": "kniazivstvo",
+    "about": "Найвищий дах міста. Двері відчиняються лише назовні.",
+    "needsCard": true,
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "litavytsia",
+        "perDay": [2, 3, 4]
+      },
+      {
+        "troop": "gryphon",
+        "perDay": [0, 1, 1]
+      }
+    ]
+  },
+  {
+    "id": "stalker-den",
+    "name": "Схрон",
+    "nation": "zona",
+    "about": "Підвал без адреси. Знають його ті, кому треба.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "stalker",
+        "perDay": [6, 9, 13]
+      },
+      {
+        "troop": "shukachka",
+        "perDay": [4, 6, 8]
+      }
+    ]
+  },
+  {
+    "id": "dog-yard",
+    "name": "Псарня",
+    "nation": "zona",
+    "about": "Ланцюги тут тримають хазяїв, не псів.",
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "pes",
+        "perDay": [7, 10, 14]
+      },
+      {
+        "troop": "vepr",
+        "perDay": [0, 1, 1]
+      }
+    ]
+  }
+]

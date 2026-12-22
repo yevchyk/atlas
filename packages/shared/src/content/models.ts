@@ -147,11 +147,16 @@ export const birdBuildSchema = z
   .strict();
 export type BirdBuild = z.infer<typeof birdBuildSchema>;
 
+/** Peoples of the game; "wild" belongs to nobody. */
+export const nationIds = ["volnytsia", "zona", "kniazivstvo", "wild"] as const;
+export type NationId = (typeof nationIds)[number];
+export const nationSchema = z.enum(nationIds);
+
 export const modelRecipeSchema = z
   .object({
     id: idSchema,
     name: z.string().min(1),
-    nation: z.enum(["volnytsia", "zona", "kniazivstvo", "wild"]),
+    nation: nationSchema,
     /** Place in the army; the battle engine and the banners use it. */
     kind: z.enum(["infantry", "ranged", "cavalry", "flyer", "monster", "swarm", "hero"]),
     /** Existing creature cards that this model shows. */

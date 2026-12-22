@@ -4,6 +4,7 @@ import { BattleHall } from "../battle3d/BattleHall";
 export function FieldBattleModule() {
   return (
     <BattleHall
+      admin
       onLeave={() => {
         window.location.hash = "#/lab";
       }}

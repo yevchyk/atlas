@@ -1,0 +1,144 @@
+{
+  "note": "Fighters a player meets on the map, by the terrain of the place. Weights are relative inside one terrain; joins is how many of them follow the player.",
+  "byTerrain": {
+    "forest": [
+      {
+        "troop": "wolf",
+        "weight": 5,
+        "joins": [8, 14]
+      },
+      {
+        "troop": "bear",
+        "weight": 2,
+        "joins": [1, 1]
+      },
+      {
+        "troop": "moss-sentinel",
+        "weight": 2,
+        "joins": [1, 1]
+      },
+      {
+        "troop": "chort",
+        "weight": 3,
+        "joins": [10, 18]
+      }
+    ],
+    "water": [
+      {
+        "troop": "mavka",
+        "weight": 3,
+        "joins": [3, 5]
+      },
+      {
+        "troop": "rats",
+        "weight": 2,
+        "joins": [14, 24]
+      },
+      {
+        "troop": "zmii",
+        "weight": 1,
+        "joins": [1, 1]
+      }
+    ],
+    "meadow": [
+      {
+        "troop": "wolf",
+        "weight": 4,
+        "joins": [8, 14]
+      },
+      {
+        "troop": "kruky",
+        "weight": 4,
+        "joins": [10, 20]
+      },
+      {
+        "troop": "vershnyk",
+        "weight": 1,
+        "joins": [3, 5]
+      }
+    ],
+    "mountains": [
+      {
+        "troop": "stone-giant",
+        "weight": 1,
+        "joins": [1, 1]
+      },
+      {
+        "troop": "bear",
+        "weight": 3,
+        "joins": [1, 1]
+      },
+      {
+        "troop": "gryphon",
+        "weight": 1,
+        "joins": [1, 1]
+      },
+      {
+        "troop": "netopyry",
+        "weight": 3,
+        "joins": [8, 14]
+      }
+    ],
+    "residential": [
+      {
+        "troop": "rats",
+        "weight": 4,
+        "joins": [14, 24]
+      },
+      {
+        "troop": "kruky",
+        "weight": 3,
+        "joins": [10, 20]
+      },
+      {
+        "troop": "pes",
+        "weight": 2,
+        "joins": [6, 10]
+      }
+    ],
+    "industrial": [
+      {
+        "troop": "stalker",
+        "weight": 3,
+        "joins": [4, 8]
+      },
+      {
+        "troop": "shukachka",
+        "weight": 2,
+        "joins": [4, 7]
+      },
+      {
+        "troop": "pes",
+        "weight": 3,
+        "joins": [6, 10]
+      },
+      {
+        "troop": "vepr",
+        "weight": 1,
+        "joins": [1, 2]
+      },
+      {
+        "troop": "netopyry",
+        "weight": 3,
+        "joins": [8, 14]
+      }
+    ],
+    "center": [
+      {
+        "troop": "kruky",
+        "weight": 4,
+        "joins": [10, 20]
+      },
+      {
+        "troop": "rats",
+        "weight": 3,
+        "joins": [14, 24]
+      },
+      {
+        "troop": "chort",
+        "weight": 2,
+        "joins": [10, 18]
+      }
+    ]
+  }
+}

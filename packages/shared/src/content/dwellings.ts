@@ -1,0 +1,63 @@
+import { z } from "zod";
+import { nationSchema } from "./models";
+import { idSchema, terrainSchema } from "./schemas";
+
+/**
+ * Where players get fighters of the big battles. Nobody assembles a fighter by hand (only an admin does, in the
+ * forge): some are met on the map, the rest come little by little from buildings of the player's own nation.
+ */
+
+/** content/battle/dwellings.json */
+export const troopDwellingSchema = z
+  .object({
+    id: idSchema,
+    name: z.string().min(1),
+    nation: nationSchema.exclude(["wild"]),
+    about: z.string().min(1),
+    /** The building can be raised only by those who found its card. */
+    needsCard: z.boolean().default(false),
+    fighters: z
+      .array(
+        z
+          .object({
+            troop: idSchema,
+            /** Fighters a day, by level of the building. */
+            perDay: z.array(z.number().int().min(0).max(200)).min(1).max(5),
+          })
+          .strict(),
+      )
+      .min(1),
+    /** How many days of recruits wait inside before new ones stop coming. */
+    holdsDays: z.number().int().min(1).max(30),
+  })
+  .strict()
+  .refine((d) => new Set(d.fighters.map((f) => f.perDay.length)).size === 1, {
+    message: "every fighter of a building needs a number for each of its levels",
+  });
+export type TroopDwelling = z.infer<typeof troopDwellingSchema>;
+export const troopDwellingListSchema = z.array(troopDwellingSchema).min(1);
+
+/** content/battle/wilds.json: who is met on the map, by terrain. */
+export const troopWildsSchema = z
+  .object({
+    note: z.string().optional(),
+    byTerrain: z.record(
+      terrainSchema,
+      z
+        .array(
+          z
+            .object({
+              troop: idSchema,
+              /** How often, against the others of the same terrain. */
+              weight: z.number().int().min(1).max(100),
+              /** Fighters who join the player there, at least and at most. */
+              joins: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+            })
+            .strict()
+            .refine((w) => w.joins[0] <= w.joins[1], { message: "the least comes first" }),
+        )
+        .min(1),
+    ),
+  })
+  .strict();
+export type TroopWilds = z.infer<typeof troopWildsSchema>;

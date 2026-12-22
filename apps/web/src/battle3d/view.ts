@@ -26,6 +26,8 @@ export interface ViewOptions {
   grid: FieldGrid;
   troops: Record<string, Troop>;
   recipes: Record<string, ModelRecipe>;
+  /** Painted textures by model, urls. */
+  skins: Record<string, string>;
   /** Whose side the player leads: friends are drawn in calm colours, enemies in warm ones. */
   side: FieldSide;
   /** Draw plainer: phones and weak graphics. */

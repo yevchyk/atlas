@@ -178,6 +178,7 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
         grid: game.grid,
         troops,
         recipes: roster.recipes,
+        skins: roster.skins,
         side,
         plain: weak(),
       });

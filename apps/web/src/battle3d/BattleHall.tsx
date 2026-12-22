@@ -1,7 +1,9 @@
 import type { FieldMap, FieldScenario } from "@atlas/shared";
 import { useMemo, useState } from "react";
-import { loadMap, type Roster, roster, scenarios } from "./data";
+import { Barracks } from "./Barracks";
+import { loadMap, type OwnFighter, type Roster, roster, scenarios } from "./data";
 import { FieldBattle } from "./FieldBattle";
+import { Forge } from "./forge/Forge";
 import { Icon } from "./icons";
 import "./battle3d.css";
 
@@ -21,9 +23,18 @@ interface Running {
   seed: number;
 }
 
-/** Choice of a battle: ready scenarios, and any two armies from all fighters, the forge's own ones too. */
-export function BattleHall({ onLeave }: { onLeave?: () => void }) {
-  const known = useMemo(() => roster(), []);
+const pages = { battles: "Битви", army: "Військо", forge: "Кузня" } as const;
+type Page = keyof typeof pages;
+
+/**
+ * The door to the big battles: ready scenarios with any two armies, and where fighters come from.
+ * The forge is only for those who run the game: players never assemble fighters themselves.
+ */
+export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeave?: () => void }) {
+  const [page, setPage] = useState<Page>("battles");
+  // The forge changes the list of fighters, so it is read anew on every page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `page` is the reason to read again
+  const known = useMemo(() => roster(), [page]);
   const [pick, setPick] = useState(scenarios[0]?.id ?? "");
   const [armies, setArmies] = useState<Partial<Record<SideId, string[]>>>({});
   const [editing, setEditing] = useState<SideId | null>(null);
@@ -70,6 +81,26 @@ export function BattleHall({ onLeave }: { onLeave?: () => void }) {
     );
   }
 
+  /** A fighter fresh from the forge stands in the first line of the first battle, against the usual enemy. */
+  const tryOut = async (fighter: OwnFighter) => {
+    const field = scenarios.find((s) => s.id === "basiv-kut-meadow") ?? scenario;
+    const now = roster([fighter]);
+    const line = [fighter.recipe.id, "kozak", fighter.recipe.id, "strilets"];
+    setRunning({
+      map: await loadMap(field.map),
+      scenario: {
+        ...field,
+        [field.player]: { ...field[field.player], squads: line.map((troop) => ({ troop })) },
+        [field.player === "attacker" ? "defender" : "attacker"]: {
+          ...field[field.player === "attacker" ? "defender" : "attacker"],
+          squads: ["druzhynnyk", "vytiaz", "luchnytsia", "polianytsia"].map((troop) => ({ troop })),
+        },
+      },
+      roster: now,
+      seed: Math.floor(Math.random() * 1e9),
+    });
+  };
+
   const edit = (side: SideId, next: string[]) => setArmies((a) => ({ ...a, [side]: next }));
 
   return (
@@ -80,95 +111,118 @@ export function BattleHall({ onLeave }: { onLeave?: () => void }) {
             <Icon name="back" />
           </button>
         )}
-        <h1>Великі битви</h1>
+        <h1>{onLeave ? pages[page] : "Атлас"}</h1>
+        <nav className="fb-tabs">
+          {(Object.keys(pages) as Page[])
+            .filter((p) => p !== "forge" || admin)
+            .map((p) => (
+              <button key={p} type="button" className={p === page ? "on" : ""} onClick={() => setPage(p)}>
+                {pages[p]}
+              </button>
+            ))}
+        </nav>
       </header>
-      <div className="fb-hall-body">
-        <div className="fb-scenarios" role="radiogroup" aria-label="Битва">
-          {scenarios.map((s) => (
-            // biome-ignore lint/a11y/useSemanticElements: a card with a picture is chosen, not a dot
-            <button
-              key={s.id}
-              type="button"
-              role="radio"
-              aria-checked={s.id === pick}
-              className={s.id === pick ? "on" : ""}
-              onClick={() => {
-                setPick(s.id);
-                setArmies({});
-                setEditing(null);
-              }}
-            >
-              <span className="fb-scenario-faces">
-                {[
-                  s[s.player].squads.find((q) => q.hero) ?? s[s.player].squads[0],
-                  s[s.player === "attacker" ? "defender" : "attacker"].squads.at(-1),
-                ].map((q, i) => {
-                  const url = q && known.portraits[q.hero?.model ?? q.troop];
-                  return url ? <img key={i === 0 ? "own" : "foe"} src={url} alt="" /> : null;
-                })}
-              </span>
-              <b>{s.name}</b>
-              <small>{s.about}</small>
-            </button>
-          ))}
+      {page === "army" && (
+        <div className="fb-hall-body">
+          <Barracks known={known} />
         </div>
-        {([scenario.player, scenario.player === "attacker" ? "defender" : "attacker"] as const).map((side, i) => {
-          const list = troopsOf(side);
-          return (
-            <section key={side} className="fb-army">
-              <div className="fb-army-head">
-                <h2>
-                  {i === 0 ? "Твоє військо" : "Ворог"}: {scenario[side].name}
-                </h2>
-                <span>сила {list.reduce((sum, id) => sum + worth(known, id), 0)}</span>
-                <button type="button" onClick={() => setEditing(editing === side ? null : side)}>
-                  {editing === side ? "Готово" : "Змінити"}
+      )}
+      {page === "forge" && (
+        <div className="fb-hall-forge">
+          <Forge onTry={(f) => tryOut(f).catch(() => setTrouble(true))} />
+        </div>
+      )}
+      {page !== "battles" ? null : (
+        <>
+          <div className="fb-hall-body">
+            <div className="fb-scenarios" role="radiogroup" aria-label="Битва">
+              {scenarios.map((s) => (
+                // biome-ignore lint/a11y/useSemanticElements: a card with a picture is chosen, not a dot
+                <button
+                  key={s.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={s.id === pick}
+                  className={s.id === pick ? "on" : ""}
+                  onClick={() => {
+                    setPick(s.id);
+                    setArmies({});
+                    setEditing(null);
+                  }}
+                >
+                  <span className="fb-scenario-faces">
+                    {[
+                      s[s.player].squads.find((q) => q.hero) ?? s[s.player].squads[0],
+                      s[s.player === "attacker" ? "defender" : "attacker"].squads.at(-1),
+                    ].map((q, i) => {
+                      const url = q && known.portraits[q.hero?.model ?? q.troop];
+                      return url ? <img key={i === 0 ? "own" : "foe"} src={url} alt="" /> : null;
+                    })}
+                  </span>
+                  <b>{s.name}</b>
+                  <small>{s.about}</small>
                 </button>
-              </div>
-              <div className="fb-cards">
-                {list.map((id, k) => (
-                  <Mini
-                    // biome-ignore lint/suspicious/noArrayIndexKey: the same troop may stand in the list twice
-                    key={`${id}-${k}`}
-                    id={id}
-                    known={known}
-                    mark={editing === side ? "minus" : null}
-                    onTap={() =>
-                      editing === side &&
-                      list.length > 1 &&
-                      edit(
-                        side,
-                        list.filter((_, j) => j !== k),
-                      )
-                    }
-                  />
-                ))}
-              </div>
-              {editing === side && (
-                <div className="fb-pool">
-                  {Object.keys(known.troops).map((id) => (
-                    <Mini
-                      key={id}
-                      id={id}
-                      known={known}
-                      mark="plus"
-                      named
-                      onTap={() => list.length < most && edit(side, [...list, id])}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
-        {trouble && <p role="alert">Поле не завантажилось. Перевір зв'язок і спробуй ще раз.</p>}
-      </div>
-      <footer>
-        <small>Карта: © OpenStreetMap contributors, Overture Maps Foundation (ODbL)</small>
-        <button type="button" className="fb-main" onClick={go}>
-          На поле
-        </button>
-      </footer>
+              ))}
+            </div>
+            {([scenario.player, scenario.player === "attacker" ? "defender" : "attacker"] as const).map((side, i) => {
+              const list = troopsOf(side);
+              return (
+                <section key={side} className="fb-army">
+                  <div className="fb-army-head">
+                    <h2>
+                      {i === 0 ? "Твоє військо" : "Ворог"}: {scenario[side].name}
+                    </h2>
+                    <span>сила {list.reduce((sum, id) => sum + worth(known, id), 0)}</span>
+                    <button type="button" onClick={() => setEditing(editing === side ? null : side)}>
+                      {editing === side ? "Готово" : "Змінити"}
+                    </button>
+                  </div>
+                  <div className="fb-cards">
+                    {list.map((id, k) => (
+                      <Mini
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the same troop may stand in the list twice
+                        key={`${id}-${k}`}
+                        id={id}
+                        known={known}
+                        mark={editing === side ? "minus" : null}
+                        onTap={() =>
+                          editing === side &&
+                          list.length > 1 &&
+                          edit(
+                            side,
+                            list.filter((_, j) => j !== k),
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                  {editing === side && (
+                    <div className="fb-pool">
+                      {Object.keys(known.troops).map((id) => (
+                        <Mini
+                          key={id}
+                          id={id}
+                          known={known}
+                          mark="plus"
+                          named
+                          onTap={() => list.length < most && edit(side, [...list, id])}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+            {trouble && <p role="alert">Поле не завантажилось. Перевір зв'язок і спробуй ще раз.</p>}
+          </div>
+          <footer>
+            <small>Карта: © OpenStreetMap contributors, Overture Maps Foundation (ODbL)</small>
+            <button type="button" className="fb-main" onClick={go}>
+              На поле
+            </button>
+          </footer>
+        </>
+      )}
     </div>
   );
 }
