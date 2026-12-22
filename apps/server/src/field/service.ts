@@ -332,18 +332,20 @@ async function withBattle(
   return row;
 }
 
-/** At most one note at a time, none while the player looks at the battle, and not too often. */
+/** At most one note at a time, not too often and not right after a look. The end is told in any case. */
 function noteFor(row: FieldBattleRow, fresh: readonly LoggedEvent[], looking: boolean): NoteText | null {
   const { notify } = loadFieldContent().campaign;
-  if (looking || Date.now() - row.seen_at.getTime() < notify.quietSeconds * 1000) return null;
+  if (looking) return null;
   const event = worthTelling(
     row.state,
     row.side,
     fresh.map((f) => f.event),
   );
   if (!event) return null;
-  const lately = row.noted_at !== null && Date.now() - row.noted_at.getTime() < notify.gapMinutes * 60_000;
-  if (lately && event.type !== "over") return null;
+  if (event.type !== "over") {
+    if (Date.now() - row.seen_at.getTime() < notify.quietSeconds * 1000) return null;
+    if (row.noted_at !== null && Date.now() - row.noted_at.getTime() < notify.gapMinutes * 60_000) return null;
+  }
   return noteOf(event, { name: scenarioOf(row.scenario).name, side: row.side, squads: row.state.squads });
 }
 
@@ -454,7 +456,13 @@ export async function lookAtFieldBattle(
   battleId: string,
   now = gameNow(),
 ): Promise<FieldBattleRow> {
-  return withBattle(pool, battleId, playerId, now);
+  const row = await withBattle(pool, battleId, playerId, now);
+  // Whoever looks at the field sees what the notes were about.
+  await pool.query("UPDATE notes SET read_at = now() WHERE player_id = $1 AND ref = $2 AND read_at IS NULL", [
+    playerId,
+    battleId,
+  ]);
+  return row;
 }
 
 const over = () => new FieldError("finished", "Битва вже скінчилася.");
@@ -521,8 +529,8 @@ export async function listFieldBattles(
     "SELECT id FROM field_battles WHERE player_id = $1 AND status = 'active'",
     [playerId],
   );
-  // The list shows how every battle goes, so opening it counts as a look.
-  for (const { id } of active.rows) await lookAtFieldBattle(pool, playerId, id, now);
+  // A line in the list is not the battle itself: whatever has just come to an end is still news.
+  for (const { id } of active.rows) await refreshFieldBattle(pool, id, now);
   const { rows } = await pool.query<FieldBattleRow>(
     `(SELECT * FROM field_battles WHERE player_id = $1 AND status = 'active')
      UNION ALL

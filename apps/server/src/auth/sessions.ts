@@ -12,7 +12,8 @@ export interface Player {
   role: Role;
 }
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+/** What a session is called in the database. */
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Creates a session and returns the raw token for the cookie. Only its hash is stored. */
 export async function createSession(pool: Pool, playerId: string, now = new Date()): Promise<string> {

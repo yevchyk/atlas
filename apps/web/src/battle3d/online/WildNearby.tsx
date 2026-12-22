@@ -5,6 +5,9 @@ import { portraitOf } from "../portraits";
 import { server } from "./api";
 import "./wild.css";
 
+/** The nearest bands are listed, the rest are only marks on the map. */
+const SHOWN = 4;
+
 /** Fighters who wait on the map around the player, and a way to call those who are close enough. */
 export function WildNearby({
   moved = 0,
@@ -53,6 +56,7 @@ export function WildNearby({
   const rest = view.restUntil
     ? new Date(view.restUntil).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })
     : null;
+  const bands = view.bands ?? [];
   return (
     <section className="wild-near">
       <h2>Поруч із тобою</h2>
@@ -60,7 +64,7 @@ export function WildNearby({
       {view.bands?.length === 0 && <p>Поруч нікого. Пройдися далі, у кожному районі свої.</p>}
       {rest && <p>Новачки звикають до твоїх. Наступних можна покликати о {rest}.</p>}
       <ul>
-        {(view.bands ?? []).map((b) => {
+        {bands.slice(0, SHOWN).map((b) => {
           const here = b.steps <= view.takeSteps;
           return (
             <li key={b.cell}>
@@ -71,18 +75,16 @@ export function WildNearby({
                 </b>
                 <small>{here ? "зовсім поруч" : `приблизно ${b.steps * 300} м звідси`}</small>
               </div>
-              <button
-                type="button"
-                className={here ? "here" : ""}
-                disabled={busy || !here || rest !== null}
-                onClick={() => call(b.cell, b.name)}
-              >
-                {here ? "Покликати" : "Далеко"}
-              </button>
+              {here && (
+                <button type="button" disabled={busy || rest !== null} onClick={() => call(b.cell, b.name)}>
+                  Покликати
+                </button>
+              )}
             </li>
           );
         })}
       </ul>
+      {bands.length > SHOWN && <p>І ще {bands.length - SHOWN} трохи далі, їх видно на мапі.</p>}
       {said && <p role="status">{said}</p>}
     </section>
   );

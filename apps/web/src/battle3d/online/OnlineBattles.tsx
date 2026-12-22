@@ -6,6 +6,7 @@ import { Mini } from "../BattleHall";
 import { type Roster, rules, scenarios } from "../data";
 import { time } from "../FieldBattle";
 import { server } from "./api";
+import { type Push, usePush } from "./push";
 import { leftAtHome, mostSquads, type OwnSquad, strongest } from "./squads";
 
 const formatNames: Record<BattleFormatId, string> = { quick: "Швидка", medium: "Середня", long: "Довга" };
@@ -52,6 +53,8 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
     const t = setInterval(() => !document.hidden && void load(), 15_000);
     return () => clearInterval(t);
   }, [load]);
+
+  const push = usePush(load);
 
   const squads = useMemo(() => chosen ?? strongest(home, known.troops), [chosen, home, known]);
   const left = leftAtHome(home, squads);
@@ -121,6 +124,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             </div>
           </section>
         )}
+        <Alerts push={push} />
         <h2>Нова битва</h2>
         <div className="fb-scenarios" role="radiogroup" aria-label="Битва">
           {scenarios.map((s) => (
@@ -281,5 +285,27 @@ function Going(p: { battle: FieldBattleSummary; onOpen: () => void; onGiveUp: ()
         </button>
       </footer>
     </article>
+  );
+}
+
+const alerts: Partial<Record<Push["state"], string>> = {
+  off: "Сповіщати, коли загін хитається або бій скінчився, навіть якщо гра закрита.",
+  on: "Сповіщення прийде, коли загін хитається або бій скінчився.",
+  denied: "Сповіщення заборонено в налаштуваннях браузера. Дозволь їх для цього сайту, і вони запрацюють.",
+  install: "Щоб отримувати сповіщення на iPhone, додай гру на початковий екран: «Поділитися», «На початковий екран».",
+};
+
+function Alerts({ push: { state, busy, trouble, turn } }: { push: Push }) {
+  const about = alerts[state];
+  if (!about) return null;
+  return (
+    <section className="fb-alerts">
+      <p>{trouble ? "Не вдалося ввімкнути. Спробуй ще раз трохи згодом." : about}</p>
+      {(state === "on" || state === "off") && (
+        <button type="button" disabled={busy} onClick={() => turn(state === "off")}>
+          {state === "on" ? "Вимкнути" : "Увімкнути"}
+        </button>
+      )}
+    </section>
   );
 }

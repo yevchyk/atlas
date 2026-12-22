@@ -34,6 +34,13 @@ export const time = (seconds: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+/** The middle of some places of the field, metres from its centre. */
+function middleOf(places: readonly { x: number; y: number }[], half: number): { x: number; y: number } | null {
+  if (places.length === 0) return null;
+  const mean = (of: "x" | "y") => places.reduce((sum, p) => sum + p[of], 0) / places.length / 100 - half;
+  return { x: mean("x"), y: mean("y") };
+}
+
 /** A phone, or a computer that draws in software: plainer figures and fewer trees. */
 const weak = () => Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
 
@@ -206,9 +213,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     const turn = Math.atan2(-Math.sin((zone.facing * Math.PI) / 8), Math.cos((zone.facing * Math.PI) / 8));
     // Back to a battle that goes on: straight to the squads, not to the place they started from.
     const line = game.phase === "deploy" ? [] : game.view.squads.filter((s) => s.side === side && s.status === "line");
-    const middle = (of: "x" | "y") =>
-      (line.length > 0 ? line.reduce((sum, s) => sum + s[of], 0) / line.length : zone[of]) / 100 - half;
-    made.camera.look(middle("x"), middle("y"), board.clientWidth < board.clientHeight ? 118 : 88, turn, true);
+    const start = middleOf(line.length > 0 ? line : [zone], half) as { x: number; y: number };
+    made.camera.look(start.x, start.y, board.clientWidth < board.clientHeight ? 118 : 88, turn, true);
     made.zone = zone;
 
     let carried: string | null = null;
@@ -279,6 +285,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       setView(now);
       setMissed(game.missed);
       setAuto(game.auto);
+      const camera = scene.current?.camera;
+      // The commander leads, the player only watches: the camera goes where the fight is.
+      if (game.auto && camera && camera.idle > 6) {
+        const line = now.squads.filter((s) => s.side === side && s.status === "line");
+        const fight = line.filter((s) => s.fighting);
+        const heart = middleOf(fight.length > 0 ? fight : line, map.size / 200);
+        if (heart) camera.look(heart.x, heart.y);
+      }
       const fresh = events.flatMap((e) => {
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];
@@ -305,7 +319,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       game.onChange = null;
       game.onTrouble = null;
     };
-  }, [game, side, rules]);
+  }, [game, side, rules, map]);
 
   useEffect(() => {
     if (news.length === 0) return;
@@ -454,7 +468,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
               </button>
             ))}
           </div>
-          {missed.length > 0 && (
+          {missed.length > 0 && view.phase !== "over" && (
             <Missed lines={missed} view={view} side={side} roster={roster} onClose={() => setMissed([])} />
           )}
           <div className="fb-bottom">

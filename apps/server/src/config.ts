@@ -6,6 +6,8 @@ export interface Config {
   redisUrl: string;
   /** Enables dev-only features such as the location simulator. Never true in production. */
   devMode: boolean;
+  /** Contact that push services of browsers may write to when something is wrong with our notes: mailto: or https:. */
+  pushContact: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -15,5 +17,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: env.DATABASE_URL ?? "postgres://atlas:atlas@localhost:5432/atlas",
     redisUrl: env.REDIS_URL ?? "redis://localhost:6379",
     devMode: env.ATLAS_DEV_MODE === "true",
+    pushContact: env.ATLAS_PUSH_CONTACT ?? "mailto:nobody@example.com",
   };
 }

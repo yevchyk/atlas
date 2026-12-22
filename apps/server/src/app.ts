@@ -12,6 +12,7 @@ import { registerTradeRoutes } from "./economy/trade-routes";
 import { registerFieldRoutes } from "./field/routes";
 import { registerHeroRoutes } from "./heroes/routes";
 import { registerOutpostRoutes } from "./outposts/routes";
+import { registerPushRoutes } from "./push/routes";
 import { registerLocationRoutes } from "./routes/location";
 import { registerLairRoutes } from "./world/lair-routes";
 import { registerNearbyRoutes } from "./world/nearby-routes";
@@ -50,6 +51,7 @@ export function buildApp({ config, pool, logger = false }: AppOptions): FastifyI
     registerHeroRoutes(app, pool);
     registerArmyRoutes(app, pool);
     registerFieldRoutes(app, pool);
+    registerPushRoutes(app, pool);
   }
 
   return app;

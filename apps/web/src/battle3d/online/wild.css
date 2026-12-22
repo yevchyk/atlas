@@ -17,11 +17,11 @@
     600 18px Georgia,
     serif;
 }
-.wild-near p {
+.wild-near.wild-near p {
   margin: 6px 0 0;
   color: #a9b5b3;
 }
-.wild-near ul {
+.wild-near.wild-near ul {
   display: grid;
   gap: 8px;
   margin: 10px 0 0;
@@ -53,15 +53,11 @@
   border: 0;
   border-radius: 8px;
   font: inherit;
-  color: #a9b5b3;
-  background: none;
-}
-.wild-near li button.here {
+  font-weight: 650;
   color: #1d2a2c;
   background: #f0d28c;
-  font-weight: 650;
 }
-.wild-near li button.here:disabled {
+.wild-near li button:disabled {
   color: #a9b5b3;
   background: rgb(255 255 255 / 9%);
 }

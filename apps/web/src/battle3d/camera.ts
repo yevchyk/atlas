@@ -31,6 +31,8 @@ export class FieldCamera {
   onTap: ((tap: TapInfo) => void) | null = null;
   onDrag: ((phase: "start" | "move" | "end", tap: TapInfo) => boolean) | null = null;
   private dragging = false;
+  /** When the player last moved the camera or tapped the field. */
+  private touched = performance.now();
 
   constructor(
     private readonly element: HTMLElement,
@@ -55,6 +57,7 @@ export class FieldCamera {
       "wheel",
       (e) => {
         e.preventDefault();
+        this.touched = performance.now();
         const step = Math.exp(MathUtils.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.008 : 0.0016));
         this.zoom(step, e.clientX, e.clientY);
       },
@@ -62,6 +65,7 @@ export class FieldCamera {
     );
     const key = (down: boolean) => (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      this.touched = performance.now();
       if (down) this.keys.add(e.code);
       else this.keys.delete(e.code);
     };
@@ -94,6 +98,10 @@ export class FieldCamera {
     if (jump) this.now = { ...this.goal };
   }
 
+  /** Seconds since the player last used the camera. */
+  get idle(): number {
+    return (performance.now() - this.touched) / 1000;
+  }
   get turn(): number {
     return this.now.turn;
   }
@@ -125,6 +133,7 @@ export class FieldCamera {
   }
 
   private down(e: PointerEvent): void {
+    this.touched = performance.now();
     this.element.setPointerCapture?.(e.pointerId);
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.speed.x = this.speed.z = 0;
@@ -185,6 +194,7 @@ export class FieldCamera {
   }
 
   private up(e: PointerEvent, cancelled = false): void {
+    this.touched = performance.now();
     if (!this.fingers.delete(e.pointerId)) return;
     if (this.hold) clearTimeout(this.hold);
     if (this.dragging) {

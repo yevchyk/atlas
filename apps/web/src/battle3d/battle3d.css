@@ -1188,6 +1188,23 @@
 .fb-army > .fb-hint {
   margin-top: 8px;
 }
+.fb-alerts {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.fb .fb-alerts p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.fb .fb-alerts button {
+  flex: none;
+  padding: 8px 0 8px 8px;
+  color: var(--gold);
+}
 .fb-trouble {
   padding: 8px 16px;
   color: var(--foe);

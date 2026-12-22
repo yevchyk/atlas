@@ -397,7 +397,7 @@ export function buildModel(recipe: ModelRecipe, options: BuildOptions = {}): Bak
   const height = beast
     ? Math.max(beast.height, ...beast.neckEnds.map((n) => n[1] + 0.2 * beast.s)) + (human ? 0.75 * human.s : 0)
     : human
-      ? human.build.height
+      ? human.headY + human.headR * 1.68 // long legs and a big head make a figure taller than its build says
       : bird
         ? bird.height
         : (box?.max.y ?? 1);

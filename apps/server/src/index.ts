@@ -5,8 +5,10 @@ import { loadConfig } from "./config";
 import { loadContent } from "./content";
 import { createPool } from "./db/pool";
 import { loadFieldContent } from "./field/content";
+import { setNoteCarrier } from "./field/notes";
 import { startFieldTimers } from "./field/queue";
 import { loadHeroConfig } from "./heroes/config";
+import { pushCarrier } from "./push/service";
 
 const config = loadConfig();
 // Refuse to start on content the tests would reject.
@@ -16,6 +18,7 @@ loadHeroConfig();
 loadFieldContent();
 const pool = createPool(config.databaseUrl);
 const app = buildApp({ config, pool, logger: true });
+setNoteCarrier(pushCarrier(pool, config.pushContact, (msg) => app.log.warn(msg)));
 
 const stopTimers: Array<() => Promise<void>> = [];
 try {
