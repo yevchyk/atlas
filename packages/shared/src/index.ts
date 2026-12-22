@@ -8,6 +8,7 @@ export * from "./castle/siege";
 export * from "./castle/view";
 export * from "./content/cards";
 export * from "./content/credits";
+export * from "./content/models";
 export * from "./content/schemas";
 export * from "./content/validate";
 export * from "./economy/outposts";
