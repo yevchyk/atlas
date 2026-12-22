@@ -874,7 +874,7 @@
   gap: 12px;
   padding: max(12px, env(safe-area-inset-top)) 16px 10px;
 }
-.fb-hall h1 {
+.fb .fb-hall-title {
   margin: 0;
   font-family: var(--serif);
   font-size: 26px;

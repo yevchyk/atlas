@@ -40,6 +40,8 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
   const [editing, setEditing] = useState<SideId | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
   const [trouble, setTrouble] = useState(false);
+  // The Lab has a heading of its own around this screen.
+  const Title = onLeave ? "h2" : "h1";
   const scenario = scenarios.find((s) => s.id === pick);
   if (!scenario) return null;
 
@@ -111,7 +113,7 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
             <Icon name="back" />
           </button>
         )}
-        <h1>{onLeave ? pages[page] : "Атлас"}</h1>
+        <Title className="fb-hall-title">{onLeave ? pages[page] : "Атлас"}</Title>
         <nav className="fb-tabs">
           {(Object.keys(pages) as Page[])
             .filter((p) => p !== "forge" || admin)

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { BattleModule } from "./BattleModule";
 import { BattleScreenModule } from "./BattleScreenModule";
 import { CardsModule } from "./CardsModule";
@@ -6,7 +6,6 @@ import { CastleModule } from "./CastleModule";
 import { CastleScreenModule } from "./CastleScreenModule";
 import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
-import { FieldBattleModule } from "./FieldBattleModule";
 import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
 import { LairsModule } from "./LairsModule";
@@ -26,6 +25,9 @@ import { WorldObjectsModule } from "./WorldObjectsModule";
  * Every game system registers a sandbox here so it can be tried on its own,
  * without playing the game from the start. Add your module when you build one.
  */
+/** Brings its own 3D library, so it loads only when opened. */
+const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => ({ default: m.FieldBattleModule })));
+
 export interface LabModule {
   id: string;
   name: string;
@@ -191,6 +193,10 @@ export const labModules: LabModule[] = [
     name: "Великі битви",
     description: "Загони у 3D на полі зі справжнього міста: накази за очки, стрій, дух, облога замку.",
     status: "ready",
-    render: () => <FieldBattleModule />,
+    render: () => (
+      <Suspense fallback={<p>Завантаження…</p>}>
+        <FieldBattleModule />
+      </Suspense>
+    ),
   },
 ];
