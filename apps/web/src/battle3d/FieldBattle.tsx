@@ -187,6 +187,7 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
       return;
     }
     scene.current = made;
+    if (import.meta.env.DEV) Object.assign(window, { battle: game });
     const marks = new Tags(labels, (id) => handlers.current.touchSquad(id));
     tags.current = marks;
     made.onTags = (list) => marks.place(list);
@@ -364,7 +365,12 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
   const first = picked[0];
   const fly = (id: string) => {
     const body = scene.current?.armies.bodies.get(id);
-    if (body) scene.current?.camera.look(body.x, body.z, Math.min(70, scene.current.camera.distance));
+    const eye = scene.current?.camera;
+    if (!body || !eye) return;
+    const far = Math.min(70, eye.distance);
+    // On a tall screen the orders lie over the lower half: the squad goes to the middle of what is left.
+    const lower = window.innerHeight > window.innerWidth && live.current.chosen.length > 0 ? far * 0.22 : 0;
+    eye.look(body.x + Math.sin(eye.turn) * lower, body.z + Math.cos(eye.turn) * lower, far);
   };
   const total = rules.formats[scenario.format]?.maxTicks ?? 240;
 
@@ -471,6 +477,7 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
                 onClose={() => {
                   setChosen([]);
                   setAim(null);
+                  setGroup(false);
                 }}
               />
             )}
@@ -482,7 +489,11 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
                     squad={s}
                     roster={roster}
                     chosen={chosen.includes(s.id)}
-                    onTap={() => touchSquad(s.id)}
+                    onTap={() => {
+                      touchSquad(s.id);
+                      // A card of somebody out of sight also leads the eye there.
+                      if (!aim && !chosen.includes(s.id) && !scene.current?.inSight(s.id)) fly(s.id);
+                    }}
                     onHold={() => fly(s.id)}
                   />
                 ))}
@@ -490,7 +501,14 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
             )}
           </div>
           {view.phase === "over" && (
-            <Result view={view} side={side} roster={roster} onAgain={onAgain} onLeave={onLeave} />
+            <Result
+              view={view}
+              side={side}
+              tickSeconds={game.tickSeconds}
+              roster={roster}
+              onAgain={onAgain}
+              onLeave={onLeave}
+            />
           )}
         </>
       )}
@@ -796,8 +814,15 @@ function Peek({ squad, roster, onClose }: { squad: Squad | undefined; roster: Ro
   );
 }
 
-function Result(p: { view: FieldView; side: FieldSide; roster: Roster; onAgain: () => void; onLeave: () => void }) {
-  const { view, side, roster } = p;
+function Result(p: {
+  view: FieldView;
+  side: FieldSide;
+  roster: Roster;
+  tickSeconds: number;
+  onAgain: () => void;
+  onLeave: () => void;
+}) {
+  const { view, side, roster, tickSeconds } = p;
   const won = view.winner === side;
   const list = view.squads.filter((s) => s.side === side).sort((a, b) => b.kills - a.kills);
   return (
@@ -810,8 +835,9 @@ function Result(p: { view: FieldView; side: FieldSide; roster: Roster; onAgain: 
             : view.winner === "draw"
               ? "Обидва війська розійшлися."
               : "Військо відступило, та герой живий."}{" "}
-          Тіків: {view.tick}.
+          Бій тривав {time(view.tick * tickSeconds)}.
         </p>
+        <small className="fb-result-head">убили</small>
         <ul>
           {list.map((s) => {
             const troop = roster.troops[s.troop];

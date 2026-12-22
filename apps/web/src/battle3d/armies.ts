@@ -173,6 +173,8 @@ export interface ArmiesOptions {
 export class Armies {
   readonly group = new Group();
   readonly bodies = new Map<string, Body>();
+  /** Grows on a slow phone: figures become plain sooner. */
+  thrift = 1;
   private crowds = new Map<string, Crowd>();
   private fallen: Array<{ crowd: Crowd; soldier: Soldier; body: Body }> = [];
   private skins: Texture[] = [];
@@ -723,7 +725,8 @@ export class Armies {
     for (const c of this.crowds.values()) c.begin();
     const eye = camera.position;
     let drawn = 0;
-    const [near, far] = this.o.plain ? [330, 74] : [190, 40];
+    const [close, distant] = this.o.plain ? [330, 74] : [190, 40];
+    const [near, far] = [close * this.thrift, distant * this.thrift];
     let shade = 0;
     const shadow = (x: number, y: number, z: number, wide: number, high: number) => {
       if (shade >= 1600) return;

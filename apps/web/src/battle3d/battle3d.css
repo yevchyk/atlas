@@ -715,6 +715,12 @@
 .fb-result p {
   color: var(--dim);
 }
+.fb-result-head {
+  display: block;
+  text-align: right;
+  color: var(--dim);
+  font-size: 12px;
+}
 .fb-result ul {
   list-style: none;
   overflow: auto;
@@ -825,6 +831,9 @@
     width: 292px;
     justify-self: start;
     margin-left: max(10px, env(safe-area-inset-left));
+  }
+  .fb .fb-order {
+    font-size: 10.5px;
   }
   .fb-news {
     left: auto;

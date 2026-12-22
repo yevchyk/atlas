@@ -171,6 +171,15 @@ export class FieldScene {
     if (this.fort.sync(battle)) this.light.sun.shadow.needsUpdate = true;
   }
 
+  /** Whether a squad stands where the player sees it: on the screen and not under the panels. */
+  inSight(id: string): boolean {
+    const b = this.armies.bodies.get(id);
+    if (!b) return false;
+    const { x, y, z } = this.point.set(b.x, b.lift + 1, b.z).project(this.camera.camera);
+    const tall = this.height > this.width;
+    return z < 1 && Math.abs(x) < 0.85 && y < (tall ? 0.72 : 0.8) && y > (tall ? -0.12 : -0.55);
+  }
+
   /** The squad under a finger: the closest one within a fingertip. */
   squadAt(tap: Pick<TapInfo, "x" | "y" | "ground">, side?: FieldSide): string | null {
     let best: string | null = null;
@@ -367,12 +376,16 @@ export class FieldScene {
     this.onTags(list);
   }
 
-  /** Too few frames for a while: draw fewer pixels. The picture gets softer, the battle stays smooth. */
+  /** Too few frames for a while: draw fewer pixels, then plainer figures. The battle stays smooth. */
   private adapt(dt: number): void {
     this.slow += dt > 1 / 26 ? dt : -dt * 0.7;
     this.slow = Math.max(-2, Math.min(3, this.slow));
-    if (this.slow < 2.4 || this.sharpness <= 1) return;
+    if (this.slow < 2.4) return;
     this.slow = 0;
+    if (this.sharpness <= 1) {
+      this.armies.thrift = Math.min(3, this.armies.thrift * 1.5);
+      return;
+    }
     this.sharpness = Math.max(1, this.sharpness * 0.82);
     this.renderer.setPixelRatio(this.sharpness);
     this.renderer.setSize(this.width, this.height, false);

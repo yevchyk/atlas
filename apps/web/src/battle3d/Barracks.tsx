@@ -190,7 +190,7 @@ export function Barracks({ known }: { known: Roster }) {
         <div className="fb-wilds">
           {terrainIds.map((t) => (
             <div key={t}>
-              <h3>{terrains[t]}</h3>
+              <h3>{terrains[t].replace(/^./, (c) => c.toUpperCase())}</h3>
               <div className="fb-cards">
                 {(wilds.byTerrain[t] ?? []).map((w) => (
                   <Fighter
