@@ -174,6 +174,11 @@ class Snapshot {
     return free;
   }
 
+  /** No wall in between: those behind a fence do not run out through the gate to meet the enemy. */
+  open(s: Squad, e: Squad): boolean {
+    return this.troop(s).traits.includes("flies") || lineIsFree(this.grid, s, e, (c) => !this.blocks[c]);
+  }
+
   forget(): void {
     this.touching.clear();
   }
@@ -408,6 +413,8 @@ interface Goal {
   shoot: Squad | null;
   /** Leaving a fight on purpose or in fear. */
   leaving: boolean;
+  /** Got ahead of its army: walks slowly so that the blow lands together. */
+  early: boolean;
 }
 
 /** How dangerous a squad is, for those who like to beat the strong first. */
@@ -421,7 +428,7 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
   for (const s of line) if (s.fighting) chased.set(s.fighting, (chased.get(s.fighting) ?? 0) + 1);
   for (const s of battle.squads) {
     if (!onField(s)) continue;
-    const goal: Goal = { to: null, target: null, shoot: null, leaving: false };
+    const goal: Goal = { to: null, target: null, shoot: null, leaving: false, early: false };
     goals.set(s, goal);
     const troop = view.troop(s);
     if (s.status === "fleeing") {
@@ -473,14 +480,53 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
       continue;
     }
     // Defenders meet whoever comes close, then go back to their post.
-    if (foe && !shoots && distance(foe, s.post) <= rules.conditions.enemyNear) {
+    if (foe && !shoots && distance(foe, s.post) <= rules.conditions.enemyNear && view.open(s, foe)) {
       chased.set(foe.id, (chased.get(foe.id) ?? 0) + 1);
       goal.target = foe;
       goal.to = besides(s, foe, battle, view);
     } else if (distance(s, s.post) > 500) goal.to = s.post;
   }
   advance(battle, view, line);
+  if (battle.siege) gather(battle, view, goals);
+  keepStep(view, goals);
   return goals;
+}
+
+/** Before a storm the army draws up out of bowshot of the towers; nobody goes for the walls alone. */
+function gather(battle: FieldBattle, view: Snapshot, goals: ReadonlyMap<Squad, Goal>): void {
+  const { near, share, patience } = view.context.rules.structures.storm;
+  if (battle.tick >= patience) return;
+  const castle = battle.structures.filter((t) => t.side === "defender" && standing(t) && t.kind !== "trap");
+  if (castle.length === 0) return;
+  const gapOf = (s: Squad) => castle.reduce((m, t) => Math.min(m, distance(s, closestOn(t, s))), Infinity);
+  const storm = battle.squads
+    .filter((s) => s.side === "attacker" && inLine(s))
+    .map((s) => ({ s, gap: gapOf(s), slow: view.troop(s).speed < 3 }));
+  const ready = storm.filter((q) => q.gap <= near + (q.slow ? 2500 : 1500)).length;
+  if (ready * 100 >= storm.length * share) return;
+  for (const { s, gap } of storm) {
+    const goal = goals.get(s);
+    if (!goal || s.order.kind !== "none" || s.stance !== "attack" || s.fighting || gap > near) continue;
+    // Somebody who came out to meet them is fair game.
+    if (goal.target && gapOf(goal.target) > 1500 && view.open(s, goal.target) && distance(s, goal.target) < 5000)
+      continue;
+    goal.to = null;
+  }
+}
+
+/** An army that attacks on its own goes as one: riders and wolves do not run a minute ahead of the foot. */
+function keepStep(view: Snapshot, goals: ReadonlyMap<Squad, Goal>): void {
+  const { early } = view.context.rules.move;
+  for (const side of fieldSides) {
+    const going: Array<{ goal: Goal; left: number }> = [];
+    for (const [s, goal] of goals) {
+      if (s.side !== side || s.order.kind !== "none" || s.stance !== "attack" || s.status === "fleeing") continue;
+      if (goal.to && goal.target && !s.fighting) going.push({ goal, left: distance(s, goal.target) });
+    }
+    if (going.length < 3) continue;
+    const middle = going.map((g) => g.left).sort((a, b) => a - b)[div(going.length, 2)] as number;
+    for (const g of going) g.goal.early = g.left > early.free && g.left < middle - early.lead;
+  }
 }
 
 /** A careful army still walks forward together until it meets the enemy; besieged ones wait. */
@@ -628,6 +674,7 @@ function march(
     const troop = view.troop(s);
     let pace = rules.move.base + troop.speed * 100;
     if (s.status === "fleeing") pace = pct(pace, rules.move.fleeing);
+    else if (goal.early) pace = pct(pace, rules.move.early.pace);
     speed.set(s, pace);
     if (goal.to) route(s, goal, troop, view);
     else s.way = [];

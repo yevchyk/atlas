@@ -80,6 +80,9 @@
       {
         "troop": "gryphon",
         "temporary": true
+      },
+      {
+        "troop": "vytiaz"
       }
     ]
   }

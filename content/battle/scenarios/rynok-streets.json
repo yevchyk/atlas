@@ -36,6 +36,9 @@
         "troop": "litavytsia"
       },
       {
+        "troop": "gryphon"
+      },
+      {
         "troop": "moss-sentinel",
         "temporary": true
       }
@@ -79,5 +82,21 @@
         "temporary": true
       }
     ]
+  },
+  "zones": {
+    "attacker": {
+      "x": 10000,
+      "y": 15200,
+      "w": 1600,
+      "h": 6400,
+      "facing": 4
+    },
+    "defender": {
+      "x": 28000,
+      "y": 16000,
+      "w": 2800,
+      "h": 9000,
+      "facing": 12
+    }
   }
 }

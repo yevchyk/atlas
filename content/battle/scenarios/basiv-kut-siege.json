@@ -40,12 +40,6 @@
         "troop": "wolf"
       },
       {
-        "troop": "wolf"
-      },
-      {
-        "troop": "chort"
-      },
-      {
         "troop": "chort",
         "hero": {
           "id": "lys",
@@ -60,10 +54,27 @@
         "troop": "kruky"
       },
       {
-        "troop": "moss-sentinel"
+        "troop": "moss-sentinel",
+        "at": {
+          "x": 9200,
+          "y": 10600
+        }
       },
       {
-        "troop": "stone-giant"
+        "troop": "stone-giant",
+        "at": {
+          "x": 9200,
+          "y": 8600
+        }
+      },
+      {
+        "troop": "stalker"
+      },
+      {
+        "troop": "chort"
+      },
+      {
+        "troop": "vepr"
       },
       {
         "troop": "stalker"
@@ -75,10 +86,12 @@
     "doctrine": "defensive",
     "squads": [
       {
-        "troop": "kozak"
+        "troop": "kozak",
+        "count": 30
       },
       {
-        "troop": "kozak"
+        "troop": "kozak",
+        "count": 30
       },
       {
         "troop": "kharakternyk",
@@ -86,22 +99,23 @@
           "id": "yarema",
           "name": "Ярема Сивий",
           "model": "kharakternyk"
-        }
+        },
+        "count": 20
       },
       {
-        "troop": "strilets"
+        "troop": "strilets",
+        "count": 24
       },
       {
-        "troop": "strilets"
-      },
-      {
-        "troop": "strilchynia"
+        "troop": "strilchynia",
+        "count": 20
       },
       {
         "troop": "mavka"
       },
       {
-        "troop": "vershnyk"
+        "troop": "vershnyk",
+        "count": 14
       }
     ]
   },

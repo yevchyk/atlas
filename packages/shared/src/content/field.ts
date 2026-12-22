@@ -138,6 +138,8 @@ export const fieldRulesSchema = z
         crowd: percent,
         /** Facing steps (of 16) a marching squad can turn in one tick. */
         turn: whole.min(1).max(8),
+        /** Who is `lead` closer to the enemy than the middle of its army slows to `pace`, until `free` is left. */
+        early: z.object({ lead: whole, free: whole, pace: percent }).strict(),
       })
       .strict(),
     body: z
@@ -213,6 +215,8 @@ export const fieldRulesSchema = z
         trap: z.object({ radius: whole, power: whole }).strict(),
         /** What each fighter does to walls, percent of the usual damage. */
         siege: z.object({ usual: percent, breaker: percent }).strict(),
+        /** Attackers without orders draw up `near` centimetres from the walls until this `share` of them is there. */
+        storm: z.object({ near: whole, share: percent, patience: whole }).strict(),
       })
       .strict(),
   })

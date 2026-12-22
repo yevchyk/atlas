@@ -59,6 +59,8 @@ export function commandSide(
     }
   }
 
+  // Behind walls the army keeps its place: a sally costs more than it brings.
+  if (battle.siege && side === "defender") return null;
   // Keep a reserve: points are worth more when something goes wrong.
   if (own.points < 4) return null;
   const quick = (s: Squad) => {

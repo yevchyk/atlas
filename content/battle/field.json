@@ -25,10 +25,19 @@
     "groupReach": 6000,
     "maxWaypoints": 4
   },
-  "move": { "base": 200, "street": 125, "park": 75, "moat": 50, "fleeing": 130, "crowd": 60, "turn": 4 },
+  "move": {
+    "base": 200,
+    "street": 125,
+    "park": 75,
+    "moat": 50,
+    "fleeing": 130,
+    "crowd": 60,
+    "turn": 4,
+    "early": { "lead": 2500, "free": 4500, "pace": 40 }
+  },
   "body": { "contact": 900, "gap": 1050 },
   "damage": {
-    "scale": 25,
+    "scale": 20,
     "spread": 10,
     "bonusPerPoint": 5,
     "maxMultiplier": 300,
@@ -123,12 +132,13 @@
   },
   "conditions": { "enemyNear": 5000, "moraleLow": 30 },
   "structures": {
-    "fence": { "hp": 700, "length": 1000 },
-    "gate": { "hp": 420, "length": 1000 },
-    "archer-tower": { "hp": 1400, "range": 8000, "silent": 900, "power": 34, "every": 1 },
-    "cannon": { "hp": 1400, "range": 12000, "silent": 2500, "power": 160, "radius": 1000, "every": 5 },
+    "fence": { "hp": 340, "length": 1000 },
+    "gate": { "hp": 280, "length": 1000 },
+    "archer-tower": { "hp": 1400, "range": 8000, "silent": 900, "power": 20, "every": 1 },
+    "cannon": { "hp": 1400, "range": 12000, "silent": 2500, "power": 120, "radius": 1000, "every": 5 },
     "moat": { "length": 1000 },
     "trap": { "radius": 700, "power": 220 },
-    "siege": { "usual": 40, "breaker": 200 }
+    "siege": { "usual": 110, "breaker": 260 },
+    "storm": { "near": 9000, "share": 85, "patience": 60 }
   }
 }
