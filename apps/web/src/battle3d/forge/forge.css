@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go screen by screen, each block with its own states */
 /* The forge: the figure on one side, the drawers on the other. */
 .fg {
   position: absolute;

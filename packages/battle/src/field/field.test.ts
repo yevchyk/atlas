@@ -1,0 +1,308 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  type FieldMap,
+  type FieldScenario,
+  fieldMapSchema,
+  fieldRulesSchema,
+  fieldScenarioSchema,
+  troopListSchema,
+} from "@atlas/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cellAt,
+  createFieldBattle,
+  type FieldBattle,
+  type FieldContext,
+  type FieldEvent,
+  type FieldGrid,
+  type FieldSide,
+  forecast,
+  formatOf,
+  giveOrder,
+  type Point,
+  playField,
+  prepareField,
+  type SquadSetup,
+  sideOfBlow,
+  solid,
+  startScenario,
+  stepField,
+  strengthLeft,
+  ticksDue,
+  viewField,
+} from "../field";
+
+const content = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../content/battle");
+const read = (path: string): unknown => JSON.parse(readFileSync(join(content, path), "utf8"));
+const context: FieldContext = {
+  rules: fieldRulesSchema.parse(read("field.json")),
+  troops: Object.fromEntries(troopListSchema.parse(read("troops.json")).map((t) => [t.id, t])),
+};
+const both: readonly FieldSide[] = ["attacker", "defender"];
+
+const meadow: FieldMap = {
+  id: "meadow",
+  name: "Луг",
+  city: "Ніде",
+  size: 32000,
+  credit: "test",
+  buildings: [],
+  water: [],
+  parks: [],
+  squares: [],
+  streets: [],
+  bridges: [],
+  trees: [],
+  zones: {
+    attacker: { x: 8000, y: 16000, w: 3000, h: 12000, facing: 4 },
+    defender: { x: 24000, y: 16000, w: 3000, h: 12000, facing: 12 },
+  },
+};
+
+type Line = Array<Pick<SquadSetup, "troop" | "at" | "hero" | "count">>;
+function battleOf(attacker: Line, defender: Line, map = meadow, seed = 7): { battle: FieldBattle; grid: FieldGrid } {
+  const grid = prepareField(map);
+  const battle = createFieldBattle(
+    {
+      id: "test",
+      seed,
+      format: "quick",
+      attacker: { doctrine: "aggressive", squads: attacker },
+      defender: { doctrine: "defensive", squads: defender },
+    },
+    grid,
+    context,
+  );
+  battle.phase = "fight";
+  return { battle, grid };
+}
+const squad = (battle: FieldBattle, id: string) => {
+  const found = battle.squads.find((s) => s.id === id);
+  if (!found) throw new Error(id);
+  return found;
+};
+const hero = { id: "h", name: "Герой", model: "kharakternyk" };
+
+const scenarios = readdirSync(join(content, "scenarios")).map((f) => fieldScenarioSchema.parse(read(`scenarios/${f}`)));
+const mapOf = (s: FieldScenario) => fieldMapSchema.parse(read(`fields/${s.map}.json`));
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("field battle", () => {
+  it("is the same battle for the same seed and never asks for chance or time outside", () => {
+    vi.spyOn(Math, "random").mockImplementation(() => {
+      throw new Error("Math.random in the engine");
+    });
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      throw new Error("Date.now in the engine");
+    });
+    const play = (seed: number) => {
+      const army: Line = [{ troop: "kozak" }, { troop: "strilets" }, { troop: "vershnyk", hero }];
+      const { battle, grid } = battleOf(army, [{ troop: "druzhynnyk" }, { troop: "luchnytsia" }], meadow, seed);
+      playField(battle, grid, context, 60, both);
+      return JSON.stringify(battle);
+    };
+    expect(play(11)).toBe(play(11));
+    expect(play(11)).not.toBe(play(12));
+  });
+
+  it("does not favour a side when the armies are the same", () => {
+    const wins = { attacker: 0, defender: 0, draw: 0 };
+    const army: Line = [{ troop: "kozak" }, { troop: "strilets" }, { troop: "vershnyk" }, { troop: "kozak" }];
+    for (let seed = 1; seed <= 24; seed++) {
+      const { battle, grid } = battleOf(army, army, meadow, seed * 101);
+      battle.sides.defender.doctrine = "aggressive";
+      for (const s of battle.squads) s.stance = "attack";
+      playField(battle, grid, context, 240, both);
+      if (battle.winner) wins[battle.winner]++;
+    }
+    expect(wins.attacker + wins.draw / 2).toBeGreaterThan(5);
+    expect(wins.defender + wins.draw / 2).toBeGreaterThan(5);
+  });
+
+  it("tells the front from the flank and the rear", () => {
+    const { battle } = battleOf([{ troop: "kozak" }], [{ troop: "kozak", at: { x: 16000, y: 16000, dir: 4 } }]);
+    const target = squad(battle, "d1");
+    expect(sideOfBlow(target, { x: 17000, y: 16000 })).toBe("front");
+    expect(sideOfBlow(target, { x: 16000, y: 17000 })).toBe("flank");
+    expect(sideOfBlow(target, { x: 15000, y: 16000 })).toBe("rear");
+  });
+
+  it("hurts more when riders come from behind than when they run into set spears", () => {
+    const left = (dir: number) => {
+      const { battle, grid } = battleOf(
+        [{ troop: "vytiaz", at: { x: 12000, y: 16000, dir: 4 } }],
+        [{ troop: "druzhynnyk", at: { x: 16000, y: 16000, dir } }],
+      );
+      squad(battle, "d1").order = { kind: "hold" };
+      playField(battle, grid, context, 14, []);
+      return { riders: strengthLeft(battle, "attacker"), spears: strengthLeft(battle, "defender") };
+    };
+    const [behind, front] = [left(4), left(12)];
+    expect(behind.riders).toBeGreaterThan(front.riders);
+    expect(behind.spears).toBeLessThan(front.spears);
+  });
+
+  it("ends every ready scenario in time, with somebody standing", () => {
+    for (const scenario of scenarios) {
+      const { battle, grid } = startScenario(mapOf(scenario), scenario, context, "x", 5);
+      const seen: FieldEvent[] = [];
+      playField(battle, grid, context, 400, both, (events) => {
+        seen.push(...events);
+        return undefined;
+      });
+      expect(battle.phase, scenario.id).toBe("over");
+      expect(battle.tick, scenario.id).toBeLessThanOrEqual(formatOf(context.rules, scenario.format).maxTicks);
+      expect(
+        seen.filter((e) => e.type === "over"),
+        scenario.id,
+      ).toHaveLength(1);
+      expect(
+        seen.some((e) => e.type === "fled"),
+        scenario.id,
+      ).toBe(true);
+    }
+  });
+});
+
+describe("orders", () => {
+  it("cost command points and take effect on the next tick", () => {
+    const { battle, grid } = battleOf([{ troop: "kozak", hero }], [{ troop: "kozak" }]);
+    const before = battle.sides.attacker.points;
+    const to: Point = { x: 9000, y: 12000 };
+    expect(giveOrder(battle, "attacker", { type: "move", squads: ["a1"], path: [to] }, context)).toBeNull();
+    expect(battle.sides.attacker.points).toBe(before - context.rules.command.costs.move);
+    expect(squad(battle, "a1").order.kind).toBe("none");
+    stepField(battle, grid, context);
+    expect(squad(battle, "a1").order.kind).toBe("move");
+  });
+
+  it("are refused without points, for others' squads and for too many at once", () => {
+    const line: Line = Array.from({ length: 5 }, () => ({ troop: "kozak" }));
+    const { battle } = battleOf(line, [{ troop: "kozak" }]);
+    const hold = (squads: string[]) => giveOrder(battle, "attacker", { type: "hold", squads }, context);
+    expect(hold(["d1"])).toBe("not-yours");
+    expect(hold([])).toBe("no-squad");
+    expect(hold(["a1", "a2", "a3", "a4", "a5"])).toBe("too-many");
+    battle.sides.attacker.points = 0;
+    expect(hold(["a1"])).toBe("no-points");
+  });
+
+  it("come back with time, but never over the ceiling", () => {
+    const { battle, grid } = battleOf([{ troop: "kozak" }], [{ troop: "kozak" }]);
+    battle.sides.attacker.points = 0;
+    playField(battle, grid, context, context.rules.command.ticksPerPoint, []);
+    expect(battle.sides.attacker.points).toBe(1);
+    battle.sides.attacker.points = battle.sides.attacker.cap;
+    playField(battle, grid, context, 6, []);
+    expect(battle.sides.attacker.points).toBe(battle.sides.attacker.cap);
+  });
+
+  it("with a condition wait for their moment", () => {
+    const { battle, grid } = battleOf([{ troop: "kozak" }], [{ troop: "vershnyk" }]);
+    battle.sides.defender.doctrine = "aggressive";
+    squad(battle, "d1").stance = "attack";
+    const condition = { when: "enemy-near", act: "attack" } as const;
+    expect(giveOrder(battle, "attacker", { type: "hold", squads: ["a1"], condition }, context)).toBeNull();
+    const seen: FieldEvent[] = [];
+    playField(battle, grid, context, 40, [], (events) => {
+      seen.push(...events);
+      return seen.some((e) => e.type === "condition");
+    });
+    expect(seen).toContainEqual({ type: "condition", squad: "a1", when: "enemy-near" });
+  });
+});
+
+describe("the ground", () => {
+  const river: FieldMap = {
+    ...meadow,
+    water: [[15000, 0, 17000, 0, 17000, 32000, 15000, 32000]],
+    bridges: [{ line: [14400, 6000, 17600, 6000], width: 800 }],
+  };
+
+  it("lets walkers over a river only by the bridge", () => {
+    const { battle, grid } = battleOf([{ troop: "kozak", at: { x: 13000, y: 16000 } }], [{ troop: "kozak" }], river);
+    squad(battle, "d1").order = { kind: "hold" };
+    giveOrder(battle, "attacker", { type: "move", squads: ["a1"], path: [{ x: 19000, y: 16000 }] }, context);
+    const walker = squad(battle, "a1");
+    let crossedAt: number | null = null;
+    for (let i = 0; i < 80 && walker.x < 18500; i++) {
+      stepField(battle, grid, context);
+      expect(solid(grid, cellAt(grid, walker))).toBe(false);
+      if (crossedAt === null && walker.x > 16000) crossedAt = walker.y;
+    }
+    expect(walker.x).toBeGreaterThan(17000);
+    expect(Math.abs((crossedAt ?? 0) - 6000)).toBeLessThan(700);
+  });
+
+  it("does not stop those who fly", () => {
+    const { battle, grid } = battleOf([{ troop: "vidma", at: { x: 13000, y: 16000 } }], [{ troop: "kozak" }], river);
+    giveOrder(battle, "attacker", { type: "move", squads: ["a1"], path: [{ x: 19000, y: 16000 }] }, context);
+    playField(battle, grid, context, 12, []);
+    expect(squad(battle, "a1").x).toBeGreaterThan(17500);
+  });
+});
+
+describe("a siege", () => {
+  const siege = scenarios.find((s) => s.structures.length > 0) as FieldScenario;
+
+  it("keeps the attackers outside until a wall is down", () => {
+    const { battle, grid } = startScenario(mapOf(siege), siege, context, "x", 3);
+    const walls = battle.structures.filter((t) => t.kind === "fence" || t.kind === "gate");
+    const middle = { x: siege.castle?.x ?? 0, y: siege.castle?.y ?? 0 };
+    const reach = Math.min(
+      ...walls.map((w) => Math.hypot((w.a.x + w.b.x) / 2 - middle.x, (w.a.y + w.b.y) / 2 - middle.y)),
+    );
+    let breached = false;
+    playField(battle, grid, context, 240, both, (events) => {
+      breached ||= events.some((e) => e.type === "breach");
+      if (breached) return true;
+      for (const s of battle.squads) {
+        if (s.side !== "attacker" || s.status !== "line" || context.troops[s.troop]?.traits.includes("flies")) continue;
+        expect(Math.hypot(s.x - middle.x, s.y - middle.y), `${s.id} at ${battle.tick}`).toBeGreaterThan(reach * 0.8);
+      }
+      return undefined;
+    });
+    expect(breached).toBe(true);
+  });
+
+  it("hides traps from those who walk into them", () => {
+    const { battle } = startScenario(mapOf(siege), siege, context, "x", 3);
+    const traps = (side: FieldSide) => viewField(battle, side).structures.filter((t) => t.kind === "trap").length;
+    expect(traps("defender")).toBeGreaterThan(0);
+    expect(traps("attacker")).toBe(0);
+  });
+});
+
+describe("what a player sees", () => {
+  it("has no dice, no plans and no purse of the enemy", () => {
+    const { battle } = battleOf([{ troop: "kozak" }], [{ troop: "kozak" }]);
+    giveOrder(battle, "defender", { type: "move", squads: ["d1"], path: [{ x: 20000, y: 16000 }] }, context);
+    const view = viewField(battle, "attacker");
+    expect("rng" in view).toBe(false);
+    expect(view.waiting).toEqual([]);
+    expect(view.sides.defender).toMatchObject({ points: 0, mana: 0, spent: 0 });
+    expect(view.sides.attacker.points).toBe(battle.sides.attacker.points);
+    view.squads.length = 0;
+    expect(battle.squads).toHaveLength(2);
+  });
+
+  it("can be forecast without touching the battle", () => {
+    const { battle, grid } = battleOf([{ troop: "kozak" }], [{ troop: "zmii" }]);
+    const before = JSON.stringify(battle);
+    const soon = forecast(battle, grid, context, "attacker", ["defender"]);
+    expect(JSON.stringify(battle)).toBe(before);
+    expect(soon?.ticks).toBeGreaterThan(0);
+    playField(battle, grid, context, soon?.ticks ?? 0, ["defender"]);
+    expect(battle.tick).toBe(soon?.ticks);
+  });
+
+  it("follows the clock", () => {
+    const { battle } = battleOf([{ troop: "kozak" }], [{ troop: "kozak" }]);
+    battle.tick = 3;
+    expect(ticksDue(battle, 0, 60_000 * 5 + 1, 60)).toBe(2);
+    expect(ticksDue(battle, 0, 60_000, 60)).toBe(0);
+  });
+});

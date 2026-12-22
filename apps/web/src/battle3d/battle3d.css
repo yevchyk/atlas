@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go screen by screen, each block with its own states */
 /* The battle screen: the field is everything, panels are quiet dark glass at the edges. */
 .fb {
   --glass: rgb(12 27 33 / 88%);
@@ -132,10 +133,9 @@
   color: var(--gold);
   font-size: 10px;
 }
-.fb-tag.chosen {
-  background: var(--gold) !important;
-  color: #3a2f12 !important;
-  z-index: 2000 !important;
+.fb .fb-tag.chosen {
+  background: var(--gold);
+  color: #3a2f12;
 }
 .fb-tag.chosen b,
 .fb-tag.chosen .fb-tag-name {
@@ -327,11 +327,11 @@
   font-size: 13px;
   animation: fb-in 0.25s;
 }
-.fb-new.good {
-  border-color: var(--own) !important;
+.fb .fb-new.good {
+  border-color: var(--own);
 }
-.fb-new.bad {
-  border-color: var(--foe) !important;
+.fb .fb-new.bad {
+  border-color: var(--foe);
 }
 .fb-toast {
   padding: 7px 14px;
@@ -457,11 +457,11 @@
 .fb-card-bars i.morale {
   background: var(--own);
 }
-.fb-card[data-mood="fighting"] {
-  border-color: var(--foe) !important;
+.fb .fb-card[data-mood="fighting"] {
+  border-color: var(--foe);
 }
-.fb-card.chosen[data-mood] {
-  border-color: var(--gold) !important;
+.fb .fb-card.chosen[data-mood] {
+  border-color: var(--gold);
 }
 .fb-card[data-mood="shaken"] .morale,
 .fb-card[data-mood="fleeing"] .morale {
@@ -855,8 +855,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .fb *,
-  .fb-tag[data-mood] {
-    animation: none !important;
+  .fb .fb-new,
+  .fb .fb-tag[data-mood] {
+    animation: none;
   }
 }
 

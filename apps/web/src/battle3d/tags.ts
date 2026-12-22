@@ -94,7 +94,7 @@ export class Tags {
       const lift = y - p.y;
       tag.y += (lift - tag.y) * 0.2;
       tag.root.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y + tag.y).toFixed(1)}px) translate(-50%, -100%)`;
-      tag.root.style.zIndex = String(1000 - Math.round(p.away));
+      tag.root.style.zIndex = tag.root.classList.contains("chosen") ? "2000" : String(1000 - Math.round(p.away));
     }
   }
 
