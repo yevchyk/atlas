@@ -1,6 +1,15 @@
 import { type HumanPlace, humanParts, humanPlaces, type ModelRecipe } from "@atlas/shared";
 import type { BufferGeometry } from "three";
-import { type BeastFrame, type BirdFrame, beastFrame, beastRig, birdFrame, birdRig, buildBeast, buildBird } from "./beast";
+import {
+  type BeastFrame,
+  type BirdFrame,
+  beastFrame,
+  beastRig,
+  birdFrame,
+  birdRig,
+  buildBeast,
+  buildBird,
+} from "./beast";
 import { buildMainWeapon, buildOffHand } from "./gear";
 import { buildHuman, grip, type HumanFrame, type HumanOutfit, humanFrame, humanRig } from "./human";
 import { type AtlasLayout, type Island, type Lod, lods, MeshBuilder, packIslands, place, type Skin } from "./mesh";
@@ -58,7 +67,10 @@ export function outfitsOf(recipe: ModelRecipe): HumanOutfit[] {
   if (!parts) return [];
   const lists = humanPlaces.map((place) => {
     const choice = parts[place];
-    return { place, options: choice === undefined ? [humanParts[place][0]] : Array.isArray(choice) ? choice : [choice] };
+    return {
+      place,
+      options: choice === undefined ? [humanParts[place][0]] : Array.isArray(choice) ? choice : [choice],
+    };
   });
   const varied = Math.max(...lists.map((l) => l.options.length));
   const count = varied === 1 ? 1 : Math.min(4, Math.max(3, varied));
@@ -110,11 +122,7 @@ function assemble(recipe: ModelRecipe, outfit: HumanOutfit | null): Body {
       humanWings = {
         prefix: "w.",
         parent: `${human.prefix}chest`,
-        root: [
-          human.origin[0] + 0.05 * s,
-          human.origin[1] + human.chestY + 0.17 * s,
-          human.origin[2] - 0.13 * s,
-        ],
+        root: [human.origin[0] + 0.05 * s, human.origin[1] + human.chestY + 0.17 * s, human.origin[2] - 0.13 * s],
         length: 1.65 * s,
         chord: 0.85 * s,
       };
@@ -344,7 +352,9 @@ export interface BuildOptions {
 
 /** Turns a recipe into meshes and baked animations. Pure: no graphics card, runs in tests too. */
 export function buildModel(recipe: ModelRecipe, options: BuildOptions = {}): BakedModel {
-  const outfits: Array<HumanOutfit | null> = recipe.human ? outfitsOf(recipe).slice(0, options.maxVariants ?? 4) : [null];
+  const outfits: Array<HumanOutfit | null> = recipe.human
+    ? outfitsOf(recipe).slice(0, options.maxVariants ?? 4)
+    : [null];
   // Outfits share a skeleton: wings are the only part that adds joints, so take them from any variant.
   const winged = outfits.find((o) => o?.back === "bat-wings" || o?.back === "feather-wings");
   const lead = winged ?? (outfits[0] as HumanOutfit | null);

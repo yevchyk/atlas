@@ -9,6 +9,7 @@ import { idSchema } from "./schemas";
 
 export const modelSlotIds = [
   "skin",
+  "hide",
   "hair",
   "cloth",
   "cloth2",

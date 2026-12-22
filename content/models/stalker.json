@@ -1,0 +1,24 @@
+{
+  "id": "stalker",
+  "name": "Сталкер",
+  "nation": "zona",
+  "kind": "ranged",
+  "creatures": ["cog-gunner"],
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.79,
+      "bulk": 1.08
+    },
+    "parts": {
+      "hair": "short",
+      "hat": ["hood", "none", "goggles"],
+      "face": ["gas-mask", "bandana", "gas-mask"],
+      "torso": "field-jacket",
+      "legs": "trousers",
+      "feet": "boots",
+      "back": ["backpack", "backpack", "none"],
+      "main": "rifle"
+    }
+  }
+}

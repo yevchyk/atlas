@@ -1,0 +1,27 @@
+{
+  "id": "strilets",
+  "name": "Стрілець",
+  "nation": "volnytsia",
+  "kind": "ranged",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.77
+    },
+    "parts": {
+      "hair": ["oseledets", "short", "oseledets"],
+      "beard": ["long-moustache", "moustache", "moustache"],
+      "hat": ["hood", "papakha", "none"],
+      "torso": ["shirt", "zhupan", "shirt"],
+      "legs": "sharovary",
+      "feet": "boots",
+      "cloak": ["cape", "none", "none"],
+      "back": "quiver",
+      "main": "bow"
+    }
+  },
+  "palette": {
+    "cloth": "#3f4f4c",
+    "cloth2": "#c9bda2"
+  }
+}

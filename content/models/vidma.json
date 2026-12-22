@@ -1,0 +1,30 @@
+{
+  "id": "vidma",
+  "name": "Відьма на мітлі",
+  "nation": "volnytsia",
+  "kind": "flyer",
+  "broom": true,
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.7,
+      "bulk": 0.92
+    },
+    "parts": {
+      "hair": ["wild", "long", "wild"],
+      "hat": ["none", "wide-hat", "scarf"],
+      "torso": "dress",
+      "legs": "skirt",
+      "feet": "boots",
+      "cloak": ["torn-cape", "cape", "torn-cape"],
+      "main": ["none", "sickle", "staff"]
+    }
+  },
+  "palette": {
+    "hair": "#7c2f1a",
+    "cloth": "#2b2028",
+    "cloth2": "#5c1f26",
+    "trim": "#b04a2c",
+    "glow": "#ff9a4a"
+  }
+}

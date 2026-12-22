@@ -51,7 +51,9 @@ export class Pose {
   /** Turns a joint around its own axes, in radians, on top of what it already has. */
   turn(name: string, x: number, y = 0, z = 0): void {
     const q = this.rot[this.rig.index(name)] as Quaternion;
-    q.multiply(axis(1, 0, 0, x)).multiply(axis(0, 1, 0, y)).multiply(axis(0, 0, 1, z));
+    q.multiply(axis(1, 0, 0, x))
+      .multiply(axis(0, 1, 0, y))
+      .multiply(axis(0, 0, 1, z));
   }
 
   shift(name: string, x: number, y: number, z: number): void {

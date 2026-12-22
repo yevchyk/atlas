@@ -1,0 +1,16 @@
+{
+  "id": "netopyry",
+  "name": "Нетопирі",
+  "nation": "wild",
+  "kind": "swarm",
+  "bird": {
+    "kind": "bat",
+    "span": 1.7
+  },
+  "palette": {
+    "hair": "#3a2c2a",
+    "cloth": "#4c3230",
+    "glow": "#ff7a4a",
+    "hide": "#4a3632"
+  }
+}

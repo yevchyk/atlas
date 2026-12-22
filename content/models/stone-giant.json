@@ -1,0 +1,35 @@
+{
+  "id": "stone-giant",
+  "name": "Кам'яний велетень",
+  "nation": "wild",
+  "kind": "monster",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 5.6,
+      "bulk": 2.1,
+      "shoulders": 1.5,
+      "arms": 1.35,
+      "hands": 1.8,
+      "head": 0.62,
+      "legs": 0.72,
+      "hunch": 0.6,
+      "surface": "stone"
+    },
+    "parts": {
+      "torso": "bare",
+      "legs": "loincloth",
+      "feet": "bare",
+      "shoulders": "stones",
+      "main": "club"
+    }
+  },
+  "palette": {
+    "skin": "#6f6d66",
+    "hair": "#4d5c36",
+    "cloth": "#5a4c3a",
+    "cloth2": "#6b5c46",
+    "bone": "#8b877c",
+    "glow": "#8fd6c4"
+  }
+}

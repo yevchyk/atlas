@@ -1,0 +1,23 @@
+{
+  "id": "gryphon",
+  "name": "Грифон",
+  "nation": "wild",
+  "kind": "flyer",
+  "beast": {
+    "species": "lion",
+    "size": 1.7,
+    "headShape": "eagle",
+    "wings": "feather",
+    "wingSpan": 1.1,
+    "bulk": 1.1,
+    "mane": false
+  },
+  "palette": {
+    "hair": "#4a2f18",
+    "skin": "#7a5a30",
+    "bone": "#cdbb95",
+    "cloth2": "#e3d8bf",
+    "glow": "#ffcf6a",
+    "hide": "#96682f"
+  }
+}

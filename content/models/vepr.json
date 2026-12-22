@@ -1,0 +1,19 @@
+{
+  "id": "vepr",
+  "name": "Вепр Зони",
+  "nation": "zona",
+  "kind": "monster",
+  "beast": {
+    "species": "boar",
+    "size": 2.1,
+    "bulk": 1.15,
+    "spikes": "quills",
+    "horns": "none"
+  },
+  "palette": {
+    "hair": "#2a1d14",
+    "skin": "#7a5a4a",
+    "glow": "#ffb14a",
+    "hide": "#5e4530"
+  }
+}

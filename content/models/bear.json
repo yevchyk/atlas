@@ -1,0 +1,18 @@
+{
+  "id": "bear",
+  "name": "Ведмідь-шатун",
+  "nation": "wild",
+  "kind": "monster",
+  "beast": {
+    "species": "bear",
+    "size": 1.7,
+    "bulk": 1.15
+  },
+  "palette": {
+    "hair": "#2c1c12",
+    "skin": "#54382a",
+    "hide": "#5a3b26",
+    "bone": "#a98a62",
+    "glow": "#d98a30"
+  }
+}

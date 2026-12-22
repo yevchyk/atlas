@@ -4,6 +4,7 @@
  * so painted textures (or whole new looks) can be put on later without touching the battle.
  */
 export * from "./build";
+export * from "./crowd";
 export * from "./materials";
 export * from "./mesh";
 export * from "./rig";

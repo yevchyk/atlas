@@ -1,0 +1,36 @@
+{
+  "id": "chort",
+  "name": "Чорти",
+  "nation": "wild",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.12,
+      "bulk": 1.0,
+      "head": 1.45,
+      "arms": 1.15,
+      "hands": 1.2,
+      "hunch": 0.35,
+      "surface": "fur"
+    },
+    "parts": {
+      "hair": ["wild", "none", "short"],
+      "hat": "horns",
+      "face": ["none", "tusks", "none"],
+      "torso": ["bare", "rags", "bare"],
+      "legs": "loincloth",
+      "feet": "hooves",
+      "tail": "imp",
+      "main": ["pitchfork", "claws", "sickle"]
+    }
+  },
+  "palette": {
+    "skin": "#4c2f2a",
+    "hair": "#241a1a",
+    "cloth": "#5c2a22",
+    "cloth2": "#3d3028",
+    "bone": "#c9b58c",
+    "glow": "#ffb14a"
+  }
+}

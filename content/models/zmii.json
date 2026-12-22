@@ -1,0 +1,23 @@
+{
+  "id": "zmii",
+  "name": "Триголовий Змій",
+  "nation": "wild",
+  "kind": "monster",
+  "beast": {
+    "species": "wyrm",
+    "size": 2.6,
+    "heads": 3,
+    "wings": "membrane",
+    "wingSpan": 1.15,
+    "horns": "crown",
+    "spikes": "ridge"
+  },
+  "palette": {
+    "skin": "#6a3a30",
+    "hair": "#1f2d1c",
+    "cloth": "#7a3a2a",
+    "bone": "#cfc09a",
+    "glow": "#ff8a3a",
+    "hide": "#476340"
+  }
+}

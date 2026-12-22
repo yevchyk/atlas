@@ -1,0 +1,25 @@
+{
+  "id": "kozak",
+  "name": "Козак-шаблюка",
+  "nation": "volnytsia",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.8,
+      "bulk": 1.12,
+      "shoulders": 1.08
+    },
+    "parts": {
+      "hair": ["oseledets", "none", "oseledets"],
+      "beard": ["long-moustache", "moustache", "beard"],
+      "hat": ["none", "papakha", "sash-hat"],
+      "torso": ["zhupan", "zhupan", "shirt"],
+      "legs": "sharovary",
+      "feet": "boots",
+      "cloak": ["none", "none", "cape"],
+      "main": "sabre",
+      "off": ["none", "buckler", "pistol"]
+    }
+  }
+}

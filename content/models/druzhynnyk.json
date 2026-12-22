@@ -1,0 +1,25 @@
+{
+  "id": "druzhynnyk",
+  "name": "Вартовий-дружинник",
+  "nation": "kniazivstvo",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.82,
+      "bulk": 1.12
+    },
+    "parts": {
+      "hair": "short",
+      "beard": ["beard", "long-beard", "moustache"],
+      "hat": ["helmet", "war-helmet", "helmet"],
+      "torso": ["mail", "lamellar", "mail"],
+      "legs": ["greaves", "trousers", "trousers"],
+      "feet": "boots",
+      "shoulders": ["none", "plates", "none"],
+      "cloak": ["none", "cape", "none"],
+      "main": ["spear", "spear", "spear"],
+      "off": ["kite-shield", "round-shield", "kite-shield"]
+    }
+  }
+}

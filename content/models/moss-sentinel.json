@@ -1,0 +1,39 @@
+{
+  "id": "moss-sentinel",
+  "name": "Моховий вартовий",
+  "nation": "wild",
+  "kind": "monster",
+  "creatures": ["moss-sentinel"],
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 4.6,
+      "bulk": 1.75,
+      "shoulders": 1.5,
+      "arms": 1.4,
+      "hands": 1.7,
+      "head": 0.72,
+      "legs": 0.72,
+      "hunch": 0.6,
+      "surface": "bark"
+    },
+    "parts": {
+      "hat": "antlers",
+      "beard": "long-beard",
+      "torso": "bare",
+      "legs": "bare",
+      "feet": "claws",
+      "shoulders": "leaves",
+      "main": "claws"
+    }
+  },
+  "palette": {
+    "skin": "#5a4a35",
+    "hair": "#5d7434",
+    "cloth": "#4d6330",
+    "cloth2": "#6d8040",
+    "bone": "#7a684c",
+    "wood": "#5a4632",
+    "glow": "#ffd76a"
+  }
+}

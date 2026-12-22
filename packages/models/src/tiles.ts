@@ -113,7 +113,7 @@ const painters: Record<TileId, Painter> = {
     const thread = over ? 1 - 2.2 * b * b : 1 - 2.2 * a * a;
     const fold = cloud(u, v, 3, 21) - 0.5;
     const h = thread * (over ? 1 : 0.86);
-    return [92 + h * 38 + fold * 60, 0, 140, 60 + h * 120];
+    return [108 + h * 18 + fold * 72, 0, 140, 60 + h * 120];
   },
   embroidery: (u, v) => {
     const x = Math.floor(fract(u * 2) * 16);

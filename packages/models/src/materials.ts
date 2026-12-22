@@ -30,6 +30,7 @@ export const tileIndex = (id: TileId): number => tileIds.indexOf(id);
 /** How each material answers to light: roughness, metalness, glow. */
 export const slotSurface: Record<SlotId, { roughness: number; metalness: number; glow: number }> = {
   skin: { roughness: 0.62, metalness: 0, glow: 0 },
+  hide: { roughness: 0.8, metalness: 0, glow: 0 },
   hair: { roughness: 0.7, metalness: 0, glow: 0 },
   cloth: { roughness: 0.9, metalness: 0, glow: 0 },
   cloth2: { roughness: 0.9, metalness: 0, glow: 0 },
@@ -40,13 +41,14 @@ export const slotSurface: Record<SlotId, { roughness: number; metalness: number;
   wood: { roughness: 0.8, metalness: 0, glow: 0 },
   bone: { roughness: 0.55, metalness: 0, glow: 0 },
   dark: { roughness: 0.35, metalness: 0.1, glow: 0 },
-  glow: { roughness: 0.5, metalness: 0, glow: 1 },
+  glow: { roughness: 0.5, metalness: 0, glow: 0.75 },
 };
 
 export type Palette = Record<SlotId, string>;
 
 const base: Palette = {
   skin: "#b98362",
+  hide: "#6e4a30",
   hair: "#3a2a20",
   cloth: "#6d6255",
   cloth2: "#8d8472",
@@ -64,9 +66,9 @@ const base: Palette = {
 export const nationPalettes: Record<ModelRecipe["nation"], Palette> = {
   volnytsia: {
     ...base,
-    cloth: "#7a2328",
-    cloth2: "#d9cdb6",
-    trim: "#b3262b",
+    cloth: "#6e2226",
+    cloth2: "#cbbd9f",
+    trim: "#8e2b27",
     leather: "#5b3a24",
     metal2: "#c39a4a",
     glow: "#f0b45a",

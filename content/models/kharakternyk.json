@@ -1,0 +1,30 @@
+{
+  "id": "kharakternyk",
+  "name": "Характерник",
+  "nation": "volnytsia",
+  "kind": "hero",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.9,
+      "bulk": 1.12
+    },
+    "parts": {
+      "hair": "oseledets",
+      "beard": "long-moustache",
+      "torso": "zhupan",
+      "legs": "sharovary",
+      "feet": "boots",
+      "shoulders": "fur",
+      "cloak": "pelt",
+      "main": "staff",
+      "off": "orb"
+    }
+  },
+  "palette": {
+    "hair": "#8f8a82",
+    "cloth": "#43181d",
+    "cloth2": "#3a2f2a",
+    "trim": "#a7803c"
+  }
+}

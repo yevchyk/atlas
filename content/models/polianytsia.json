@@ -1,0 +1,27 @@
+{
+  "id": "polianytsia",
+  "name": "Поляниця",
+  "nation": "kniazivstvo",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.86,
+      "bulk": 1.16,
+      "shoulders": 1.12
+    },
+    "parts": {
+      "hair": ["braid", "long", "braid"],
+      "hat": ["none", "helmet", "circlet"],
+      "torso": ["lamellar", "cuirass", "lamellar"],
+      "legs": "greaves",
+      "feet": "boots",
+      "shoulders": ["fur", "plates", "fur"],
+      "cloak": ["none", "none", "cape"],
+      "main": ["greatsword", "great-axe", "greatsword"]
+    }
+  },
+  "palette": {
+    "hair": "#c9a56a"
+  }
+}

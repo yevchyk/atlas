@@ -1,0 +1,25 @@
+{
+  "id": "luchnytsia",
+  "name": "Лучниця",
+  "nation": "kniazivstvo",
+  "kind": "ranged",
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.72
+    },
+    "parts": {
+      "hair": ["braid", "bun", "braid"],
+      "hat": ["hood", "fur-hat", "circlet"],
+      "torso": ["lamellar", "robe", "mail"],
+      "legs": "trousers",
+      "feet": "boots",
+      "cloak": ["cape", "none", "long-cape"],
+      "back": "quiver",
+      "main": "bow"
+    }
+  },
+  "palette": {
+    "hair": "#a98a5c"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "strilchynia",
+  "name": "Стрільчиня",
+  "nation": "volnytsia",
+  "kind": "ranged",
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.7
+    },
+    "parts": {
+      "hair": ["braid", "long", "braid"],
+      "hat": ["wreath", "papakha", "none"],
+      "torso": ["zhupan", "shirt", "zhupan"],
+      "legs": ["skirt", "sharovary", "skirt"],
+      "feet": "boots",
+      "main": "musket"
+    }
+  },
+  "palette": {
+    "hair": "#6a4426"
+  }
+}

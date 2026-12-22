@@ -1,5 +1,5 @@
 import type { HumanParts } from "@atlas/shared";
-import { Quaternion, Vector3 } from "three";
+import { type Quaternion, Vector3 } from "three";
 import type { BeastFrame, BirdFrame } from "./beast";
 import type { HumanFrame, HumanOutfit } from "./human";
 import { lerp, type V3 } from "./mesh";
@@ -85,7 +85,8 @@ export class HumanMotion {
   ) {
     this.stance = stanceOf(wear.main);
     this.shield = ["round-shield", "kite-shield", "buckler"].includes(wear.off);
-    this.twoHanded = this.stance === "heavy" || this.stance === "gun" || (this.stance === "spear" && !this.shield && !seat);
+    this.twoHanded =
+      this.stance === "heavy" || this.stance === "gun" || (this.stance === "spear" && !this.shield && !seat);
   }
 
   private n(name: string) {
@@ -106,7 +107,12 @@ export class HumanMotion {
     const x = side === "R" ? 1 : -1;
     const chest = pose.at(this.n("chest")).q;
     const out = V(-x * 0.75, -0.55, -0.6).applyQuaternion(chest);
-    pose.reach([this.n(`arm${side}`), this.n(`elbow${side}`), this.n(`hand${side}`)], this.spot(pose, p), out, [0, 0, -1]);
+    pose.reach(
+      [this.n(`arm${side}`), this.n(`elbow${side}`), this.n(`hand${side}`)],
+      this.spot(pose, p),
+      out,
+      [0, 0, -1],
+    );
     if (dir) {
       const d = V(-dir[0], dir[1], dir[2]).applyQuaternion(chest).normalize();
       const elbow = pose.at(this.n(`elbow${side}`));
@@ -137,7 +143,12 @@ export class HumanMotion {
     const sx = side === "R" ? -1 : 1;
     const o = f.origin;
     const target = V(o[0] + sx * f.hipX * 1.1 + x, o[1] + f.ankleY + y, o[2] + z);
-    pose.reach([this.n(`leg${side}`), this.n(`knee${side}`), this.n(`foot${side}`)], target, V(sx * 0.18, 0, 1), [0, 0, 1]);
+    pose.reach(
+      [this.n(`leg${side}`), this.n(`knee${side}`), this.n(`foot${side}`)],
+      target,
+      V(sx * 0.18, 0, 1),
+      [0, 0, 1],
+    );
     pose.setWorldTurn(this.n(`foot${side}`), axis(1, 0, 0, pitch).multiply(axis(0, 1, 0, sx * 0.14)));
   }
 
@@ -148,14 +159,22 @@ export class HumanMotion {
     const hips = pose.at(this.n("hips"));
     for (const side of ["R", "L"] as const) {
       const sx = side === "R" ? -1 : 1;
-      const target = V(sx * (seat.width + 0.05 * f.s), -f.hipY * 0.72 * seat.drop, 0.12 * f.s).applyQuaternion(hips.q).add(hips.p);
+      const target = V(sx * (seat.width + 0.05 * f.s), -f.hipY * 0.72 * seat.drop, 0.12 * f.s)
+        .applyQuaternion(hips.q)
+        .add(hips.p);
       pose.reach(
         [this.n(`leg${side}`), this.n(`knee${side}`), this.n(`foot${side}`)],
         target,
         V(sx * 0.55, 0.2, 1).applyQuaternion(hips.q),
         [0, 0, 1],
       );
-      pose.setWorldTurn(this.n(`foot${side}`), hips.q.clone().multiply(axis(0, 1, 0, sx * 0.25)).multiply(axis(1, 0, 0, -0.15)));
+      pose.setWorldTurn(
+        this.n(`foot${side}`),
+        hips.q
+          .clone()
+          .multiply(axis(0, 1, 0, sx * 0.25))
+          .multiply(axis(1, 0, 0, -0.15)),
+      );
     }
   }
 
@@ -169,13 +188,14 @@ export class HumanMotion {
   private carry(pose: Pose, swing: number, ready: number): void {
     const { stance, shield } = this;
     if (stance === "blade") {
-      this.hand(pose, "R", [0.42, -0.6 + 0.12 * ready, 0.34 + swing * 0.12], [0.05, 0.75, 0.55]);
+      this.hand(pose, "R", [0.5, -0.74 + 0.2 * ready, 0.3 + swing * 0.12], [0.4, 0.4 + 0.3 * ready, 0.8]);
     } else if (stance === "heavy") {
-      this.hand(pose, "R", [0.16, -0.56, 0.38 + swing * 0.03], [-0.25, 0.92, 0.12]);
+      this.hand(pose, "R", [0.3, -0.52, 0.34 + swing * 0.03], [0.42, 0.88, -0.2]);
       this.support(pose, -0.2);
       return;
     } else if (stance === "spear") {
-      if (shield || this.seat) this.hand(pose, "R", [0.52, -0.5, 0.34 + swing * 0.05], [0.02, 1, lerp(0.02, 0.5, ready)]);
+      if (shield || this.seat)
+        this.hand(pose, "R", [0.52, -0.5, 0.34 + swing * 0.05], [0.02, 1, lerp(0.02, 0.5, ready)]);
       else {
         this.hand(pose, "R", [0.34, -0.56, 0.1 + swing * 0.04], [-0.3, 0.8, 0.5]);
         this.support(pose, 0.4);
@@ -238,7 +258,12 @@ export class HumanMotion {
     }
     const duty = lerp(0.6, 0.36, run);
     const lift = lerp(0.1, 0.26, run) * s * build.legs;
-    pose.shift(this.n("hips"), 0.02 * s * wave(t) * (1 - run), (lerp(-0.03, -0.075, run) + lerp(0.018, 0.045, run) * Math.cos(t * TAU * 2)) * s, 0);
+    pose.shift(
+      this.n("hips"),
+      0.02 * s * wave(t) * (1 - run),
+      (lerp(-0.03, -0.075, run) + lerp(0.018, 0.045, run) * Math.cos(t * TAU * 2)) * s,
+      0,
+    );
     pose.turn(this.n("hips"), 0, 0.12 * wave(t, 0.25), 0.03 * wave(t));
     this.trunk(pose, lerp(0.06, 0.24, run), -0.2 * wave(t, 0.25) * lerp(0.7, 1.2, run));
     for (const [side, phase] of [
@@ -246,10 +271,18 @@ export class HumanMotion {
       ["L", 0.5],
     ] as const) {
       const p = (t + phase) % 1;
-      if (p < duty) this.foot(pose, side, 0, 0, step / 2 - (step * p) / duty, p > duty * 0.75 ? 0.35 * (p / duty - 0.75) * 4 : 0);
+      if (p < duty)
+        this.foot(pose, side, 0, 0, step / 2 - (step * p) / duty, p > duty * 0.75 ? 0.35 * (p / duty - 0.75) * 4 : 0);
       else {
         const q = (p - duty) / (1 - duty);
-        this.foot(pose, side, 0, lift * Math.sin(q * Math.PI), -step / 2 + step * ease(q), lerp(0.9, -0.3, q) * lerp(0.6, 1, run));
+        this.foot(
+          pose,
+          side,
+          0,
+          lift * Math.sin(q * Math.PI),
+          -step / 2 + step * ease(q),
+          lerp(0.9, -0.3, q) * lerp(0.6, 1, run),
+        );
       }
     }
     this.carry(pose, wave(t, 0.25) * lerp(0.7, 1.2, run), run * 0.4);
@@ -277,7 +310,8 @@ export class HumanMotion {
     }
     this.hand(pose, "R", k.r, this.stance === "claw" ? null : k.dir);
     if (this.twoHanded) this.support(pose, this.stance === "heavy" ? -0.2 : 0.42);
-    else if (k.l) this.hand(pose, "L", k.l, this.shield ? [0, 0.75, 0.65] : this.stance === "claw" ? null : [0, 0.4, 0.9]);
+    else if (k.l)
+      this.hand(pose, "L", k.l, this.shield ? [0, 0.75, 0.65] : this.stance === "claw" ? null : [0, 0.4, 0.9]);
     else if (this.shield) this.hand(pose, "L", [-0.24, -0.32, 0.5], [0, 0.8, 0.6]);
     else this.hand(pose, "L", [-0.42, -0.62, 0.3], null);
     this.cloth(pose, 0.1 + 0.15 * lunge, t);
@@ -287,15 +321,35 @@ export class HumanMotion {
     const { stance } = this;
     if (stance === "spear" || stance === "lance") {
       const low = stance === "lance" || second;
-      const back: Key = { t: 0, r: [0.5, low ? -0.5 : -0.02, 0.05], dir: [-0.05, low ? 0.06 : -0.05, 1], yaw: -0.45, lean: 0.05 };
+      const back: Key = {
+        t: 0,
+        r: [0.5, low ? -0.5 : -0.02, 0.05],
+        dir: [-0.05, low ? 0.06 : -0.05, 1],
+        yaw: -0.45,
+        lean: 0.05,
+      };
       this.strike(
         pose,
         t,
         [
           back,
           { ...back, t: 0.28, r: [0.55, low ? -0.45 : 0.08, -0.2], yaw: -0.7 },
-          { ...back, t: 0.46, r: [0.18, low ? -0.3 : -0.08, 0.9], dir: [-0.08, low ? 0 : -0.12, 1], yaw: 0.45, lean: 0.28 },
-          { ...back, t: 0.6, r: [0.2, low ? -0.3 : -0.08, 0.82], dir: [-0.08, low ? 0 : -0.12, 1], yaw: 0.4, lean: 0.24 },
+          {
+            ...back,
+            t: 0.46,
+            r: [0.18, low ? -0.3 : -0.08, 0.9],
+            dir: [-0.08, low ? 0 : -0.12, 1],
+            yaw: 0.45,
+            lean: 0.28,
+          },
+          {
+            ...back,
+            t: 0.6,
+            r: [0.2, low ? -0.3 : -0.08, 0.82],
+            dir: [-0.08, low ? 0 : -0.12, 1],
+            yaw: 0.4,
+            lean: 0.24,
+          },
           { ...back, t: 1 },
         ],
         1,
@@ -405,14 +459,24 @@ export class HumanMotion {
     if (stance === "bow") {
       const draw = ease(clamp01((t - 0.2) / 0.32)) * (t < 0.6 ? 1 : 0);
       this.trunk(pose, -0.06 * aimIn, -0.95 * aimIn);
-      this.hand(pose, "L", [lerp(-0.44, -1.25, aimIn) * 0.75, lerp(-0.66, 0.18, aimIn), lerp(0.36, 0.5, aimIn)], [lerp(0.2, 0.05, aimIn), 1, lerp(0.62, 0.05, aimIn)]);
+      this.hand(
+        pose,
+        "L",
+        [lerp(-0.44, -1.25, aimIn) * 0.75, lerp(-0.66, 0.18, aimIn), lerp(0.36, 0.5, aimIn)],
+        [lerp(0.2, 0.05, aimIn), 1, lerp(0.62, 0.05, aimIn)],
+      );
       const left = pose.at(this.n("handL")).p;
       const head = pose.at(this.n("head")).p;
       const cheek = V(head.x - 0.1 * s, head.y + 0.02 * s, head.z + 0.05 * s);
       const string = left.clone().lerp(cheek, lerp(0.25, 1, draw));
       const chest = pose.at(this.n("chest")).q;
       const rest = this.spot(pose, [0.42, -0.78, 0.12]);
-      pose.reach([this.n("armR"), this.n("elbowR"), this.n("handR")], rest.lerp(string, aimIn), V(-0.9, 0.2, -0.6).applyQuaternion(chest), [0, 0, -1]);
+      pose.reach(
+        [this.n("armR"), this.n("elbowR"), this.n("handR")],
+        rest.lerp(string, aimIn),
+        V(-0.9, 0.2, -0.6).applyQuaternion(chest),
+        [0, 0, -1],
+      );
       this.cloth(pose, 0.05, t);
       return;
     }
@@ -476,7 +540,12 @@ export class HumanMotion {
     const sign = forward ? 1 : -1;
     const lie = 0.135 * s * Math.sqrt(f.build.bulk) + 0.02 * s;
     const knees = Math.sin(clamp01(t / 0.5) * Math.PI) * 0.35;
-    pose.shift(this.n("hips"), 0, (lie - f.hipY) * fall - knees * 0.3 * f.hipY * (1 - fall) + bounce * s, sign * 0.35 * s * fall);
+    pose.shift(
+      this.n("hips"),
+      0,
+      (lie - f.hipY) * fall - knees * 0.3 * f.hipY * (1 - fall) + bounce * s,
+      sign * 0.35 * s * fall,
+    );
     const flat = sign * (Math.PI / 2) * fall;
     pose.turn(this.n("hips"), flat, 0.12 * fall, 0.08 * fall);
     pose.turn(this.n("spine"), -sign * 0.25 * (1 - fall) * clamp01(t * 6), 0.1 * fall, 0);
@@ -486,9 +555,19 @@ export class HumanMotion {
       ["L", 1],
     ] as const) {
       const spread = side === "R" ? 1 : 0.7;
-      pose.turn(this.n(`arm${side}`), -0.5 * fall * (forward ? 1.6 : 0.3) - 0.5 * knees, 0, x * (0.2 + 0.95 * fall * spread));
+      pose.turn(
+        this.n(`arm${side}`),
+        -0.5 * fall * (forward ? 1.6 : 0.3) - 0.5 * knees,
+        0,
+        x * (0.2 + 0.95 * fall * spread),
+      );
       pose.turn(this.n(`elbow${side}`), -0.6 * fall * (side === "R" ? 0.5 : 1), 0, 0);
-      pose.turn(this.n(`leg${side}`), (-0.9 * knees - 0.12 * fall * (side === "R" ? 1.8 : 0.2)) * 1, 0, x * 0.16 * fall);
+      pose.turn(
+        this.n(`leg${side}`),
+        (-0.9 * knees - 0.12 * fall * (side === "R" ? 1.8 : 0.2)) * 1,
+        0,
+        x * 0.16 * fall,
+      );
       pose.turn(this.n(`knee${side}`), 1.7 * knees + 0.35 * fall * (side === "R" ? 1 : 0.15), 0, 0);
     }
     this.cloth(pose, -0.1 * fall, t);
@@ -512,7 +591,10 @@ export class BeastMotion {
     }
   }
 
-  private heads(pose: Pose, move: (i: number, tag: string) => { neck: number; nape: number; head: number; yaw: number; jaw: number }): void {
+  private heads(
+    pose: Pose,
+    move: (i: number, tag: string) => { neck: number; nape: number; head: number; yaw: number; jaw: number },
+  ): void {
     this.f.headNames.forEach((_, i) => {
       const tag = i === 0 ? "" : `${i + 1}`;
       const m = move(i, tag);
@@ -594,7 +676,13 @@ export class BeastMotion {
     const step = this.distance(0) * duty;
     pose.shift("root", 0.01 * s * wave(t), 0.012 * s * Math.cos(t * TAU * 2), 0);
     pose.turn("root", 0, 0.03 * wave(t), 0.02 * wave(t, 0.25));
-    this.heads(pose, (i) => ({ neck: 0.05 * wave(t * 2, i * 0.2), nape: 0.03, head: -0.04 * wave(t * 2), yaw: 0.05 * wave(t, i * 0.3), jaw: 0.04 }));
+    this.heads(pose, (i) => ({
+      neck: 0.05 * wave(t * 2, i * 0.2),
+      nape: 0.03,
+      head: -0.04 * wave(t * 2),
+      yaw: 0.05 * wave(t, i * 0.3),
+      jaw: 0.04,
+    }));
     this.tail(pose, t, 0.08, 0.14);
     this.wings(pose, 0, 0.03 * wave(t * 2), 0);
     const phase: Record<string, number> = { BL: 0, FL: 0.25, BR: 0.5, FR: 0.75 };
@@ -637,7 +725,13 @@ export class BeastMotion {
       pose.shift("root", 0, -0.2 * s * hit, 0.45 * s * hit);
       pose.turn("root", 0.35 * hit - 0.25 * wind, 0, 0);
       for (const leg of f.legs) if (leg.front) pose.turn(`hip${leg.id}`, -1.5 * hit, 0, 0);
-      this.heads(pose, (i) => ({ neck: 0.4 * hit - 0.35 * wind, nape: 0.2 * hit - 0.2 * wind, head: -0.2 * hit, yaw: 0.1 * i, jaw: 0.6 * Math.max(wind, hit * 0.6) }));
+      this.heads(pose, (i) => ({
+        neck: 0.4 * hit - 0.35 * wind,
+        nape: 0.2 * hit - 0.2 * wind,
+        head: -0.2 * hit,
+        yaw: 0.1 * i,
+        jaw: 0.6 * Math.max(wind, hit * 0.6),
+      }));
       return;
     }
     const rear = (second && !ridden ? 0.62 : ridden ? 0.2 : 0.16) * wind;
@@ -657,7 +751,11 @@ export class BeastMotion {
       if (!front) return { y: 0, z: 0 };
       const mine = second || id === "FR";
       if (!mine) return { y: 0, z: 0.05 * s * hit };
-      return { y: paw * 0.5 * (f.legs[0]?.hip[1] ?? 1), z: (0.55 * hit + 0.12 * wind) * (f.legs[0]?.hip[1] ?? 1), pitch: -0.6 * paw };
+      return {
+        y: paw * 0.5 * (f.legs[0]?.hip[1] ?? 1),
+        z: (0.55 * hit + 0.12 * wind) * (f.legs[0]?.hip[1] ?? 1),
+        pitch: -0.6 * paw,
+      };
     });
   }
 
@@ -670,11 +768,22 @@ export class BeastMotion {
     const buckle = Math.sin(clamp01(t / 0.55) * Math.PI);
     pose.shift("root", 0.3 * girth * fall, (girth * 0.9 - root[1]) * fall - 0.12 * buckle * root[1] * (1 - fall), 0);
     pose.turn("root", 0.1 * buckle, 0, -(Math.PI / 2) * 0.96 * fall);
-    this.heads(pose, (i) => ({ neck: 0.3 * fall - 0.3 * buckle, nape: 0.25 * fall, head: 0.1 * fall, yaw: (0.1 + 0.15 * i) * fall, jaw: 0.35 * fall }));
+    this.heads(pose, (i) => ({
+      neck: 0.3 * fall - 0.3 * buckle,
+      nape: 0.25 * fall,
+      head: 0.1 * fall,
+      yaw: (0.1 + 0.15 * i) * fall,
+      jaw: 0.35 * fall,
+    }));
     this.tail(pose, 0.1, -0.1 * fall, 0.2);
     this.wings(pose, 0.35 * fall, 0.25 * fall, 0.2 * fall);
     f.legs.forEach((leg, i) => {
-      pose.turn(`hip${leg.id}`, (leg.front ? -0.35 : 0.3) * fall + 0.4 * buckle * (leg.front ? -1 : 1) * 0.6, 0, (i % 2 ? 0.12 : -0.2) * fall);
+      pose.turn(
+        `hip${leg.id}`,
+        (leg.front ? -0.35 : 0.3) * fall + 0.4 * buckle * (leg.front ? -1 : 1) * 0.6,
+        0,
+        (i % 2 ? 0.12 : -0.2) * fall,
+      );
       pose.turn(`hock${leg.id}`, (leg.front ? 0.6 : -0.5) * Math.max(buckle, fall * 0.7), 0, 0);
     });
   }
@@ -685,7 +794,13 @@ export class BeastMotion {
       return;
     }
     const roar = ease(clamp01(t / 0.3)) * (1 - ease(clamp01((t - 0.7) / 0.3)));
-    this.heads(pose, (i) => ({ neck: -0.35 * roar, nape: -0.25 * roar, head: -0.1 * roar + 0.03 * wave(t * 6), yaw: 0.12 * wave(t, i * 0.3), jaw: 0.6 * roar }));
+    this.heads(pose, (i) => ({
+      neck: -0.35 * roar,
+      nape: -0.25 * roar,
+      head: -0.1 * roar + 0.03 * wave(t * 6),
+      yaw: 0.12 * wave(t, i * 0.3),
+      jaw: 0.6 * roar,
+    }));
     this.tail(pose, t, 0.25 * roar, 0.25);
     this.wings(pose, 0.9 * roar, 0.5 * roar + 0.1 * wave(t * 4) * roar, 0);
     this.feet(pose, () => ({ y: 0, z: 0 }));
@@ -707,7 +822,9 @@ export function wingPose(pose: Pose, spread: number, beat: number, lag: number, 
   ] as const) {
     const turn = (name: string, up: number, back: number, twist: number) => {
       const q = pose.rot[pose.rig.index(`${prefix}${name}${side}`)] as Quaternion;
-      q.multiply(axis(0, 0, 1, x * up)).multiply(axis(0, 1, 0, x * back)).multiply(axis(1, 0, 0, twist));
+      q.multiply(axis(0, 0, 1, x * up))
+        .multiply(axis(0, 1, 0, x * back))
+        .multiply(axis(1, 0, 0, twist));
     };
     turn("wing", beat + 0.95 * fold, 0.5 * fold, -0.15 * spread * Math.sign(beat || 1) * Math.min(1, Math.abs(beat)));
     turn("wrist", lag * 0.6 - 1.5 * fold, 0.9 * fold, 0);

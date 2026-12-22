@@ -1,0 +1,17 @@
+{
+  "id": "pes",
+  "name": "Дикий пес Пустки",
+  "nation": "zona",
+  "kind": "swarm",
+  "beast": {
+    "species": "hound",
+    "size": 1.05,
+    "bulk": 0.9
+  },
+  "palette": {
+    "hair": "#2f2721",
+    "skin": "#8a6a5e",
+    "hide": "#6e5a49",
+    "glow": "#d7e08a"
+  }
+}

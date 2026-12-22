@@ -1,0 +1,16 @@
+{
+  "id": "kruky",
+  "name": "Круки",
+  "nation": "wild",
+  "kind": "swarm",
+  "bird": {
+    "kind": "crow",
+    "span": 1.5
+  },
+  "palette": {
+    "hair": "#17171c",
+    "bone": "#3a3a40",
+    "glow": "#c08a3a",
+    "hide": "#1d1d24"
+  }
+}

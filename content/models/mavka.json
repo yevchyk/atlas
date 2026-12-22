@@ -1,0 +1,32 @@
+{
+  "id": "mavka",
+  "name": "Мавка-цілителька",
+  "nation": "volnytsia",
+  "kind": "infantry",
+  "creatures": ["willow-healer"],
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.72,
+      "bulk": 0.88,
+      "waist": 0.9
+    },
+    "parts": {
+      "hair": ["willow", "long", "willow"],
+      "hat": ["wreath", "antlers", "wreath"],
+      "torso": "dress",
+      "legs": "skirt",
+      "feet": "bare",
+      "shoulders": ["none", "leaves", "leaves"],
+      "main": ["staff", "sickle", "staff"]
+    }
+  },
+  "palette": {
+    "skin": "#a9b795",
+    "hair": "#4d6334",
+    "cloth": "#4a6148",
+    "cloth2": "#8fa07a",
+    "trim": "#b9a75f",
+    "glow": "#7fe0b0"
+  }
+}

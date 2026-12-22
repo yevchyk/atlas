@@ -1,0 +1,33 @@
+{
+  "id": "vytiaz",
+  "name": "Кінний витязь",
+  "nation": "kniazivstvo",
+  "kind": "cavalry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.82,
+      "bulk": 1.18
+    },
+    "parts": {
+      "hat": ["war-helmet", "war-helmet", "helmet"],
+      "torso": ["lamellar", "cuirass", "mail"],
+      "legs": "greaves",
+      "feet": "boots",
+      "shoulders": "plates",
+      "cloak": ["long-cape", "none", "cape"],
+      "main": ["lance", "lance", "mace"],
+      "off": ["kite-shield", "kite-shield", "kite-shield"]
+    }
+  },
+  "beast": {
+    "species": "horse",
+    "size": 1.08,
+    "bulk": 1.12,
+    "tack": "caparison"
+  },
+  "palette": {
+    "hair": "#1f1b1a",
+    "hide": "#3c3431"
+  }
+}

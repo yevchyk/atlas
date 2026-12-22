@@ -67,7 +67,13 @@ export function buildWings(b: MeshBuilder, rig: Rig, w: WingFrame, kind: "feathe
           skin: skinAt(t),
         })),
         root,
-        { slot: kind === "feather" ? "hair" : "skin", tile: kind === "feather" ? "feathers" : "scales", density: 3, seg: 7, up: [0, 1, 0] },
+        {
+          slot: kind === "feather" ? "hair" : "skin",
+          tile: kind === "feather" ? "feathers" : "scales",
+          density: 3,
+          seg: 7,
+          up: [0, 1, 0],
+        },
       );
       if (kind === "membrane") {
         // Skin stretched between finger bones, with a scalloped rear edge.
@@ -92,7 +98,11 @@ export function buildWings(b: MeshBuilder, rig: Rig, w: WingFrame, kind: "feathe
         b.detail(1, () => {
           for (const t of [0.42, 0.58, 0.76]) {
             const from = lead(t);
-            const to: V3 = [from[0] + x * 0.03 * w.length, from[1] - 0.02 * w.length, w.root[2] + (rear(t) - 0.06) * w.chord];
+            const to: V3 = [
+              from[0] + x * 0.03 * w.length,
+              from[1] - 0.02 * w.length,
+              w.root[2] + (rear(t) - 0.06) * w.chord,
+            ];
             b.tube(
               [
                 { p: from, r: bone * 0.9 },
@@ -129,7 +139,15 @@ export function buildWings(b: MeshBuilder, rig: Rig, w: WingFrame, kind: "feathe
         return;
       }
       // Two rows of feathers: long flight feathers under short covers.
-      const row = (count: number, from: number, to: number, long: (t: number) => number, wide: number, lift: number, slot: "hair" | "cloth2") => {
+      const row = (
+        count: number,
+        from: number,
+        to: number,
+        long: (t: number) => number,
+        wide: number,
+        lift: number,
+        slot: "hair" | "cloth2",
+      ) => {
         for (let i = 0; i < count; i++) {
           const t = lerp(from, to, i / (count - 1));
           const base = lead(t);

@@ -1,0 +1,31 @@
+{
+  "id": "litavytsia",
+  "name": "Літавиця",
+  "nation": "wild",
+  "kind": "flyer",
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.75,
+      "bulk": 0.88
+    },
+    "parts": {
+      "hair": ["long", "wild", "braid"],
+      "hat": ["circlet", "none", "circlet"],
+      "torso": "dress",
+      "legs": "skirt",
+      "feet": "bare",
+      "back": "feather-wings",
+      "main": ["sickle", "spear", "sickle"]
+    }
+  },
+  "palette": {
+    "skin": "#d3c2bd",
+    "hair": "#e2dccb",
+    "cloth": "#28324f",
+    "cloth2": "#5a6690",
+    "trim": "#c9b06a",
+    "bone": "#d9d6cf",
+    "glow": "#b9d4ff"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "rats",
+  "name": "Щури",
+  "nation": "wild",
+  "kind": "swarm",
+  "beast": {
+    "species": "rat",
+    "size": 2.0
+  },
+  "palette": {
+    "hair": "#2b231d",
+    "skin": "#a87868",
+    "hide": "#5c4b3e",
+    "bone": "#9a8672",
+    "glow": "#e05030"
+  }
+}

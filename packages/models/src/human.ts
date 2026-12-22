@@ -1,6 +1,6 @@
 import type { HumanBuild, HumanPlace, humanParts } from "@atlas/shared";
 import type { Matrix4 } from "three";
-import { type LoftOptions, lerp, type MeshBuilder, mix3, place, type Skin, type V3 } from "./mesh";
+import { type LoftOptions, lerp, type MeshBuilder, mix3, place, type Skin, type Tint, type V3 } from "./mesh";
 import type { Rig } from "./rig";
 
 /** One concrete choice of parts: what a single fighter of the squad wears. */
@@ -75,7 +75,11 @@ export function humanRig(rig: Rig, f: HumanFrame, parent: string | null): void {
   ] as const) {
     rig.add(n(`arm${side}`), n("chest"), at(x * f.shoulderX, f.shoulderY));
     rig.add(n(`elbow${side}`), n(`arm${side}`), at(x * (f.shoulderX + out), f.shoulderY - f.upperArm));
-    rig.add(n(`hand${side}`), n(`elbow${side}`), at(x * (f.shoulderX + out * 1.4), f.shoulderY - f.upperArm - f.foreArm));
+    rig.add(
+      n(`hand${side}`),
+      n(`elbow${side}`),
+      at(x * (f.shoulderX + out * 1.4), f.shoulderY - f.upperArm - f.foreArm),
+    );
     rig.add(n(`leg${side}`), n("hips"), at(x * f.hipX, f.hipY - 0.02 * f.s));
     rig.add(n(`knee${side}`), n(`leg${side}`), at(x * f.hipX * 1.06, f.kneeY, 0.005 * f.s));
     rig.add(n(`foot${side}`), n(`knee${side}`), at(x * f.hipX * 1.1, f.ankleY));
@@ -89,16 +93,31 @@ type Row = readonly [number, number, number, number?, number?, number?];
 
 export function buildHuman(b: MeshBuilder, rig: Rig, f: HumanFrame, wear: HumanOutfit, seated: boolean): void {
   const j: J = (name) => rig.index(f.prefix + name);
-  b.at(place(f.origin), () => {
-    body(b, f, wear, j);
-    head(b, f, wear, j);
-    clothes(b, f, wear, j, seated);
-    gear(b, f, wear, j);
-  });
+  // Hems and boots are dusty from the road, so clothes do not look like one flat colour.
+  const dust: Tint = (p, n, slot) => {
+    const y = (p[1] - f.origin[1]) / f.s;
+    if (slot === "cloth" || slot === "cloth2" || slot === "leather") {
+      if (y < 0.62) return ["leather", 0.5 * (1 - Math.max(0, y) / 0.62) ** 1.3];
+      return n[1] > 0.4 ? ["cloth2", 0.1 * n[1]] : ["dark", 0.16 * Math.max(0, -n[1])];
+    }
+    if (slot === "skin" && f.build.surface !== "skin") {
+      if (f.build.surface === "fur") return ["hair", 0.6 * Math.max(0, 1 - y / 0.8)];
+      return n[1] > 0.35 ? ["hair", 0.75 * Math.min(1, (n[1] - 0.35) * 2)] : null;
+    }
+    return null;
+  };
+  b.at(place(f.origin), () =>
+    b.tinted(dust, () => {
+      body(b, f, wear, j);
+      head(b, f, wear, j);
+      clothes(b, f, wear, j, seated);
+      gear(b, f, wear, j);
+    }),
+  );
 }
 
 const surfaceTile = (f: HumanFrame) =>
-  ({ skin: "skin", bark: "bark", stone: "stone", fur: "fur" }) [f.build.surface] as "skin" | "bark" | "stone" | "fur";
+  ({ skin: "skin", bark: "bark", stone: "stone", fur: "fur" })[f.build.surface] as "skin" | "bark" | "stone" | "fur";
 
 /** Skinning of the trunk: hips, spine and chest blend into each other by height. */
 function trunk(f: HumanFrame, j: J) {
@@ -152,7 +171,7 @@ function armPath(f: HumanFrame, j: J, side: "R" | "L", radii: readonly number[],
   const e: V3 = [x * (f.shoulderX + out), f.shoulderY - f.upperArm, 0];
   const h: V3 = [x * (f.shoulderX + out * 1.4), f.shoulderY - f.upperArm - f.foreArm, 0];
   const nodes: Array<{ p: V3; skin: Skin }> = [
-    { p: [a[0] - x * 0.04 * f.s, a[1] + 0.03 * f.s, 0], skin: [j("chest"), j(`arm${side}`), 0.45] },
+    { p: [a[0] - x * 0.055 * f.s, a[1] + 0.006 * f.s, 0], skin: [j("chest"), j(`arm${side}`), 0.25] },
     { p: a, skin: [j(`arm${side}`)] },
     { p: mix3(a, e, 0.5), skin: [j(`arm${side}`)] },
     { p: mix3(a, e, 0.88), skin: [j(`arm${side}`), j(`elbow${side}`), 0.25] },
@@ -160,7 +179,7 @@ function armPath(f: HumanFrame, j: J, side: "R" | "L", radii: readonly number[],
     { p: mix3(e, h, 0.35), skin: [j(`elbow${side}`)] },
     { p: mix3(e, h, to), skin: [j(`elbow${side}`)] },
   ];
-  return nodes.map((node, i) => ({ ...node, r: (radii[i] ?? 0.04) * f.limb }));
+  return nodes.map((node, i) => ({ ...node, r: (radii[i] ?? 0.04) * f.limb * (i === 0 ? 0.8 : i === 1 ? 0.94 : 1) }));
 }
 
 function legPath(f: HumanFrame, j: J, side: "R" | "L", radii: readonly number[], to = 1) {
@@ -324,7 +343,7 @@ function head(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
         for (const x of [-1, 1]) b.ball([x * 0.3, 0.1, 0.76], [0.13, 0.08, 0.08], h, { slot: "glow", seg: 6 });
       }
     });
-    hairParts(b, f, wear, j, h);
+    hairParts(b, wear, j, h);
     beardParts(b, wear, h);
     hatParts(b, wear, h);
     faceParts(b, wear, h);
@@ -332,7 +351,7 @@ function head(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
 }
 
 /** Everything here is in head units: 1 = the head's radius, 0 = the ear line. */
-function hairParts(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, h: Skin): void {
+function hairParts(b: MeshBuilder, wear: HumanOutfit, j: J, h: Skin): void {
   const strand: LoftOptions = { slot: "hair", tile: "hair", density: 7 };
   const covered = !["none", "wreath", "horns", "circlet", "antlers", "goggles"].includes(wear.hat);
   const cap = (low: number, puff: number) =>
@@ -432,22 +451,40 @@ function hairParts(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, h: Sk
         }
         break;
       case "braid": {
-        if (!covered) cap(-0.42, 0.05);
-        const knots = 7;
+        // A thick braid comes round the neck and lies on the chest, where it is seen.
+        if (!covered) {
+          cap(-0.42, 0.05);
+          fall(1.0, 1.0, 0.36, 1);
+        }
+        const way: V3[] = [
+          [0.35, -0.35, -0.85],
+          [0.78, -0.95, -0.5],
+          [0.92, -1.45, 0.12],
+          [0.82, -2.1, 0.78],
+          [0.74, -2.9, 1.06],
+          [0.7, -3.7, 1.12],
+          [0.66, -4.3, 1.02],
+        ];
+        const at = (t: number): V3 => {
+          const x = Math.min(t, 0.9999) * (way.length - 1);
+          const n = Math.floor(x);
+          return mix3(way[n] as V3, way[n + 1] as V3, x - n);
+        };
+        const knots = b.lod === 0 ? 10 : 6;
         b.tube(
           Array.from({ length: knots * 2 + 1 }, (_, i) => {
             const t = i / (knots * 2);
-            const fat = i % 2 === 0 ? 0.15 : 0.24;
+            const fat = i % 2 === 0 ? 0.17 : 0.27;
             return {
-              p: [0.12 * Math.sin(t * 5), lerp(-0.1, -4.2, t), lerp(-0.86, -1.3, Math.min(1, t * 2.5))] as V3,
-              r: t > 0.96 ? 0.05 : fat * (1 - 0.35 * t),
-              skin: (t < 0.2 ? h : [j("head"), j("cloak"), Math.min(0.95, t * 1.4)]) as Skin,
+              p: at(t),
+              r: t > 0.97 ? 0.06 : fat * (1 - 0.3 * t),
+              skin: (t < 0.22 ? h : t < 0.4 ? [j("head"), j("chest"), (t - 0.22) / 0.18] : [j("chest")]) as Skin,
             };
           }),
           h,
           { ...strand, seg: 6 },
         );
-        b.ball([0.1, -3.9, -1.3], [0.2, 0.12, 0.16], [j("cloak")], { slot: "trim", seg: 6 });
+        b.ball(at(0.93), [0.22, 0.12, 0.2], [j("chest")], { slot: "trim", seg: 6 });
         break;
       }
       case "bun":
@@ -715,10 +752,15 @@ function hatParts(b: MeshBuilder, wear: HumanOutfit, h: Skin): void {
           { slot: "metal2", tile: "steel", density: 6, seg: 12 },
         );
         for (let i = -2; i <= 2; i++) {
-          b.box([i * 0.24, 0.78 - Math.abs(i) * 0.07, 0.86 - Math.abs(i) * 0.09], [0.09, 0.42 - Math.abs(i) * 0.08, 0.05], h, {
-            slot: "metal2",
-            taper: 0.2,
-          });
+          b.box(
+            [i * 0.24, 0.78 - Math.abs(i) * 0.07, 0.86 - Math.abs(i) * 0.09],
+            [0.09, 0.42 - Math.abs(i) * 0.08, 0.05],
+            h,
+            {
+              slot: "metal2",
+              taper: 0.2,
+            },
+          );
         }
         b.ball([0, 0.55, 0.92], 0.09, h, { slot: "glow", seg: 6 });
         break;
@@ -925,7 +967,10 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
         b.detail(0, () => {
           for (let i = 0; i < 5; i++) {
             const y = lerp(waistY + 0.07 * s, f.shoulderY - 0.02 * s, i / 4);
-            b.ball([0, y, (0.128 + 0.012 * Math.sin(i)) * s * Math.sqrt(f.build.bulk)], 0.012 * s, t(y), { slot: "metal2", seg: 5 });
+            b.ball([0, y, (0.128 + 0.012 * Math.sin(i)) * s * Math.sqrt(f.build.bulk)], 0.012 * s, t(y), {
+              slot: "metal2",
+              seg: 5,
+            });
           }
         });
         break;
@@ -938,12 +983,16 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
         sleeves(linen, [0.068, 0.078, 0.074, 0.07, 0.073, 0.075, 0.042], 0.95);
         for (const side of sides) {
           const cuff = armPath(f, j, side, [0, 0.075, 0.075, 0, 0, 0, 0.05], 0.95);
-          b.tube([cuff[1], cuff[2]].map((n) => ({ ...(n as { p: V3; skin: Skin }), r: 0.082 * f.limb })), [0], {
-            slot: "cloth2",
-            tile: "embroidery",
-            density: 6,
-            seg: 9,
-          });
+          b.tube(
+            [cuff[1], cuff[2]].map((n) => ({ ...(n as { p: V3; skin: Skin }), r: 0.082 * f.limb })),
+            [0],
+            {
+              slot: "cloth2",
+              tile: "embroidery",
+              density: 6,
+              seg: 9,
+            },
+          );
         }
         const chest = trunkRows(f, 0.02);
         b.column([chest[4], chest[5], chest[6]] as Row[], t, {
@@ -977,7 +1026,11 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
           flare({ slot: "metal", tile: "lamellar", density: 5 }, 0.3, 0.42, true);
         }
         belt(waistY, 0.026, 0.036, { slot: "leather", tile: "leather", density: 7 });
-        b.detail(1, () => b.box([0, waistY, (0.15 + 0.03) * s * Math.sqrt(f.build.bulk)], [0.05 * s, 0.05 * s, 0.02 * s], t(waistY), { slot: "metal2" }));
+        b.detail(1, () =>
+          b.box([0, waistY, (0.15 + 0.03) * s * Math.sqrt(f.build.bulk)], [0.05 * s, 0.05 * s, 0.02 * s], t(waistY), {
+            slot: "metal2",
+          }),
+        );
         break;
       }
       case "cuirass": {
@@ -1015,18 +1068,24 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
           );
         }
         b.detail(1, () => {
-          b.at(place([0, lerp(f.hipY, f.neckY, 0.66), (f.female ? 0.178 : 0.176) * s * lerp(1, Math.sqrt(f.build.bulk), 0.8)]), () =>
-            b.plate(
-              [
-                [0, 0.06 * s],
-                [0.04 * s, 0],
-                [0, -0.075 * s],
-                [-0.04 * s, 0],
-              ],
-              0.02 * s,
-              [j("chest")],
-              { slot: "metal2" },
-            ),
+          b.at(
+            place([
+              0,
+              lerp(f.hipY, f.neckY, 0.66),
+              (f.female ? 0.178 : 0.176) * s * lerp(1, Math.sqrt(f.build.bulk), 0.8),
+            ]),
+            () =>
+              b.plate(
+                [
+                  [0, 0.06 * s],
+                  [0.04 * s, 0],
+                  [0, -0.075 * s],
+                  [-0.04 * s, 0],
+                ],
+                0.02 * s,
+                [j("chest")],
+                { slot: "metal2" },
+              ),
           );
         });
         belt(waistY, 0.03, 0.04, { slot: "trim", tile: "embroidery", density: 6 });
@@ -1053,9 +1112,15 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
             density: 8,
           });
         }
-        b.box([0.075 * s, lerp(f.hipY, f.neckY, 0.6), z * 1.06], [0.075 * s, 0.08 * s, 0.04 * s], c, { slot: "metal2", tile: "steel" });
+        b.box([0.075 * s, lerp(f.hipY, f.neckY, 0.6), z * 1.06], [0.075 * s, 0.08 * s, 0.04 * s], c, {
+          slot: "metal2",
+          tile: "steel",
+        });
         b.detail(0, () =>
-          b.ball([0.075 * s, lerp(f.hipY, f.neckY, 0.6), z * 1.2], [0.026 * s, 0.026 * s, 0.01 * s], c, { slot: "glow", seg: 7 }),
+          b.ball([0.075 * s, lerp(f.hipY, f.neckY, 0.6), z * 1.2], [0.026 * s, 0.026 * s, 0.01 * s], c, {
+            slot: "glow",
+            seg: 7,
+          }),
         );
         belt(waistY, 0.024, 0.03, { slot: "leather", tile: "leather", density: 8 });
         // A raised collar.
@@ -1076,7 +1141,11 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
         const cloth: LoftOptions = { slot: robe ? "cloth" : "cloth2", tile: "weave", density: 6 };
         b.column(upper(robe ? 0.022 : 0.012), t, { ...cloth, seg: 14 });
         flare(cloth, 0.9, robe ? 0.95 : 0.8, seated);
-        sleeves(cloth, robe ? [0.075, 0.084, 0.082, 0.082, 0.09, 0.1, 0.125] : [0.06, 0.066, 0.06, 0.055, 0.058, 0.062, 0.05], 0.88);
+        sleeves(
+          cloth,
+          robe ? [0.075, 0.084, 0.082, 0.082, 0.09, 0.1, 0.125] : [0.06, 0.066, 0.06, 0.055, 0.058, 0.062, 0.05],
+          0.88,
+        );
         if (!robe) {
           // A dark corset over the linen, with embroidery at the hem.
           b.column(trunkRows(f, 0.022).slice(2, 6), t, { slot: "cloth", tile: "embroidery", density: 6, seg: 14 });
@@ -1121,11 +1190,16 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
           [0],
           { slot: "metal", tile: "steel", density: 5, seg: 9 },
         );
-        b.ball([(side === "R" ? -1 : 1) * f.hipX * 1.06, f.kneeY, 0.03 * s], [0.066 * f.limb, 0.07 * f.limb, 0.065 * f.limb], [j(`knee${side}`)], {
-          slot: "metal",
-          tile: "steel",
-          density: 5,
-        });
+        b.ball(
+          [(side === "R" ? -1 : 1) * f.hipX * 1.06, f.kneeY, 0.03 * s],
+          [0.066 * f.limb, 0.07 * f.limb, 0.065 * f.limb],
+          [j(`knee${side}`)],
+          {
+            slot: "metal",
+            tile: "steel",
+            density: 5,
+          },
+        );
       }
     }
     if (wear.legs === "skirt") {
@@ -1133,11 +1207,19 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
       flare({ slot: "cloth", tile: "weave", density: 6 }, 0.55, 0.62, true);
     }
     if (wear.legs === "loincloth") {
-      b.column(trunkRows(f, 0.012).slice(0, 3), [j("hips")], { slot: "leather", tile: "leather", density: 6 / s, seg: 11, capStart: true });
+      b.column(trunkRows(f, 0.012).slice(0, 3), [j("hips")], {
+        slot: "leather",
+        tile: "leather",
+        density: 6 / s,
+        seg: 11,
+        capStart: true,
+      });
       for (const z of [1, -1]) {
         b.sheet(
           [0, 1, 2].map((i) => ({
-            points: [-1, 0, 1].map((x) => [x * (0.1 + i * 0.01) * s, f.hipY + (0.04 - i * 0.17) * s, z * (0.12 + i * 0.012) * s] as V3),
+            points: [-1, 0, 1].map(
+              (x) => [x * (0.1 + i * 0.01) * s, f.hipY + (0.04 - i * 0.17) * s, z * (0.12 + i * 0.012) * s] as V3,
+            ),
             skin: [j("hips"), j(z > 0 ? "legL" : "legR"), i * 0.15] as Skin,
           })),
           { slot: "cloth", tile: "weave", density: 6 / s },
@@ -1155,9 +1237,21 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
         const shaft = legPath(f, j, side, [], 1);
         b.tube(
           [
-            { p: mix3((shaft[4] as { p: V3 }).p, (shaft[6] as { p: V3 }).p, 0.32), r: 0.074 * k, skin: [j(`knee${side}`)] },
-            { p: mix3((shaft[4] as { p: V3 }).p, (shaft[6] as { p: V3 }).p, 0.42), r: 0.068 * k, skin: [j(`knee${side}`)] },
-            { p: mix3((shaft[4] as { p: V3 }).p, (shaft[6] as { p: V3 }).p, 0.9), r: 0.049 * k, skin: [j(`knee${side}`)] },
+            {
+              p: mix3((shaft[4] as { p: V3 }).p, (shaft[6] as { p: V3 }).p, 0.32),
+              r: 0.074 * k,
+              skin: [j(`knee${side}`)],
+            },
+            {
+              p: mix3((shaft[4] as { p: V3 }).p, (shaft[6] as { p: V3 }).p, 0.42),
+              r: 0.068 * k,
+              skin: [j(`knee${side}`)],
+            },
+            {
+              p: mix3((shaft[4] as { p: V3 }).p, (shaft[6] as { p: V3 }).p, 0.9),
+              r: 0.049 * k,
+              skin: [j(`knee${side}`)],
+            },
             { p: [x, f.ankleY * 0.7, 0], r: [0.046 * k, 0.056 * k], skin: foot },
           ],
           foot,
@@ -1199,7 +1293,11 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
         );
       }
       if (wear.feet === "claws") {
-        b.ball([x, 0.045 * k, 0.02 * k], [0.06 * k, 0.05 * k, 0.09 * k], foot, { slot: "skin", tile: surfaceTile(f), density: 2 / s });
+        b.ball([x, 0.045 * k, 0.02 * k], [0.06 * k, 0.05 * k, 0.09 * k], foot, {
+          slot: "skin",
+          tile: surfaceTile(f),
+          density: 2 / s,
+        });
         for (const c of [-1, 0, 1]) {
           b.tube(
             [
@@ -1223,11 +1321,16 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
       const k = f.limb;
       if (wear.shoulders === "plates") {
         for (let i = 0; i < 3; i++) {
-          b.ball([c[0] + x * i * 0.02 * k, c[1] - i * 0.05 * k, 0], [(0.1 - i * 0.006) * k, (0.07 - i * 0.006) * k, (0.112 - i * 0.008) * k], skin, {
-            slot: i === 1 ? "metal2" : "metal",
-            tile: "steel",
-            density: 5,
-          });
+          b.ball(
+            [c[0] + x * i * 0.02 * k, c[1] - i * 0.05 * k, 0],
+            [(0.1 - i * 0.006) * k, (0.07 - i * 0.006) * k, (0.112 - i * 0.008) * k],
+            skin,
+            {
+              slot: i === 1 ? "metal2" : "metal",
+              tile: "steel",
+              density: 5,
+            },
+          );
         }
       }
       if (wear.shoulders === "fur") {
@@ -1239,29 +1342,48 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
         });
       }
       if (wear.shoulders === "leaves") {
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 7) * Math.PI * 2;
-          b.ball(
-            [c[0] + Math.cos(a) * 0.1 * k, c[1] + (0.05 + 0.05 * Math.sin(i * 2.3)) * k, Math.sin(a) * 0.11 * k],
-            [0.1 * k, 0.07 * k, 0.1 * k],
+        // A crown of moss and leaves: a few clumps with ragged edges.
+        const clumps: V3[] = [
+          [0, 0.05, 0],
+          [0.09, 0.0, 0.07],
+          [0.08, 0.02, -0.08],
+          [-0.04, 0.09, 0.05],
+          [-0.03, 0.08, -0.07],
+        ];
+        clumps.forEach(([dx, dy, dz], i) => {
+          const at: V3 = [c[0] + x * dx * k, c[1] + dy * k, dz * k];
+          const r = (0.085 + 0.02 * Math.sin(i * 2.3)) * k;
+          b.ball(at, [r * 1.15, r * 0.8, r * 1.15], skin, { slot: "hair", tile: "feathers", density: 5 / s, seg: 7 });
+          const n = b.lod === 0 ? 16 : 8;
+          b.tufts(
+            Array.from({ length: n }, (_, q) => {
+              const w = q * 2.4 + i;
+              const up = 1 - ((q + 0.5) / n) * 1.5;
+              const flat = Math.sqrt(Math.max(0, 1 - up * up));
+              const d: V3 = [Math.cos(w) * flat, up, Math.sin(w) * flat];
+              return {
+                p: [at[0] + d[0] * r, at[1] + d[1] * r * 0.7, at[2] + d[2] * r] as V3,
+                to: [at[0] + d[0] * r * 1.75, at[1] + (d[1] * 1.15 - 0.45) * r, at[2] + d[2] * r * 1.75] as V3,
+                r: r * 0.36,
+              };
+            }),
             skin,
-            { slot: "hair", tile: "feathers", density: 5 / s, seg: 6 },
+            { slot: i % 2 ? "cloth2" : "hair", tile: "feathers", density: 5 / s },
           );
-        }
+        });
       }
       if (wear.shoulders === "stones") {
-        for (const [dx, dy, dz, r] of [
-          [0, 0.03, 0, 0.13],
-          [0.07, 0.07, 0.06, 0.085],
-          [0.05, 0.09, -0.07, 0.075],
-          [-0.05, 0.12, 0.0, 0.07],
+        for (const [dx, dy, dz, r, seed] of [
+          [0, 0.02, 0, 0.14, 1],
+          [0.08, 0.04, 0.07, 0.09, 2],
+          [0.06, 0.06, -0.08, 0.085, 3],
+          [-0.06, 0.1, 0.01, 0.08, 4],
+          [0.02, 0.13, 0.03, 0.06, 5],
         ] as const) {
-          b.box([c[0] + x * dx * k, c[1] + dy * k, dz * k], [r * 1.7 * k, r * 1.5 * k, r * 1.7 * k], skin, {
+          b.rock([c[0] + x * dx * k, c[1] + dy * k, dz * k], [r * k, r * 0.85 * k, r * 0.95 * k], seed + x * 7, skin, {
             slot: "skin",
             tile: "stone",
-            density: 1.6 / s,
-            rot: [dx * 9, dy * 8, dz * 7 + x * 0.4],
-            taper: 0.75,
+            density: 1.2 / s,
           });
         }
       }
@@ -1289,7 +1411,11 @@ function gear(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
         const wide = lerp(f.shoulderX * 1.02, f.shoulderX * (pelt ? 1.05 : 1.45), t ** 0.8);
         const wrap = lerp(1.15, 0.62, Math.min(1, t * 1.8));
         const sway: Skin =
-          t < 0.12 ? chest : t < 0.55 ? [j("cloak"), j("chest"), 0.35 * (1 - t)] : [j("cloak"), j("cloak2"), (t - 0.4) / 0.7];
+          t < 0.12
+            ? chest
+            : t < 0.55
+              ? [j("cloak"), j("chest"), 0.35 * (1 - t)]
+              : [j("cloak"), j("cloak2"), (t - 0.4) / 0.7];
         return {
           points: Array.from({ length: cols }, (_, c) => {
             const a = lerp(-1, 1, c / (cols - 1)) * wrap * 1.25;
@@ -1304,7 +1430,9 @@ function gear(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
           skin: sway,
         };
       }),
-      pelt ? { slot: "hair", tile: "fur", density: 6 / s } : { slot: torn ? "cloth2" : "cloth", tile: "weave", density: 5 },
+      pelt
+        ? { slot: "hair", tile: "fur", density: 6 / s }
+        : { slot: torn ? "cloth2" : "cloth", tile: "weave", density: 5 },
     );
     if (!pelt) {
       b.column(
@@ -1340,7 +1468,12 @@ function gear(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
       });
     }
     if (wear.back === "backpack") {
-      b.box([0, f.chestY + 0.02 * s, back - 0.07 * s], [0.3 * s, 0.4 * s, 0.18 * s], chest, { slot: "cloth2", tile: "weave", density: 6, taper: 0.82 });
+      b.box([0, f.chestY + 0.02 * s, back - 0.07 * s], [0.3 * s, 0.4 * s, 0.18 * s], chest, {
+        slot: "cloth2",
+        tile: "weave",
+        density: 6,
+        taper: 0.82,
+      });
       b.tube(
         [
           { p: [-0.2 * s, f.chestY + 0.26 * s, back - 0.06 * s], r: 0.06 * s },
@@ -1401,6 +1534,12 @@ function gear(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
       [j("hips")],
       { slot: imp ? "skin" : "hair", tile: imp ? "skin" : "fur", density: 6 / s, seg: 6 },
     );
-    if (imp) b.ball([0.1 * k, f.hipY + 0.17 * k, -0.7 * k], [0.05 * k, 0.07 * k, 0.03 * k], [j("cloak2")], { slot: "hair", tile: "fur", density: 8 / s, seg: 6 });
+    if (imp)
+      b.ball([0.1 * k, f.hipY + 0.17 * k, -0.7 * k], [0.05 * k, 0.07 * k, 0.03 * k], [j("cloak2")], {
+        slot: "hair",
+        tile: "fur",
+        density: 8 / s,
+        seg: 6,
+      });
   });
 }

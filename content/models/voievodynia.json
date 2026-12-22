@@ -1,0 +1,34 @@
+{
+  "id": "voievodynia",
+  "name": "Воєводиня",
+  "nation": "kniazivstvo",
+  "kind": "hero",
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.76
+    },
+    "parts": {
+      "hair": "braid",
+      "hat": "circlet",
+      "torso": "cuirass",
+      "legs": "greaves",
+      "feet": "boots",
+      "shoulders": "plates",
+      "cloak": "long-cape",
+      "main": "sword",
+      "off": "none"
+    }
+  },
+  "beast": {
+    "species": "horse",
+    "size": 1.08,
+    "tack": "plate"
+  },
+  "palette": {
+    "hair": "#5b5753",
+    "cloth": "#2c4a78",
+    "metal": "#c9ced4",
+    "hide": "#8f8d8a"
+  }
+}

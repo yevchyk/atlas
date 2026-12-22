@@ -1,0 +1,32 @@
+{
+  "id": "vershnyk",
+  "name": "Вершник степу",
+  "nation": "volnytsia",
+  "kind": "cavalry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.78,
+      "bulk": 1.05
+    },
+    "parts": {
+      "hair": ["none", "oseledets", "none"],
+      "beard": ["long-moustache", "moustache", "beard"],
+      "hat": ["papakha", "none", "sash-hat"],
+      "torso": "zhupan",
+      "legs": "sharovary",
+      "feet": "boots",
+      "cloak": ["cape", "none", "none"],
+      "main": ["lance", "lance", "sabre"],
+      "off": ["none", "none", "buckler"]
+    }
+  },
+  "beast": {
+    "species": "horse",
+    "tack": "saddle"
+  },
+  "palette": {
+    "hair": "#2f2118",
+    "hide": "#6b4226"
+  }
+}

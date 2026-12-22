@@ -1,0 +1,29 @@
+{
+  "id": "shukachka",
+  "name": "Шукачка",
+  "nation": "zona",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "female",
+      "height": 1.69
+    },
+    "parts": {
+      "hair": ["short", "braid", "bun"],
+      "hat": ["hood", "goggles", "none"],
+      "face": ["none", "none", "bandana"],
+      "torso": "field-jacket",
+      "legs": "trousers",
+      "feet": "boots",
+      "cloak": ["torn-cape", "none", "none"],
+      "back": ["none", "backpack", "none"],
+      "main": ["axe", "club", "mace"],
+      "off": ["lantern", "pistol", "dagger"]
+    }
+  },
+  "palette": {
+    "hair": "#b9a98a",
+    "cloth": "#6a6444",
+    "cloth2": "#57503c"
+  }
+}

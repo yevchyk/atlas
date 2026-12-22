@@ -1,7 +1,18 @@
 import type { BeastBuild, BirdBuild } from "@atlas/shared";
-import { type LoftOptions, lerp, type MeshBuilder, mix3, place, type Ring, type Skin, type V3 } from "./mesh";
+import type { SlotId, TileId } from "./materials";
+import {
+  type LoftOptions,
+  lerp,
+  type MeshBuilder,
+  mix3,
+  place,
+  type Ring,
+  type Skin,
+  type Tint,
+  type V3,
+  vec,
+} from "./mesh";
 import type { Rig } from "./rig";
-import type { TileId } from "./materials";
 import { buildWings, type WingFrame, wingRig } from "./wings";
 
 type Species = BeastBuild["species"];
@@ -17,6 +28,9 @@ interface Anatomy {
   /** Head length, half-width, half-height at the cheeks, muzzle share, pitch (down is positive). */
   head: { length: number; w: number; h: number; muzzle: number; pitch: number };
   ears: readonly [length: number, width: number, spread: number];
+  roundEars?: boolean;
+  /** Colouring: how much of the dark hair colour on the back and legs, of the pale bone colour below. */
+  pattern: { back: number; legs: number; belly: number; muzzle: number; patches?: number };
   tail: { from: V3; to: V3; r: readonly [number, number]; hair: number };
   foot: "hoof" | "paw";
   footSize: number;
@@ -43,6 +57,7 @@ const anatomy: Record<Species, Anatomy> = {
     neck: { from: [0, 1.3, 0.56], to: [0, 1.9, 0.98], r0: [0.15, 0.29], r1: [0.085, 0.145] },
     head: { length: 0.6, w: 0.105, h: 0.155, muzzle: 0.62, pitch: 0.85 },
     ears: [0.15, 0.04, 0.3],
+    pattern: { back: 0.12, legs: 0.85, belly: 0, muzzle: -0.6 },
     tail: { from: [0, 1.36, -0.76], to: [0, 0.55, -1.04], r: [0.05, 0.1], hair: 1 },
     foot: "hoof",
     footSize: 0.062,
@@ -65,6 +80,7 @@ const anatomy: Record<Species, Anatomy> = {
     neck: { from: [0, 1.4, 0.58], to: [0, 1.82, 0.98], r0: [0.17, 0.3], r1: [0.1, 0.17] },
     head: { length: 0.62, w: 0.11, h: 0.15, muzzle: 0.8, pitch: 0.55 },
     ears: [0.2, 0.06, 0.9],
+    pattern: { back: 0.35, legs: 0.5, belly: 0.25, muzzle: -0.5 },
     tail: { from: [0, 1.38, -0.78], to: [0, 1.22, -0.9], r: [0.05, 0.04], hair: 0.2 },
     foot: "hoof",
     footSize: 0.055,
@@ -87,6 +103,7 @@ const anatomy: Record<Species, Anatomy> = {
     neck: { from: [0, 0.78, 0.42], to: [0, 0.97, 0.66], r0: [0.15, 0.18], r1: [0.105, 0.13] },
     head: { length: 0.36, w: 0.1, h: 0.1, muzzle: 0.45, pitch: 0.18 },
     ears: [0.12, 0.045, 0.35],
+    pattern: { back: 0.75, legs: -0.3, belly: 0.55, muzzle: 0.45 },
     tail: { from: [0, 0.76, -0.5], to: [0, 0.42, -0.86], r: [0.05, 0.085], hair: 0.9 },
     foot: "paw",
     footSize: 0.05,
@@ -109,6 +126,7 @@ const anatomy: Record<Species, Anatomy> = {
     neck: { from: [0, 0.7, 0.42], to: [0, 0.82, 0.62], r0: [0.13, 0.16], r1: [0.1, 0.12] },
     head: { length: 0.38, w: 0.12, h: 0.115, muzzle: 0.58, pitch: 0.12 },
     ears: [0.07, 0.04, 0.8],
+    pattern: { back: 0.25, legs: 0.35, belly: 0.2, muzzle: -0.6, patches: 0.7 },
     tail: { from: [0, 0.7, -0.46], to: [0, 0.5, -0.8], r: [0.03, 0.012], hair: 0 },
     foot: "paw",
     footSize: 0.05,
@@ -129,8 +147,10 @@ const anatomy: Record<Species, Anatomy> = {
     hind: { hip: [0.26, 0.82, -0.58], hock: [0.38, -0.08], r: [0.24, 0.14, 0.11, 0.1] },
     fore: { hip: [0.28, 0.88, 0.5], hock: [0.44, 0.02], r: [0.21, 0.14, 0.115, 0.1] },
     neck: { from: [0, 1.08, 0.66], to: [0, 1.16, 1.0], r0: [0.29, 0.32], r1: [0.21, 0.23] },
-    head: { length: 0.52, w: 0.2, h: 0.19, muzzle: 0.45, pitch: 0.22 },
-    ears: [0.09, 0.06, 0.75],
+    head: { length: 0.5, w: 0.205, h: 0.2, muzzle: 0.44, pitch: 0.24 },
+    ears: [0.115, 0.075, 0.6],
+    roundEars: true,
+    pattern: { back: 0.25, legs: 0.6, belly: 0, muzzle: 0.4 },
     tail: { from: [0, 1.02, -0.92], to: [0, 0.9, -1.02], r: [0.07, 0.05], hair: 0.1 },
     foot: "paw",
     footSize: 0.13,
@@ -143,16 +163,17 @@ const anatomy: Record<Species, Anatomy> = {
       [-0.62, 0.62, 0.16, 0.17, 0.17],
       [-0.4, 0.62, 0.22, 0.22, 0.24],
       [-0.08, 0.64, 0.24, 0.27, 0.27],
-      [0.2, 0.68, 0.25, 0.34, 0.31],
-      [0.42, 0.7, 0.23, 0.34, 0.3],
-      [0.6, 0.66, 0.17, 0.22, 0.22],
-      [0.7, 0.64, 0.06, 0.08, 0.08],
+      [0.2, 0.67, 0.265, 0.39, 0.32],
+      [0.42, 0.68, 0.25, 0.4, 0.31],
+      [0.6, 0.65, 0.19, 0.27, 0.24],
+      [0.7, 0.63, 0.06, 0.08, 0.08],
     ],
     hind: { hip: [0.14, 0.52, -0.44], hock: [0.25, -0.08], r: [0.14, 0.055, 0.036, 0.034] },
     fore: { hip: [0.14, 0.5, 0.36], hock: [0.25, 0.0], r: [0.12, 0.055, 0.038, 0.034] },
-    neck: { from: [0, 0.68, 0.56], to: [0, 0.64, 0.76], r0: [0.19, 0.24], r1: [0.15, 0.18] },
-    head: { length: 0.52, w: 0.14, h: 0.16, muzzle: 0.5, pitch: 0.38 },
+    neck: { from: [0, 0.7, 0.52], to: [0, 0.62, 0.78], r0: [0.21, 0.29], r1: [0.155, 0.19] },
+    head: { length: 0.58, w: 0.145, h: 0.17, muzzle: 0.46, pitch: 0.42 },
     ears: [0.12, 0.06, 0.6],
+    pattern: { back: 0.6, legs: 0.8, belly: 0.12, muzzle: -0.35 },
     tail: { from: [0, 0.72, -0.66], to: [0, 0.5, -0.76], r: [0.018, 0.02], hair: 0.3 },
     foot: "hoof",
     footSize: 0.045,
@@ -175,6 +196,8 @@ const anatomy: Record<Species, Anatomy> = {
     neck: { from: [0, 1.08, 0.56], to: [0, 1.46, 0.8], r0: [0.19, 0.25], r1: [0.12, 0.15] },
     head: { length: 0.42, w: 0.14, h: 0.15, muzzle: 0.45, pitch: 0.2 },
     ears: [0.09, 0.05, 0.7],
+    roundEars: true,
+    pattern: { back: 0.2, legs: 0, belly: 0.5, muzzle: 0.4 },
     tail: { from: [0, 1.0, -0.72], to: [0, 0.62, -1.34], r: [0.035, 0.03], hair: 0.15 },
     foot: "paw",
     footSize: 0.085,
@@ -197,6 +220,7 @@ const anatomy: Record<Species, Anatomy> = {
     neck: { from: [0, 1.56, 0.92], to: [0, 2.5, 1.95], r0: [0.23, 0.26], r1: [0.125, 0.14] },
     head: { length: 0.78, w: 0.17, h: 0.16, muzzle: 0.55, pitch: 0.1 },
     ears: [0.0, 0.0, 0],
+    pattern: { back: 0.7, legs: 0.3, belly: 0.75, muzzle: 0.12 },
     tail: { from: [0, 1.22, -1.15], to: [0, 0.5, -3.3], r: [0.2, 0.03], hair: 0 },
     foot: "paw",
     footSize: 0.14,
@@ -216,7 +240,9 @@ const anatomy: Record<Species, Anatomy> = {
     fore: { hip: [0.08, 0.22, 0.17], hock: [0.1, 0.0], r: [0.05, 0.026, 0.02, 0.02] },
     neck: { from: [0, 0.29, 0.24], to: [0, 0.31, 0.36], r0: [0.095, 0.105], r1: [0.075, 0.08] },
     head: { length: 0.25, w: 0.075, h: 0.075, muzzle: 0.32, pitch: 0.15 },
-    ears: [0.075, 0.045, 0.9],
+    ears: [0.085, 0.055, 0.8],
+    roundEars: true,
+    pattern: { back: 0.45, legs: 0, belly: 0.4, muzzle: 0.1 },
     tail: { from: [0, 0.26, -0.4], to: [0, 0.08, -1.0], r: [0.025, 0.006], hair: 0 },
     foot: "paw",
     footSize: 0.032,
@@ -241,7 +267,14 @@ export interface BeastFrame {
   /** Ground to withers. */
   height: number;
   length: number;
-  legs: Array<{ id: "FL" | "FR" | "BL" | "BR"; hip: V3; hock: V3; foot: V3; r: readonly [number, number, number, number]; front: boolean }>;
+  legs: Array<{
+    id: "FL" | "FR" | "BL" | "BR";
+    hip: V3;
+    hock: V3;
+    foot: V3;
+    r: readonly [number, number, number, number];
+    front: boolean;
+  }>;
 }
 
 export function beastFrame(build: BeastBuild): BeastFrame {
@@ -343,12 +376,49 @@ export function beastRig(rig: Rig, f: BeastFrame): void {
   if (f.wings) wingRig(rig, f.wings);
 }
 
+/** The animal's colouring: dark along the back and legs, pale below, by its species. */
+function coatTint(f: BeastFrame): Tint {
+  const { pattern, trunk } = f.a;
+  const { s } = f;
+  const hock = Math.max(f.a.hind.hock[0], f.a.fore.hock[0]) * s * f.build.legs;
+  const face = f.neckEnds[0] as V3;
+  const muzzleZ = face[2] + f.a.head.length * s * f.build.head * 0.45;
+  const under = ((trunk[Math.floor(trunk.length / 2)] as Slice)[1] - 0.05) * s + f.lift;
+  const ramp = (x: number, from: number, to: number) => {
+    const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  };
+  // A positive share is pale, a negative one dark (or the other way round for legs and backs).
+  return (p, n, slot) => {
+    if (slot !== "hide") return null;
+    if (p[1] < hock * 1.15 && p[2] < face[2]) {
+      const t = 1 - ramp(p[1], hock * 0.75, hock * 1.15);
+      if (t > 0.02) return pattern.legs >= 0 ? ["hair", pattern.legs * t] : ["bone", -pattern.legs * t];
+    }
+    if (p[2] > muzzleZ) {
+      const t = ramp(p[2], muzzleZ, muzzleZ + 0.12 * s);
+      if (t > 0.3) return pattern.muzzle >= 0 ? ["bone", pattern.muzzle * t] : ["hair", -pattern.muzzle * t];
+    }
+    if (n[1] < -0.1 && (p[1] < under || p[2] > face[2] * 0.7)) return ["bone", pattern.belly * ramp(-n[1], 0.1, 0.8)];
+    let dark = pattern.back * ramp(n[1], 0.15, 0.95);
+    if (pattern.patches) {
+      const spot = Math.sin((p[2] * 7.3) / s) + Math.sin((p[1] * 9.1 + p[0] * 6.7) / s + 1.3) * 0.9;
+      dark = Math.max(dark, pattern.patches * ramp(spot, 0.7, 1.2));
+    }
+    return ["hair", dark];
+  };
+}
+
 export function buildBeast(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
+  b.tinted(coatTint(f), () => beastParts(b, rig, f));
+}
+
+function beastParts(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
   const { a, s, build, lift } = f;
   const j = (name: string) => rig.index(name);
   const fat = build.bulk;
   const girth = Math.sqrt(fat);
-  const coat: LoftOptions = { slot: "skin", tile: a.coat, density: (a.coat === "scales" ? 2.2 : 3) / s };
+  const coat: LoftOptions = { slot: "hide", tile: a.coat, density: (a.coat === "scales" ? 2.2 : 3) / s };
   const rootZ = a.hind.hip[2] * s * 0.6;
   const chestZ = a.fore.hip[2] * s * 0.45;
   const spine = (z: number): Skin => {
@@ -367,7 +437,12 @@ export function buildBeast(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
       skin: spine(z * s),
     };
   };
-  b.part("trunk", () => b.loft(a.trunk.map((x) => trunkRing(x)), { ...coat, seg: 16 }));
+  b.part("trunk", () =>
+    b.loft(
+      a.trunk.map((x) => trunkRing(x)),
+      { ...coat, seg: 16 },
+    ),
+  );
 
   b.part("legs", () => {
     for (const leg of f.legs) {
@@ -379,9 +454,10 @@ export function buildBeast(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
       const foot: Skin = [j(`paw${leg.id}`)];
       b.tube(
         [
-          { p: [leg.hip[0] * 0.72, leg.hip[1] + r0 * 0.75, leg.hip[2]], r: [r0 * 0.55, r0 * 0.85], skin: hip },
-          { p: leg.hip, r: [r0 * 0.78, r0 * 1.12], skin: hip },
-          { p: mix3(leg.hip, leg.hock, 0.45), r: [r0 * 0.66, r0 * 0.82], skin: upper },
+          { p: [leg.hip[0] * 0.5, leg.hip[1] + r0 * 1.15, leg.hip[2]], r: [r0 * 0.35, r0 * 0.6], skin: hip },
+          { p: [leg.hip[0] * 0.84, leg.hip[1] + r0 * 0.35, leg.hip[2]], r: [r0 * 0.68, r0 * 1.08], skin: hip },
+          { p: mix3(leg.hip, leg.hock, 0.2), r: [r0 * 0.74, r0 * 1.0], skin: upper },
+          { p: mix3(leg.hip, leg.hock, 0.5), r: [r0 * 0.6, r0 * 0.74], skin: upper },
           { p: mix3(leg.hip, leg.hock, 0.82), r: [r1 * 1.05, r1 * 1.25], skin: upper },
           { p: leg.hock, r: [r1, r1 * 1.12], skin: bend },
           { p: mix3(leg.hock, leg.foot, 0.3), r: r2, skin: lower },
@@ -404,7 +480,10 @@ export function buildBeast(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
           ),
         );
       } else {
-        b.ball([leg.foot[0], k * 0.62, leg.foot[2] + k * 0.45], [k * 0.95, k * 0.66, k * 1.3], foot, { ...coat, seg: 8 });
+        b.ball([leg.foot[0], k * 0.62, leg.foot[2] + k * 0.45], [k * 0.95, k * 0.66, k * 1.3], foot, {
+          ...coat,
+          seg: 8,
+        });
         b.detail(1, () => {
           for (const c of [-1, 0, 1]) {
             b.tube(
@@ -446,7 +525,15 @@ export function buildBeast(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
         });
       }
     });
-    b.tube(nodes, [j("tail")], { ...(hairy ? { slot: "hair", tile: "hair", density: 4 / s } : coat), seg: 8, capEnd: true });
+    b.tube(nodes, [j("tail")], {
+      ...(hairy
+        ? { slot: build.species === "wolf" ? "hide" : "hair", tile: "hair", density: 4 / s }
+        : build.species === "rat"
+          ? { slot: "skin", tile: "scales", density: 9 / s }
+          : coat),
+      seg: 8,
+      capEnd: true,
+    });
     if (build.species === "wyrm") {
       const tip = f.tail[3] as V3;
       b.at(place(tip, [0, 0, 0], s), () =>
@@ -475,7 +562,46 @@ export function buildBeast(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
   if (build.tack !== "none") tack(b, f, trunkRing, j);
 }
 
-function neckAndHead(b: MeshBuilder, f: BeastFrame, coat: LoftOptions, end: V3, tag: string, j: (n: string) => number): void {
+/** Shaggy fur: rows of locks round the neck, longest on top. */
+function ruff(
+  b: MeshBuilder,
+  f: BeastFrame,
+  nodes: ReadonlyArray<{ p: V3; r: readonly [number, number]; skin: Skin }>,
+  end: V3,
+): void {
+  const { a, s, build } = f;
+  const t = vec.norm(vec.sub(end, f.neckBase));
+  const lift: V3 = [0, t[2], -t[1]];
+  const boar = build.species === "boar";
+  const around = b.lod === 0 ? 11 : 7;
+  const rows = b.lod === 0 ? [1, 2, 3, 4, 5, 6] : [1, 3, 5];
+  rows.forEach((row, k) => {
+    const node = nodes[row] as (typeof nodes)[number];
+    b.tufts(
+      Array.from({ length: around }, (_, i) => {
+        const w = ((i + (k % 2) * 0.5) / around) * Math.PI * 2;
+        const top = Math.max(0, Math.cos(w));
+        const out = vec.add([Math.sin(w), 0, 0], lift, Math.cos(w));
+        const p = vec.add(vec.add(node.p, [Math.sin(w) * node.r[0] * 0.9, 0, 0]), lift, Math.cos(w) * node.r[1] * 0.9);
+        const long =
+          a.mane * s * (boar ? 0.5 + 1.1 * top ** 3 : 1.25 + 0.5 * top) * (0.85 + 0.3 * Math.sin(i * 5.1 + k * 2.3));
+        const to = vec.add(vec.add(p, t, -long * (boar ? 0.55 : 1)), out, long * (boar ? 0.8 : 0.42));
+        return { p, to, r: a.mane * s * (b.lod === 0 ? 0.5 : 0.75), skin: node.skin };
+      }),
+      [0],
+      { slot: "hide", tile: "fur", density: 4 / s },
+    );
+  });
+}
+
+function neckAndHead(
+  b: MeshBuilder,
+  f: BeastFrame,
+  coat: LoftOptions,
+  end: V3,
+  tag: string,
+  j: (n: string) => number,
+): void {
   const { a, s, build } = f;
   const girth = Math.sqrt(build.bulk);
   const base = f.neckBase;
@@ -504,7 +630,9 @@ function neckAndHead(b: MeshBuilder, f: BeastFrame, coat: LoftOptions, end: V3, 
   });
   b.part(`neck${tag}`, () => {
     b.tube(nodes, [j(`neck${tag}`)], { ...cover, seg: 12, up: [0, 1, 0] });
-    if (build.mane && a.mane > 0) {
+    if (build.mane && a.mane > 0 && a.coat === "fur" && !eagle) {
+      ruff(b, f, nodes, end);
+    } else if (build.mane && a.mane > 0) {
       // A crest of hair along the top of the neck.
       const crest = [0, 0.2, 0.42, 0.62, 0.82, 1].map((t) => {
         const node = nodes[[0, 0.2, 0.42, 0.62, 0.82, 1].indexOf(t) + 1] as (typeof nodes)[number];
@@ -538,8 +666,13 @@ function neckAndHead(b: MeshBuilder, f: BeastFrame, coat: LoftOptions, end: V3, 
         eagleHead(b, head, jaw, w * 1.02, h * 1.1);
         return;
       }
-      const slot = build.headShape === "skull" ? "bone" : "skin";
-      const o: LoftOptions = { ...coat, slot, density: (coat.density ?? 3) * s, ...(slot === "bone" ? { tile: "stone" as TileId } : {}) };
+      const slot: SlotId = build.headShape === "skull" ? "bone" : "hide";
+      const o: LoftOptions = {
+        ...coat,
+        slot,
+        density: (coat.density ?? 3) * s,
+        ...(slot === "bone" ? { tile: "stone" as TileId } : {}),
+      };
       const L = length;
       const oval = (z: number, y: number, rx: number, up: number, down: number, skin: Skin): Ring => ({
         c: [0, y, z],
@@ -577,10 +710,14 @@ function neckAndHead(b: MeshBuilder, f: BeastFrame, coat: LoftOptions, end: V3, 
       );
       for (const x of [-1, 1]) {
         const eyeZ = L * 0.2;
-        b.ball([x * w * 0.8, h * 0.4, eyeZ], [w * 0.2, h * 0.17, h * 0.2], head, {
-          slot: build.species === "horse" || build.species === "elk" ? "dark" : "glow",
-          seg: 7,
-        });
+        const calm = build.species === "horse" || build.species === "elk";
+        b.ball([x * w * 0.82, h * 0.38, eyeZ], [w * 0.14, h * 0.13, h * 0.15], head, { slot: "dark", seg: 7 });
+        if (!calm) {
+          b.ball([x * w * 0.88, h * 0.39, eyeZ + h * 0.04], [w * 0.1, h * 0.075, h * 0.09], head, {
+            slot: "glow",
+            seg: 6,
+          });
+        }
         b.detail(1, () =>
           b.tube(
             [
@@ -594,6 +731,17 @@ function neckAndHead(b: MeshBuilder, f: BeastFrame, coat: LoftOptions, end: V3, 
         );
         if (a.ears[0] > 0) {
           const [el, ew, spread] = a.ears;
+          if (a.roundEars) {
+            const at: V3 = [x * (w * 0.7 + el * spread * 0.4), h * 0.78 + el * 0.35, -L * 0.1];
+            const tilt: V3 = [-0.15, x * 0.35, -x * 0.35 * spread];
+            b.at(place(at, tilt), () => {
+              b.ball([0, 0, 0], [ew, el * 0.62, ew * 0.42], head, { ...o, seg: 7 });
+              b.detail(1, () =>
+                b.ball([0, 0, ew * 0.2], [ew * 0.7, el * 0.44, ew * 0.3], head, { slot: "skin", seg: 6 }),
+              );
+            });
+            continue;
+          }
           b.tube(
             [
               { p: [x * w * 0.62, h * 0.72, -L * 0.08], r: [ew, ew * 0.6] },
@@ -601,7 +749,7 @@ function neckAndHead(b: MeshBuilder, f: BeastFrame, coat: LoftOptions, end: V3, 
               { p: [x * (w * 0.72 + el * spread), h * 0.8 + el, -L * 0.14], r: 0.004 },
             ],
             head,
-            { ...o, slot: "skin", seg: 6 },
+            { ...o, seg: 6 },
           );
         }
       }
@@ -654,7 +802,12 @@ function eagleHead(b: MeshBuilder, head: Skin, jaw: Skin, w: number, h: number):
       [0.0, 0.02, w, h],
       [0.1, 0.01, w * 0.82, h * 0.82],
       [0.17, 0.0, w * 0.5, h * 0.56],
-    ].map(([z, y, rx, ry]) => ({ c: [0, y as number, z as number] as V3, u: [rx as number, 0, 0] as V3, v: [0, ry as number, 0] as V3, skin: head })),
+    ].map(([z, y, rx, ry]) => ({
+      c: [0, y as number, z as number] as V3,
+      u: [rx as number, 0, 0] as V3,
+      v: [0, ry as number, 0] as V3,
+      skin: head,
+    })),
     { ...feathers, seg: 11 },
   );
   // A hooked beak.
@@ -764,9 +917,40 @@ function hornSet(b: MeshBuilder, horns: BeastBuild["horns"], skin: Skin, w: numb
   }
 }
 
-/** Whatever grows along the back: a crest, quills or crystals. */
+/** Whatever grows along the back: locks of fur, a crest, quills or crystals. */
 function back(b: MeshBuilder, f: BeastFrame, ring: (x: Slice) => Ring, spine: (z: number) => Skin): void {
   const { build, a, s } = f;
+  if (a.coat === "fur" && a.mane > 0 && build.mane) {
+    b.part("backfur", () => {
+      const boar = build.species === "boar";
+      const steps = b.lod === 0 ? 15 : 9;
+      const list = Array.from({ length: steps }, (_, i) => {
+        const t = (i + 0.5) / steps;
+        const from = a.trunk[1] as Slice;
+        const to = a.trunk[a.trunk.length - 2] as Slice;
+        const z = lerp(from[0], to[0], t);
+        const at = Math.max(
+          1,
+          a.trunk.findIndex((x) => x[0] >= z),
+        );
+        const [lo, hi] = [a.trunk[at - 1] as Slice, a.trunk[at] as Slice];
+        const m = (z - lo[0]) / Math.max(hi[0] - lo[0], 1e-4);
+        const r = ring(lo.map((x, q) => lerp(x, hi[q] as number, m)) as unknown as Slice);
+        return (b.lod === 0 ? [-0.55, -0.2, 0.2, 0.55] : [-0.35, 0.35]).map((x) => {
+          const w = x * 0.9 + 0.12 * Math.sin(i * 4.7 + x * 9);
+          const p: V3 = [r.u[0] * Math.sin(w), r.c[1] + r.v[1] * Math.cos(w) * 0.95, z * s];
+          const long = a.mane * s * (boar ? 0.7 + 1.2 * t : 0.7) * (1 - Math.abs(x) * 0.6);
+          return {
+            p,
+            to: [p[0] * 1.08, p[1] + long * (boar ? 0.95 : 0.4), p[2] - long * (boar ? 0.75 : 1.1)] as V3,
+            r: a.mane * s * 0.42,
+            skin: spine(z * s),
+          };
+        });
+      }).flat();
+      b.tufts(list, [0], { slot: "hide", tile: "fur", density: 4 / s });
+    });
+  }
   if (build.spikes === "none") return;
   b.part(`spikes.${build.spikes}`, () => {
     const count = b.lod === 0 ? 11 : b.lod === 1 ? 8 : 5;
@@ -801,11 +985,14 @@ function back(b: MeshBuilder, f: BeastFrame, ring: (x: Slice) => Ring, spine: (z
         const rows = build.spikes === "quills" ? [-0.5, 0, 0.5] : [i % 2 ? 0.45 : -0.35];
         for (const x of rows) {
           const root: V3 = [r.u[0] * x, top - Math.abs(x) * r.v[1] * 0.3, z * s];
-          const l = (build.spikes === "quills" ? 0.26 : 0.34) * grow * s;
+          const l = (build.spikes === "quills" ? 0.17 : 0.34) * grow * s;
           b.tube(
             [
-              { p: [root[0], root[1] - 0.05 * s, root[2]], r: (build.spikes === "quills" ? 0.022 : 0.075) * grow * s },
-              { p: [root[0] + x * l * 0.4, root[1] + l * 0.55, root[2] - l * 0.25], r: (build.spikes === "quills" ? 0.018 : 0.07) * grow * s },
+              { p: [root[0], root[1] - 0.05 * s, root[2]], r: (build.spikes === "quills" ? 0.016 : 0.075) * grow * s },
+              {
+                p: [root[0] + x * l * 0.4, root[1] + l * 0.55, root[2] - l * 0.25],
+                r: (build.spikes === "quills" ? 0.013 : 0.07) * grow * s,
+              },
               { p: [root[0] + x * l * 0.7, root[1] + l, root[2] - l * 0.6], r: 0.003 * s },
             ],
             skin,
@@ -840,7 +1027,9 @@ function tack(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => 
       })),
       { slot: "leather", tile: "leather", density: 6 / s, seg: 10, capStart: true, capEnd: true, keepRings: true },
     );
-    const mid = a.trunk.map((x) => ring(x, 0.012 * s)).filter((r) => r.c[2] > seat[2] - 0.05 * s && r.c[2] < seat[2] + 0.4 * s);
+    const mid = a.trunk
+      .map((x) => ring(x, 0.012 * s))
+      .filter((r) => r.c[2] > seat[2] - 0.05 * s && r.c[2] < seat[2] + 0.4 * s);
     const g = mid[0];
     if (g) {
       b.loft(
@@ -888,7 +1077,10 @@ function tack(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => 
           const p = mix3(f.neckBase, f.neckEnds[0] as V3, t);
           return {
             p,
-            r: [lerp(a.neck.r0[0], a.neck.r1[0], t) * s * 1.18, lerp(a.neck.r0[1], a.neck.r1[1], t) * s * 1.12] as const,
+            r: [
+              lerp(a.neck.r0[0], a.neck.r1[0], t) * s * 1.18,
+              lerp(a.neck.r0[1], a.neck.r1[1], t) * s * 1.12,
+            ] as const,
             skin: (t < 0.5 ? [j("neck")] : [j("nape")]) as Skin,
           };
         }),
@@ -984,7 +1176,7 @@ export function buildBird(b: MeshBuilder, rig: Rig, f: BirdFrame): void {
   const j = (n: string) => rig.index(n);
   const crow = build.kind === "crow";
   const fat = Math.sqrt(build.bulk);
-  const coat: LoftOptions = { slot: "skin", tile: crow ? "feathers" : "fur", density: 5 / s };
+  const coat: LoftOptions = { slot: "hide", tile: crow ? "feathers" : "fur", density: 5 / s };
   b.part("bird", () => {
     b.loft(
       [
@@ -1039,10 +1231,12 @@ export function buildBird(b: MeshBuilder, rig: Rig, f: BirdFrame): void {
     }
     b.sheet(
       [0, 1, 2].map((i) => ({
-        points: [-1, 0, 1].map((x) => [x * (0.03 + i * 0.03) * s, 0.245 * s, (-0.17 - i * 0.1 - (x === 0 ? 0.03 : 0)) * s] as V3),
+        points: [-1, 0, 1].map(
+          (x) => [x * (0.03 + i * 0.03) * s, 0.245 * s, (-0.17 - i * 0.1 - (x === 0 ? 0.03 : 0)) * s] as V3,
+        ),
         skin: [j("tail")] as Skin,
       })),
-      { slot: crow ? "skin" : "cloth", tile: crow ? "feathers" : "membrane", density: 5 / s },
+      { slot: crow ? "hide" : "cloth", tile: crow ? "feathers" : "membrane", density: 5 / s },
     );
   });
   buildWings(b, rig, f.wings, crow ? "feather" : "membrane");

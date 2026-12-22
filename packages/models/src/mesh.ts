@@ -41,6 +41,9 @@ export interface LoftOptions extends Surface {
   keepRings?: boolean;
 }
 
+/** Mixes a second material's colour into a vertex: dark backs, pale bellies, mud on hems. */
+export type Tint = (p: V3, n: V3, slot: SlotId) => readonly [slot: SlotId, amount: number] | null;
+
 /** Where a part's texture lives on the model's skin image, in 0..1. */
 export interface Island {
   key: string;
@@ -52,11 +55,7 @@ export type AtlasLayout = Record<string, { x: number; y: number; w: number; h: n
 
 const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: V3, b: V3): V3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
 const norm = (a: V3): V3 => {
@@ -101,6 +100,8 @@ export class MeshBuilder {
   private weight: number[] = [];
   private index: number[] = [];
   private island: number[] = [];
+  private tints: number[] = [];
+  private tint: Tint | null = null;
   readonly islands: Island[] = [];
   private matrix = new Matrix4();
   private normalMatrix = new Matrix3();
@@ -128,6 +129,14 @@ export class MeshBuilder {
     this.label = label;
     build();
     this.label = outer;
+  }
+
+  /** Colours everything built inside by place and slope, see `Tint`. */
+  tinted(tint: Tint, build: () => void): void {
+    const outer = this.tint;
+    this.tint = tint;
+    build();
+    this.tint = outer;
   }
 
   /** Small things that only the closer models have: 0 = close-up only, 1 = also at normal distance. */
@@ -165,6 +174,8 @@ export class MeshBuilder {
     this.bones.push(skin[0], skin[1] ?? skin[0]);
     this.weight.push(skin[1] === undefined ? 0 : (skin[2] ?? 0));
     this.island.push(island);
+    const mixed = this.tint?.([v.x, v.y, v.z], [m.x, m.y, m.z], s.slot);
+    this.tints.push(slotIndex(mixed?.[0] ?? s.slot), Math.round(255 * Math.min(1, Math.max(0, mixed?.[1] ?? 0))));
     return this.pos.length / 3 - 1;
   }
 
@@ -338,6 +349,84 @@ export class MeshBuilder {
     );
   }
 
+  /** Locks of fur, moss or feathers: thin cones that break up a smooth outline. */
+  tufts(list: ReadonlyArray<{ p: V3; to: V3; r: number; skin?: Skin }>, skin: Skin, o: Surface): void {
+    if (this.lod === 2 || list.length === 0) return;
+    const isl = this.openIsland(0.3, 0.3);
+    for (const t of list) {
+      const dir = sub(t.to, t.p);
+      let side = cross(dir, [0, 1, 0]);
+      if (len(side) < 1e-6) side = [1, 0, 0];
+      side = norm(side);
+      const lift = norm(cross(side, dir));
+      const base = [0, 1, 2].map((i): V3 => {
+        const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+        return add(add(t.p, side, Math.cos(a) * t.r), lift, Math.sin(a) * t.r * 0.6);
+      });
+      for (let i = 0; i < 3; i++) {
+        const a = base[i] as V3;
+        const c = base[(i + 1) % 3] as V3;
+        // Soft normals: the lock shades like the coat under it, not like a spike.
+        const na = norm(add(norm(sub(a, t.p)), lift, 0.8));
+        const nc = norm(add(norm(sub(c, t.p)), lift, 0.8));
+        const s = t.skin ?? skin;
+        const ia = this.vertex(a, na, [i / 3, 0], isl, o, s);
+        const ic = this.vertex(c, nc, [(i + 1) / 3, 0], isl, o, s);
+        const tip = this.vertex(t.to, norm(add(na, nc)), [(i + 0.5) / 3, 1], isl, o, s);
+        if (dot(cross(sub(c, a), sub(t.to, a)), add(na, nc)) > 0) this.triangle(ia, ic, tip);
+        else this.triangle(ia, tip, ic);
+      }
+    }
+  }
+
+  /** A boulder: a rough ball with flat facets. The same seed always gives the same stone. */
+  rock(c: V3, r: V3, seed: number, skin: Skin, o: Surface): void {
+    const wide = this.lod === 0 ? 7 : this.lod === 1 ? 6 : 5;
+    const tall = this.lod === 2 ? 3 : 4;
+    const bump = (i: number, j: number) => {
+      const h = Math.sin((i * 12.9898 + j * 78.233 + seed * 37.719) * 1.7) * 43758.5453;
+      return 0.78 + 0.34 * (h - Math.floor(h));
+    };
+    const at = (i: number, j: number): V3 => {
+      const a = (i / tall - 0.5) * Math.PI;
+      const pole = i === 0 || i === tall;
+      const t = ((j % wide) / wide) * Math.PI * 2 + (i % 2) * 0.4 + seed;
+      const k = bump(i, pole ? 0 : j % wide);
+      const flat = Math.cos(a) * k;
+      return add(c, [Math.cos(t) * flat * r[0], Math.sin(a) * k * r[1], Math.sin(t) * flat * r[2]]);
+    };
+    const isl = this.openIsland((r[0] + r[2]) * Math.PI, r[1] * Math.PI);
+    const face = (list: ReadonlyArray<readonly [number, number]>) => {
+      const p = list.map(([i, j]) => at(i, j)) as [V3, V3, V3];
+      let n = norm(cross(sub(p[1], p[0]), sub(p[2], p[0])));
+      const out = sub(mix3(mix3(p[0], p[1], 0.5), p[2], 1 / 3), c);
+      const inside = dot(n, out) < 0;
+      if (inside) n = [-n[0], -n[1], -n[2]];
+      // Facets stay visible, but the stone still rounds towards its edges.
+      const ids = list.map(([i, j], k) =>
+        this.vertex(p[k] as V3, norm(add(n, norm(sub(p[k] as V3, c)), 0.35)), [j / wide, i / tall], isl, o, skin),
+      ) as [number, number, number];
+      if (inside) this.triangle(ids[0], ids[2], ids[1]);
+      else this.triangle(ids[0], ids[1], ids[2]);
+    };
+    for (let j = 0; j < wide; j++) {
+      for (let i = 0; i < tall; i++) {
+        if (i > 0)
+          face([
+            [i, j],
+            [i, j + 1],
+            [i + 1, j],
+          ]);
+        if (i < tall - 1)
+          face([
+            [i, j + 1],
+            [i + 1, j + 1],
+            [i + 1, j],
+          ]);
+      }
+    }
+  }
+
   /** A box with flat faces. */
   box(c: V3, size: V3, skin: Skin, o: Surface & { rot?: V3; taper?: number }): void {
     const [hx, hy, hz] = [size[0] / 2, size[1] / 2, size[2] / 2];
@@ -373,7 +462,12 @@ export class MeshBuilder {
    * A flat convex-ish shape cut from a sheet of the given thickness, in the local XY plane.
    * With `edge` the rim is thinner than the middle, as on a blade.
    */
-  plate(shape: ReadonlyArray<readonly [number, number]>, thickness: number, skin: Skin, o: Surface & { edge?: number }) {
+  plate(
+    shape: ReadonlyArray<readonly [number, number]>,
+    thickness: number,
+    skin: Skin,
+    o: Surface & { edge?: number },
+  ) {
     const cx = shape.reduce((s, p) => s + p[0], 0) / shape.length;
     const cy = shape.reduce((s, p) => s + p[1], 0) / shape.length;
     const xs = shape.map((p) => p[0]);
@@ -557,10 +651,13 @@ export class MeshBuilder {
       mat[i * 4 + 2] = ao[i] as number;
       mat[i * 4 + 3] = Math.round(255 * (this.weight[i] as number));
     }
+    // first joint, second joint, second colour, how much of it
     const bones = new Uint8Array(n * 4);
     for (let i = 0; i < n; i++) {
       bones[i * 4] = this.bones[i * 2] as number;
       bones[i * 4 + 1] = this.bones[i * 2 + 1] as number;
+      bones[i * 4 + 2] = this.tints[i * 2] as number;
+      bones[i * 4 + 3] = this.tints[i * 2 + 1] as number;
     }
     const normals = new Int8Array(n * 4);
     for (let i = 0; i < n; i++) {

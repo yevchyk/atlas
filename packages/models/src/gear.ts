@@ -24,7 +24,12 @@ function shaft(b: MeshBuilder, skin: Skin, from: number, to: number, r: number, 
 }
 
 /** A flat blade in the plane of the swing (YZ), from a list of [z, y-of-edge, y-of-back]. */
-function blade(b: MeshBuilder, skin: Skin, rows: ReadonlyArray<readonly [number, number, number]>, thick: number): void {
+function blade(
+  b: MeshBuilder,
+  skin: Skin,
+  rows: ReadonlyArray<readonly [number, number, number]>,
+  thick: number,
+): void {
   // The plate is cut in its own XY plane; turn it so X runs along the grip.
   b.at(place([0, 0, 0], [0, -Math.PI / 2, 0]), () => {
     // Long curved shapes are cut into quads, or a fan would spill over a curve.
@@ -139,7 +144,10 @@ export function buildMainWeapon(b: MeshBuilder, main: HumanOutfit["main"], skin:
         b.ball([0, 0, 0.53], [0.07, 0.07, 0.075], skin, { ...brass, seg: 8 });
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;
-          b.box([Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0.53], [0.05, 0.016, 0.12], skin, { ...brass, rot: [0, 0, a] });
+          b.box([Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0.53], [0.05, 0.016, 0.12], skin, {
+            ...brass,
+            rot: [0, 0, a],
+          });
         }
         break;
       case "club":
@@ -268,8 +276,8 @@ export function buildMainWeapon(b: MeshBuilder, main: HumanOutfit["main"], skin:
           b.box([0, 0.055, 0.14], [0.03, 0.12, 0.06], skin, { slot: "dark", rot: [0.25, 0, 0] });
           b.tube(
             [
-              { p: [0, -0.11, -0.02], r: 0.022 },
-              { p: [0, -0.11, 0.24], r: 0.025 },
+              { p: [0, -0.088, -0.02], r: 0.014 },
+              { p: [0, -0.088, 0.17], r: 0.018 },
             ],
             skin,
             { slot: "dark", seg: 7, capEnd: true, capStart: true, up: [0, 1, 0] },
@@ -330,7 +338,8 @@ export function buildMainWeapon(b: MeshBuilder, main: HumanOutfit["main"], skin:
 export function buildOffHand(b: MeshBuilder, off: HumanOutfit["off"], skin: Skin, out: 1 | -1): void {
   b.part(`off.${off}`, () => {
     /** Shields hang on the outside of the forearm, facing away from the body. */
-    const shield = (y: number, build: () => void) => b.at(place([out * 0.07, y, 0.02], [0, (out * Math.PI) / 2, 0]), build);
+    const shield = (y: number, build: () => void) =>
+      b.at(place([out * 0.07, y, 0.02], [0, (out * Math.PI) / 2, 0]), build);
     const disc = (r: number, bulge: number, slot: LoftOptions) => {
       b.loft(
         [
