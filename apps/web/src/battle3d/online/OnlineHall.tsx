@@ -1,0 +1,148 @@
+import type { FieldBattleReply } from "@atlas/battle/field";
+import type { FieldMap, FieldScenario } from "@atlas/shared";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { tryOutScenario } from "../BattleHall";
+import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
+import { FieldBattle } from "../FieldBattle";
+import { Forge, type ForgeStore } from "../forge/Forge";
+import { type FieldGame, LocalFieldGame } from "../game";
+import { HallHead, type Page } from "../HallHead";
+import { server } from "./api";
+import { OnlineArmy } from "./OnlineArmy";
+import { OnlineBattles } from "./OnlineBattles";
+import { RemoteFieldGame } from "./remote";
+import { seenTick, setSeenTick } from "./seen";
+import "../battle3d.css";
+
+interface Running {
+  map: FieldMap;
+  scenario: FieldScenario;
+  roster: Roster;
+  game: FieldGame;
+}
+
+type Stored = Awaited<ReturnType<typeof server.fighters>>;
+const givenOut = (list: Stored): OwnFighter[] => list.filter((f) => !f.retired).map((f) => f.fighter);
+
+/**
+ * The big battles of a player: battles, army and fighters live on the server. The forge opens only for an
+ * admin; hiding the tab is a courtesy, the server refuses everybody else anyway.
+ */
+export function OnlineHall({ admin, open, onLeave }: { admin: boolean; open?: string; onLeave: () => void }) {
+  const [page, setPage] = useState<Page>("battles");
+  const [forged, setForged] = useState<Stored | null>(null);
+  const [running, setRunning] = useState<Running | null>(null);
+  const [trouble, setTrouble] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setTrouble(null);
+    server
+      .fighters()
+      .then(setForged)
+      .catch(() => setTrouble("Немає зв'язку з сервером."));
+  }, []);
+  useEffect(load, [load]);
+
+  // Everybody's figures are needed on the field, retired ones too; only those given out are shown in the army.
+  const known = useMemo(
+    () =>
+      roster(
+        [],
+        (forged ?? []).map((f) => f.fighter),
+      ),
+    [forged],
+  );
+  const from = useMemo(() => sources(givenOut(forged ?? [])), [forged]);
+
+  const enter = useCallback(
+    async (reply: FieldBattleReply) => {
+      const scenario = scenarios.find((s) => s.id === reply.scenario);
+      if (!scenario) throw new Error("Ця битва відбувається на полі, якого ця версія гри не знає. Онови сторінку.");
+      const map = await loadMap(scenario.map);
+      const game = new RemoteFieldGame(map, scenario, known.context, reply);
+      game.onSeen = (tick) => setSeenTick(reply.id, game.phase === "over" ? null : tick);
+      setRunning({ map, scenario, roster: known, game });
+    },
+    [known],
+  );
+  const openBattle = useCallback(
+    async (id: string) => {
+      setTrouble(null);
+      try {
+        await enter(await server.battle(id, seenTick(id)));
+      } catch (error) {
+        setTrouble((error as Error).message);
+      }
+    },
+    [enter],
+  );
+  // A link from a note leads straight to its battle.
+  useEffect(() => {
+    if (open && forged) void openBattle(open);
+  }, [open, forged, openBattle]);
+
+  const store = useMemo<ForgeStore>(
+    () => ({
+      list: givenOut(forged ?? []),
+      async save(fighter) {
+        const next = await server.saveFighter(fighter);
+        setForged(next);
+        return givenOut(next);
+      },
+      async drop(id) {
+        const next = await server.retireFighter(id);
+        setForged(next);
+        return givenOut(next);
+      },
+    }),
+    [forged],
+  );
+  const tryOut = async (fighter: OwnFighter) => {
+    const scenario = tryOutScenario(fighter);
+    const map = await loadMap(scenario.map);
+    const all = roster(
+      [fighter],
+      (forged ?? []).map((f) => f.fighter),
+    );
+    const game = new LocalFieldGame(map, scenario, all.context, Math.floor(Math.random() * 1e9));
+    setRunning({ map, scenario, roster: all, game });
+  };
+
+  if (running) {
+    return (
+      <FieldBattle
+        key={running.game.id}
+        {...running}
+        onLeave={() => {
+          setRunning(null);
+          if (open) window.location.hash = "#/battles";
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="fb fb-hall">
+      <HallHead page={page} admin={admin} heading="h1" onPage={setPage} onLeave={onLeave} />
+      {trouble && (
+        <p className="fb-trouble" role="alert">
+          {trouble}{" "}
+          <button type="button" onClick={load}>
+            Ще раз
+          </button>
+        </p>
+      )}
+      {forged && page === "battles" && <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />}
+      {forged && page === "army" && (
+        <div className="fb-hall-body">
+          <OnlineArmy known={known} from={from} />
+        </div>
+      )}
+      {forged && page === "forge" && admin && (
+        <div className="fb-hall-forge">
+          <Forge store={store} onTry={(f) => tryOut(f).catch(() => setTrouble("Поле не завантажилось."))} />
+        </div>
+      )}
+    </div>
+  );
+}

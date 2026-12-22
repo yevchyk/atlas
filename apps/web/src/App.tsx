@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { AuthPanel } from "./auth/AuthPanel";
 import { useSession } from "./auth/session";
 import { CastlePage } from "./castle/CastlePage";
@@ -6,6 +6,9 @@ import { CreditsPage } from "./credits/CreditsPage";
 import { WalletBar } from "./economy/WalletBar";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
+
+/** The big battles bring a 3D engine with them: loaded only when somebody goes there. */
+const OnlineHall = lazy(() => import("./battle3d/online/OnlineHall").then((m) => ({ default: m.OnlineHall })));
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
 
@@ -27,6 +30,20 @@ export function App() {
   if (path === "/credits") return <CreditsPage />;
   if (path === "/castle") return <CastlePage />;
 
+  if (path.startsWith("/battles") && session.state.status === "player") {
+    return (
+      <Suspense fallback={<p className="page">Військо збирається…</p>}>
+        <OnlineHall
+          admin={session.state.player.role === "admin"}
+          open={path.split("/")[2]}
+          onLeave={() => {
+            window.location.hash = "#/";
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   if (path.startsWith("/lab")) {
     if (!import.meta.env.DEV) return <p className="page">Лабораторія доступна лише в режимі розробки.</p>;
     const moduleId = path.split("/")[2];
@@ -42,7 +59,7 @@ export function App() {
         <>
           <WalletBar />
           <p>
-            <a href="#/castle">Мій замок →</a>
+            <a href="#/battles">Великі битви →</a> · <a href="#/castle">Мій замок →</a>
           </p>
           <HomeMap />
         </>

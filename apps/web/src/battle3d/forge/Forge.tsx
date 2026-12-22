@@ -58,18 +58,43 @@ function startFrom(recipe: ModelRecipe): OwnFighter {
   };
 }
 
+/** Where the forge keeps its fighters. */
+export interface ForgeStore {
+  list: readonly OwnFighter[];
+  /** Answers with the new list; an error says why it was not saved. */
+  save: (fighter: OwnFighter) => Promise<readonly OwnFighter[]>;
+  drop: (id: string) => Promise<readonly OwnFighter[]>;
+}
+
+/** The Lab and the demo keep fighters in the browser. */
+const onDevice: ForgeStore = {
+  get list() {
+    return loadFighters();
+  },
+  async save(fighter) {
+    const list = [...loadFighters().filter((f) => f.recipe.id !== fighter.recipe.id), fighter];
+    if (!saveFighters(list)) throw new Error("У браузері бракує місця");
+    return list;
+  },
+  async drop(id) {
+    const list = loadFighters().filter((f) => f.recipe.id !== id);
+    saveFighters(list);
+    return list;
+  },
+};
+
 /**
  * The forge: an admin assembles a fighter out of parts and says where players get it.
  * Players never see this page; they meet the fighter on the map or in a building of their nation.
  */
-export function Forge({ onTry }: { onTry: (fighter: OwnFighter) => void }) {
+export function Forge({ onTry, store = onDevice }: { onTry: (fighter: OwnFighter) => void; store?: ForgeStore }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [draft, setDraft] = useState<OwnFighter>(() =>
     startFrom(recipeList.find((r) => r.id === "kozak") as ModelRecipe),
   );
   const [past, setPast] = useState<OwnFighter[]>([]);
-  const [saved, setSaved] = useState<OwnFighter[]>(loadFighters);
+  const [saved, setSaved] = useState<readonly OwnFighter[]>(() => store.list);
   const [tab, setTab] = useState<Tab>("base");
   const [clip, setClip] = useState<ClipName>("idle");
   const [squad, setSquad] = useState(false);
@@ -150,21 +175,16 @@ export function Forge({ onTry }: { onTry: (fighter: OwnFighter) => void }) {
     setDraft(back);
   };
   const withPortrait = (): OwnFighter => ({ ...draft, portrait: stage.current?.portrait() });
-  const save = () => {
-    const made = withPortrait();
-    const list = [...saved.filter((f) => f.recipe.id !== made.recipe.id), made];
-    if (!saveFighters(list)) {
-      setSaid("У браузері бракує місця");
-      return;
-    }
-    setSaved(list);
-    setSaid("Збережено. Гравці побачать його у «Війську»");
-  };
-  const drop = (id: string) => {
-    const list = saved.filter((f) => f.recipe.id !== id);
-    saveFighters(list);
-    setSaved(list);
-  };
+  const keep = (work: Promise<readonly OwnFighter[]>, done: string) =>
+    work.then(
+      (list) => {
+        setSaved(list);
+        setSaid(done);
+      },
+      (error: Error) => setSaid(error.message),
+    );
+  const save = () => keep(store.save(withPortrait()), "Збережено. Гравці побачать його у «Війську»");
+  const drop = (id: string) => keep(store.drop(id), "Прибрано");
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(modelRecipeSchema.parse(recipe), null, 2));

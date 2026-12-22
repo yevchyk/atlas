@@ -2,10 +2,17 @@ import { commandSide } from "./commander";
 import { formatOf, stepField } from "./engine";
 import type { FieldGrid } from "./grid";
 import { giveOrder } from "./orders";
-import { type FieldBattle, type FieldContext, type FieldEvent, type FieldSide, otherSide } from "./types";
+import {
+  type FieldBattle,
+  type FieldContext,
+  type FieldEvent,
+  type FieldSide,
+  type OpenBattle,
+  otherSide,
+} from "./types";
 
 /** What a player may see: no random generator, no orders and purse of the other side. */
-export type FieldView = Omit<FieldBattle, "rng">;
+export type FieldView = OpenBattle;
 
 export function viewField(battle: FieldBattle, side: FieldSide): FieldView {
   const { rng: _hidden, ...open } = structuredClone(battle);

@@ -1,0 +1,172 @@
+import { readFileSync } from "node:fs";
+import {
+  type FieldBattle,
+  type FieldBattleReply,
+  giveOrder,
+  playField,
+  startScenario,
+  viewField,
+} from "@atlas/battle/field";
+import { fieldMapSchema } from "@atlas/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api";
+import { roster, scenarios } from "../data";
+import { type BattleServer, RemoteFieldGame } from "./remote";
+import { leftAtHome, strongest } from "./squads";
+
+const scenario = scenarios.find((s) => s.id === "rynok-streets") as (typeof scenarios)[number];
+const map = fieldMapSchema.parse(
+  JSON.parse(readFileSync(new URL("../../../../../content/battle/fields/rynok.json", import.meta.url), "utf8")),
+);
+const { context, troops } = roster([], []);
+
+/** A server in a box: the same engine, a clock of its own and a wire that can break. */
+function box() {
+  const { battle, grid } = startScenario(map, { ...scenario, format: "medium" }, context, "b", 5);
+  const state = { battle: battle as FieldBattle, from: null as number | null, broken: false, auto: false };
+  const events: FieldBattleReply["events"] = [];
+  const play = (ticks: number) =>
+    playField(state.battle, grid, context, ticks, ["defender"], (list) => {
+      for (const event of list) events.push({ tick: state.battle.tick, event });
+      return undefined;
+    });
+  const reply = (since = 0): FieldBattleReply =>
+    ({
+      id: "b",
+      side: "attacker",
+      tick: state.battle.tick,
+      tickSeconds: 60,
+      nextTickAt: state.from === null ? null : new Date(state.from + (state.battle.tick + 1) * 60_000).toISOString(),
+      now: new Date().toISOString(),
+      auto: state.auto,
+      view: structuredClone(viewField(state.battle, "attacker")),
+      events: events.filter((e) => e.tick > since),
+      result: null,
+    }) as unknown as FieldBattleReply;
+  const catchUp = () => {
+    if (state.broken) throw new TypeError("no connection");
+    if (state.from !== null) play(Math.floor((Date.now() - state.from) / 60_000) - state.battle.tick);
+  };
+  const calls = { battle: 0 };
+  const server: BattleServer = {
+    async battle(_id, since) {
+      calls.battle += 1;
+      catchUp();
+      return reply(since);
+    },
+    async begin(_id, { doctrine }) {
+      state.battle.sides.attacker.doctrine = doctrine;
+      state.from = Date.now() - 60_000;
+      play(1);
+      return reply();
+    },
+    async order(_id, order, since) {
+      catchUp();
+      const problem = giveOrder(state.battle, "attacker", order, context);
+      if (problem) throw new ApiError(409, "refused", "ні", { problem });
+      return reply(since);
+    },
+    async auto(_id, on, since) {
+      state.auto = on;
+      return reply(since);
+    },
+  };
+  return { state, server, reply, calls };
+}
+
+describe("a battle on the server, seen from the phone", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 });
+    vi.stubGlobal("document", {
+      hidden: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const started = async () => {
+    const at = box();
+    const game = new RemoteFieldGame(map, scenario, context, at.reply(), at.server);
+    game.open();
+    game.start();
+    await vi.advanceTimersByTimeAsync(10);
+    return { ...at, game };
+  };
+
+  it("starts, then asks once after every tick", async () => {
+    const { game, calls } = await started();
+    expect(game.view).toMatchObject({ phase: "fight", tick: 1 });
+    const ticks: number[] = [];
+    game.onTick = (view) => ticks.push(view.tick);
+    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1000);
+    expect(ticks).toEqual([2, 3, 4, 5, 6]);
+    expect(calls.battle).toBe(5);
+    game.close();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(calls.battle).toBe(5);
+  });
+
+  it("shows an order at once and takes it back when the server refuses", async () => {
+    const { game, state } = await started();
+    const troubles: Array<string | null> = [];
+    game.onTrouble = (text) => troubles.push(text);
+    expect(game.order({ type: "hold", squads: ["a1"] })).toBeNull();
+    expect(game.view.sides.attacker.points).toBe(9);
+    expect(game.view.waiting).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(state.battle.waiting).toHaveLength(1);
+
+    // On another device all the points have been spent meanwhile.
+    state.battle.sides.attacker.points = 0;
+    expect(game.order({ type: "hold", squads: ["a2"] })).toBeNull();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(troubles).toContain("Бракує наказів, зачекай");
+    expect(game.view.sides.attacker.points).toBe(0);
+    // What is plainly impossible does not even leave the phone.
+    expect(game.order({ type: "hold", squads: ["a3"] })).toBe("no-points");
+    game.close();
+  });
+
+  it("goes on trying without a connection and then tells what was missed", async () => {
+    const { game, state } = await started();
+    const troubles: Array<string | null> = [];
+    game.onTrouble = (text) => troubles.push(text);
+    state.broken = true;
+    await vi.advanceTimersByTimeAsync(40 * 60_000);
+    expect(game.view.tick).toBe(1);
+    expect(troubles.at(-1)).toMatch(/Немає зв'язку/);
+    state.broken = false;
+    const seconds: number[] = [];
+    game.onTick = (_view, _events, s) => seconds.push(s);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(game.view.tick).toBeGreaterThan(40);
+    expect(troubles.at(-1)).toBeNull();
+    expect(game.missed.length).toBeGreaterThan(0);
+    expect(seconds[0]).toBeLessThan(5);
+    game.close();
+  });
+
+  it("moves only the player's own squads before the battle", () => {
+    const at = box();
+    const game = new RemoteFieldGame(map, scenario, context, at.reply(), at.server);
+    const zone = game.grid.map.zones.attacker;
+    expect(game.place("d1", { x: zone.x, y: zone.y })).toBe(false);
+    expect(game.place("a1", { x: zone.x + zone.w * 3, y: zone.y })).toBe(false);
+    expect(game.place("a1", { x: zone.x, y: zone.y })).toBe(true);
+  });
+});
+
+describe("choosing squads", () => {
+  it("sends full squads first and never more fighters than there are", () => {
+    const army = { kozak: 100, strilets: 10, nobody: 5 };
+    const squads = strongest(army, troops);
+    expect(squads[0]).toEqual({ troop: "kozak", count: 40 });
+    expect(squads.filter((s) => s.troop === "kozak").map((s) => s.count)).toEqual([40, 40, 20]);
+    expect(leftAtHome(army, squads)).toEqual({ kozak: 0, strilets: 0, nobody: 5 });
+    expect(strongest({ kozak: 4000 }, troops)).toHaveLength(12);
+  });
+});

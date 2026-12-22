@@ -1,0 +1,67 @@
+/* Fighters who wait on the map: shown in the army hall and under the map, so it leans on neither of them. */
+.wild-near {
+  color: #f1ead9;
+  font:
+    500 14px / 1.35 system-ui,
+    sans-serif;
+}
+.page .wild-near {
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: #15252a;
+}
+.wild-near h2 {
+  margin: 0;
+  font:
+    600 18px Georgia,
+    serif;
+}
+.wild-near p {
+  margin: 6px 0 0;
+  color: #a9b5b3;
+}
+.wild-near ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wild-near li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.wild-near img {
+  width: 44px;
+  height: 52px;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 6px;
+}
+.wild-near b,
+.wild-near small {
+  display: block;
+}
+.wild-near small {
+  color: #a9b5b3;
+}
+.wild-near li button {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  color: #a9b5b3;
+  background: none;
+}
+.wild-near li button.here {
+  color: #1d2a2c;
+  background: #f0d28c;
+  font-weight: 650;
+}
+.wild-near li button.here:disabled {
+  color: #a9b5b3;
+  background: rgb(255 255 255 / 9%);
+}

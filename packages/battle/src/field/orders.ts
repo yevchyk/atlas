@@ -1,6 +1,6 @@
 import type { FieldRules } from "@atlas/shared";
 import { distance } from "./math";
-import type { FieldBattle, FieldContext, FieldOrder, FieldSide, Squad } from "./types";
+import type { FieldBattle, FieldContext, FieldOrder, FieldSide, OpenBattle, Squad } from "./types";
 
 export type OrderProblem =
   | "battle-over"
@@ -19,7 +19,8 @@ export type OrderProblem =
   | "not-fleeing"
   | "bad-aim";
 
-export const squadOf = (battle: FieldBattle, id: string): Squad | undefined => battle.squads.find((s) => s.id === id);
+export const squadOf = (battle: Pick<FieldBattle, "squads">, id: string): Squad | undefined =>
+  battle.squads.find((s) => s.id === id);
 export const inLine = (s: Squad): boolean => s.status === "line";
 
 /** Command points an order costs. */
@@ -34,7 +35,7 @@ export function orderCost(order: FieldOrder, rules: FieldRules): number {
 
 /** Why an order cannot be given right now; null when it can. */
 export function orderProblem(
-  battle: FieldBattle,
+  battle: OpenBattle,
   side: FieldSide,
   order: FieldOrder,
   { rules }: FieldContext,
@@ -93,7 +94,7 @@ export function orderProblem(
 
 /** Takes the points and queues the order for the next tick. */
 export function giveOrder(
-  battle: FieldBattle,
+  battle: OpenBattle,
   side: FieldSide,
   order: FieldOrder,
   context: FieldContext,

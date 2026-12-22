@@ -1158,3 +1158,142 @@
     padding: 9px 9px;
   }
 }
+/* Battles, army and news from the server */
+.fb-hint {
+  color: var(--dim);
+  font-size: 13px;
+}
+.fb-barracks > section > .fb-hint {
+  margin-top: 6px;
+}
+.fb-hall-body > h2,
+.fb-hall-body > section > h2 {
+  margin: 18px 0 8px;
+  font-size: 18px;
+}
+.fb-hall-body > .fb-segment {
+  margin-top: 14px;
+}
+.fb-segment small {
+  display: block;
+  color: inherit;
+  opacity: 0.75;
+}
+.fb .fb-segment button:disabled {
+  opacity: 0.45;
+}
+.fb-army .fb-segment + * {
+  margin-top: 12px;
+}
+.fb-army > .fb-hint {
+  margin-top: 8px;
+}
+.fb-trouble {
+  padding: 8px 16px;
+  color: var(--foe);
+}
+.fb .fb-trouble {
+  margin: 0;
+}
+.fb .fb-trouble button {
+  text-decoration: underline;
+}
+.fb-notes ul,
+.fb-past {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  list-style: none;
+}
+.fb-notes li {
+  color: var(--dim);
+}
+.fb-notes li b {
+  color: var(--ink);
+  margin-right: 4px;
+}
+.fb-past li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.fb-past li b {
+  flex: 1;
+  font-weight: 500;
+}
+.fb-past li span {
+  color: var(--dim);
+}
+.fb .fb-past button {
+  color: var(--gold);
+}
+.fb-going {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+.fb-going article {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.fb-going article > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+}
+.fb-going .fb-scale {
+  margin: 10px 0;
+}
+.fb-going footer {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+.fb-missed {
+  position: absolute;
+  top: 132px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: 4px;
+  width: min(320px, calc(100% - 32px));
+  box-sizing: border-box;
+  text-align: left;
+  z-index: 3;
+}
+.fb .fb-missed {
+  padding: 12px 14px;
+  background: var(--glass);
+}
+.fb-missed b {
+  font-family: var(--serif);
+  font-size: 16px;
+}
+.fb-missed .bad {
+  color: var(--foe);
+}
+.fb-missed .good {
+  color: var(--own);
+}
+.fb-missed small {
+  color: var(--dim);
+}
+.fb-spoils {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 12px;
+}
+.fb-spoils div {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 10px;
+}
+.fb-spoils dt {
+  color: var(--dim);
+}
+.fb-spoils dd {
+  margin: 0;
+}

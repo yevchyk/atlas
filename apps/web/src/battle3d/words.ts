@@ -1,5 +1,5 @@
 import type { FieldEvent, FieldSide, FieldView, OrderProblem, Squad, Stance, StrategyId } from "@atlas/battle/field";
-import type { NationId, Terrain } from "@atlas/shared";
+import type { NationId, ResourceId, Terrain } from "@atlas/shared";
 
 /** Everything the battle screen says. */
 
@@ -124,4 +124,14 @@ export const terrains: Record<Terrain, string> = {
   residential: "у дворах",
   industrial: "на промзоні",
   center: "у центрі міста",
+};
+
+export const resourceNames: Record<ResourceId, string> = {
+  gold: "золото",
+  wood: "дерево",
+  ore: "руда",
+  mercury: "ртуть",
+  sulfur: "сірка",
+  crystal: "кристали",
+  gems: "самоцвіти",
 };

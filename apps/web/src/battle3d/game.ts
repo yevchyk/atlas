@@ -5,6 +5,7 @@ import {
   type FieldEvent,
   type FieldGrid,
   type FieldOrder,
+  type FieldResult,
   type FieldSide,
   type FieldView,
   formatOf,
@@ -15,7 +16,7 @@ import {
   type Point,
   playField,
   type StrategyId,
-  stanceOfDoctrine,
+  setDoctrine,
   startScenario,
   viewField,
 } from "@atlas/battle/field";
@@ -26,11 +27,51 @@ export interface LogLine {
   event: FieldEvent;
 }
 
+/** A battle on the screen, wherever it is played. */
+export interface FieldGame {
+  readonly id: string;
+  readonly side: FieldSide;
+  readonly grid: FieldGrid;
+  readonly tickSeconds: number;
+  /** Ticks between two command points. */
+  readonly pointEvery: number;
+  /** Goes by the clock of the server: no pause, no hurry, and it does not stop when the screen is closed. */
+  readonly online: boolean;
+  readonly view: FieldView;
+  readonly phase: FieldView["phase"];
+  /** The commander gives orders for the player's side too. */
+  auto: boolean;
+  /** What has happened while the player was away. */
+  readonly missed: readonly LogLine[];
+  /** What the battle has cost and brought; only for the player's own army. */
+  readonly result: FieldResult | null;
+  /** Seconds till the next tick. */
+  readonly nextIn: number;
+  /** After every tick; `seconds` is how long the way to the new places should take on the screen. */
+  onTick: ((view: FieldView, events: FieldEvent[], seconds: number) => void) | null;
+  /** The state has changed without a tick. */
+  onChange: ((view: FieldView) => void) | null;
+  /** Something went wrong with the connection or an order; null when all is well again. */
+  onTrouble: ((text: string | null) => void) | null;
+  open(): void;
+  close(): void;
+  advance(seconds: number): void;
+  start(): void;
+  cost(order: FieldOrder): number;
+  order(order: FieldOrder): OrderProblem | null;
+  place(squad: string, at: Point, dir?: number): boolean;
+  setDoctrine(doctrine: StrategyId): void;
+}
+
 /**
  * A battle that runs right here, without a server: the Lab and the demo. The rules are the same package the
  * server uses, so what is seen here is what the server will answer.
  */
-export class LocalFieldGame {
+export class LocalFieldGame implements FieldGame {
+  readonly online = false;
+  readonly missed = [];
+  readonly result = null;
+  readonly id: string;
   readonly side: FieldSide;
   readonly grid: FieldGrid;
   readonly tickSeconds: number;
@@ -40,7 +81,9 @@ export class LocalFieldGame {
   /** The commander gives orders for the player's side too. */
   auto = false;
   log: LogLine[] = [];
-  onTick: ((view: FieldView, events: FieldEvent[]) => void) | null = null;
+  onTick: FieldGame["onTick"] = null;
+  onChange: FieldGame["onChange"] = null;
+  onTrouble: FieldGame["onTrouble"] = null;
 
   constructor(
     map: FieldMap,
@@ -50,13 +93,20 @@ export class LocalFieldGame {
   ) {
     const { battle, grid } = startScenario(map, scenario, context, `local-${seed}`, seed);
     this.battle = battle;
+    this.id = battle.id;
     this.grid = grid;
     this.side = scenario.player;
     this.tickSeconds = formatOf(context.rules, battle.format).tickSeconds;
     this.view = viewField(battle, this.side);
   }
 
-  /** Ticks between two command points. */
+  open(): void {}
+  close(): void {}
+
+  get nextIn(): number {
+    return Math.max(0, this.tickSeconds - this.passed);
+  }
+
   get pointEvery(): number {
     return this.context.rules.command.ticksPerPoint;
   }
@@ -94,7 +144,7 @@ export class LocalFieldGame {
     for (const event of events)
       if (event.type !== "hit" && event.type !== "clash") this.log.push({ tick: this.battle.tick, event });
     this.refresh();
-    this.onTick?.(this.view, events);
+    this.onTick?.(this.view, events, this.tickSeconds);
   }
 
   cost(order: FieldOrder): number {
@@ -113,11 +163,9 @@ export class LocalFieldGame {
     return done;
   }
 
-  /** The doctrine is chosen before the battle; every squad takes its stance. */
   setDoctrine(doctrine: StrategyId): void {
     if (this.battle.phase !== "deploy") return;
-    this.battle.sides[this.side].doctrine = doctrine;
-    for (const s of this.battle.squads) if (s.side === this.side) s.stance = stanceOfDoctrine(doctrine);
+    setDoctrine(this.battle, this.side, doctrine);
     this.refresh();
   }
 }

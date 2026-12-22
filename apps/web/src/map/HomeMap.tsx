@@ -1,7 +1,8 @@
-import type { LatLng, LocationAccepted, NearbyResponse, PublicCastleView } from "@atlas/shared";
+import type { LatLng, LocationAccepted, NearbyResponse, PublicCastleView, WildView } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api";
+import { WildNearby } from "../battle3d/online/WildNearby";
 import { getGpsStatus, restartGps, startGps, subscribeGpsStatus } from "../location/gps";
 import { type GpsStatus, type ReportedFix, shouldReport } from "../location/gps-status";
 import { LocationNotice } from "../location/LocationNotice";
@@ -16,6 +17,7 @@ import {
 import { addCastlesLayer, setCastles } from "./castles-layer";
 import { GameMap } from "./GameMap";
 import { addObjectsLayer, objectName, setObjects } from "./objects-layer";
+import { addWildLayer, setWild } from "./wild-layer";
 
 const kyiv: LatLng = { lat: 50.4501, lng: 30.5234 };
 
@@ -30,6 +32,7 @@ export function HomeMap() {
   const [reports, setReports] = useState(0);
   const [refused, setRefused] = useState<string | null>(null);
   const [castles, setCastleList] = useState<PublicCastleView[]>([]);
+  const [wild, setWildView] = useState<WildView | null>(null);
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -88,6 +91,7 @@ export function HomeMap() {
   const onReady = useCallback((instance: MapLibreMap) => {
     addObjectsLayer(instance);
     addCastlesLayer(instance);
+    addWildLayer(instance);
     setMap(instance);
   }, []);
 
@@ -98,6 +102,10 @@ export function HomeMap() {
   useEffect(() => {
     if (map) setCastles(map, castles);
   }, [map, castles]);
+
+  useEffect(() => {
+    if (map && wild) setWild(map, wild);
+  }, [map, wild]);
 
   return (
     <div>
@@ -114,6 +122,7 @@ export function HomeMap() {
         </p>
       )}
       <GameMap center={position ?? kyiv} player={position} follow height="70vh" onReady={onReady} />
+      {reports > 0 && <WildNearby moved={reports} onSeen={setWildView} />}
       {nearby && (
         <details className="nearby-list">
           <summary>

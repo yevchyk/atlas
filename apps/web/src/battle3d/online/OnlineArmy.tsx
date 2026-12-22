@@ -1,0 +1,53 @@
+import type { ArmyView, TroopSources } from "@atlas/shared";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError } from "../../api";
+import { BarracksView } from "../Barracks";
+import type { Roster } from "../data";
+import { server } from "./api";
+import { WildNearby } from "./WildNearby";
+
+/** The army as the server knows it. What has gathered in the buildings is counted by the server, not here. */
+export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources }) {
+  const [view, setView] = useState<ArmyView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+
+  const act = useCallback((work: Promise<ArmyView>) => {
+    setBusy(true);
+    setSaid(null);
+    work
+      .then(setView)
+      .catch((error: unknown) => setSaid(error instanceof ApiError ? error.message : "Немає зв'язку з сервером."))
+      .finally(() => setBusy(false));
+  }, []);
+  useEffect(() => {
+    act(server.army());
+    const t = setInterval(() => !document.hidden && act(server.army()), 60_000);
+    return () => clearInterval(t);
+  }, [act]);
+
+  if (!view) return said ? <p role="alert">{said}</p> : <p className="fb-hint">Рахуємо військо…</p>;
+  return (
+    <>
+      {said && (
+        <p className="fb-trouble" role="alert">
+          {said}
+        </p>
+      )}
+      <BarracksView
+        known={known}
+        from={from}
+        nation={view.nation}
+        canChange={view.canChange}
+        army={view.army}
+        away={view.away}
+        dwellings={view.dwellings}
+        busy={busy}
+        nearby={view.nation && <WildNearby onJoined={setView} />}
+        onNation={(nation) => act(server.chooseNation(nation))}
+        onRaise={(id, level) => act(server.raise(id, level))}
+        onTake={(id) => act(server.take(id).then((r) => r.army))}
+      />
+    </>
+  );
+}

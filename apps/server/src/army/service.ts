@@ -222,12 +222,12 @@ async function freshCell(pool: Pool, playerId: string): Promise<CellId | null> {
 }
 
 /** The band of a cell and the spot where it waits: never at a cemetery, a memorial or a military object. */
-async function bandIn(pool: Pool, cell: CellId, now: number): Promise<(WildBand & { at: LatLng }) | null> {
-  const [{ terrain }, { wilds }] = await Promise.all([getCellTerrain(pool, cell), gameSources(pool)]);
+async function bandIn(pool: Pool, cell: CellId, now: number): Promise<(WildBand & { at: LatLng; name: string }) | null> {
+  const [{ terrain }, { wilds, troops }] = await Promise.all([getCellTerrain(pool, cell), gameSources(pool)]);
   const band = wildBandAt(cell, terrain as Terrain, now, wilds, loadFieldContent().campaign.wild);
   if (!band) return null;
   const { points } = await placeInCell(pool, cell, { count: 1, seed: seedFromString(`wild:${cell}:${band.until}`) });
-  return points[0] ? { ...band, at: points[0] } : null;
+  return points[0] ? { ...band, at: points[0], name: troops[band.troop]?.name ?? band.troop } : null;
 }
 
 const restEnds = (row: ArmyRow | null): number =>
@@ -254,6 +254,7 @@ export async function wildAround(pool: Pool, playerId: string, now = gameNow()):
           cell,
           at: band.at,
           troop: band.troop,
+          name: band.name,
           count: band.count,
           until: new Date(band.until).toISOString(),
           steps: cellSteps(here, cell),

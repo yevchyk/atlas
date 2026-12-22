@@ -9,6 +9,7 @@ import {
   type FieldSide,
   type FieldStructure,
   fieldSides,
+  type OpenBattle,
   type Squad,
   type SquadHero,
   type Stance,
@@ -119,7 +120,8 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
       const troop = troops[s.troop];
       if (!troop) throw new Error(`unknown troop "${s.troop}"`);
       const at = places[i] as Point & { dir: number };
-      const maxHp = troop.count * troop.hp * 100;
+      // A small squad is whole when nobody of it has fallen.
+      const maxHp = Math.min(troop.count, s.count ?? troop.count) * troop.hp * 100;
       squads.push({
         id: s.id ?? `${side === "attacker" ? "a" : "d"}${i + 1}`,
         side,
@@ -130,7 +132,7 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
         x: at.x,
         y: at.y,
         dir: at.dir,
-        hp: Math.min(troop.count, s.count ?? troop.count) * troop.hp * 100,
+        hp: maxHp,
         maxHp,
         morale: rules.morale.full * 100,
         status: "line",
@@ -197,8 +199,14 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
   };
 }
 
+/** The doctrine is chosen before the battle; every squad of the side takes its stance. */
+export function setDoctrine(battle: OpenBattle, side: FieldSide, doctrine: StrategyId): void {
+  battle.sides[side].doctrine = doctrine;
+  for (const s of battle.squads) if (s.side === side) s.stance = stanceOfDoctrine(doctrine);
+}
+
 /** Moves a squad before the battle: free, but only inside the own zone and on open ground. */
-export function deploy(battle: FieldBattle, grid: FieldGrid, id: string, at: Point, dir?: number): boolean {
+export function deploy(battle: OpenBattle, grid: FieldGrid, id: string, at: Point, dir?: number): boolean {
   const squad = battle.squads.find((s) => s.id === id);
   if (battle.phase !== "deploy" || !squad) return false;
   const zone = grid.map.zones[squad.side];

@@ -138,6 +138,9 @@ export interface FieldBattle {
   siege: boolean;
 }
 
+/** A battle without its random generator: enough to check and show orders, too little to know the future. */
+export type OpenBattle = Omit<FieldBattle, "rng">;
+
 export type FieldEvent =
   | { type: "clash"; a: string; b: string; charge: boolean; braced: boolean; side: "front" | "flank" | "rear" }
   | {

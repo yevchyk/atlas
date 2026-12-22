@@ -1,6 +1,7 @@
 import {
   type FieldEvent,
   type FieldOrder,
+  type FieldResult,
   type FieldSide,
   type FieldView,
   fightersOf,
@@ -12,23 +13,24 @@ import {
   strategyIds,
   strengthLeft,
 } from "@atlas/battle/field";
-import { type FieldMap, type FieldScenario, type SpellId, troopClassIds } from "@atlas/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FieldMap, type FieldScenario, type ResourceId, type SpellId, troopClassIds } from "@atlas/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TapInfo } from "./camera";
-import type { Roster } from "./data";
-import { LocalFieldGame } from "./game";
+import { dwellings, type Roster } from "./data";
+import type { FieldGame, LogLine } from "./game";
 import { Icon } from "./icons";
 import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
 import { Tags } from "./tags";
 import { FieldScene, sideColors } from "./view";
-import { doctrines, doing, type News, newsOf, problems, stances } from "./words";
+import { doctrines, doing, type News, newsOf, problems, resourceNames, stances } from "./words";
 import "./battle3d.css";
 
 const speeds = [1, 2, 4] as const;
 
-const time = (seconds: number) => {
+export const time = (seconds: number) => {
   const s = Math.max(0, Math.ceil(seconds));
+  if (s >= 3600) return `${Math.floor(s / 3600)} год ${Math.floor((s % 3600) / 60)} хв`;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
@@ -39,14 +41,14 @@ interface Props {
   map: FieldMap;
   scenario: FieldScenario;
   roster: Roster;
-  seed: number;
+  game: FieldGame;
   onLeave: () => void;
-  onAgain: () => void;
+  /** The same battle once more; not for battles that cost fighters. */
+  onAgain?: () => void;
 }
 
-export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: Props) {
+export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: Props) {
   const { rules, troops } = roster.context;
-  const game = useMemo(() => new LocalFieldGame(map, scenario, roster.context, seed), [map, scenario, roster, seed]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   /** Icons for the labels on the field, which live outside React. */
@@ -62,11 +64,13 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
   const [condition, setCondition] = useState<SquadCondition["when"] | null>(null);
   const [speed, setSpeed] = useState<number>(1);
   const [paused, setPaused] = useState(false);
-  const [auto, setAuto] = useState(false);
+  const [auto, setAuto] = useState(game.auto);
   const [rush, setRush] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad: boolean; key: number } | null>(null);
   const [news, setNews] = useState<Array<News & { key: number }>>([]);
   const [peek, setPeek] = useState<string | null>(null);
+  const [missed, setMissed] = useState<readonly LogLine[]>(game.missed);
+  const [trouble, setTrouble] = useState<string | null>(null);
   const { side } = game;
 
   // Things the frame loop and the finger handlers read: always the latest, never a reason to redraw.
@@ -94,7 +98,8 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
         return false;
       }
       const left = game.view.sides[side];
-      say(`Виконано −${cost} · запас ${left.points}/${left.cap}`);
+      const soon = game.online && game.nextIn > 3 ? `рушать за ${time(game.nextIn)}` : null;
+      say(`${soon ? "Наказ віддано" : "Виконано"} −${cost} · ${soon ?? `запас ${left.points}/${left.cap}`}`);
       setView(game.view);
       setCondition(null);
       return true;
@@ -199,13 +204,11 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
     const zone = game.grid.map.zones[side];
     const half = map.size / 200;
     const turn = Math.atan2(-Math.sin((zone.facing * Math.PI) / 8), Math.cos((zone.facing * Math.PI) / 8));
-    made.camera.look(
-      zone.x / 100 - half,
-      zone.y / 100 - half,
-      board.clientWidth < board.clientHeight ? 118 : 88,
-      turn,
-      true,
-    );
+    // Back to a battle that goes on: straight to the squads, not to the place they started from.
+    const line = game.phase === "deploy" ? [] : game.view.squads.filter((s) => s.side === side && s.status === "line");
+    const middle = (of: "x" | "y") =>
+      (line.length > 0 ? line.reduce((sum, s) => sum + s[of], 0) / line.length : zone[of]) / 100 - half;
+    made.camera.look(middle("x"), middle("y"), board.clientWidth < board.clientHeight ? 118 : 88, turn, true);
     made.zone = zone;
 
     let carried: string | null = null;
@@ -238,7 +241,7 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const { speed: chosenSpeed, paused: still, rush: hurry } = live.current;
-      const pace = game.phase === "over" ? 1 : game.phase === "deploy" ? 1 : still ? 0 : hurry ? 9 : chosenSpeed;
+      const pace = game.phase !== "fight" || game.online ? 1 : still ? 0 : hurry ? 9 : chosenSpeed;
       if (game.phase === "fight" && pace > 0) game.advance(dt * pace);
       made.frame(dt, pace);
     };
@@ -271,9 +274,11 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
 
   // What the engine tells after every tick.
   useEffect(() => {
-    game.onTick = (now: FieldView, events: FieldEvent[]) => {
-      scene.current?.sync(now, game.tickSeconds, events);
+    const show = (now: FieldView, events: FieldEvent[], seconds: number) => {
+      scene.current?.sync(now, seconds, events);
       setView(now);
+      setMissed(game.missed);
+      setAuto(game.auto);
       const fresh = events.flatMap((e) => {
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];
@@ -287,8 +292,18 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
         return alive.length === ids.length ? ids : alive;
       });
     };
+    game.onTick = show;
+    game.onChange = (now) => {
+      setView(now);
+      setAuto(game.auto);
+    };
+    game.onTrouble = setTrouble;
+    game.open();
     return () => {
+      game.close();
       game.onTick = null;
+      game.onChange = null;
+      game.onTrouble = null;
     };
   }, [game, side, rules]);
 
@@ -372,7 +387,7 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
     const lower = window.innerHeight > window.innerWidth && live.current.chosen.length > 0 ? far * 0.22 : 0;
     eye.look(body.x + Math.sin(eye.turn) * lower, body.z + Math.cos(eye.turn) * lower, far);
   };
-  const total = rules.formats[scenario.format]?.maxTicks ?? 240;
+  const total = rules.formats[view.format]?.maxTicks ?? 240;
 
   if (failed) {
     return (
@@ -439,7 +454,15 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
               </button>
             ))}
           </div>
+          {missed.length > 0 && (
+            <Missed lines={missed} view={view} side={side} roster={roster} onClose={() => setMissed([])} />
+          )}
           <div className="fb-bottom">
+            {trouble && (
+              <div className="fb-toast bad" role="alert">
+                {trouble}
+              </div>
+            )}
             {toast && (
               <div key={toast.key} className={`fb-toast ${toast.bad ? "bad" : ""}`} role="status">
                 {toast.text}
@@ -505,6 +528,7 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
               view={view}
               side={side}
               tickSeconds={game.tickSeconds}
+              spoils={game.result}
               roster={roster}
               onAgain={onAgain}
               onLeave={onLeave}
@@ -516,7 +540,7 @@ export function FieldBattle({ map, scenario, roster, seed, onLeave, onAgain }: P
   );
 }
 
-function Points({ view, side, game }: { view: FieldView; side: FieldSide; game: LocalFieldGame }) {
+function Points({ view, side, game }: { view: FieldView; side: FieldSide; game: FieldGame }) {
   const { points, cap } = view.sides[side];
   const every = game.pointEvery;
   const wait = view.phase === "fight" && points < cap ? (every - (view.tick % every)) * game.tickSeconds : null;
@@ -538,7 +562,7 @@ function Points({ view, side, game }: { view: FieldView; side: FieldSide; game: 
 
 interface TopProps {
   view: FieldView;
-  game: LocalFieldGame;
+  game: FieldGame;
   side: FieldSide;
   scenario: FieldScenario;
   total: number;
@@ -565,7 +589,7 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
       <div className="fb-panel fb-score">
         <div className="fb-score-names">
           <b>{scenario[side].name}</b>
-          <span>{view.phase === "deploy" ? "розстановка" : time((total - view.tick) * game.tickSeconds)}</span>
+          <span>{view.phase === "deploy" ? "розстановка" : <Clock game={game} total={total} tick={view.tick} />}</span>
           <b>{scenario[foe].name}</b>
         </div>
         <div className="fb-scale">
@@ -575,26 +599,71 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
       </div>
       {view.phase === "fight" && (
         <div className="fb-right">
-          <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
-            <Icon name={paused ? "play" : "pause"} />
-          </button>
-          <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
-            ×{speed}
-          </button>
-          <button
-            type="button"
-            className={`fb-round ${rush ? "on" : ""}`}
-            onClick={on.onRush}
-            aria-label="До важливої події"
-          >
-            <Icon name="bell" />
-          </button>
+          {!game.online && (
+            <>
+              <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
+                <Icon name={paused ? "play" : "pause"} />
+              </button>
+              <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
+                ×{speed}
+              </button>
+              <button
+                type="button"
+                className={`fb-round ${rush ? "on" : ""}`}
+                onClick={on.onRush}
+                aria-label="До важливої події"
+              >
+                <Icon name="bell" />
+              </button>
+            </>
+          )}
           <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
             Авто
           </button>
         </div>
       )}
     </div>
+  );
+}
+
+/** Time left; in a battle by the clock of the server also the time till the next tick. */
+function Clock({ game, total, tick }: { game: FieldGame; total: number; tick: number }) {
+  const slow = game.online && game.tickSeconds > 10;
+  const [, again] = useState(0);
+  useEffect(() => {
+    if (!slow) return;
+    const t = setInterval(() => again((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [slow]);
+  return <>{slow ? `тік за ${time(game.nextIn)}` : time((total - tick) * game.tickSeconds)}</>;
+}
+
+/** What happened while the phone was in the pocket: the latest first. */
+function Missed(p: {
+  lines: readonly LogLine[];
+  view: FieldView;
+  side: FieldSide;
+  roster: Roster;
+  onClose: () => void;
+}) {
+  const told = p.lines.flatMap(({ tick, event }, i) => {
+    const news = newsOf(event, p.view, p.side, p.roster.context.rules.spells as Record<string, { name: string }>);
+    return news ? [{ ...news, tick, key: i }] : [];
+  });
+  if (told.length === 0) return null;
+  return (
+    <button type="button" className="fb-panel fb-missed" onClick={p.onClose}>
+      <b>Поки тебе не було</b>
+      {told
+        .slice(-6)
+        .reverse()
+        .map((n) => (
+          <span key={n.key} className={n.tone}>
+            {n.text}
+          </span>
+        ))}
+      {told.length > 6 && <small>і ще {told.length - 6}</small>}
+    </button>
   );
 }
 
@@ -819,10 +888,11 @@ function Result(p: {
   side: FieldSide;
   roster: Roster;
   tickSeconds: number;
-  onAgain: () => void;
+  spoils: FieldResult | null;
+  onAgain?: () => void;
   onLeave: () => void;
 }) {
-  const { view, side, roster, tickSeconds } = p;
+  const { view, side, roster, tickSeconds, spoils } = p;
   const won = view.winner === side;
   const list = view.squads.filter((s) => s.side === side).sort((a, b) => b.kills - a.kills);
   return (
@@ -837,6 +907,7 @@ function Result(p: {
               : "Військо відступило, та герой живий."}{" "}
           Бій тривав {time(view.tick * tickSeconds)}.
         </p>
+        {spoils && <Spoils spoils={spoils} roster={roster} />}
         <small className="fb-result-head">убили</small>
         <ul>
           {list.map((s) => {
@@ -853,7 +924,7 @@ function Result(p: {
                       ? "втекли з поля"
                       : left === 0
                         ? "полягли"
-                        : `вціліло ${left} з ${troop.count}`}
+                        : `вціліло ${left} з ${Math.round(s.maxHp / (troop.hp * 100))}`}
                   </small>
                 </span>
                 <em>{s.kills}</em>
@@ -862,14 +933,46 @@ function Result(p: {
           })}
         </ul>
         <div className="fb-result-buttons">
-          <button type="button" className="fb-quiet" onClick={p.onLeave}>
-            Вийти
+          <button type="button" className={p.onAgain ? "fb-quiet" : "fb-main"} onClick={p.onLeave}>
+            {p.onAgain ? "Вийти" : "До битв"}
           </button>
-          <button type="button" className="fb-main" onClick={p.onAgain}>
-            Ще раз
-          </button>
+          {p.onAgain && (
+            <button type="button" className="fb-main" onClick={p.onAgain}>
+              Ще раз
+            </button>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+/** What the battle has cost and brought. */
+function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
+  const list = (army: Record<string, number>) =>
+    Object.entries(army)
+      .map(([id, n]) => `${roster.troops[id]?.name ?? id} ${n}`)
+      .join(", ");
+  const rows = [
+    [
+      "Здобич",
+      Object.entries(spoils.loot)
+        .map(([id, n]) => `${resourceNames[id as ResourceId]} ${n}`)
+        .join(", "),
+    ],
+    ["Пристали до тебе", list(spoils.joined)],
+    ["Відкрито будівлю", spoils.card ? (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card) : ""],
+    ["Не повернуться", list(spoils.lost)],
+  ].filter(([, text]) => text);
+  if (rows.length === 0) return null;
+  return (
+    <dl className="fb-spoils">
+      {rows.map(([name, text]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

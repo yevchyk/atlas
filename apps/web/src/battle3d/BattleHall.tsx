@@ -4,6 +4,8 @@ import { Barracks } from "./Barracks";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios } from "./data";
 import { FieldBattle } from "./FieldBattle";
 import { Forge } from "./forge/Forge";
+import { LocalFieldGame } from "./game";
+import { HallHead, type Page } from "./HallHead";
 import { Icon } from "./icons";
 import "./battle3d.css";
 
@@ -20,11 +22,28 @@ interface Running {
   map: FieldMap;
   scenario: FieldScenario;
   roster: Roster;
-  seed: number;
+  game: LocalFieldGame;
 }
 
-const pages = { battles: "Битви", army: "Військо", forge: "Кузня" } as const;
-type Page = keyof typeof pages;
+const run = (map: FieldMap, scenario: FieldScenario, known: Roster): Running => ({
+  map,
+  scenario,
+  roster: known,
+  game: new LocalFieldGame(map, scenario, known.context, Math.floor(Math.random() * 1e9)),
+});
+
+/** A fighter fresh from the forge stands in the first line of the first battle, against the usual enemy. */
+export function tryOutScenario(fighter: OwnFighter): FieldScenario {
+  const field = scenarios.find((s) => s.id === "basiv-kut-meadow") ?? (scenarios[0] as FieldScenario);
+  const foe = field.player === "attacker" ? "defender" : "attacker";
+  const line = [fighter.recipe.id, "kozak", fighter.recipe.id, "strilets"];
+  const enemies = ["druzhynnyk", "vytiaz", "luchnytsia", "polianytsia"];
+  return {
+    ...field,
+    [field.player]: { ...field[field.player], squads: line.map((troop) => ({ troop })) },
+    [foe]: { ...field[foe], squads: enemies.map((troop) => ({ troop })) },
+  };
+}
 
 /**
  * The door to the big battles: ready scenarios with any two armies, and where fighters come from.
@@ -40,8 +59,6 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
   const [editing, setEditing] = useState<SideId | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
   const [trouble, setTrouble] = useState(false);
-  // The Lab has a heading of its own around this screen.
-  const Title = onLeave ? "h2" : "h1";
   const scenario = scenarios.find((s) => s.id === pick);
   if (!scenario) return null;
 
@@ -61,12 +78,7 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
         );
         return { ...scenario[side], squads: own.map((troop, i) => (hero && i === lead ? { troop, hero } : { troop })) };
       };
-      setRunning({
-        map,
-        scenario: { ...scenario, attacker: withArmy("attacker"), defender: withArmy("defender") },
-        roster: known,
-        seed: Math.floor(Math.random() * 1e9),
-      });
+      setRunning(run(map, { ...scenario, attacker: withArmy("attacker"), defender: withArmy("defender") }, known));
     } catch {
       setTrouble(true);
     }
@@ -75,55 +87,24 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
   if (running) {
     return (
       <FieldBattle
-        key={running.seed}
+        key={running.game.id}
         {...running}
         onLeave={() => setRunning(null)}
-        onAgain={() => setRunning({ ...running, seed: running.seed + 1 })}
+        onAgain={() => setRunning(run(running.map, running.scenario, running.roster))}
       />
     );
   }
 
-  /** A fighter fresh from the forge stands in the first line of the first battle, against the usual enemy. */
   const tryOut = async (fighter: OwnFighter) => {
-    const field = scenarios.find((s) => s.id === "basiv-kut-meadow") ?? scenario;
-    const now = roster([fighter]);
-    const line = [fighter.recipe.id, "kozak", fighter.recipe.id, "strilets"];
-    setRunning({
-      map: await loadMap(field.map),
-      scenario: {
-        ...field,
-        [field.player]: { ...field[field.player], squads: line.map((troop) => ({ troop })) },
-        [field.player === "attacker" ? "defender" : "attacker"]: {
-          ...field[field.player === "attacker" ? "defender" : "attacker"],
-          squads: ["druzhynnyk", "vytiaz", "luchnytsia", "polianytsia"].map((troop) => ({ troop })),
-        },
-      },
-      roster: now,
-      seed: Math.floor(Math.random() * 1e9),
-    });
+    const field = tryOutScenario(fighter);
+    setRunning(run(await loadMap(field.map), field, roster([fighter])));
   };
 
   const edit = (side: SideId, next: string[]) => setArmies((a) => ({ ...a, [side]: next }));
 
   return (
     <div className="fb fb-hall">
-      <header>
-        {onLeave && (
-          <button type="button" className="fb-round" onClick={onLeave} aria-label="Назад">
-            <Icon name="back" />
-          </button>
-        )}
-        <Title className="fb-hall-title">{onLeave ? pages[page] : "Атлас"}</Title>
-        <nav className="fb-tabs">
-          {(Object.keys(pages) as Page[])
-            .filter((p) => p !== "forge" || admin)
-            .map((p) => (
-              <button key={p} type="button" className={p === page ? "on" : ""} onClick={() => setPage(p)}>
-                {pages[p]}
-              </button>
-            ))}
-        </nav>
-      </header>
+      <HallHead page={page} admin={admin} onPage={setPage} onLeave={onLeave} />
       {page === "army" && (
         <div className="fb-hall-body">
           <Barracks known={known} />
@@ -229,7 +210,15 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
   );
 }
 
-function Mini(p: { id: string; known: Roster; mark: "plus" | "minus" | null; named?: boolean; onTap: () => void }) {
+export function Mini(p: {
+  id: string;
+  known: Roster;
+  mark: "plus" | "minus" | null;
+  named?: boolean;
+  /** Fighters in this squad; a full one by default. */
+  count?: number;
+  onTap: () => void;
+}) {
   const troop = p.known.troops[p.id];
   const url = p.known.portraits[p.id];
   if (!troop) return null;
@@ -248,7 +237,7 @@ function Mini(p: { id: string; known: Roster; mark: "plus" | "minus" | null; nam
           <Icon name={p.mark} size={12} />
         </span>
       )}
-      <span className="fb-card-foot">{p.named ? <small>{troop.name}</small> : <b>{troop.count}</b>}</span>
+      <span className="fb-card-foot">{p.named ? <small>{troop.name}</small> : <b>{p.count ?? troop.count}</b>}</span>
     </button>
   );
 }

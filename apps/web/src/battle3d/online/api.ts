@@ -1,0 +1,37 @@
+import type { FieldBattleReply, FieldBattleSummary, FieldBegin, FieldOrder, FieldStart } from "@atlas/battle/field";
+import type { Army, ArmyView, NoteView, PlayerNation, WildView } from "@atlas/shared";
+import { api } from "../../api";
+import type { OwnFighter } from "../data";
+
+const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body });
+type Battle = { battle: FieldBattleReply };
+type Taken = { taken: Army; army: ArmyView };
+type Stored = { fighters: Array<{ fighter: OwnFighter; retired: boolean }> };
+
+/** Everything the big battles ask the server about. */
+export const server = {
+  army: () => api<ArmyView>("/army"),
+  chooseNation: (nation: PlayerNation) => api<ArmyView>("/army/nation", { method: "PUT", body: { nation } }),
+  raise: (id: string, level: number) => post<ArmyView>(`/army/dwellings/${id}/raise`, { level }),
+  take: (id: string) => post<Taken>(`/army/dwellings/${id}/take`),
+  wild: () => api<WildView>("/army/wild"),
+  meet: (cell: string) => post<Taken>("/army/wild", { cell }),
+
+  fighters: async () => (await api<Stored>("/fighters")).fighters,
+  saveFighter: async (fighter: OwnFighter) =>
+    (await api<Stored>(`/admin/fighters/${fighter.recipe.id}`, { method: "PUT", body: fighter })).fighters,
+  retireFighter: async (id: string) => (await api<Stored>(`/admin/fighters/${id}`, { method: "DELETE" })).fighters,
+
+  battles: async () => (await api<{ battles: FieldBattleSummary[] }>("/field/battles")).battles,
+  start: async (start: FieldStart) => (await post<Battle>("/field/battles", start)).battle,
+  battle: async (id: string, since: number) => (await api<Battle>(`/field/battles/${id}?since=${since}`)).battle,
+  begin: async (id: string, begin: FieldBegin) => (await post<Battle>(`/field/battles/${id}/begin`, begin)).battle,
+  order: async (id: string, order: FieldOrder, since: number) =>
+    (await post<Battle>(`/field/battles/${id}/orders?since=${since}`, { order })).battle,
+  auto: async (id: string, on: boolean, since: number) =>
+    (await post<Battle>(`/field/battles/${id}/auto?since=${since}`, { on })).battle,
+  leave: async (id: string) => (await post<Battle>(`/field/battles/${id}/leave`)).battle,
+
+  notes: async () => (await api<{ notes: NoteView[] }>("/notes")).notes,
+  readNotes: async (last: number) => (await post<{ notes: NoteView[] }>("/notes/read", { last })).notes,
+};

@@ -32,7 +32,15 @@ export interface ArmyView {
 /** GET /army/wild: who waits around the player. */
 export interface WildView {
   /** Null when the server does not know where the player is now. */
-  bands: Array<{ cell: string; at: LatLng; troop: string; count: number; until: string; steps: number }> | null;
+  bands: Array<{
+    cell: string;
+    at: LatLng;
+    troop: string;
+    name: string;
+    count: number;
+    until: string;
+    steps: number;
+  }> | null;
   /** When the player can meet the next band; null when now. */
   restUntil: string | null;
   /** From how many cells away a band can be called. */

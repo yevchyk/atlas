@@ -2,23 +2,28 @@ import type { FieldContext } from "@atlas/battle/field";
 import {
   type FieldMap,
   type FieldScenario,
+  type ForgedFighter,
   fieldMapSchema,
   fieldRulesSchema,
   fieldScenarioSchema,
   type ModelRecipe,
   modelRecipeSchema,
-  type Terrain,
   type Troop,
   type TroopDwelling,
+  type TroopSources,
   type TroopWilds,
   troopDwellingListSchema,
   troopListSchema,
   troopWildsSchema,
+  withForged,
 } from "@atlas/shared";
 import dwellingsJson from "../../../../content/battle/dwellings.json";
 import rulesJson from "../../../../content/battle/field.json";
 import troopsJson from "../../../../content/battle/troops.json";
 import wildsJson from "../../../../content/battle/wilds.json";
+import { portraitOf } from "./portraits";
+
+export { portraitOf };
 
 const byId = <T extends { id: string }>(list: readonly T[]): Record<string, T> =>
   Object.fromEntries(list.map((x) => [x.id, x]));
@@ -29,12 +34,6 @@ const scenarioFiles = import.meta.glob("../../../../content/battle/scenarios/*.j
   import: "default",
 });
 const mapFiles = import.meta.glob("../../../../content/battle/fields/*.json", { import: "default" });
-const portraitFiles = import.meta.glob("./art/cards/*.webp", {
-  eager: true,
-  import: "default",
-  query: "?url",
-}) as Record<string, string>;
-
 export const rules = fieldRulesSchema.parse(rulesJson);
 export const troopList: Troop[] = troopListSchema.parse(troopsJson);
 export const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(dwellingsJson);
@@ -52,24 +51,8 @@ export async function loadMap(id: string): Promise<FieldMap> {
   return fieldMapSchema.parse(await load());
 }
 
-/** A flock melts into a dark spot on a small card: one bird in front reads better. */
-const portraitNames: Record<string, string> = { kruky: "kruky-alt" };
-export function portraitOf(id: string): string | null {
-  const name = portraitNames[id] ?? id;
-  return Object.entries(portraitFiles).find(([path]) => path.endsWith(`/${name}.webp`))?.[1] ?? null;
-}
-
-/** A fighter made in the forge: a recipe and the troop whose strength it takes. */
-export interface OwnFighter {
-  recipe: ModelRecipe;
-  base: string;
-  /** A small picture of the figure, data url. */
-  portrait?: string;
-  /** A painted texture over the figure, data url. */
-  skin?: string;
-  /** Where players get it. */
-  source?: { kind: "map"; terrain: Terrain[] } | { kind: "building"; dwelling: string; perDay: number };
-}
+/** A fighter made in the forge: a recipe, the troop whose strength it takes, and where players get it. */
+export type OwnFighter = ForgedFighter;
 
 const storageKey = "atlas.forge.fighters";
 
@@ -97,26 +80,9 @@ export function saveFighters(list: readonly OwnFighter[]): boolean {
   }
 }
 
-/** Buildings and places on the map together with the fighters an admin has made on this device. */
-export function sources(own: readonly OwnFighter[]): { dwellings: TroopDwelling[]; wilds: TroopWilds } {
-  const byTerrain = { ...wilds.byTerrain };
-  let houses = dwellings;
-  for (const { recipe, source, base } of own) {
-    if (source?.kind === "building") {
-      const { dwelling, perDay } = source;
-      houses = houses.map((d) => {
-        const levels = d.fighters[0]?.perDay.length ?? 1;
-        const rates = Array.from({ length: levels }, (_, i) => Math.round(perDay * (1 + i * 0.5)));
-        return d.id === dwelling ? { ...d, fighters: [...d.fighters, { troop: recipe.id, perDay: rates }] } : d;
-      });
-    } else if (source) {
-      const most = Math.max(1, Math.round((troopList.find((t) => t.id === base)?.count ?? 8) * 0.4));
-      for (const t of source.terrain) {
-        byTerrain[t] = [{ troop: recipe.id, weight: 3, joins: [Math.ceil(most / 2), most] }, ...(byTerrain[t] ?? [])];
-      }
-    }
-  }
-  return { dwellings: houses, wilds: { ...wilds, byTerrain } };
+/** Buildings and places on the map together with the fighters an admin has made. */
+export function sources(own: readonly OwnFighter[]): TroopSources {
+  return withForged({ troops: byId(troopList), dwellings, wilds }, own);
 }
 
 export interface Roster {
@@ -127,9 +93,9 @@ export interface Roster {
   context: FieldContext;
 }
 
-/** All troops of the game plus the fighters made on this phone; `more` are not saved yet. */
-export function roster(more: readonly OwnFighter[] = []): Roster {
-  const own = [...loadFighters().filter((f) => more.every((m) => m.recipe.id !== f.recipe.id)), ...more];
+/** All troops of the game plus those from the forge (`saved`: on this device or from the server); `more` are not saved yet. */
+export function roster(more: readonly OwnFighter[] = [], saved: readonly OwnFighter[] = loadFighters()): Roster {
+  const own = [...saved.filter((f) => more.every((m) => m.recipe.id !== f.recipe.id)), ...more];
   const troops = byId(troopList);
   const models = { ...recipes };
   const portraits: Record<string, string> = {};

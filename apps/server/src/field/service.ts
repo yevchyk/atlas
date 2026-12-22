@@ -22,6 +22,7 @@ import {
   prepareField,
   type Squad,
   scenarioMap,
+  setDoctrine,
   startScenario,
   strengthLeft,
   ticksDue,
@@ -238,12 +239,6 @@ export async function beginFieldBattle(
     row.state = played.state;
     row.events = played.events;
   });
-}
-
-function setDoctrine(battle: FieldBattle, side: FieldSide, doctrine: FieldBegin["doctrine"]): void {
-  battle.sides[side].doctrine = doctrine;
-  const stance = doctrine === "aggressive" || doctrine === "focus-strongest" ? "attack" : "defend";
-  for (const s of battle.squads) if (s.side === side) s.stance = stance;
 }
 
 // ---------------------------------------------------------------------------------------------------
