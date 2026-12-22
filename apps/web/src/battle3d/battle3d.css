@@ -818,6 +818,41 @@
     height: 42px;
   }
 }
+/* A wide screen: orders stand at the left hand, the middle of the field stays open. */
+@media (orientation: landscape) and (min-width: 640px) {
+  .fb-orders,
+  .fb-deploy {
+    width: 292px;
+    justify-self: start;
+    margin-left: max(10px, env(safe-area-inset-left));
+  }
+  .fb-news {
+    left: auto;
+    right: max(10px, env(safe-area-inset-right));
+    top: 218px;
+    max-width: 240px;
+    justify-items: end;
+  }
+  .fb-doctrines {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .fb-toast {
+    justify-self: center;
+  }
+}
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
+  .fb-map {
+    width: 108px;
+    height: 108px;
+  }
+  .fb-news {
+    top: 178px;
+  }
+  .fb-deploy p {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .fb *,
   .fb-tag[data-mood] {

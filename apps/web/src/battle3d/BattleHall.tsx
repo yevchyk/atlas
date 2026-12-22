@@ -22,7 +22,7 @@ interface Running {
 }
 
 /** Choice of a battle: ready scenarios, and any two armies from all fighters, the forge's own ones too. */
-export function BattleHall({ onLeave }: { onLeave: () => void }) {
+export function BattleHall({ onLeave }: { onLeave?: () => void }) {
   const known = useMemo(() => roster(), []);
   const [pick, setPick] = useState(scenarios[0]?.id ?? "");
   const [armies, setArmies] = useState<Partial<Record<SideId, string[]>>>({});
@@ -75,9 +75,11 @@ export function BattleHall({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="fb fb-hall">
       <header>
-        <button type="button" className="fb-round" onClick={onLeave} aria-label="Назад">
-          <Icon name="back" />
-        </button>
+        {onLeave && (
+          <button type="button" className="fb-round" onClick={onLeave} aria-label="Назад">
+            <Icon name="back" />
+          </button>
+        )}
         <h1>Великі битви</h1>
       </header>
       <div className="fb-hall-body">
