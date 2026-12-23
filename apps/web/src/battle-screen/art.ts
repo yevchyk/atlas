@@ -1,5 +1,6 @@
 import { assetManifestSchema, type Creature } from "@atlas/shared";
 import manifestJson from "../../../../assets/manifest.json";
+import { playerCreature } from "../ugc/playerCreatures";
 
 /**
  * Finds the art a creature has in assets/manifest.json. Code never names art files: Codex drops new
@@ -37,6 +38,9 @@ export const spriteAnimations = ["idle", "attack", "hit", "death", "ability"] as
 export type SpriteAnimation = (typeof spriteAnimations)[number];
 
 export function creatureArt(creatureId: string): CreatureArt {
+  // Player cards: the uploaded art from the game server.
+  const uploaded = !creatureById.has(creatureId) ? playerCreature(creatureId)?.art.url : undefined;
+  if (uploaded) return { portrait: { key: `portrait:${creatureId}`, url: uploaded, svg: false } };
   const portraitId = creatureById.get(creatureId)?.art.portrait ?? "portrait-placeholder";
   const portrait = assetById.get(portraitId) ?? assetById.get("portrait-placeholder");
   const portraitUrl = (portrait && urlOf(portrait.path)) ?? "";
