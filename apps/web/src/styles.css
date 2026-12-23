@@ -439,3 +439,294 @@ button.primary:disabled {
   background: #c0784f;
   color: #fbf6e8;
 }
+
+.invites {
+  margin: 0.5rem 0;
+}
+
+.invite-list {
+  padding-left: 1.2rem;
+}
+
+.invite-list li {
+  margin: 0.4rem 0;
+}
+
+.feedback-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 50;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  font-weight: bold;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.feedback-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 60;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background: #f4efe3;
+  border-top: 1px solid #c9b98f;
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 25%);
+}
+
+.feedback-form textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.3rem;
+  font: inherit;
+  font-size: 16px;
+}
+
+.feedback-form button {
+  min-height: 2.5rem;
+}
+
+.feedback-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.feedback-kinds button[aria-pressed="true"] {
+  font-weight: bold;
+  outline: 2px solid currentcolor;
+}
+
+.draft-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 560px;
+}
+
+.draft-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.draft-form input,
+.draft-form textarea,
+.draft-form select {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 0.4rem;
+}
+
+.draft-form fieldset {
+  border: 1px solid #c9b98f;
+  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.draft-form fieldset button {
+  min-height: 2.5rem;
+  font: inherit;
+}
+
+.draft-form button[aria-pressed="true"] {
+  background: #2b2418;
+  color: #f4efe3;
+}
+
+.draft-form .ability-pick {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem;
+}
+
+.draft-form .ability-pick[aria-pressed="true"] .muted {
+  color: #d8ccb0;
+}
+
+.draft-form .stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.draft-form .stepper span {
+  flex: 1;
+}
+
+.draft-form .stepper button {
+  width: 2.75rem;
+}
+
+.draft-form .stepper strong {
+  min-width: 2.5rem;
+  text-align: center;
+}
+
+.budget {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f4efe3;
+  padding: 0.4rem 0;
+}
+
+.budget-bar {
+  height: 0.6rem;
+  background: #e0d5bb;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.budget-bar div {
+  height: 100%;
+  background: #5b8a3c;
+}
+
+.budget.over .budget-bar div {
+  background: #b23b2a;
+}
+
+.create-card {
+  max-width: 560px;
+}
+
+.create-card button {
+  min-height: 2.5rem;
+  font: inherit;
+}
+
+.create-card button.primary,
+.create-actions button:last-child {
+  font-weight: bold;
+}
+
+.create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.8rem 0;
+}
+
+.create-actions button {
+  flex: 1 1 12rem;
+}
+
+.art-pick {
+  display: block;
+  margin: 0.6rem 0;
+}
+
+.art-pick input {
+  display: block;
+  margin-top: 0.3rem;
+  max-width: 100%;
+}
+
+.terms ul {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+
+.terms .check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: bold;
+}
+
+.terms .check input {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.card-preview {
+  border: 2px solid #8a7a55;
+  border-radius: 10px;
+  padding: 0.6rem;
+  background: #fbf7ec;
+  max-width: 320px;
+  margin: 0 auto 0.6rem;
+}
+
+.card-preview.rarity-rare {
+  border-color: #3a6ea5;
+}
+
+.card-preview.rarity-epic {
+  border-color: #7a3fa5;
+}
+
+.card-preview h3 {
+  margin: 0.4rem 0 0.2rem;
+}
+
+.card-preview p {
+  margin: 0.2rem 0;
+}
+
+.card-art {
+  aspect-ratio: 1;
+  background: #e0d5bb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-lore {
+  font-style: italic;
+}
+
+.submission-list {
+  list-style: none;
+  padding: 0;
+}
+
+.submission-list li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e0d5bb;
+}
+
+.submission-list img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.submission-list p {
+  margin: 0.3rem 0;
+}
+
+.state {
+  font-size: 0.9em;
+}
+
+.state-approved {
+  color: #3d7a2a;
+}
+
+.state-rejected,
+.state-ai_rejected {
+  color: #b23b2a;
+}
