@@ -527,7 +527,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
             <Missed lines={missed} view={view} side={side} roster={roster} onClose={() => setMissed([])} />
           )}
           {replaying && (
-            <button type="button" className="fb-panel fb-replay" onClick={() => stopReplay.current?.()}>
+            <button type="button" className="fb-replay" onClick={() => stopReplay.current?.()}>
               <b>Поки тебе не було</b>
               <span>Пропустити</span>
             </button>

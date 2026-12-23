@@ -885,6 +885,9 @@
   min-height: 48px;
   padding: 0 18px;
   white-space: nowrap;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
 .fb-replay span {
   color: var(--gold);
