@@ -9,6 +9,7 @@ import {
   type FieldSide,
   type FieldStage,
   type FieldView,
+  frameView,
   giveOrder,
   type OrderProblem,
   orderCost,
@@ -20,7 +21,7 @@ import {
 } from "@atlas/battle/field";
 import type { FieldMap } from "@atlas/shared";
 import { ApiError } from "../../api";
-import type { FieldGame, LogLine } from "../game";
+import type { FieldGame, LogLine, Shot } from "../game";
 import { problems } from "../words";
 import { server } from "./api";
 
@@ -28,11 +29,30 @@ import { server } from "./api";
 const WALK = 10;
 /** After a long absence squads come to their new places quickly. */
 const CATCH_UP = 2.5;
+/** A replay is not longer than so many ticks; of a longer absence every second or third one is shown. */
+const SHOTS = 32;
 /** Ask a moment after the tick, when the server has surely played it. */
 const LATE = 120;
 const RETRY = 3000;
 /** How often to look whether the besieger has begun. */
 const LINE_UP = 15_000;
+
+/** The ticks a player has missed, as pictures of the field; today's state is not among them. */
+export function shotsOf({ film, view, events }: Pick<FieldBattleReply, "film" | "view" | "events">): Shot[] {
+  const past = film.filter((f) => f.tick < view.tick);
+  const step = Math.ceil(past.length / SHOTS) || 1;
+  return past
+    .filter((_, i) => i % step === step - 1 || i === past.length - 1)
+    .map((frame, i, shown) => {
+      const from = shown[i - 1]?.tick ?? 0;
+      return {
+        view: frameView(view, frame),
+        events: events
+          .filter((e) => e.tick > from && e.tick <= frame.tick && e.event.type !== "over")
+          .map((e) => e.event),
+      };
+    });
+}
 
 /** The part of the server this game talks to, so that tests can stand in for it. */
 export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "auto">;
@@ -51,7 +71,9 @@ export class RemoteFieldGame implements FieldGame {
   view: FieldView;
   result: FieldResult | null;
   missed: LogLine[] = [];
+  replay: Shot[] = [];
   onTick: FieldGame["onTick"] = null;
+  onReplay: FieldGame["onReplay"] = null;
   onChange: FieldGame["onChange"] = null;
   onTrouble: FieldGame["onTrouble"] = null;
   /** Called with the last tick the player has seen. */
@@ -84,6 +106,7 @@ export class RemoteFieldGame implements FieldGame {
     this.ahead = Date.parse(reply.now) - Date.now();
     this.nextTickAt = reply.nextTickAt ? Date.parse(reply.nextTickAt) : null;
     this.missed = reply.events.filter((e) => e.event.type !== "hit" && e.event.type !== "clash");
+    this.replay = shotsOf(reply);
   }
 
   get phase(): FieldView["phase"] {
@@ -182,7 +205,11 @@ export class RemoteFieldGame implements FieldGame {
     this.onTrouble?.(null);
     if (passed > 0 || ended) {
       const long = passed > 3 && !begun;
-      if (long) this.missed = reply.events.filter((e) => e.event.type !== "hit" && e.event.type !== "clash");
+      if (long) {
+        this.missed = reply.events.filter((e) => e.event.type !== "hit" && e.event.type !== "clash");
+        this.replay = shotsOf(reply);
+        this.onReplay?.();
+      }
       // After an absence only the last moments are shown on the field; the rest is told in words.
       const events: FieldEvent[] = reply.events.filter((e) => !long || e.tick === reply.tick).map((e) => e.event);
       this.onTick?.(this.view, events, long ? CATCH_UP : Math.min(WALK, this.tickSeconds));

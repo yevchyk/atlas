@@ -1,5 +1,6 @@
 import type { Army, BattleFormatId, FieldMap, FieldScenario, FortPiece, PlayerNation, ResourceId } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
+import type { FieldFrame } from "./film";
 import type { FieldStage } from "./scenario";
 import type { FieldEvent, FieldSide } from "./types";
 import type { FieldView } from "./watch";
@@ -139,5 +140,7 @@ export interface FieldBattleReply extends FieldBattleSummary {
   view: FieldView;
   /** What has happened since the tick the client asked about. */
   events: Array<{ tick: number; event: FieldEvent }>;
+  /** How the field looked after each of the ticks they have missed; empty when it was only one. */
+  film: FieldFrame[];
   result: FieldResult | null;
 }

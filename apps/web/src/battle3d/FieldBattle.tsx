@@ -28,6 +28,9 @@ import { doctrines, doing, type News, newsOf, priceText, problems, stances } fro
 import "./battle3d.css";
 
 const speeds = [1, 2, 4] as const;
+/** Seconds: a tick of a replay, and the whole of it at most. */
+const SHOT = 0.55;
+const REPLAY = 12;
 
 export const time = (seconds: number) => {
   const s = Math.max(0, Math.ceil(seconds));
@@ -79,6 +82,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
   const [peek, setPeek] = useState<string | null>(null);
   const [missed, setMissed] = useState<readonly LogLine[]>(game.missed);
   const [trouble, setTrouble] = useState<string | null>(null);
+  /** What was missed is being shown on the field; nothing can be ordered meanwhile. */
+  const [replaying, setReplaying] = useState(false);
+  const stopReplay = useRef<(() => void) | null>(null);
   const { side } = game;
 
   // Things the frame loop and the finger handlers read: always the latest, never a reason to redraw.
@@ -128,7 +134,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
   const touchSquad = useCallback(
     (id: string) => {
       const squad = game.view.squads.find((s) => s.id === id);
-      if (!squad) return;
+      if (!squad || stopReplay.current) return;
       const { aim: spell, chosen: mine } = live.current;
       if (spell) {
         const rule = rules.spells[spell];
@@ -147,7 +153,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
 
   const touchGround = useCallback(
     (tap: TapInfo) => {
-      if (!tap.ground) return;
+      if (!tap.ground || stopReplay.current) return;
       const half = map.size / 200;
       const at = { x: Math.round((tap.ground.x + half) * 100), y: Math.round((tap.ground.z + half) * 100) };
       if (at.x < 0 || at.y < 0 || at.x >= map.size || at.y >= map.size) return;
@@ -177,6 +183,48 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
 
   const handlers = useRef({ touchSquad, touchGround });
   handlers.current = { touchSquad, touchGround };
+
+  /** The camera goes where the fight is, unless the player is leading it. */
+  const followFight = useCallback(
+    (now: FieldView, idle: number) => {
+      const camera = scene.current?.camera;
+      if (!camera || camera.idle <= idle) return;
+      const line = now.squads.filter((s) => s.side === side && s.status === "line");
+      const fight = line.filter((s) => s.fighting);
+      const heart = middleOf(fight.length > 0 ? fight : line, map.size / 200);
+      if (heart) camera.look(heart.x, heart.y);
+    },
+    [side, map],
+  );
+
+  /** Shows the missed ticks one after another, then the field as it is now. */
+  const play = useCallback(() => {
+    stopReplay.current?.();
+    const shots = game.replay;
+    if (shots.length < 2) return;
+    const pace = Math.min(SHOT, REPLAY / shots.length);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      clearTimeout(timer);
+      stopReplay.current = null;
+      setReplaying(false);
+      setView(game.view);
+      scene.current?.sync(game.view, pace);
+    };
+    const show = (i: number) => {
+      const shot = shots[i];
+      if (!shot) return stop();
+      setView(shot.view);
+      scene.current?.sync(shot.view, i === 0 ? 0 : pace, shot.events);
+      followFight(shot.view, 1.5);
+      timer = setTimeout(() => show(i + 1), pace * 1000);
+    };
+    stopReplay.current = stop;
+    setChosen([]);
+    setPeek(null);
+    setReplaying(true);
+    show(0);
+  }, [game, followFight]);
 
   // The scene lives as long as the battle.
   useEffect(() => {
@@ -214,7 +262,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     const half = map.size / 200;
     const turn = Math.atan2(-Math.sin((zone.facing * Math.PI) / 8), Math.cos((zone.facing * Math.PI) / 8));
     // Back to a battle that goes on: straight to the squads, not to the place they started from.
-    const line = game.phase === "deploy" ? [] : game.view.squads.filter((s) => s.side === side && s.status === "line");
+    const first = game.replay[0]?.view ?? game.view;
+    const line = first.phase === "deploy" ? [] : first.squads.filter((s) => s.side === side && s.status === "line");
     const start = middleOf(line.length > 0 ? line : [zone], half) as { x: number; y: number };
     made.camera.look(start.x, start.y, board.clientWidth < board.clientHeight ? 118 : 88, turn, true);
     made.zone = game.watching ? null : zone;
@@ -255,13 +304,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     };
 
     made
-      .prepare(game.view, (share, what) => {
+      .prepare(first, (share, what) => {
         if (!gone) setProgress({ share, what });
       })
       .then(() => {
         if (gone) return;
-        made.sync(game.view, 0);
+        made.sync(first, 0);
         setProgress(null);
+        play();
         last = performance.now();
         frame = requestAnimationFrame(loop);
       })
@@ -271,6 +321,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
 
     return () => {
       gone = true;
+      stopReplay.current?.();
       cancelAnimationFrame(frame);
       watcher.disconnect();
       marks.dispose();
@@ -278,23 +329,19 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       scene.current = null;
       tags.current = null;
     };
-  }, [game, map, roster, troops, side]);
+  }, [game, map, roster, troops, side, play]);
 
   // What the engine tells after every tick.
   useEffect(() => {
     const show = (now: FieldView, events: FieldEvent[], seconds: number) => {
+      // The past is still being shown; it ends with whatever is true by then.
+      if (stopReplay.current) return;
       scene.current?.sync(now, seconds, events);
       setView(now);
       setMissed(game.missed);
       setAuto(game.auto);
-      const camera = scene.current?.camera;
-      // The commander leads, the player only watches: the camera goes where the fight is.
-      if (game.auto && camera && camera.idle > 6) {
-        const line = now.squads.filter((s) => s.side === side && s.status === "line");
-        const fight = line.filter((s) => s.fighting);
-        const heart = middleOf(fight.length > 0 ? fight : line, map.size / 200);
-        if (heart) camera.look(heart.x, heart.y);
-      }
+      // The commander leads, the player only watches.
+      if (game.auto) followFight(now, 6);
       const fresh = events.flatMap((e) => {
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];
@@ -309,7 +356,12 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       });
     };
     game.onTick = show;
+    game.onReplay = () => {
+      setMissed(game.missed);
+      play();
+    };
     game.onChange = (now) => {
+      if (stopReplay.current) return;
       setView(now);
       setAuto(game.auto);
     };
@@ -318,10 +370,11 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     return () => {
       game.close();
       game.onTick = null;
+      game.onReplay = null;
       game.onChange = null;
       game.onTrouble = null;
     };
-  }, [game, side, rules, map]);
+  }, [game, side, rules, followFight, play]);
 
   useEffect(() => {
     if (news.length === 0) return;
@@ -470,8 +523,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
               </button>
             ))}
           </div>
-          {missed.length > 0 && view.phase !== "over" && (
+          {missed.length > 0 && view.phase !== "over" && !replaying && (
             <Missed lines={missed} view={view} side={side} roster={roster} onClose={() => setMissed([])} />
+          )}
+          {replaying && (
+            <button type="button" className="fb-panel fb-replay" onClick={() => stopReplay.current?.()}>
+              <b>Поки тебе не було</b>
+              <span>Пропустити</span>
+            </button>
           )}
           <div className="fb-bottom">
             {trouble && (

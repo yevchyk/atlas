@@ -6,12 +6,14 @@ import {
   type FieldBegin,
   type FieldContext,
   type FieldEvent,
+  type FieldFrame,
   type FieldGrid,
   type FieldOrder,
   type FieldResult,
   type FieldSide,
   type FieldStageReply,
   fightersOf,
+  filmFor,
   forecast,
   formatOf,
   giveOrder,
@@ -20,6 +22,7 @@ import {
   playField,
   type Squad,
   setDoctrine,
+  shoot,
   stageOf,
   strengthLeft,
   ticksDue,
@@ -72,6 +75,7 @@ export interface FieldBattleRow extends StageRow {
   status: "active" | "finished";
   state: FieldBattle;
   events: LoggedEvent[];
+  film: FieldFrame[];
   auto: boolean;
   /** Null while the squads take places. */
   clock_from: Date | null;
@@ -85,6 +89,8 @@ export interface FieldBattleRow extends StageRow {
 
 /** Blows are kept for so many ticks: enough to show the last moments, too many to keep for the whole battle. */
 const BLOWS_KEPT = 4;
+/** So many ticks can be shown again: five hours of a long battle, ten minutes of a quick one. */
+const FRAMES_KEPT = 60;
 
 const tickMs = (row: Pick<FieldBattleRow, "state">): number =>
   formatOf(loadFieldContent().rules, row.state.format).tickSeconds * 1000;
@@ -121,6 +127,7 @@ export async function beginFieldBattle(
     const played = playTicks(row, 1, context, grid);
     row.state = played.state;
     row.events = played.events;
+    row.film = played.film;
   });
 }
 
@@ -133,16 +140,18 @@ function playTicks(
   ticks: number,
   context: FieldContext,
   grid: FieldGrid,
-): { state: FieldBattle; events: LoggedEvent[]; fresh: LoggedEvent[] } {
+): { state: FieldBattle; events: LoggedEvent[]; film: FieldFrame[]; fresh: LoggedEvent[] } {
   const state = structuredClone(row.state);
   const fresh: LoggedEvent[] = [];
+  const film = [...row.film];
   playField(state, grid, context, ticks, botsOf(row), (events) => {
     for (const event of heardBy(state, row.side, events)) fresh.push({ tick: state.tick, event });
+    film.push(shoot(state));
     return undefined;
   });
   const isBlow = (e: FieldEvent) => e.type === "hit" || e.type === "clash";
   const events = [...row.events, ...fresh].filter((e) => !isBlow(e.event) || e.tick > state.tick - BLOWS_KEPT);
-  return { state, events, fresh };
+  return { state, events, film: film.slice(-FRAMES_KEPT), fresh };
 }
 
 /** Locks a battle, plays the ticks it has missed, lets `change` do its work and saves the result. */
@@ -179,6 +188,7 @@ async function withBattle(
       const played = playTicks(row, due, context, grid);
       row.state = played.state;
       row.events = played.events;
+      row.film = played.film;
       fresh = played.fresh;
     }
     const waiting = row.state.waiting.length;
@@ -205,7 +215,7 @@ async function withBattle(
     }
     await client.query(
       `UPDATE field_battles SET state = $2, events = $3, auto = $4, seen_at = $5, noted_at = $6, status = $7,
-         winner = $8, result = $9, clock_from = $10, owner_result = $11, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
+         winner = $8, result = $9, clock_from = $10, owner_result = $11, film = $12, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
        WHERE id = $1`,
       [
         row.id,
@@ -219,6 +229,7 @@ async function withBattle(
         row.result === null ? null : JSON.stringify(row.result),
         row.clock_from,
         row.owner_result === null ? null : JSON.stringify(row.owner_result),
+        JSON.stringify(row.film),
       ],
     );
     return row;
@@ -584,6 +595,7 @@ export function replyOf(row: FieldBattleRow, since = 0, now = gameNow(), viewer 
     auto: mine ? row.auto : true,
     view: viewField(row.state, side),
     events: row.events.filter((e) => e.tick > since && heardBy(row.state, side, [e.event]).length > 0),
+    film: since > 0 && row.state.tick - since > 1 ? filmFor(row.film, row.state, side, since) : [],
     result: mine ? row.result : row.owner_result,
   };
 }

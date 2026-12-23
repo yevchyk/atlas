@@ -27,6 +27,12 @@ export interface LogLine {
   event: FieldEvent;
 }
 
+/** A tick shown again: the field after it and what happened in it. */
+export interface Shot {
+  view: FieldView;
+  events: FieldEvent[];
+}
+
 /** A battle on the screen, wherever it is played. */
 export interface FieldGame {
   readonly id: string;
@@ -45,12 +51,16 @@ export interface FieldGame {
   auto: boolean;
   /** What has happened while the player was away. */
   readonly missed: readonly LogLine[];
+  /** The same shown on the field, tick by tick, before the battle goes on; empty when there is nothing to show. */
+  readonly replay: readonly Shot[];
   /** What the battle has cost and brought; only for the player's own army. */
   readonly result: FieldResult | null;
   /** Seconds till the next tick. */
   readonly nextIn: number;
   /** After every tick; `seconds` is how long the way to the new places should take on the screen. */
   onTick: ((view: FieldView, events: FieldEvent[], seconds: number) => void) | null;
+  /** The player is back after a while: `replay` is ready to be shown. */
+  onReplay: (() => void) | null;
   /** The state has changed without a tick. */
   onChange: ((view: FieldView) => void) | null;
   /** Something went wrong with the connection or an order; null when all is well again. */
@@ -73,6 +83,7 @@ export class LocalFieldGame implements FieldGame {
   readonly online = false;
   readonly watching = false;
   readonly missed = [];
+  readonly replay = [];
   readonly result = null;
   readonly id: string;
   readonly side: FieldSide;
@@ -85,6 +96,7 @@ export class LocalFieldGame implements FieldGame {
   auto = false;
   log: LogLine[] = [];
   onTick: FieldGame["onTick"] = null;
+  onReplay: FieldGame["onReplay"] = null;
   onChange: FieldGame["onChange"] = null;
   onTrouble: FieldGame["onTrouble"] = null;
 

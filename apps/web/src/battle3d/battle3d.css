@@ -873,6 +873,23 @@
   }
 }
 
+/* What was missed is played on the field: one big way out of it. */
+.fb .fb-replay {
+  position: absolute;
+  left: 50%;
+  bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+.fb-replay span {
+  color: var(--gold);
+}
+
 /* Choice of a battle */
 .fb-hall {
   display: grid;

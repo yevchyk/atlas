@@ -2,8 +2,11 @@ import { readFileSync } from "node:fs";
 import {
   type FieldBattle,
   type FieldBattleReply,
+  type FieldFrame,
+  filmFor,
   giveOrder,
   playField,
+  shoot,
   startScenario,
   viewField,
 } from "@atlas/battle/field";
@@ -25,9 +28,11 @@ function box() {
   const { battle, grid } = startScenario(map, { ...scenario, format: "medium" }, context, "b", 5);
   const state = { battle: battle as FieldBattle, from: null as number | null, broken: false, auto: false };
   const events: FieldBattleReply["events"] = [];
+  const film: FieldFrame[] = [];
   const play = (ticks: number) =>
     playField(state.battle, grid, context, ticks, ["defender"], (list) => {
       for (const event of list) events.push({ tick: state.battle.tick, event });
+      film.push(shoot(state.battle));
       return undefined;
     });
   const reply = (since = 0): FieldBattleReply =>
@@ -41,6 +46,7 @@ function box() {
       auto: state.auto,
       view: structuredClone(viewField(state.battle, "attacker")),
       events: events.filter((e) => e.tick > since),
+      film: since > 0 && state.battle.tick - since > 1 ? filmFor(film, state.battle, "attacker", since) : [],
       result: null,
     }) as unknown as FieldBattleReply;
   const catchUp = () => {
@@ -147,6 +153,35 @@ describe("a battle on the server, seen from the phone", () => {
     expect(troubles.at(-1)).toBeNull();
     expect(game.missed.length).toBeGreaterThan(0);
     expect(seconds[0]).toBeLessThan(5);
+    game.close();
+  });
+
+  it("shows what was missed tick by tick, the longer the absence the fewer of them", async () => {
+    const { game, state } = await started();
+    const shown: number[][] = [];
+    const now: number[] = [];
+    game.onReplay = () => {
+      shown.push(game.replay.map((s) => s.view.tick));
+      now.push(game.view.tick);
+    };
+    await vi.advanceTimersByTimeAsync(60_000 + 1000);
+    expect(shown).toEqual([]);
+    state.broken = true;
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    state.broken = false;
+    await vi.advanceTimersByTimeAsync(61_000);
+    const [few] = shown;
+    expect(few?.[0]).toBe(3);
+    expect(few?.at(-1)).toBe((now[0] ?? 0) - 1);
+    state.broken = true;
+    await vi.advanceTimersByTimeAsync(45 * 60_000);
+    state.broken = false;
+    await vi.advanceTimersByTimeAsync(61_000);
+    const many = shown[1] ?? [];
+    expect(many.length).toBeGreaterThan(10);
+    expect(many.length).toBeLessThanOrEqual(33);
+    expect(many.at(-1)).toBe((now[1] ?? 0) - 1);
+    expect(game.replay.flatMap((s) => s.events).some((e) => e.type === "over")).toBe(false);
     game.close();
   });
 
