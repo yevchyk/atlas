@@ -26,6 +26,7 @@ export const server = {
   chooseNation: (nation: PlayerNation) => api<ArmyView>("/army/nation", { method: "PUT", body: { nation } }),
   raise: (id: string, level: number) => post<ArmyView>(`/army/dwellings/${id}/raise`, { level }),
   take: (id: string) => post<Taken>(`/army/dwellings/${id}/take`),
+  breakUp: (id: string) => api<ArmyView>(`/army/bands/${id}`, { method: "DELETE" }),
   wild: () => api<WildView>("/army/wild"),
   meet: (cell: string) => post<Taken>("/army/wild", { cell }),
 

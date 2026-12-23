@@ -1,4 +1,4 @@
-import type { Army, LeaderView } from "@atlas/shared";
+import type { Army, BandView, LeaderView } from "@atlas/shared";
 import type { Roster } from "../data";
 import { SquadPicker } from "../SquadPicker";
 import type { OwnSquad } from "../squads";
@@ -15,6 +15,7 @@ export function leaderFor(leaders: readonly LeaderView[], wanted: string | null)
 /** The player's squads for a battle and the hero who leads them. */
 export function OwnArmy(p: {
   home: Army;
+  bands: readonly BandView[];
   known: Roster;
   squads: OwnSquad[];
   onSquads: (squads: OwnSquad[]) => void;
@@ -26,7 +27,14 @@ export function OwnArmy(p: {
   const leads = leaderFor(p.leaders, p.leader);
   return (
     <>
-      <SquadPicker title="Твоє військо" home={p.home} known={known} squads={squads} onSquads={p.onSquads} />
+      <SquadPicker
+        title="Твоє військо"
+        home={p.home}
+        bands={p.bands}
+        known={known}
+        squads={squads}
+        onSquads={p.onSquads}
+      />
       {squads.length === 0 && <p className="fb-hint">Удома нікого. Забери бійців із будівель у «Війську».</p>}
       {p.leaders.length > 0 && (
         <div className="fb-leaders" role="radiogroup" aria-label="Хто веде">

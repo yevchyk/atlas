@@ -10,7 +10,7 @@ import {
   startScenario,
   viewField,
 } from "@atlas/battle/field";
-import { fieldMapSchema } from "@atlas/shared";
+import { type BandView, fieldMapSchema } from "@atlas/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
 import { roster, scenarios } from "../data";
@@ -203,5 +203,31 @@ describe("choosing squads", () => {
     expect(squads.filter((s) => s.troop === "kozak").map((s) => s.count)).toEqual([40, 40, 20]);
     expect(leftAtHome(army, squads)).toEqual({ kozak: 0, strilets: 0, nobody: 5 });
     expect(strongest({ kozak: 4000 }, troops)).toHaveLength(12);
+  });
+
+  it("fills squads with a name up with recruits first, and leaves out those who are away", () => {
+    const band = (id: string, more: Partial<BandView> = {}): BandView => ({
+      id,
+      troop: "kozak",
+      name: id,
+      count: 30,
+      battles: 2,
+      wins: 1,
+      kills: 9,
+      scars: 0,
+      traits: [],
+      battleId: null,
+      ...more,
+    });
+    const bands = [band("a"), band("b"), band("c", { battleId: "x" })];
+    const army = { kozak: 25 };
+    const squads = strongest(army, troops, bands);
+    expect(squads).toEqual([
+      { troop: "kozak", band: "a", count: 40 },
+      { troop: "kozak", band: "b", count: 40 },
+      { troop: "kozak", count: 5 },
+    ]);
+    expect(leftAtHome(army, squads, bands)).toEqual({ kozak: 0 });
+    expect(leftAtHome(army, squads.slice(1), bands)).toEqual({ kozak: 10 });
   });
 });

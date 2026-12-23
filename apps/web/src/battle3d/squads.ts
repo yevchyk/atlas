@@ -1,23 +1,44 @@
-import type { Army, Troop } from "@atlas/shared";
+import type { Army, BandView, Troop } from "@atlas/shared";
 import { troopWorth } from "@atlas/shared";
 
 export interface OwnSquad {
   troop: string;
   count: number;
+  /** Id of a squad with a name; fighters over its own number are recruits from home. */
+  band?: string;
 }
 
 export const mostSquads = 12;
 
-/** Fighters who are at home and in none of the chosen squads. */
-export function leftAtHome(army: Army, squads: readonly OwnSquad[]): Army {
+/** Nameless fighters who are at home and in none of the chosen squads. */
+export function leftAtHome(army: Army, squads: readonly OwnSquad[], bands: readonly BandView[] = []): Army {
   const left = { ...army };
-  for (const s of squads) left[s.troop] = Math.max(0, (left[s.troop] ?? 0) - s.count);
+  for (const s of squads) {
+    const own = bands.find((b) => b.id === s.band)?.count ?? 0;
+    left[s.troop] = Math.max(0, (left[s.troop] ?? 0) - Math.max(0, s.count - own));
+  }
   return left;
 }
 
-/** The strongest army that can be sent: full squads first, small remainders only while there is room. */
-export function strongest(army: Army, troops: Record<string, Troop>): OwnSquad[] {
-  const all = Object.entries(army).flatMap(([id, n]) => {
+/** A band ready for a battle: recruits of its kind fill it up while there are any. */
+export function filled(band: BandView, left: Army, troops: Record<string, Troop>): OwnSquad {
+  const room = Math.max(0, (troops[band.troop]?.count ?? band.count) - band.count);
+  return { troop: band.troop, band: band.id, count: band.count + Math.min(room, left[band.troop] ?? 0) };
+}
+
+/**
+ * The strongest army that can be sent: full squads first, small remainders only while there is room. Squads with
+ * a name take recruits before anybody else and are worth more than their number.
+ */
+export function strongest(army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] {
+  const named: Array<OwnSquad & { worth: number }> = [];
+  for (const band of bands) {
+    const troop = troops[band.troop];
+    if (!troop || band.battleId !== null || band.count === 0) continue;
+    const squad = filled(band, leftAtHome(army, named, bands), troops);
+    named.push({ ...squad, worth: troopWorth(troop, squad.count) * 1.2 });
+  }
+  const nameless = Object.entries(leftAtHome(army, named, bands)).flatMap(([id, n]) => {
     const troop = troops[id];
     if (!troop) return [];
     const squads: Array<OwnSquad & { worth: number }> = [];
@@ -27,8 +48,8 @@ export function strongest(army: Army, troops: Record<string, Troop>): OwnSquad[]
     }
     return squads;
   });
-  return all
+  return [...named, ...nameless]
     .sort((a, b) => b.worth - a.worth || a.troop.localeCompare(b.troop))
     .slice(0, mostSquads)
-    .map(({ troop, count }) => ({ troop, count }));
+    .map(({ worth: _, ...squad }) => squad);
 }

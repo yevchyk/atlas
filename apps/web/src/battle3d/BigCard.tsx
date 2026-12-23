@@ -1,6 +1,7 @@
-import type { TroopTraitId } from "@atlas/shared";
+import type { BandView, Drill } from "@atlas/shared";
 import { useEffect, useRef, useState } from "react";
-import type { Roster } from "./data";
+import { bonusOf, drillText, faceOfBand, Scars, Stripes, storyOf, traitOf } from "./band";
+import { type Roster, veterans } from "./data";
 import { Icon } from "./icons";
 import { LivingPicture } from "./living/LivingPicture";
 import { largePortraitOf } from "./portraits";
@@ -9,6 +10,10 @@ import { classes, traits } from "./words";
 interface BigCardProps {
   id: string;
   known: Roster;
+  /** A squad with a name: its own story instead of the troop's. Cards of such squads lie together by their ids. */
+  band?: BandView;
+  onBreakUp?: () => void;
+  busy?: boolean | undefined;
   /** The cards it lies among: a swipe or an arrow goes to the next one. */
   among?: readonly string[];
   onTurn?: (id: string) => void;
@@ -19,14 +24,15 @@ interface BigCardProps {
 const SWIPE = 48;
 
 /** A fighter's card in full: the living painting, what the squad can do and what is said about it. */
-export function BigCard({ id, known, among = [], onTurn, onClose }: BigCardProps) {
+export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakUp, busy }: BigCardProps) {
   const box = useRef<HTMLDialogElement>(null);
   const from = useRef<number | null>(null);
   const troop = known.troops[id];
-  const at = among.indexOf(id);
+  const mark = band?.id ?? id;
+  const at = among.indexOf(mark);
   const turn = (by: number) => {
     const next = among[(at + by + among.length) % among.length];
-    if (at >= 0 && next && next !== id) onTurn?.(next);
+    if (at >= 0 && next && next !== mark) onTurn?.(next);
   };
 
   useEffect(() => {
@@ -46,12 +52,21 @@ export function BigCard({ id, known, among = [], onTurn, onClose }: BigCardProps
   if (!troop) return null;
   const come = large?.id === id;
   const url = (come && large.url) || known.portraits[id];
+  const bonus: Drill = band ? bonusOf(band) : {};
+  const face = band && faceOfBand(band);
+  const abilities: Ability[] = [
+    ...(band?.traits ?? []).flatMap((t) => {
+      const found = traitOf(t);
+      return found ? [{ id: t, name: found.name, about: `${found.about} ${sentence(drillText(found.gives))}` }] : [];
+    }),
+    ...troop.traits.map((t) => ({ id: t, ...traits[t] })),
+  ];
 
   return (
     <dialog
       ref={box}
       className="fb-big"
-      aria-label={troop.name}
+      aria-label={band?.name ?? troop.name}
       onClose={onClose}
       onClick={(e) => e.target === box.current && box.current?.close()}
       onKeyDown={(e) => {
@@ -69,30 +84,41 @@ export function BigCard({ id, known, among = [], onTurn, onClose }: BigCardProps
     >
       <article className="fb-big-card" data-class={troop.class}>
         {url && <LivingPicture key={id} id={id} url={url} still={!come} />}
+        {face && <Scars of={face} />}
+        {face && <Stripes rank={face.rank} />}
         <span className="fb-big-class">
           <Icon name={troop.class} size={18} />
           {classes[troop.class]}
         </span>
         <div className="fb-big-text">
-          <h2>{troop.name}</h2>
+          <h2>{band?.name ?? troop.name}</h2>
+          {band && face && (
+            <p className="fb-big-band">
+              {troop.name}, {veterans.ranks[face.rank]?.name.toLowerCase()}
+            </p>
+          )}
           <dl>
             {(
               [
-                ["бійців", troop.count],
-                ["життя", troop.hp],
-                ["удар", troop.power],
-                ["захист", troop.defense],
-                ["хід", troop.speed],
+                ["бійців", band?.count ?? troop.count, ""],
+                ["життя", troop.hp, ""],
+                ["удар", troop.power, bonus.power ? `+${bonus.power}%` : ""],
+                ["захист", troop.defense, bonus.defense ? `+${bonus.defense}` : ""],
+                ["хід", troop.speed, bonus.speed ? `+${bonus.speed}` : ""],
               ] as const
-            ).map(([name, value]) => (
+            ).map(([name, value, more]) => (
               <div key={name}>
-                <dd>{value}</dd>
+                <dd>
+                  {value}
+                  {more && <i>{more}</i>}
+                </dd>
                 <dt>{name}</dt>
               </div>
             ))}
           </dl>
-          {troop.traits.length > 0 && <Traits key={id} list={troop.traits} />}
-          <p className="fb-big-lore">{troop.lore}</p>
+          {abilities.length > 0 && <Traits key={`can-${mark}`} list={abilities} />}
+          <p className="fb-big-lore">{band ? sentence(storyOf(band)) : troop.lore}</p>
+          {onBreakUp && <BreakUp key={`end-${mark}`} busy={busy} onSure={onBreakUp} />}
         </div>
       </article>
       <footer>
@@ -114,17 +140,39 @@ export function BigCard({ id, known, among = [], onTurn, onClose }: BigCardProps
   );
 }
 
+interface Ability {
+  id: string;
+  name: string;
+  about: string;
+}
+const sentence = (text: string) => (text ? `${text.replace(/^./, (c) => c.toUpperCase())}.` : "");
+
+/** The name is lost for good, so it takes a second tap. */
+function BreakUp({ busy, onSure }: { busy: boolean | undefined; onSure: () => void }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <button
+      type="button"
+      className={`fb-breakup ${sure ? "sure" : ""}`}
+      disabled={busy}
+      onClick={() => (sure ? onSure() : setSure(true))}
+    >
+      {sure ? "Точно? Бійці лишаться, ім'я зникне" : "Розпустити загін"}
+    </button>
+  );
+}
+
 /** What the squad can do: names in a row, one of them explained, so that the painting stays in sight. */
-function Traits({ list }: { list: readonly TroopTraitId[] }) {
-  const [told, setTold] = useState(list[0] as TroopTraitId);
+function Traits({ list }: { list: readonly Ability[] }) {
+  const [told, setTold] = useState(list[0] as Ability);
   return (
     <div className="fb-big-traits">
       {list.map((t) => (
-        <button key={t} type="button" aria-pressed={t === told} onClick={() => setTold(t)}>
-          {traits[t].name}
+        <button key={t.id} type="button" aria-pressed={t.id === told.id} onClick={() => setTold(t)}>
+          {t.name}
         </button>
       ))}
-      <p aria-live="polite">{traits[told].about}</p>
+      <p aria-live="polite">{told.about}</p>
     </div>
   );
 }

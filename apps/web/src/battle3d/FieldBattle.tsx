@@ -17,8 +17,9 @@ import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
+import { Scars, Stripes, traitOf } from "./band";
 import type { TapInfo } from "./camera";
-import type { Roster } from "./data";
+import { type Roster, veterans } from "./data";
 import type { FieldGame, LogLine } from "./game";
 import { Icon } from "./icons";
 import { MiniMap } from "./MiniMap";
@@ -313,9 +314,13 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       .prepare(first, (share, what) => {
         if (!gone) setProgress({ share, what });
       })
-      .then(() => {
+      .then(async () => {
         if (gone) return;
         made.sync(first, 0);
+        // Drawn once behind the curtain: the first frame takes a phone long, and nobody should see it black.
+        made.frame(0, 0);
+        await new Promise((r) => requestAnimationFrame(r));
+        if (gone) return;
         setProgress(null);
         // The first look at a battle goes from the enemy to the own line.
         const theirs = middleOf([game.grid.map.zones[otherSide(side)]], half);
@@ -414,6 +419,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
             count: troop ? fightersOf(s, troop) : 0,
             icon: sprites.current?.querySelector(`[data-icon="${troop?.class}"]`)?.innerHTML ?? "",
             name: s.hero?.name ?? s.name,
+            named: s.band !== undefined,
           };
         }),
       view,
@@ -834,7 +840,10 @@ function Orders({ squads, view, roster, group, aim, condition, ...on }: OrdersPr
       <div className="fb-orders-head">
         <div>
           <h3>{many ? `Разом: ${squads.length} загони` : (first.hero?.name ?? first.name)}</h3>
-          <p>{many ? squads.map((s) => s.name).join(", ") : doing(first, foe)}</p>
+          <p>
+            {many ? squads.map((s) => s.name).join(", ") : doing(first, foe)}
+            {!many && first.band && <small> · {first.hero ? first.band.name : troops[first.troop]?.name}</small>}
+          </p>
         </div>
         <button type="button" className="fb-round small" onClick={on.onClose} aria-label="Зняти вибір">
           <Icon name="close" size={16} />
@@ -957,6 +966,8 @@ function SquadCard(p: { squad: Squad; roster: Roster; chosen: boolean; onTap: ()
       aria-label={`${squad.hero?.name ?? squad.name}: ${count}`}
     >
       {picture ? <img src={picture} alt="" draggable={false} /> : <span className="fb-card-blank">{squad.name}</span>}
+      {squad.band && <Scars of={squad.band} />}
+      {squad.band && <Stripes rank={squad.band.rank} />}
       <span className="fb-card-class">
         <Icon name={troop?.class ?? "infantry"} size={14} />
       </span>
@@ -987,10 +998,15 @@ function Peek({ squad, roster, onClose }: { squad: Squad | undefined; roster: Ro
       <span>
         <b>{squad.hero?.name ?? squad.name}</b>
         <small>
+          {squad.band && `${troop.name}, ${veterans.ranks[squad.band.rank]?.name.toLowerCase()} · `}
           {fightersOf(squad, troop)} бійців · удар {troop.power} · захист {troop.defense} · дух{" "}
           {Math.round(squad.morale / 100)}
         </small>
-        <small>{troop.lore}</small>
+        <small>
+          {squad.band && squad.band.traits.length > 0
+            ? squad.band.traits.map((t) => traitOf(t)?.name).join(" · ")
+            : troop.lore}
+        </small>
       </span>
     </button>
   );

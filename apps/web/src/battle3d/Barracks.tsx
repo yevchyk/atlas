@@ -1,9 +1,11 @@
 import {
   type Army,
   addToArmy,
+  type BandView,
   type DwellingState,
   type DwellingView,
   dwellingStock,
+  type FallenBand,
   type PlayerNation,
   raiseDwelling,
   type TroopDwelling,
@@ -13,10 +15,12 @@ import {
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Price } from "../ui/Resource";
+import { Bands } from "./Bands";
 import { BigCard } from "./BigCard";
 import { loadFighters, type Roster, sources } from "./data";
 import { Icon } from "./icons";
 import { buildingOf } from "./portraits";
+import { sampleBands, sampleFallen } from "./sample";
 import { nations, terrains } from "./words";
 
 const storageKey = "atlas.barracks";
@@ -58,6 +62,10 @@ interface BarracksProps {
   /** Fighters who are at battles now. */
   away?: Army;
   dwellings: readonly DwellingView[];
+  /** Squads with a name, and those that are no more. */
+  bands: readonly BandView[];
+  fallen: readonly FallenBand[];
+  onBreakUp?: (id: string) => void;
   /** A request is on its way. */
   busy?: boolean;
   /** Next to the heading of the buildings. */
@@ -104,6 +112,9 @@ export function BarracksView(p: BarracksProps) {
         </div>
       )}
 
+      {p.nation !== null && (
+        <Bands bands={p.bands} fallen={p.fallen} known={known} busy={p.busy} onBreakUp={p.onBreakUp} />
+      )}
       {army.length > 0 && (
         <section>
           <h2>У казармі</h2>
@@ -307,6 +318,8 @@ export function Barracks({ known }: { known: Roster }) {
           stock: dwellingStock(d, built ?? { level: 1, since: {} }, now),
         };
       })}
+      bands={sampleBands[state.nation]}
+      fallen={sampleFallen}
       tool={
         <button type="button" onClick={() => setState((s) => ({ ...s, ahead: s.ahead + 6 * hour }))}>
           Проба: +6 годин

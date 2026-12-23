@@ -1,8 +1,9 @@
-import { type Army, troopWorth } from "@atlas/shared";
+import { type Army, type BandView, troopWorth } from "@atlas/shared";
 import { useState } from "react";
+import { faceOfBand } from "./band";
 import type { Roster } from "./data";
 import { Mini } from "./Mini";
-import { leftAtHome, mostSquads, type OwnSquad } from "./squads";
+import { filled, leftAtHome, mostSquads, type OwnSquad } from "./squads";
 
 export const worthOf = (squads: readonly OwnSquad[], known: Roster): number =>
   squads.reduce((sum, s) => {
@@ -14,14 +15,22 @@ export const worthOf = (squads: readonly OwnSquad[], known: Roster): number =>
 export function SquadPicker(p: {
   title: string;
   home: Army;
+  /** Squads with a name; those at a battle cannot be chosen. */
+  bands?: readonly BandView[];
   known: Roster;
   squads: OwnSquad[];
   most?: number;
   onSquads: (squads: OwnSquad[]) => void;
 }) {
-  const { home, known, squads, most = mostSquads } = p;
+  const { home, known, squads, bands = [], most = mostSquads } = p;
   const [editing, setEditing] = useState(false);
-  const left = leftAtHome(home, squads);
+  const left = leftAtHome(home, squads, bands);
+  const faceOf = (id: string | undefined) => {
+    const band = bands.find((b) => b.id === id);
+    return band && faceOfBand(band);
+  };
+  const waiting = bands.filter((b) => b.battleId === null && !squads.some((s) => s.band === b.id));
+  const add = (squad: OwnSquad) => squads.length < most && p.onSquads([...squads, squad]);
   return (
     <>
       <div className="fb-army-head">
@@ -34,11 +43,11 @@ export function SquadPicker(p: {
       <div className="fb-cards">
         {squads.map((s, k) => (
           <Mini
-            // biome-ignore lint/suspicious/noArrayIndexKey: the same troop may stand in the list twice
-            key={`${s.troop}-${k}`}
+            key={s.band ?? `${s.troop}-${k}`}
             id={s.troop}
             known={known}
             count={s.count}
+            band={faceOf(s.band)}
             mark={editing ? "minus" : null}
             onTap={() => editing && p.onSquads(squads.filter((_, j) => j !== k))}
           />
@@ -46,6 +55,20 @@ export function SquadPicker(p: {
       </div>
       {editing && (
         <div className="fb-pool">
+          {waiting.map((b) => {
+            const squad = filled(b, left, known.troops);
+            return (
+              <Mini
+                key={b.id}
+                id={b.troop}
+                known={known}
+                count={squad.count}
+                band={faceOfBand(b)}
+                mark="plus"
+                onTap={() => add(squad)}
+              />
+            );
+          })}
           {Object.entries(left)
             .filter(([id, n]) => n > 0 && known.troops[id])
             .map(([id, n]) => {
@@ -57,7 +80,7 @@ export function SquadPicker(p: {
                   known={known}
                   count={count}
                   mark="plus"
-                  onTap={() => squads.length < most && p.onSquads([...squads, { troop: id, count }])}
+                  onTap={() => add({ troop: id, count })}
                 />
               );
             })}

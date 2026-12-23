@@ -8,6 +8,8 @@ export interface TagInfo {
   /** svg markup of the class icon. */
   icon: string;
   name: string;
+  /** The squad has a name of its own. */
+  named: boolean;
 }
 
 interface Tag {
@@ -36,7 +38,7 @@ export class Tags {
   private make(id: string, info: TagInfo): Tag {
     const root = document.createElement("button");
     root.type = "button";
-    root.className = `fb-tag ${info.own ? "own" : "foe"}`;
+    root.className = `fb-tag ${info.own ? "own" : "foe"}${info.named ? " named" : ""}`;
     root.setAttribute("aria-label", info.name);
     root.innerHTML = `<span class="fb-tag-row">${info.icon}<b></b><span class="fb-tag-name"></span></span><span class="fb-tag-morale"><i></i></span>`;
     root.addEventListener("click", (e) => {

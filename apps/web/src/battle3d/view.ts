@@ -172,7 +172,8 @@ export class FieldScene {
     await this.armies.prepare(battle, (done, all) => onStep(0.45 + (0.5 * done) / all, "army"));
     await this.noise.prepare();
     this.light.sun.shadow.needsUpdate = true;
-    this.renderer.compile(this.scene, this.camera.camera);
+    onStep(0.97, "army");
+    await this.renderer.compileAsync(this.scene, this.camera.camera);
     onStep(1, "army");
   }
 

@@ -1,6 +1,7 @@
 import { type FieldResult, type FieldSide, type FieldView, fightersOf, type Squad } from "@atlas/battle/field";
 import { type ReactNode, useEffect, useState } from "react";
 import { Price } from "../ui/Resource";
+import { BandNewsList } from "./Bands";
 import { dwellings, type Roster } from "./data";
 import { Icon } from "./icons";
 import { LivingPicture } from "./living/LivingPicture";
@@ -53,6 +54,7 @@ export function Result(p: {
           {won ? "Поле твоє." : draw ? "Обидва війська розійшлися." : "Військо відступило."} Бій тривав{" "}
           {time(view.tick * tickSeconds)}.
         </p>
+        {spoils?.bands && <BandNewsList news={spoils.bands} known={roster} />}
         {spoils && <Spoils spoils={spoils} roster={roster} />}
         <ul>
           {list.map((s) => (
@@ -85,8 +87,11 @@ function Line({ squad: s, roster, most }: { squad: Squad; roster: Roster; most: 
     <li className={left === 0 ? "dead" : ""}>
       {url ? <img src={url} alt="" /> : <span />}
       <span>
-        <b>{s.hero?.name ?? s.name}</b>
-        <small>{s.status === "gone" ? "втекли з поля" : left === 0 ? "полягли" : `вціліло ${left} з ${all}`}</small>
+        <b className={s.band ? "named" : ""}>{s.hero?.name ?? s.name}</b>
+        <small>
+          {s.hero && s.band && `${s.band.name}, `}
+          {s.status === "gone" ? "втекли з поля" : left === 0 ? "полягли" : `вціліло ${left} з ${all}`}
+        </small>
         <span className="fb-bar">
           <i style={{ width: `${(100 * left) / Math.max(1, all)}%` }} />
         </span>

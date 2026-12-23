@@ -16,12 +16,14 @@ import {
   troopDwellingListSchema,
   troopListSchema,
   troopWildsSchema,
+  veteranRulesSchema,
   withForged,
 } from "@atlas/shared";
 import dwellingsJson from "../../../../content/battle/dwellings.json";
 import rulesJson from "../../../../content/battle/field.json";
 import fortJson from "../../../../content/battle/fort.json";
 import troopsJson from "../../../../content/battle/troops.json";
+import veteransJson from "../../../../content/battle/veterans.json";
 import wildsJson from "../../../../content/battle/wilds.json";
 import { portraitOf } from "./portraits";
 
@@ -38,6 +40,7 @@ const scenarioFiles = import.meta.glob("../../../../content/battle/scenarios/*.j
 const mapFiles = import.meta.glob("../../../../content/battle/fields/*.json", { import: "default" });
 export const rules = fieldRulesSchema.parse(rulesJson);
 export const fortRules = fortRulesSchema.parse(fortJson);
+export const veterans = veteranRulesSchema.parse(veteransJson);
 export const troopList: Troop[] = troopListSchema.parse(troopsJson);
 export const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(dwellingsJson);
 export const wilds: TroopWilds = troopWildsSchema.parse(wildsJson);

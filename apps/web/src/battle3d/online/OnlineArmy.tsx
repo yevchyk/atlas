@@ -42,8 +42,11 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
         army={view.army}
         away={view.away}
         dwellings={view.dwellings}
+        bands={view.bands}
+        fallen={view.fallen}
         busy={busy}
         nearby={view.nation && <WildNearby onJoined={setView} />}
+        onBreakUp={(id) => act(server.breakUp(id))}
         onNation={(nation) => act(server.chooseNation(nation))}
         onRaise={(id, level) => act(server.raise(id, level))}
         onTake={(id) => act(server.take(id).then((r) => r.army))}

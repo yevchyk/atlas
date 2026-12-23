@@ -1,0 +1,215 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: parts of one card, in the order they lie on it */
+/* Squads with a name: scars over the painting, a stripe for every rank. */
+.fb-scars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.fb-scars .torn {
+  fill: rgb(10 6 5 / 34%);
+}
+.fb-scars .light {
+  fill: #d9c3a2;
+}
+.fb-scars .cut {
+  fill: #1c0f0c;
+}
+.fb-stripes {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 15px;
+  padding: 2px 3px 3px;
+  border-radius: 5px;
+  background: rgb(8 18 22 / 76%);
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fb-stripes ~ .fb-card-hero {
+  top: auto;
+  bottom: 28px;
+}
+
+.fb-bands .fb-cards {
+  gap: 10px;
+}
+.fb .fb-band {
+  width: 128px;
+  height: 178px;
+  border-color: rgb(240 210 140 / 55%);
+  border-radius: 10px;
+}
+.fb-band .fb-stripes {
+  width: 18px;
+}
+.fb-band-count {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgb(8 18 22 / 76%);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fb-band strong,
+.fb-band-news strong {
+  font: 700 18px / 1.05 var(--serif);
+  color: var(--gold);
+  text-wrap: balance;
+}
+.fb .fb-band .fb-card-foot {
+  inset-inline: 9px;
+  bottom: 8px;
+}
+.fb-bands .fb-fallen {
+  margin: 14px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+.fb-fallen b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.fb-fallen span + span::before {
+  content: "· ";
+}
+
+/* The name in small places. */
+.fb-card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--gold);
+  font: 700 12px / 1.05 var(--serif);
+}
+
+.fb-tag.named .fb-tag-row > svg {
+  color: var(--gold);
+}
+.fb-result li b.named {
+  color: var(--gold);
+  font-family: var(--serif);
+  font-size: 1.1em;
+}
+
+/* The end of a battle. */
+.fb-result .fb-band-news {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+.fb-result .fb-band-news li {
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 10px;
+  border: 1px solid rgb(240 210 140 / 34%);
+  border-radius: 12px;
+  background: linear-gradient(100deg, rgb(240 210 140 / 18%), rgb(240 210 140 / 4%)), rgb(13 26 31 / 88%);
+}
+.fb-result .fb-band-news li.small {
+  grid-template-columns: 34px minmax(0, 1fr);
+  padding: 4px 12px 4px 25px;
+  border: 0;
+  background: none;
+}
+.fb-band-news li.small strong {
+  margin-right: 8px;
+  font-size: 17px;
+}
+.fb-band-news li.small > span:last-child {
+  display: block;
+}
+.fb-result .fb-band-news li.small img {
+  width: 34px;
+  height: 40px;
+}
+.fb-band-news li.named {
+  animation: fb-named 0.7s 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.fb-result .fb-band-news li.fallen {
+  border-color: rgb(217 138 115 / 34%);
+  background: linear-gradient(rgb(120 40 28 / 22%), rgb(120 40 28 / 22%)), rgb(13 26 31 / 88%);
+}
+.fb-band-news strong {
+  font-size: 23px;
+}
+.fb-band-news li.fallen strong {
+  color: var(--ink);
+}
+.fb-band-news .trait {
+  margin-top: 3px;
+  color: var(--ink);
+}
+.fb-band-news .trait b {
+  color: var(--gold);
+  font-weight: 600;
+}
+.fb-result .fb-band-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.fb-result .fb-band-face img {
+  width: 64px;
+  height: 78px;
+  border-radius: 8px;
+}
+.fb-band-news .fallen img {
+  filter: grayscale(1) brightness(0.55);
+}
+.fb-band-face svg {
+  position: absolute;
+}
+@keyframes fb-named {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+/* The whole card. */
+.fb-big-card .fb-scars {
+  inset: 6px 6px auto;
+  width: calc(100% - 12px);
+  height: auto;
+  aspect-ratio: 384 / 561;
+}
+.fb-big-card .fb-stripes {
+  top: 16px;
+  right: 16px;
+  width: 24px;
+  padding: 4px 5px 5px;
+}
+.fb-big-band {
+  color: var(--dim);
+}
+.fb-big-text dd i {
+  color: #a9d8a0;
+  font: 600 12px / 1 var(--sans, inherit);
+}
+.fb-big-text .fb-breakup {
+  justify-self: start;
+  padding: 4px 0;
+  color: var(--dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fb-big-text .fb-breakup.sure {
+  color: #f0a08a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-band-news li.named {
+    animation: none;
+  }
+}
+.fb-pool:empty {
+  display: none;
+}

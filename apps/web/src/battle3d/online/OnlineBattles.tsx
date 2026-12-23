@@ -1,5 +1,12 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
-import { type Army, type BattleFormatId, battleFormatIds, type LeaderView, type NoteView } from "@atlas/shared";
+import {
+  type Army,
+  type BandView,
+  type BattleFormatId,
+  battleFormatIds,
+  type LeaderView,
+  type NoteView,
+} from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api";
 import { type Roster, rules, scenarios } from "../data";
@@ -29,6 +36,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const [battles, setBattles] = useState<FieldBattleSummary[]>([]);
   const [notes, setNotes] = useState<NoteView[]>([]);
   const [home, setHome] = useState<Army>({});
+  const [bands, setBands] = useState<BandView[]>([]);
   const [nation, setNation] = useState<string | null>(null);
   const [pick, setPick] = useState(scenarios[0]?.id ?? "");
   const [format, setFormat] = useState<BattleFormatId>("medium");
@@ -44,6 +52,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       const [list, army, news] = await Promise.all([server.battles(), server.army(), server.notes()]);
       setBattles(list);
       setHome(army.army);
+      setBands(army.bands);
       setNation(army.nation);
       setLeaders(army.leaders);
       setNotes(news);
@@ -60,7 +69,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
 
   const push = usePush(load);
 
-  const squads = useMemo(() => chosen ?? strongest(home, known.troops), [chosen, home, known]);
+  const squads = useMemo(() => chosen ?? strongest(home, known.troops, bands), [chosen, home, bands, known]);
   const scenario = scenarios.find((s) => s.id === pick);
   if (!scenario) return null;
   const go = async () => {
@@ -173,6 +182,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             <>
               <OwnArmy
                 home={home}
+                bands={bands}
                 known={known}
                 squads={squads}
                 onSquads={setChosen}

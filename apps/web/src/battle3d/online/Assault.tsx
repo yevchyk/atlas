@@ -63,7 +63,7 @@ export function Assault(p: {
     void load();
   }, [load]);
 
-  const squads = useMemo(() => chosen ?? strongest(army?.army ?? {}, known.troops), [chosen, army, known]);
+  const squads = useMemo(() => chosen ?? strongest(army?.army ?? {}, known.troops, army?.bands), [chosen, army, known]);
   if (!target || !army) {
     return <div className="fb-hall-body">{said ? <p role="alert">{said}</p> : <p>Розвідка йде…</p>}</div>;
   }
@@ -95,6 +95,7 @@ export function Assault(p: {
           ) : (
             <OwnArmy
               home={army.army}
+              bands={army.bands}
               known={known}
               squads={squads}
               onSquads={setChosen}
