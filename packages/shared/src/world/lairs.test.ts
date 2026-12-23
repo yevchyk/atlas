@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { lairConfigSchema, lairStackCap, lairStackCount, planLair } from "./lairs";
+import { lairConfigSchema, lairStackCap, lairStackCount, planLair, playerLairPool } from "./lairs";
 import { worldObjectsConfigSchema } from "./objects";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -53,5 +53,25 @@ describe("growth", () => {
     expect(lairStackCount(2, 1000, config)).toBe(lairStackCap(2, config));
     expect(lairStackCap(2, config)).toBe(12);
     expect(lairStackCount(1, -5, config)).toBe(3);
+  });
+});
+
+describe("playerLairPool", () => {
+  it("gives each player creature its weight while there are few", () => {
+    expect(playerLairPool(["ugc-b", "ugc-a"], 5, 0.5, 0.25)).toEqual([
+      { creature: "ugc-a", weight: 0.5 },
+      { creature: "ugc-b", weight: 0.5 },
+    ]);
+  });
+
+  it("never lets player creatures take more than the share of the pool", () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `ugc-${i}`);
+    const pool = playerLairPool(ids, 6, 0.5, 0.25);
+    const total = pool.reduce((sum, p) => sum + p.weight, 0);
+    expect(total / (total + 6)).toBeCloseTo(0.25);
+  });
+
+  it("adds nothing without player creatures", () => {
+    expect(playerLairPool([], 5, 0.5, 0.25)).toEqual([]);
   });
 });
