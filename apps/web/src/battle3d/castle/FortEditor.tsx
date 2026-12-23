@@ -1,0 +1,311 @@
+import {
+  type FortPlan,
+  type FortView,
+  fortProblemWords,
+  redrawFort,
+  repairPrice,
+  strategyIds,
+} from "@atlas/battle/field";
+import { type Army, type FortPiece, fortLimits, type ResourceId, type StructureKind } from "@atlas/shared";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type Roster, fortRules as rules } from "../data";
+import { drawLand } from "../MiniMap";
+import { SquadPicker } from "../SquadPicker";
+import { doctrines, priceText } from "../words";
+import { drawPlan, windowOf } from "./draw";
+import { anyAt, type GridPoint, groundOf, pieceAt, put, sameFort, spotAt, type Tool, without } from "./plan";
+import "./castle.css";
+
+const tools: ReadonlyArray<{ id: StructureKind; name: string; about: string }> = [
+  { id: "fence", name: "Паркан", about: "Веди пальцем по лініях. Темні будинки теж стримують ворога." },
+  { id: "gate", name: "Ворота", about: "Свої проходять, чужі мусять ламати." },
+  { id: "archer-tower", name: "Вежа", about: "Стрільці б'ють на 80 метрів." },
+  { id: "cannon", name: "Гармата", about: "Б'є на 120 метрів по юрбі, але рідко й не впритул." },
+  { id: "moat", name: "Рів", about: "Сповільнює тих, хто лізе крізь нього." },
+  { id: "trap", name: "Пастка", about: "Ворог бачить її лише тоді, коли вона спрацює." },
+];
+
+/** What goes out of the purse (`sign` −1) or comes back into it. */
+const part = (bill: Partial<Record<ResourceId, number>>, sign: 1 | -1): string =>
+  priceText(
+    Object.fromEntries(
+      Object.entries(bill)
+        .filter(([, n]) => n * sign > 0)
+        .map(([r, n]) => [r, n * sign]),
+    ),
+  );
+
+/** The player draws the defence of their castle on the real streets around it. */
+export function FortEditor(p: {
+  fort: FortView;
+  known: Roster;
+  home: Army;
+  busy: boolean;
+  said: string | null;
+  /** Without it nothing is paid for and saved at once: the demo. */
+  money: boolean;
+  onSave: (plan: FortPlan) => void;
+  onRepair: () => void;
+  onDrill: (plan: FortPlan) => void;
+}) {
+  const { fort, known, busy } = p;
+  const [pieces, setPieces] = useState(fort.pieces);
+  const [garrison, setGarrison] = useState(fort.garrison);
+  const [doctrine, setDoctrine] = useState(fort.doctrine);
+  const [tool, setTool] = useState<Tool>("fence");
+  const [told, setTold] = useState<string | null>(null);
+  // A saved or mended fort comes back from the server.
+  useEffect(() => {
+    setPieces(fort.pieces);
+    setGarrison(fort.garrison);
+    setDoctrine(fort.doctrine);
+  }, [fort]);
+
+  const ground = useMemo(() => groundOf(fort), [fort]);
+  const limits = fortLimits(rules, fort.townHall);
+  const plan: FortPlan = { pieces: pieces.map(({ broken: _, ...piece }) => piece), garrison, doctrine };
+  const { pay } = useMemo(() => redrawFort(fort.pieces, pieces, rules), [fort, pieces]);
+  const [cost, back] = [part(pay, -1), part(pay, 1)];
+  const broken = fort.pieces.filter((x) => x.broken).length;
+  const dirty =
+    !sameFort(fort.pieces, pieces) ||
+    doctrine !== fort.doctrine ||
+    JSON.stringify(garrison) !== JSON.stringify(fort.garrison);
+  const locked = busy || fort.besieged;
+  const about = tools.find((t) => t.id === tool);
+  const militia = fort.militia.map((m) => `${known.troops[m.troop]?.name ?? m.troop} ${m.count}`);
+
+  return (
+    <>
+      <div className="fb-hall-body">
+        <div className="fc">
+          <div className="fc-plan">
+            <Plan
+              fort={fort}
+              ground={ground}
+              pieces={pieces}
+              tool={tool}
+              ranges={{
+                "archer-tower": known.context.rules.structures["archer-tower"].range,
+                cannon: known.context.rules.structures.cannon.range,
+              }}
+              locked={locked}
+              onPieces={(next) => {
+                setTold(null);
+                setPieces(next);
+              }}
+              onProblem={setTold}
+            />
+            <div className="fc-under">
+              <small role="status" className={told ? "bad" : ""}>
+                {told ??
+                  (about
+                    ? `${about.about}${p.money ? ` Ціна: ${priceText(rules.cost[about.id])}.` : ""}`
+                    : `Торкнись того, що треба прибрати.${p.money ? ` Вертається ${rules.refundShare}% ціни.` : ""}`)}
+              </small>
+              <button type="button" disabled={locked} onClick={() => setPieces(fort.ready)}>
+                Розставити за мене
+              </button>
+            </div>
+          </div>
+          <div className="fc-side">
+            <div className="fc-tools" role="radiogroup" aria-label="Що ставити">
+              {tools.map((t) => {
+                const used = pieces.filter((x) => x.kind === t.id).length;
+                return (
+                  // biome-ignore lint/a11y/useSemanticElements: a palette of tools with pictures, not dots
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={tool === t.id}
+                    className={tool === t.id ? "on" : ""}
+                    disabled={limits[t.id] === 0}
+                    onClick={() => {
+                      setTool(t.id);
+                      setTold(null);
+                    }}
+                  >
+                    <b>{t.name}</b>
+                    <small>{limits[t.id] === 0 ? "згодом" : `${used} з ${limits[t.id]}`}</small>
+                  </button>
+                );
+              })}
+              {/* biome-ignore lint/a11y/useSemanticElements: one of the tools above */}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={tool === "erase"}
+                className={tool === "erase" ? "on" : ""}
+                onClick={() => {
+                  setTool("erase");
+                  setTold(null);
+                }}
+              >
+                <b>Прибрати</b>
+              </button>
+            </div>
+            {broken > 0 && (
+              <div className="fc-broken">
+                <p>
+                  Після облоги зламано: {broken}. Полагодити: {priceText(repairPrice(fort.pieces, rules))}.
+                </p>
+                <button type="button" className="fb-quiet" disabled={locked} onClick={p.onRepair}>
+                  Полагодити
+                </button>
+              </div>
+            )}
+            <section className="fb-army">
+              <SquadPicker
+                title="Залога"
+                home={p.home}
+                known={known}
+                squads={garrison}
+                most={rules.garrison.most}
+                onSquads={setGarrison}
+              />
+              <p className="fb-hint">
+                {garrison.length === 0 ? "Залоги ще немає. " : "Хто саме тоді вдома, стане на стіни. "}
+                Містяни стануть самі: {militia.join(", ")}.
+              </p>
+            </section>
+            <section className="fb-army">
+              <div className="fb-army-head">
+                <h2>Як тримають замок</h2>
+              </div>
+              <div className="fb-doctrines">
+                {strategyIds.map((d) => (
+                  <button key={d} type="button" className={d === doctrine ? "on" : ""} onClick={() => setDoctrine(d)}>
+                    {doctrines[d].name}
+                  </button>
+                ))}
+              </div>
+              <p className="fb-hint">
+                {doctrines[doctrine].about} Тебе в облогу може не бути, тож залога вирішує сама.
+              </p>
+            </section>
+          </div>
+        </div>
+        {fort.besieged && <p role="alert">Замок в облозі. Перебудовувати можна, коли вона скінчиться.</p>}
+        {p.said && <p role="alert">{p.said}</p>}
+      </div>
+      <footer className="fc-foot">
+        {p.money && dirty && (
+          <small>
+            {cost && `Коштує: ${cost}. `}
+            {back && `Повернеться: ${back}. `}
+            {!cost && !back && "Ці зміни безплатні."}
+          </small>
+        )}
+        <button type="button" className="fb-quiet" disabled={busy} onClick={() => p.onDrill(plan)}>
+          Випробувати
+        </button>
+        <button type="button" className="fb-main" disabled={locked || !dirty} onClick={() => p.onSave(plan)}>
+          {dirty ? "Зберегти" : "Збережено"}
+        </button>
+      </footer>
+    </>
+  );
+}
+
+function Plan(p: {
+  fort: FortView;
+  ground: ReturnType<typeof groundOf>;
+  pieces: readonly FortPiece[];
+  tool: Tool;
+  ranges: Partial<Record<StructureKind, number>>;
+  locked: boolean;
+  onPieces: (pieces: FortPiece[]) => void;
+  onProblem: (text: string) => void;
+}) {
+  const { fort, ground, pieces, tool, ranges, locked } = p;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [pixels, setPixels] = useState(0);
+  const window_ = useMemo(() => windowOf(fort, rules), [fort]);
+  const land = useMemo(() => (pixels > 0 ? drawLand(fort.map, pixels, window_) : null), [fort, pixels, window_]);
+  /** The latest plan: several moves of a finger may come before the screen is drawn again. */
+  const now = useRef(pieces);
+  now.current = pieces;
+  /** What this stroke does, and the places it has already been to. */
+  const stroke = useRef<{ adds: boolean; seen: Set<string> } | null>(null);
+
+  useEffect(() => {
+    const board = canvas.current;
+    if (!board) return;
+    const fit = () => setPixels(Math.round(board.clientWidth * Math.min(2, window.devicePixelRatio)));
+    fit();
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(board);
+    return () => watcher.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const c = canvas.current?.getContext("2d");
+    if (!c || !land) return;
+    const ringed = tool === "archer-tower" || tool === "cannon" ? tool : null;
+    drawPlan(c, { fort, pieces, rules, land, pixels, ringed, ranges, under: null });
+  }, [fort, pieces, land, pixels, tool, ranges]);
+
+  const pointOf = (e: React.PointerEvent<HTMLCanvasElement>): GridPoint => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const half = (rules.cells * rules.step) / 2;
+    const on = (at: number, low: number, long: number, from: number, middle: number) =>
+      (from + ((at - low) / long) * window_.size - (middle - half)) / rules.step;
+    return {
+      x: on(e.clientX, box.left, box.width, window_.x, fort.castle.x),
+      y: on(e.clientY, box.top, box.height, window_.y, fort.castle.y),
+    };
+  };
+  const change = (next: FortPiece[]) => {
+    now.current = next;
+    p.onPieces(next);
+  };
+  const touch = (at: GridPoint, moving: boolean) => {
+    const own = stroke.current;
+    if (!own) return;
+    if (tool === "erase") {
+      const found = anyAt(now.current, at, rules, moving);
+      if (found) change(without(now.current, found));
+      return;
+    }
+    const spot = spotAt(tool, at, rules, moving);
+    if (!spot) return;
+    const key = `${spot.x}:${spot.y}:${spot.dir}`;
+    if (own.seen.has(key)) return;
+    own.seen.add(key);
+    const there = pieceAt(now.current, spot);
+    // A touch on what is there takes it away; the rest of the stroke does the same.
+    if (own.seen.size === 1) own.adds = there?.kind !== tool;
+    if (!own.adds) {
+      if (there?.kind === tool) change(without(now.current, there));
+      return;
+    }
+    if (there?.kind === tool) return;
+    const done = put(now.current, spot, { ground, fort, rules });
+    if ("pieces" in done) change(done.pieces);
+    else if (!moving || done.problem === "too-many") p.onProblem(fortProblemWords[done.problem]);
+  };
+
+  return (
+    <canvas
+      ref={canvas}
+      width={pixels}
+      height={pixels}
+      className="fc-canvas"
+      aria-label="План укріплень довкола замку"
+      onPointerDown={(e) => {
+        if (locked || !e.isPrimary) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        stroke.current = { adds: true, seen: new Set() };
+        touch(pointOf(e), false);
+      }}
+      onPointerMove={(e) => stroke.current && e.isPrimary && touch(pointOf(e), true)}
+      onPointerUp={() => {
+        stroke.current = null;
+      }}
+      onPointerCancel={() => {
+        stroke.current = null;
+      }}
+    />
+  );
+}

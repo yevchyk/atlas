@@ -31,14 +31,17 @@ export function App() {
   if (path === "/castle") return <CastlePage />;
 
   if (path.startsWith("/battles") && session.state.status === "player") {
-    // #/battles/<battle> or #/battles/lair/<lair>
+    // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle> or #/battles/fort
     const [, , what, which] = path.split("/");
     return (
       <Suspense fallback={<p className="page">Військо збирається…</p>}>
         <OnlineHall
           admin={session.state.player.role === "admin"}
-          open={what === "lair" ? undefined : what}
+          key={path}
+          open={["lair", "castle", "fort"].includes(what ?? "") ? undefined : what}
           lair={what === "lair" && which ? decodeURIComponent(which) : undefined}
+          castle={what === "castle" ? which : undefined}
+          fort={what === "fort"}
           onLeave={() => {
             window.location.hash = "#/";
           }}

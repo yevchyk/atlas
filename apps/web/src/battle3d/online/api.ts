@@ -1,10 +1,13 @@
 import type {
+  CastlePreview,
   FieldBattleReply,
   FieldBattleSummary,
   FieldBegin,
   FieldOrder,
   FieldStageReply,
   FieldStart,
+  FortPlan,
+  FortView,
   LairAttack,
   LairPreview,
 } from "@atlas/battle/field";
@@ -38,6 +41,12 @@ export const server = {
   lair: async (id: string) => (await api<{ lair: LairPreview }>(`/field/lairs/${encodeURIComponent(id)}`)).lair,
   attackLair: async (id: string, attack: LairAttack) =>
     (await post<Battle>(`/field/lairs/${encodeURIComponent(id)}`, attack)).battle,
+  castle: async (id: string) => (await api<{ castle: CastlePreview }>(`/field/castles/${id}`)).castle,
+  besiege: async (id: string, attack: LairAttack) => (await post<Battle>(`/field/castles/${id}`, attack)).battle,
+  fort: async () => (await api<{ fort: FortView }>("/field/fort")).fort,
+  saveFort: async (plan: FortPlan) =>
+    (await api<{ fort: FortView }>("/field/fort", { method: "PUT", body: plan })).fort,
+  repairFort: async () => (await post<{ fort: FortView }>("/field/fort/repair")).fort,
   begin: async (id: string, begin: FieldBegin) => (await post<Battle>(`/field/battles/${id}/begin`, begin)).battle,
   order: async (id: string, order: FieldOrder, since: number) =>
     (await post<Battle>(`/field/battles/${id}/orders?since=${since}`, { order })).battle,

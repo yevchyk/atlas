@@ -24,6 +24,17 @@ import type { FieldSide } from "./types";
 
 export type FortProblem = "outside" | "keep" | "taken" | "water" | "house" | "too-many" | "shape";
 
+/** The same words on the server and in the editor. */
+export const fortProblemWords: Record<FortProblem, string> = {
+  outside: "Укріплення виходить за межі двору.",
+  keep: "Тут стоїть сама твердиня.",
+  taken: "Два укріплення на одному місці.",
+  water: "На воді не збудуєш.",
+  house: "Тут уже стоїть будинок, він і є стіною.",
+  "too-many": "Забагато укріплень для такої ратуші.",
+  shape: "Такого укріплення не буває.",
+};
+
 /** The keep stands at the castle's place, or at the nearest open ground large enough for it. */
 function keepSpot(map: Omit<FieldMap, "zones">, spot: Point, rules: FortRules): Point | null {
   const nowhere = { x: 0, y: 0, w: 0, h: 0, facing: 0 };
@@ -264,6 +275,7 @@ export function redrawFort(
 // ---------------------------------------------------------------------------------------------------
 // The battle at the walls
 
+/** The last entry holds for all higher levels. */
 const levelled = <T>(list: readonly T[], level: number): T => list[Math.min(list.length, Math.max(1, level)) - 1] as T;
 
 /** Townsfolk who take up arms, by nation and town hall. They cost nothing and never join anybody's army. */

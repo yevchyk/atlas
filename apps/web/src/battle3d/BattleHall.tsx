@@ -1,12 +1,13 @@
 import type { FieldMap, FieldScenario } from "@atlas/shared";
 import { useMemo, useState } from "react";
 import { Barracks } from "./Barracks";
+import { DemoCastle } from "./castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios } from "./data";
 import { FieldBattle } from "./FieldBattle";
 import { Forge } from "./forge/Forge";
 import { LocalFieldGame } from "./game";
 import { HallHead, type Page } from "./HallHead";
-import { Icon } from "./icons";
+import { Mini } from "./Mini";
 import "./battle3d.css";
 
 type SideId = "attacker" | "defender";
@@ -110,6 +111,7 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
           <Barracks known={known} />
         </div>
       )}
+      {page === "castle" && <DemoCastle known={known} onDrill={(map, siege) => setRunning(run(map, siege, known))} />}
       {page === "forge" && (
         <div className="fb-hall-forge">
           <Forge onTry={(f) => tryOut(f).catch(() => setTrouble(true))} />
@@ -207,37 +209,5 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
         </>
       )}
     </div>
-  );
-}
-
-export function Mini(p: {
-  id: string;
-  known: Roster;
-  mark: "plus" | "minus" | null;
-  named?: boolean;
-  /** Fighters in this squad; a full one by default. */
-  count?: number;
-  onTap: () => void;
-}) {
-  const troop = p.known.troops[p.id];
-  const url = p.known.portraits[p.id];
-  if (!troop) return null;
-  return (
-    <button type="button" className="fb-card" onClick={p.onTap} aria-label={troop.name}>
-      {url ? (
-        <img src={url} alt="" draggable={false} loading="lazy" />
-      ) : (
-        <span className="fb-card-blank">{troop.name}</span>
-      )}
-      <span className="fb-card-class">
-        <Icon name={troop.class} size={14} />
-      </span>
-      {p.mark && (
-        <span className="fb-card-hero">
-          <Icon name={p.mark} size={12} />
-        </span>
-      )}
-      <span className="fb-card-foot">{p.named ? <small>{troop.name}</small> : <b>{p.count ?? troop.count}</b>}</span>
-    </button>
   );
 }

@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api";
 import { type Roster, rules, scenarios } from "../data";
 import { time } from "../FieldBattle";
+import { type OwnSquad, strongest } from "../squads";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
 import { type Push, usePush } from "./push";
-import { type OwnSquad, strongest } from "./squads";
 
 const formatNames: Record<BattleFormatId, string> = { quick: "Швидка", medium: "Середня", long: "Довга" };
 /** A usual battle takes about a hundred ticks. */
@@ -241,8 +241,12 @@ function Going(p: { battle: FieldBattleSummary; onOpen: () => void; onGiveUp: ()
       <h3>{b.name}</h3>
       <small>
         {b.nextTickAt === null
-          ? "Загони чекають, доки ти їх розставиш"
-          : `${formatNames[b.format]}, ще до ${time((total - b.tick) * b.tickSeconds)}. Наказів ${b.points}`}
+          ? b.mine
+            ? "Загони чекають, доки ти їх розставиш"
+            : "Ворог шикується під стінами"
+          : `${formatNames[b.format]}, ще до ${time((total - b.tick) * b.tickSeconds)}. ${
+              b.mine ? `Наказів ${b.points}` : "Залога б'ється сама"
+            }`}
       </small>
       <span className="fb-scale">
         <i style={{ width: `${b.own}%` }} />
@@ -250,11 +254,13 @@ function Going(p: { battle: FieldBattleSummary; onOpen: () => void; onGiveUp: ()
       </span>
       <footer>
         <button type="button" className="fb-main" onClick={p.onOpen}>
-          {b.nextTickAt === null ? "Розставити" : "До бою"}
+          {!b.mine ? "Дивитись" : b.nextTickAt === null ? "Розставити" : "До бою"}
         </button>
-        <button type="button" className="fb-quiet" onClick={() => (sure ? p.onGiveUp() : setSure(true))}>
-          {sure ? "Точно здатися?" : "Здатися"}
-        </button>
+        {b.mine && (
+          <button type="button" className="fb-quiet" onClick={() => (sure ? p.onGiveUp() : setSure(true))}>
+            {sure ? "Точно здатися?" : "Здатися"}
+          </button>
+        )}
       </footer>
     </article>
   );

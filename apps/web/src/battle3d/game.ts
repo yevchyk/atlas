@@ -37,6 +37,8 @@ export interface FieldGame {
   readonly pointEvery: number;
   /** Goes by the clock of the server: no pause, no hurry, and it does not stop when the screen is closed. */
   readonly online: boolean;
+  /** The player only looks on: the garrison of their castle fights by its doctrine. */
+  readonly watching: boolean;
   readonly view: FieldView;
   readonly phase: FieldView["phase"];
   /** The commander gives orders for the player's side too. */
@@ -69,6 +71,7 @@ export interface FieldGame {
  */
 export class LocalFieldGame implements FieldGame {
   readonly online = false;
+  readonly watching = false;
   readonly missed = [];
   readonly result = null;
   readonly id: string;

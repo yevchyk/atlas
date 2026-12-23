@@ -6,18 +6,20 @@ import { sideColors } from "./view";
 
 const pixels = 200;
 
-function drawLand(map: FieldMap): HTMLCanvasElement {
+/** Streets, water and houses from above: the whole field, or a square `window` of it. */
+export function drawLand(map: FieldMap, pixels: number, window = { x: 0, y: 0, size: map.size }): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = pixels;
   const c = canvas.getContext("2d");
   if (!c) return canvas;
-  const k = pixels / map.size;
+  const k = pixels / window.size;
   const trace = (flat: readonly number[]) => {
     c.beginPath();
     for (let i = 0; i + 1 < flat.length; i += 2) c.lineTo((flat[i] as number) * k, (flat[i + 1] as number) * k);
   };
   c.fillStyle = "#4a5440";
   c.fillRect(0, 0, pixels, pixels);
+  c.translate(-window.x * k, -window.y * k);
   const fill = (list: readonly (readonly number[])[], color: string) => {
     c.fillStyle = color;
     for (const p of list) {
@@ -62,7 +64,7 @@ export function MiniMap(p: {
   state.current = { view, chosen };
 
   useEffect(() => {
-    land.current = drawLand(map);
+    land.current = drawLand(map, pixels);
     const c = canvas.current?.getContext("2d");
     if (!c) return;
     const k = pixels / map.size;

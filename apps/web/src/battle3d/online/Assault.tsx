@@ -1,0 +1,120 @@
+import type { FieldBattleReply, LairAttack } from "@atlas/battle/field";
+import type { ArmyView, BattleFormatId } from "@atlas/shared";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import type { Roster } from "../data";
+import { worthOf } from "../SquadPicker";
+import { type OwnSquad, strongest } from "../squads";
+import { server } from "./api";
+import { leaderFor, OwnArmy } from "./OwnArmy";
+
+export const lengths: Record<BattleFormatId, string> = {
+  quick: "до 40 хвилин",
+  medium: "до 4 годин",
+  long: "до доби",
+};
+
+/** How the armies compare, in words: the number alone says little to somebody who has not fought yet. */
+function chances(own: number, foe: number): string {
+  const share = own / Math.max(1, foe);
+  if (share >= 1.6) return "Легка здобич";
+  if (share >= 1.1) return "Ти сильніший";
+  if (share >= 0.85) return "Сили рівні";
+  return share >= 0.6 ? "Вони сильніші" : "Надто сильні для тебе";
+}
+
+export interface Target {
+  name: string;
+  worth: number;
+  problem: string | null;
+  /** Who and what is there, and what the battle costs and brings. */
+  about: ReactNode;
+}
+
+/** A place on the map the player stands at, and the squads that go in. */
+export function Assault(p: {
+  known: Roster;
+  /** Asks the server about the place; the same function as long as the place is the same. */
+  look: () => Promise<Target>;
+  attack: (attack: LairAttack) => Promise<FieldBattleReply>;
+  verb: string;
+  onStarted: (reply: FieldBattleReply) => Promise<void>;
+}) {
+  const { known, look } = p;
+  const [target, setTarget] = useState<Target | null>(null);
+  const [army, setArmy] = useState<ArmyView | null>(null);
+  const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
+  const [leader, setLeader] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [there, mine] = await Promise.all([look(), server.army()]);
+      setTarget(there);
+      setArmy(mine);
+    } catch (error) {
+      setSaid((error as Error).message);
+    }
+  }, [look]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const squads = useMemo(() => chosen ?? strongest(army?.army ?? {}, known.troops), [chosen, army, known]);
+  if (!target || !army) {
+    return <div className="fb-hall-body">{said ? <p role="alert">{said}</p> : <p>Розвідка йде…</p>}</div>;
+  }
+
+  const go = async () => {
+    setBusy(true);
+    setSaid(null);
+    try {
+      const leads = leaderFor(army.leaders, leader);
+      await p.onStarted(await p.attack({ squads, ...(leads ? { leader: leads.id } : {}) }));
+    } catch (error) {
+      setSaid((error as Error).message);
+      setBusy(false);
+      void load();
+    }
+  };
+  return (
+    <>
+      <div className="fb-hall-body">
+        <section className="fb-army">
+          <div className="fb-army-head">
+            <h2>{target.name}</h2>
+            <span>сила {target.worth}</span>
+          </div>
+          {target.about}
+        </section>
+        <section className="fb-army">
+          {army.nation === null ? (
+            <p>Спершу обери фракцію у «Війську», і матимеш своїх бійців.</p>
+          ) : (
+            <OwnArmy
+              home={army.army}
+              known={known}
+              squads={squads}
+              onSquads={setChosen}
+              leaders={army.leaders}
+              leader={leader}
+              onLeader={setLeader}
+            />
+          )}
+        </section>
+        {(said ?? target.problem) && <p role="alert">{said ?? target.problem}</p>}
+      </div>
+      <footer>
+        <small>{squads.length > 0 && chances(worthOf(squads, known), target.worth)}</small>
+        <button
+          type="button"
+          className="fb-main"
+          disabled={busy || target.problem !== null || squads.length === 0}
+          onClick={go}
+        >
+          {busy ? "Шукаємо поле…" : p.verb}
+        </button>
+      </footer>
+    </>
+  );
+}

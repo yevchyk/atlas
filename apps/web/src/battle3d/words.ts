@@ -135,3 +135,9 @@ export const resourceNames: Record<ResourceId, string> = {
   crystal: "кристали",
   gems: "самоцвіти",
 };
+
+/** "золото 400, дерево 4": resources in a line. */
+export const priceText = (price: Partial<Record<ResourceId, number>>): string =>
+  Object.entries(price)
+    .map(([id, n]) => `${resourceNames[id as ResourceId]} ${n}`)
+    .join(", ");

@@ -11,8 +11,8 @@ import { fieldMapSchema } from "@atlas/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
 import { roster, scenarios } from "../data";
+import { leftAtHome, strongest } from "../squads";
 import { type BattleServer, RemoteFieldGame } from "./remote";
-import { leftAtHome, strongest } from "./squads";
 
 const scenario = scenarios.find((s) => s.id === "rynok-streets") as (typeof scenarios)[number];
 const map = fieldMapSchema.parse(

@@ -275,6 +275,8 @@
   font-family: var(--serif);
   font-weight: 600;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .fb-score-names b:first-child {
   color: var(--own);
@@ -283,6 +285,7 @@
   color: var(--foe);
 }
 .fb-score-names span {
+  flex: none;
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
@@ -873,7 +876,7 @@
 /* Choice of a battle */
 .fb-hall {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
   background: #15252a;
 }
 .fb-hall header,
@@ -998,6 +1001,17 @@
   padding: 9px 12px;
   border-radius: 8px;
   color: var(--dim);
+}
+/* Four pages do not fit beside a title on a phone, and the lit one says where we are anyway. */
+@media (max-width: 520px) {
+  .fb .fb-hall-title {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .fb-tabs {
+    flex: 1;
+    justify-content: space-between;
+  }
 }
 .fb .fb-tabs button.on {
   color: var(--ink);

@@ -176,6 +176,31 @@ function cutLine(line: readonly Spot[], from: number, to: number): Spot[] {
 const flat = (points: readonly Spot[]): number[] => points.flatMap(([x, y]) => [Math.round(x), Math.round(y)]);
 const between = (low: number, x: number, high: number) => Math.min(high, Math.max(low, x));
 
+function inside(outline: readonly number[], x: number, y: number): boolean {
+  let within = false;
+  for (let i = 0, j = outline.length - 2; i + 1 < outline.length; j = i, i += 2) {
+    const [ax, ay, bx, by] = [outline[i], outline[i + 1], outline[j], outline[j + 1]] as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) within = !within;
+  }
+  return within;
+}
+
+/** Whether a line passes over any of the outlines; looked at every two metres. */
+function crosses(line: readonly Spot[], outlines: ReadonlyArray<readonly number[]>): boolean {
+  return line.some((p, i) => {
+    const q = line[i + 1] ?? p;
+    const steps = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 200));
+    return Array.from({ length: steps }, (_, k) => k / steps).some((t) =>
+      outlines.some((o) => inside(o, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)),
+    );
+  });
+}
+
 /** Everything of a field except where the armies stand. */
 export function cutField(place: PlaceFeatures, spec: PlaceSpec): Omit<FieldMap, "zones"> {
   const size = spec.size ?? FIELD_SIZE;
@@ -206,6 +231,7 @@ export function cutField(place: PlaceFeatures, spec: PlaceSpec): Omit<FieldMap, 
     return [{ outline: flat(ring), height: between(26, tall, 260), kind: kind ?? (square > 420 ? "large" : "house") }];
   });
 
+  const water = outlines(place.water, 50, 300_000, 2500);
   const streets: FieldMap["streets"] = [];
   const bridges: FieldMap["bridges"] = [];
   const touches = (line: readonly Spot[]) =>
@@ -222,7 +248,8 @@ export function cutField(place: PlaceFeatures, spec: PlaceSpec): Omit<FieldMap, 
     }
     for (const [from, to] of parts ?? []) {
       const part = cutLine(line, from, to);
-      if (touches(part)) {
+      // A viaduct over a street is just a street here: only over water does an army need a bridge.
+      if (touches(part) && crosses(part, water)) {
         bridges.push({ line: flat(simplify(part, 30)), width: Math.max(spec.bridgeWidth ?? 800, width ?? 0) });
       }
     }
@@ -249,7 +276,7 @@ export function cutField(place: PlaceFeatures, spec: PlaceSpec): Omit<FieldMap, 
     size,
     credit: spec.credit,
     buildings: buildings.filter((b) => !onBridge(b)),
-    water: outlines(place.water, 50, 300_000, 2500),
+    water,
     parks: outlines(place.parks, 60, 600_000),
     squares: outlines(place.squares, 40, 500_000),
     streets,

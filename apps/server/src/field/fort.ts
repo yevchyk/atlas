@@ -3,9 +3,9 @@ import {
   castleGround,
   type FieldGrid,
   type FortPlan,
-  type FortProblem,
   type FortView,
   fortProblem,
+  fortProblemWords,
   fortWorth,
   militiaOf,
   type OwnSquads,
@@ -226,16 +226,6 @@ export async function getFort(
   };
 }
 
-const problems: Record<FortProblem, string> = {
-  outside: "Укріплення виходить за межі двору.",
-  keep: "Тут стоїть сама твердиня.",
-  taken: "Два укріплення на одному місці.",
-  water: "На воді не збудуєш.",
-  house: "Тут уже стоїть будинок, він і є стіною.",
-  "too-many": "Забагато укріплень для такої ратуші.",
-  shape: "Такого укріплення не буває.",
-};
-
 /** Changes the fort inside a transaction that nobody can besiege meanwhile. */
 async function changeFort(
   pool: Pool,
@@ -259,7 +249,7 @@ export async function saveFort(pool: Pool, tiles: TileSource, playerId: string, 
   const { fort: rules } = loadFieldContent();
   const hold = await ownHold(pool, tiles, playerId);
   const wrong = fortProblem(hold.grid, plan.pieces, hold.castle, rules, hold.townHall);
-  if (wrong) throw new FieldError("bad_fort", problems[wrong.problem]);
+  if (wrong) throw new FieldError("bad_fort", fortProblemWords[wrong.problem]);
   const { troops } = await gameSources(pool);
   if (plan.garrison.length > rules.garrison.most) {
     throw new FieldError("bad_squad", `У замку не більше ${rules.garrison.most} загонів.`);

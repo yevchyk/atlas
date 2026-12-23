@@ -2,15 +2,18 @@ import type { FieldBattleReply, FieldStage } from "@atlas/battle/field";
 import type { FieldMap } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tryOutScenario } from "../BattleHall";
+import { drillOf } from "../castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
 import { FieldBattle } from "../FieldBattle";
 import { Forge, type ForgeStore } from "../forge/Forge";
 import { type FieldGame, LocalFieldGame } from "../game";
 import { HallHead, type Page } from "../HallHead";
 import { server } from "./api";
+import { CastleSiege } from "./CastleSiege";
 import { LairBattle } from "./LairBattle";
 import { OnlineArmy } from "./OnlineArmy";
 import { OnlineBattles } from "./OnlineBattles";
+import { OnlineCastle } from "./OnlineCastle";
 import { RemoteFieldGame } from "./remote";
 import { seenTick, setSeenTick } from "./seen";
 import "../battle3d.css";
@@ -41,6 +44,8 @@ export function OnlineHall({
   admin,
   open,
   lair,
+  castle,
+  fort = false,
   onLeave,
 }: {
   admin: boolean;
@@ -48,9 +53,13 @@ export function OnlineHall({
   open?: string;
   /** A lair on the map the player is about to attack. */
   lair?: string;
+  /** Somebody's castle they are about to besiege. */
+  castle?: string;
+  /** Straight to the plan of the own castle. */
+  fort?: boolean;
   onLeave: () => void;
 }) {
-  const [page, setPage] = useState<Page>("battles");
+  const [page, setPage] = useState<Page>(fort ? "castle" : "battles");
   const [forged, setForged] = useState<Stored | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -134,7 +143,7 @@ export function OnlineHall({
         {...running}
         onLeave={() => {
           setRunning(null);
-          if (open || lair) window.location.hash = "#/battles";
+          if (open || lair || castle) window.location.hash = "#/battles";
         }}
       />
     );
@@ -151,7 +160,20 @@ export function OnlineHall({
           </button>
         </p>
       )}
-      {forged && page === "battles" && !lair && <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />}
+      {forged && page === "battles" && castle && <CastleSiege id={castle} known={known} onStarted={enter} />}
+      {forged && page === "castle" && (
+        <OnlineCastle
+          known={known}
+          onDrill={(plan, wish) => {
+            const drill = drillOf(plan, wish, known);
+            const game = new LocalFieldGame(plan.map, drill, known.context, Math.floor(Math.random() * 1e9));
+            setRunning({ map: plan.map, scenario: drill, roster: known, game });
+          }}
+        />
+      )}
+      {forged && page === "battles" && !lair && !castle && (
+        <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />
+      )}
       {forged && page === "battles" && lair && <LairBattle id={lair} known={known} onStarted={enter} />}
       {forged && page === "army" && (
         <div className="fb-hall-body">

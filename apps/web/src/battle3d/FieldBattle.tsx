@@ -14,7 +14,7 @@ import {
   strategyIds,
   strengthLeft,
 } from "@atlas/battle/field";
-import { type FieldMap, type ResourceId, type SpellId, troopClassIds } from "@atlas/shared";
+import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TapInfo } from "./camera";
 import { dwellings, type Roster } from "./data";
@@ -24,7 +24,7 @@ import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
 import { Tags } from "./tags";
 import { FieldScene, sideColors } from "./view";
-import { doctrines, doing, type News, newsOf, problems, resourceNames, stances } from "./words";
+import { doctrines, doing, type News, newsOf, priceText, problems, stances } from "./words";
 import "./battle3d.css";
 
 const speeds = [1, 2, 4] as const;
@@ -137,7 +137,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
         } else if (give({ type: "cast", spell, at: { x: squad.x, y: squad.y } })) setAim(null);
         return;
       }
-      if (squad.side === side) select(id);
+      if (game.watching) setPeek((now) => (now === id ? null : id));
+      else if (squad.side === side) select(id);
       else if (mine.length > 0 && game.phase === "fight") give({ type: "attack", squads: mine, target: id });
       else setPeek((now) => (now === id ? null : id));
     },
@@ -216,11 +217,11 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     const line = game.phase === "deploy" ? [] : game.view.squads.filter((s) => s.side === side && s.status === "line");
     const start = middleOf(line.length > 0 ? line : [zone], half) as { x: number; y: number };
     made.camera.look(start.x, start.y, board.clientWidth < board.clientHeight ? 118 : 88, turn, true);
-    made.zone = zone;
+    made.zone = game.watching ? null : zone;
 
     let carried: string | null = null;
     made.camera.onDrag = (phase, tap) => {
-      if (game.phase !== "deploy") return false;
+      if (game.phase !== "deploy" || game.watching) return false;
       if (phase === "start") {
         carried = made.squadAt(tap, side);
         if (carried) setChosen([carried]);
@@ -354,7 +355,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
         }),
       view,
     );
-    made.zone = view.phase === "deploy" ? game.grid.map.zones[side] : null;
+    made.zone = view.phase === "deploy" && !game.watching ? game.grid.map.zones[side] : null;
     const half = map.size / 200;
     const m = (p: { x: number; y: number }) => [p.x / 100 - half, p.y / 100 - half] as const;
     const lines: Way[] = [];
@@ -486,7 +487,12 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
             {peek && (
               <Peek squad={view.squads.find((s) => s.id === peek)} roster={roster} onClose={() => setPeek(null)} />
             )}
-            {view.phase === "deploy" && (
+            {view.phase === "deploy" && game.watching && (
+              <div className="fb-panel fb-deploy">
+                <p>Ворог шикується під стінами. Залога чекає на них.</p>
+              </div>
+            )}
+            {view.phase === "deploy" && !game.watching && (
               <Deploy
                 doctrine={own.doctrine}
                 about={scenario.about}
@@ -600,7 +606,7 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
       <button type="button" className="fb-round fb-leave" onClick={on.onLeave} aria-label="Вийти з бою">
         <Icon name="back" />
       </button>
-      <Points view={view} side={side} game={game} />
+      {!game.watching && <Points view={view} side={side} game={game} />}
       <div className="fb-panel fb-score">
         <div className="fb-score-names">
           <b>{scenario[side].name}</b>
@@ -632,9 +638,11 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
               </button>
             </>
           )}
-          <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
-            Авто
-          </button>
+          {!game.watching && (
+            <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
+              Авто
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -965,14 +973,11 @@ function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
       .map(([id, n]) => `${roster.troops[id]?.name ?? id} ${n}`)
       .join(", ");
   const rows = [
-    [
-      "Здобич",
-      Object.entries(spoils.loot)
-        .map(([id, n]) => `${resourceNames[id as ResourceId]} ${n}`)
-        .join(", "),
-    ],
+    ["Здобич", priceText(spoils.loot)],
     ["Пристали до тебе", list(spoils.joined)],
     ["Відкрито будівлю", spoils.card ? (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card) : ""],
+    ["Винесли з замку", priceText(spoils.taken ?? {})],
+    ["Зламано укріплень", spoils.broken ? `${spoils.broken}` : ""],
     ["Не повернуться", list(spoils.lost)],
     [
       spoils.leader?.name ?? "",

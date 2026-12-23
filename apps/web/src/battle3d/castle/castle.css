@@ -1,0 +1,97 @@
+/* The plan of the castle: the drawing first, tools under the thumb below it. */
+.fc {
+  display: grid;
+  gap: 14px;
+}
+.fc-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+  touch-action: none;
+  cursor: crosshair;
+}
+.fc-under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 76px;
+}
+.fc-under small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.fc-under small.bad {
+  color: var(--foe);
+}
+.fb .fc-under button {
+  flex: none;
+  color: var(--gold);
+  padding: 12px 0;
+}
+.fc-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.fb .fc-tools button {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  min-height: 54px;
+  padding: 8px 9px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #1c3036;
+}
+.fb .fc-tools button.on {
+  border-color: var(--gold);
+  background: rgb(240 210 140 / 14%);
+}
+.fb .fc-tools button:disabled {
+  opacity: 0.45;
+}
+.fc-tools b {
+  font-size: 13px;
+}
+.fc-tools small {
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-broken {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(255 143 112 / 12%);
+}
+.fb-hall .fc-foot {
+  flex-wrap: wrap;
+  justify-content: end;
+  row-gap: 6px;
+}
+.fb-hall .fc-foot small {
+  flex: 1 1 260px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+@media (min-width: 860px) {
+  .fc {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 26px;
+    align-items: start;
+  }
+  .fc-plan {
+    position: sticky;
+    top: 0;
+  }
+}

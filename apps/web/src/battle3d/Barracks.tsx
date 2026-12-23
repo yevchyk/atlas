@@ -10,12 +10,11 @@ import {
   type TroopSources,
   takeFromDwelling,
   terrainIds,
-  type WalletChanges,
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { loadFighters, type Roster, sources } from "./data";
 import { Icon } from "./icons";
-import { nations, resourceNames, terrains } from "./words";
+import { nations, priceText, terrains } from "./words";
 
 const storageKey = "atlas.barracks";
 const hour = 3_600_000;
@@ -66,11 +65,6 @@ interface BarracksProps {
   onRaise: (id: string, level: number) => void;
   onTake: (id: string) => void;
 }
-
-const price = (cost: WalletChanges): string =>
-  Object.entries(cost)
-    .map(([id, n]) => `${resourceNames[id as keyof typeof resourceNames]} ${n}`)
-    .join(", ");
 
 /** How a player gets fighters: buildings of the own nation send them little by little, others are met on the map. */
 export function BarracksView(p: BarracksProps) {
@@ -211,7 +205,7 @@ function Dwelling(p: BarracksProps & { about: TroopDwelling; state: DwellingView
       {!state.open && <small className="fb-hint">Відкриває картка. Її можна здобути в битві.</small>}
       {state.open && state.cost && Object.keys(state.cost).length > 0 && (
         <small className="fb-hint">
-          {built ? `До ${state.level + 1} рівня` : "Збудувати"}: {price(state.cost)}
+          {built ? `До ${state.level + 1} рівня` : "Збудувати"}: {priceText(state.cost)}
         </small>
       )}
       <footer>

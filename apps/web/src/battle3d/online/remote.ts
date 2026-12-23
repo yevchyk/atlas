@@ -31,6 +31,8 @@ const CATCH_UP = 2.5;
 /** Ask a moment after the tick, when the server has surely played it. */
 const LATE = 120;
 const RETRY = 3000;
+/** How often to look whether the besieger has begun. */
+const LINE_UP = 15_000;
 
 /** The part of the server this game talks to, so that tests can stand in for it. */
 export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "auto">;
@@ -41,6 +43,7 @@ export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "a
  */
 export class RemoteFieldGame implements FieldGame {
   readonly online = true;
+  readonly watching: boolean;
   readonly side: FieldSide;
   readonly grid: FieldGrid;
   readonly tickSeconds: number;
@@ -72,6 +75,7 @@ export class RemoteFieldGame implements FieldGame {
   ) {
     this.id = reply.id;
     this.side = reply.side;
+    this.watching = !reply.mine;
     this.grid = prepareField(scenarioMap(map, scenario));
     this.tickSeconds = reply.tickSeconds;
     this.view = reply.view;
@@ -99,7 +103,7 @@ export class RemoteFieldGame implements FieldGame {
   }
 
   set auto(on: boolean) {
-    if (on === this.led) return;
+    if (on === this.led || this.watching) return;
     this.led = on;
     this.send(() => this.from.auto(this.id, on, this.view.tick));
   }
@@ -120,12 +124,17 @@ export class RemoteFieldGame implements FieldGame {
   /** The phone comes out of the pocket. */
   private readonly wake = () => {
     if (document.hidden) clearTimeout(this.timer);
-    else if (this.view.phase === "fight") this.ask();
+    else if (this.goesOn) this.ask();
   };
 
-  private plan(wait = this.nextIn * 1000 + LATE): void {
+  /** Whether the server will have something new without this player doing anything. */
+  private get goesOn(): boolean {
+    return this.view.phase === "fight" || (this.watching && this.view.phase === "deploy");
+  }
+
+  private plan(wait = this.view.phase === "deploy" ? LINE_UP : this.nextIn * 1000 + LATE): void {
     clearTimeout(this.timer);
-    if (!this.isOpen || this.view.phase !== "fight" || document.hidden) return;
+    if (!this.isOpen || !this.goesOn || document.hidden) return;
     this.timer = setTimeout(() => this.ask(), Math.max(250, wait));
   }
 

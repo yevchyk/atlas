@@ -81,6 +81,13 @@
   color: #f7e9d8;
   background: #6d2a22;
 }
+.lair-mark.castle-mark {
+  border-radius: 10px;
+  background: #4a4238;
+}
+.lair-mark.castle-mark.mine {
+  background: #2f5a4c;
+}
 .lair-mark.lair-2 {
   background: #8a2f22;
 }

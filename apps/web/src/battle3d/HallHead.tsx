@@ -1,6 +1,6 @@
 import { Icon } from "./icons";
 
-export const pages = { battles: "Битви", army: "Військо", forge: "Кузня" } as const;
+export const pages = { battles: "Битви", army: "Військо", castle: "Замок", forge: "Кузня" } as const;
 export type Page = keyof typeof pages;
 
 /** The head of the hall. The forge is only for those who run the game: players never assemble fighters. */
