@@ -9,6 +9,8 @@ import { Forge } from "./forge/Forge";
 import { LocalFieldGame } from "./game";
 import { HallHead, type Page } from "./HallHead";
 import { Mini } from "./Mini";
+import { FirstBattle } from "./school/FirstBattle";
+import { FirstCard } from "./school/FirstCard";
 import "./battle3d.css";
 
 type SideId = "attacker" | "defender";
@@ -51,7 +53,16 @@ export function tryOutScenario(fighter: OwnFighter): FieldScenario {
  * The door to the big battles: ready scenarios with any two armies, and where fighters come from.
  * The forge is only for those who run the game: players never assemble fighters themselves.
  */
-export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeave?: () => void }) {
+export function BattleHall({
+  admin = false,
+  startWithFirst = false,
+  onLeave,
+}: {
+  admin?: boolean;
+  /** Straight into the first battle. */
+  startWithFirst?: boolean;
+  onLeave?: () => void;
+}) {
   const [page, setPage] = useState<Page>("battles");
   // The forge changes the list of fighters, so it is read anew on every page.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `page` is the reason to read again
@@ -61,6 +72,7 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
   const [editing, setEditing] = useState<SideId | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
   const [trouble, setTrouble] = useState(false);
+  const [first, setFirst] = useState(startWithFirst);
   const scenario = scenarios.find((s) => s.id === pick);
   if (!scenario) return null;
 
@@ -86,6 +98,7 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
     }
   };
 
+  if (first) return <FirstBattle known={known} next="До битв" onLeave={() => setFirst(false)} />;
   if (running) {
     return (
       <FieldBattle
@@ -121,6 +134,7 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
       {page !== "battles" ? null : (
         <>
           <div className="fb-hall-body">
+            <FirstCard onStart={() => setFirst(true)} />
             <FieldPicker
               known={known}
               pick={pick}

@@ -39,6 +39,7 @@ export function PlayerMenu({ player, onLeave }: { player: Player; onLeave: () =>
             <small>{roles[player.role]}</small>
           </p>
           <SoundSwitch className="gh-sound" text />
+          <a href="#/battles/first">Перший бій: навчання</a>
           <a href="#/castle">Господарство замку</a>
           <a href="#/credits">Автори</a>
           {import.meta.env.DEV && <a href="#/lab">Лабораторія</a>}

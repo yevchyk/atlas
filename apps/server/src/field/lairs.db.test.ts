@@ -254,4 +254,20 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     const real = await two.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small });
     expect(real.body.battle.name).toBe("Мале лігво, Головна вулиця");
   });
+
+  it("cuts the first battle's field around the player's cell, not around the player", async () => {
+    const at = { lat: 50.62, lng: 26.25 };
+    const [one, other, nowhere] = [await player(at), await player({ ...at, lat: at.lat + 0.0001 }), await player(null)];
+    const field = await one.call<{ map: unknown }>("GET", "/field/first");
+    expect(field.code).toBe(200);
+    const map = fieldMapSchema.parse(field.body.map);
+    const { attacker, defender } = map.zones;
+    // Close enough to meet within a minute.
+    expect(Math.hypot(attacker.x - defender.x, attacker.y - defender.y)).toBeLessThan(17_000);
+    expect((await other.call<{ map: unknown }>("GET", "/field/first")).body.map).toEqual(field.body.map);
+    expect(await nowhere.call("GET", "/field/first")).toMatchObject({
+      code: 409,
+      body: { error: "location_required" },
+    });
+  });
 });

@@ -12,6 +12,7 @@ import { ApiError } from "../../api";
 import { type Roster, rules, scenarios } from "../data";
 import { FieldPicker } from "../FieldPicker";
 import { Icon } from "../icons";
+import { FirstCard } from "../school/FirstCard";
 import { type OwnSquad, strongest } from "../squads";
 import { time } from "../time";
 import { server } from "./api";
@@ -107,6 +108,11 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   return (
     <>
       <div className="fb-hall-body">
+        <FirstCard
+          onStart={() => {
+            window.location.hash = "#/battles/first";
+          }}
+        />
         {unread.length > 0 && (
           <section className="fb-notes">
             <div className="fb-army-head">

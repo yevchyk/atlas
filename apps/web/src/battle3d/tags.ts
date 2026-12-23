@@ -29,6 +29,8 @@ export class Tags {
   private tags = new Map<string, Tag>();
   private info = new Map<string, TagInfo>();
   chosen = new Set<string>();
+  /** The one a lesson is about. */
+  guide: string | null = null;
 
   constructor(
     private readonly layer: HTMLElement,
@@ -60,13 +62,14 @@ export class Tags {
       const tag = this.tags.get(squad.id) ?? this.make(squad.id, i);
       const mood =
         squad.status === "fleeing" ? "fleeing" : squad.morale < 3000 ? "shaken" : squad.fighting ? "fighting" : "calm";
-      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${this.chosen.has(squad.id)}`;
+      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${this.chosen.has(squad.id)}|${this.guide === squad.id}`;
       if (text === tag.text) continue;
       tag.text = text;
       tag.count.textContent = String(i.count);
       tag.morale.style.width = `${Math.max(3, squad.morale / 100)}%`;
       tag.root.dataset.mood = mood;
       tag.root.classList.toggle("chosen", this.chosen.has(squad.id));
+      tag.root.classList.toggle("guide", this.guide === squad.id);
       tag.root.classList.toggle("lead", squad.hero !== null);
     }
     void battle;

@@ -1,6 +1,7 @@
 import { createRng, type FieldMap, type Rng } from "@atlas/shared";
-import { Color, Group, type Material, Mesh, MeshStandardMaterial, type Texture, Vector4 } from "three";
+import { Color, Group, type Material, Mesh, MeshStandardMaterial, type Texture } from "three";
 import { Shape, type Vec } from "./shape";
+import { openWalls } from "./sight";
 import { type SurfaceName, surface, windowPictures } from "./tiles";
 
 type Flat = readonly [number, number];
@@ -961,39 +962,6 @@ export interface Town {
   dispose(): void;
 }
 
-/** Squads that must stay in sight: whatever hides them from the camera turns into a thin mesh. */
-export const seeThrough = {
-  spots: { value: Array.from({ length: 14 }, () => new Vector4(0, 0, 0, 0)) },
-};
-
-const window_ = /* glsl */ `
-#include <clipping_planes_fragment>
-for (int i = 0; i < 14; i++) {
-  vec4 s = uSpots[i];
-  if (s.w <= 0.0) continue;
-  vec3 way = s.xyz - cameraPosition;
-  float t = dot(vPlace - cameraPosition, way) / dot(way, way);
-  if (t > 0.985 || vPlace.y < 1.2) continue;
-  float near = length(vPlace - cameraPosition - way * t);
-  float open = 1.0 - smoothstep(s.w * 0.7, s.w * 1.15, near);
-  // An ordered pattern of holes: no sorting, no blending, cheap on a phone.
-  vec2 g = mod(floor(gl_FragCoord.xy), 4.0);
-  float grain = mod(g.x * 5.0 + g.y * 3.0 + mod(g.x * g.y, 3.0) * 2.0, 16.0) / 16.0;
-  if (open * 0.86 > grain) discard;
-}`;
-
-function openable(material: MeshStandardMaterial): void {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uSpots = seeThrough.spots;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;\nuniform vec4 uSpots[14];")
-      .replace("#include <clipping_planes_fragment>", window_);
-  };
-}
-
 const materials: ReadonlyArray<[keyof Stock, SurfaceName | null, number]> = [
   // Shape, picture, metres one picture covers.
   ["plaster", "wall-plaster-old", 4.5],
@@ -1040,7 +1008,7 @@ export async function finish(stock: Stock): Promise<Town> {
       material.metalness = 0.85;
       material.roughness = 0.42;
     }
-    openable(material);
+    material.onBeforeCompile = openWalls;
     const mesh = new Mesh(geometry, material);
     mesh.castShadow = part !== "window";
     mesh.receiveShadow = true;

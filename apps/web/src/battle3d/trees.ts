@@ -17,6 +17,7 @@ import {
   Vector3,
 } from "three";
 import { Shape } from "./shape";
+import { openLeaves } from "./sight";
 import { surface } from "./tiles";
 
 /** One twig of leaves, drawn once; every crown is made of its copies. */
@@ -298,6 +299,7 @@ export async function createTrees(places: readonly Place[]): Promise<Trees> {
     };
     leaf.onBeforeCompile = (shader) => {
       sway(shader);
+      openLeaves(shader);
       // Leaves have no back side: light passes through them.
       shader.fragmentShader = shader.fragmentShader
         .replace("float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;", "float faceDirection = 1.0;")

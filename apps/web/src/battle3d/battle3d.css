@@ -719,7 +719,6 @@
   text-wrap: balance;
 }
 
-.fb-loading,
 .fb-center {
   position: absolute;
   inset: 0;
@@ -734,12 +733,6 @@
 .fb-center {
   inset: auto 20px;
   top: 30%;
-}
-.fb-loading h2 {
-  font-size: 30px;
-}
-.fb-loading p {
-  color: var(--dim);
 }
 .fb-bar {
   width: min(280px, 60vw);

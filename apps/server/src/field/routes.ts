@@ -18,7 +18,7 @@ import {
   stageReply,
   summaryOf,
 } from "./service";
-import { attackLair, besiegeCastle, previewCastle, previewLair, startFieldBattle } from "./start";
+import { attackLair, besiegeCastle, firstField, previewCastle, previewLair, startFieldBattle } from "./start";
 import type { TileSource } from "./tiles";
 
 const whole = z.number().int().min(-1_000_000).max(1_000_000);
@@ -112,6 +112,7 @@ function sendError(reply: FastifyReply, error: unknown) {
 
 /**
  * POST /field/battles {scenario, army, format?, squads} — call my squads to the field.
+ * GET /field/first — the streets around me, for the first battle.
  * GET /field/lairs/:id — who sits in a lair on the map.
  * POST /field/lairs/:id {squads, leader?} — a battle on the real streets around it; I must stand near.
  * GET /field/fort — my castle's ground, walls and garrison; PUT the same with a new plan (paid for).
@@ -137,6 +138,15 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     try {
       const row = await startFieldBattle(pool, request.player.id, body.data as FieldStart);
       return reply.code(201).send({ battle: replyOf(row) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/first", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    try {
+      return { map: await firstField(pool, tiles, request.player.id, log) };
     } catch (error) {
       return sendError(reply, error);
     }

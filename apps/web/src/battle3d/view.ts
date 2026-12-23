@@ -19,7 +19,8 @@ import { type Daylight, daylight, haze, skyDome } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
 import { BattleNoise } from "./noise";
 import { createScatter, type Scatter } from "./scatter";
-import { createTown, seeThrough, type Town } from "./town";
+import { seeThrough } from "./sight";
+import { createTown, type Town } from "./town";
 import { createTrees, type Trees, treePlaces } from "./trees";
 
 export interface ViewOptions {
@@ -180,11 +181,11 @@ export class FieldScene {
   resize(width: number, height: number, density: number): void {
     this.width = width;
     this.height = height;
-    const most = this.o.plain ? 2 : 2;
-    this.sharpness = Math.min(density, most);
+    this.sharpness = Math.min(density, 2);
     this.renderer.setPixelRatio(this.sharpness);
     this.renderer.setSize(width, height, false);
     this.camera.resize(width, height);
+    if (this.clock > 0) this.renderer.render(this.scene, this.camera.camera);
   }
 
   /** The new state after a tick; `seconds` is how long the way to it takes on the screen. */
@@ -204,7 +205,7 @@ export class FieldScene {
     return (
       z < 1 &&
       Math.abs(x) < 0.85 &&
-      y < (tall ? 0.72 : 0.8) &&
+      y < 0.86 - (2 * this.camera.roof) / this.height &&
       y > (tall ? (2 * this.camera.covered) / this.height - 0.95 : -0.55)
     );
   }
@@ -358,11 +359,20 @@ export class FieldScene {
     }
   }
 
+  /** The first frame, drawn to the last pixel: shaders are built by then, and nobody sees the field black. */
+  first(): void {
+    this.frame(0, 0);
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+
   /**
    * Draws a frame. `dt` is real seconds, `pace` how much faster the battle runs than the clock on the wall
    * (0 while it is paused: the camera still moves).
    */
   frame(dt: number, pace: number): void {
+    // Before the drawing: a canvas of a new size is black until it is drawn again.
+    this.adapt(dt);
     this.clock += dt * Math.max(0.25, pace);
     const time = Math.min(dt * pace, 0.25);
     this.camera.update(dt);
@@ -384,13 +394,14 @@ export class FieldScene {
     this.armies.draw(this.camera.camera, this.height * this.sharpness);
     this.tags();
     this.renderer.render(this.scene, this.camera.camera);
-    this.adapt(dt);
   }
 
   private tags(): void {
     if (!this.onTags) return;
     const list: TagPlace[] = [];
     const eye = this.camera.camera.position;
+    const roof = (2 * this.camera.roof) / this.height;
+    const floor = this.camera.covered > 0 ? (2 * (this.camera.covered - 12)) / this.height - 1 : -1.1;
     for (const b of this.armies.bodies.values()) {
       const top = b.lift + Math.min(b.crowd.model.height, 6) + 1.1 + this.camera.distance * 0.012;
       this.point.set(b.x + b.pressX, top, b.z + b.pressZ);
@@ -402,7 +413,8 @@ export class FieldScene {
         x: ((x + 1) / 2) * this.width,
         y: ((1 - y) / 2) * this.height,
         away,
-        shown: b.count > 0 && !b.gone && z < 1 && Math.abs(x) < 1.08 && Math.abs(y) < 1.1,
+        // Under the panels a label would only shine through.
+        shown: b.count > 0 && !b.gone && z < 1 && Math.abs(x) < 1.08 && y < 1 - roof && y > floor,
       });
     }
     this.onTags(list);

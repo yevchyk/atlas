@@ -50,9 +50,10 @@ function wayLength(g: FieldGrid, from: Point, to: Point): number | null {
 
 /**
  * Finds where two armies can line up on a map nobody has prepared by hand: across from each other, on open
- * ground, with a way between them. Null when the place does not suit a battle.
+ * ground, with a way between them. Null when the place does not suit a battle. With a larger `edge` they stand
+ * closer to each other.
  */
-export function findZones(map: Omit<FieldMap, "zones">): FieldMap["zones"] | null {
+export function findZones(map: Omit<FieldMap, "zones">, edge = EDGE): FieldMap["zones"] | null {
   const { size } = map;
   const nowhere: Zone = { x: div(size, 2), y: div(size, 2), w: 0, h: 0, facing: 0 };
   const g = prepareField({ ...map, zones: { attacker: nowhere, defender: nowhere } });
@@ -70,8 +71,8 @@ export function findZones(map: Omit<FieldMap, "zones">): FieldMap["zones"] | nul
     };
     for (const a of [0, 4000, -4000]) {
       for (const b of [0, 4000, -4000]) {
-        const attacker = zone(near ? EDGE : size - EDGE, a, facing);
-        const defender = zone(near ? size - EDGE : EDGE, b, (facing + 8) % 16);
+        const attacker = zone(near ? edge : size - edge, a, facing);
+        const defender = zone(near ? size - edge : edge, b, (facing + 8) % 16);
         const open = Math.min(openShare(g, attacker), openShare(g, defender));
         if (open < LEAST_OPEN || (best && open < best.score)) continue;
         const straight = distance(attacker, defender);

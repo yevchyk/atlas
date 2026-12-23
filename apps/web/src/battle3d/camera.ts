@@ -33,9 +33,11 @@ export class FieldCamera {
   private dragging = false;
   /** When the player last moved the camera or tapped the field. */
   private touched = performance.now();
-  /** Pixels at the bottom of the screen that lie under panels: the eye rests in the middle of what is left. */
+  /** Pixels at the bottom, at the top and on the left under panels: the eye rests in the middle of what is left. */
   covered = 0;
-  private shift = 0;
+  roof = 0;
+  aside = 0;
+  private shift = { x: 0, y: 0 };
   private size = { w: 1, h: 1 };
   /** Seconds left of a slow flight; the first touch ends it. */
   private flight = 0;
@@ -98,7 +100,7 @@ export class FieldCamera {
 
   private frameUp(): void {
     const { w, h } = this.size;
-    this.camera.setViewOffset(w, h, 0, this.shift, w, h);
+    this.camera.setViewOffset(w, h, this.shift.x, this.shift.y, w, h);
   }
 
   /** Flies to a place. Without `jump` the way there is smooth. */
@@ -302,9 +304,13 @@ export class FieldCamera {
     const ease = 1 - Math.exp(-dt * (this.flight > 0 ? 1.5 : 9));
     for (const k of ["x", "z", "far", "turn", "lean"] as const) this.now[k] += (this.goal[k] - this.now[k]) * ease;
     this.place();
-    const wish = Math.min(this.covered, this.size.h * 0.6) / 2;
-    if (Math.abs(wish - this.shift) > 0.5) {
-      this.shift += (wish - this.shift) * (1 - Math.exp(-dt * 6));
+    const { w, h } = this.size;
+    const y = (Math.min(this.covered, h * 0.6) - Math.min(this.roof, h * 0.4)) / 2 - this.shift.y;
+    const x = -Math.min(this.aside, w * 0.5) / 2 - this.shift.x;
+    if (Math.abs(x) + Math.abs(y) > 0.5) {
+      const k = 1 - Math.exp(-dt * 6);
+      this.shift.x += x * k;
+      this.shift.y += y * k;
       this.frameUp();
     }
   }

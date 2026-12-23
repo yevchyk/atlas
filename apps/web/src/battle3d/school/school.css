@@ -1,0 +1,253 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: small parts of one card, in the order they lie on it */
+/* The captain teaches: words at the top, what he means glows. */
+.fb-teacher {
+  position: absolute;
+  z-index: 5;
+  top: max(82px, calc(env(safe-area-inset-top) + 72px));
+  left: max(10px, env(safe-area-inset-left));
+  width: min(440px, calc(100% - 20px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgb(240 210 140 / 46%);
+  background: #13242a;
+  box-shadow: 0 10px 34px rgb(0 0 0 / 42%);
+  animation: fb-teacher-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.fb-teacher img {
+  width: 100%;
+  height: 100%;
+  min-height: 104px;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+.fb-teacher > div {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  padding: 11px 14px 9px;
+}
+.fb-teacher b {
+  font: 700 15px / 1.1 var(--serif);
+  color: var(--gold);
+}
+.fb-teacher p {
+  font-size: 16px;
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+.fb-teacher footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+}
+.fb-teacher footer span {
+  display: flex;
+  gap: 5px;
+}
+.fb-teacher footer i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(233 217 178 / 22%);
+}
+.fb-teacher footer i.past {
+  background: rgb(240 210 140 / 60%);
+}
+.fb-teacher footer i.now {
+  width: 16px;
+  border-radius: 3px;
+  background: var(--gold);
+}
+.fb .fb-teacher button {
+  padding: 7px 0 7px 12px;
+  color: var(--dim);
+  font-size: 13.5px;
+}
+@keyframes fb-teacher-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+/* While somebody speaks, nothing else asks to be read. */
+.fb[data-lesson] .fb-map,
+.fb[data-lesson] .fb-news {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 560px) {
+  .fb[data-lesson] .fb-time {
+    display: none;
+  }
+}
+/* A phone on its side: words at the left hand, what they are about at the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .fb-teacher {
+    width: 296px;
+    grid-template-columns: 66px minmax(0, 1fr);
+  }
+  .fb-teacher p {
+    font-size: 15px;
+  }
+  .fb[data-lesson] .fb-orders {
+    justify-self: end;
+    margin: 0 max(10px, env(safe-area-inset-right)) 0 0;
+  }
+}
+
+/* The fire is one of many buttons; the others can wait. */
+.fb[data-lesson="spell"] .fb-buttons,
+.fb[data-lesson="spell"] .fb-hint {
+  display: none;
+}
+
+.fb .fb-tag.guide,
+.fb .fb-card.guide,
+.fb .fb-spell.guide,
+.fb-points.guide .fb-gems {
+  animation: fb-guide 1.1s infinite ease-in-out;
+}
+.fb .fb-tag.guide {
+  z-index: 3000;
+  overflow: visible;
+}
+.fb .fb-tag.guide::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  width: 18px;
+  height: 12px;
+  background: var(--gold);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  animation: fb-guide-arrow 1.1s infinite ease-in-out;
+}
+.fb .fb-card.guide {
+  border-color: var(--gold);
+}
+.fb-points.guide .fb-gems {
+  border-radius: 9px;
+}
+@keyframes fb-guide {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(240 210 140 / 95%);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgb(240 210 140 / 40%),
+      0 0 22px 6px rgb(240 210 140 / 34%);
+  }
+}
+@keyframes fb-guide-arrow {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb .fb-tag.guide,
+  .fb .fb-tag.guide::before,
+  .fb .fb-card.guide,
+  .fb .fb-spell.guide,
+  .fb-points.guide .fb-gems,
+  .fb-teacher {
+    animation: none;
+  }
+  .fb .fb-tag.guide,
+  .fb .fb-card.guide,
+  .fb .fb-spell.guide,
+  .fb-points.guide .fb-gems {
+    box-shadow: 0 0 0 3px var(--gold);
+  }
+}
+
+/* The way in: on the map and over the list of battles. */
+.fb-first {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgb(240 210 140 / 60%);
+  background: #15272d;
+}
+.fb-first > img {
+  width: 100%;
+  height: 100%;
+  min-height: 136px;
+  object-fit: cover;
+  object-position: 50% 14%;
+}
+.fb-first > div {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 5px;
+  padding: 13px 40px 14px 16px;
+}
+.fb-first h2 {
+  font-size: 21px;
+  line-height: 1.1;
+}
+.fb-first p {
+  color: var(--dim);
+  line-height: 1.35;
+}
+.fb-first .fb-main {
+  margin-top: 5px;
+}
+.fb .fb-first-off {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
+.fb-hall-body > .fb-first {
+  margin-bottom: 22px;
+}
+/* On the map it takes one line: the street under it matters more. */
+.gh-bottom .fb-first {
+  grid-template-columns: 76px minmax(0, 1fr);
+  margin: 0 12px 10px;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 38%);
+}
+.gh-bottom .fb-first > img {
+  height: 0;
+  min-height: 100%;
+}
+.gh-bottom .fb-first > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-content: center;
+  min-height: 76px;
+  box-sizing: border-box;
+  padding: 10px 44px 10px 14px;
+}
+.gh-bottom .fb-first h2 {
+  font-size: 18px;
+}
+.gh-bottom .fb-first p {
+  font-size: 13.5px;
+}
+.gh-bottom .fb-first p span {
+  display: none;
+}
+.gh-bottom .fb-first .fb-main {
+  grid-area: 1 / 2 / span 2 / auto;
+  align-self: center;
+  margin: 0;
+  padding-inline: 16px;
+}

@@ -39,10 +39,10 @@ export function App() {
   if (path === "/castle") return <CastlePage />;
 
   if (path.startsWith("/battles") && session.state.status === "player") {
-    // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle>, or a page: army, fort, forge
+    // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle>, #/battles/first, or a page: army, fort, forge
     const [, , what, which] = path.split("/");
     const page = halls[what ?? ""];
-    const special = what === "lair" || what === "castle";
+    const special = what === "lair" || what === "castle" || what === "first";
     return (
       <Suspense fallback={<Splash text="Військо збирається…" />}>
         <OnlineHall
@@ -52,6 +52,7 @@ export function App() {
           open={page || special ? undefined : what}
           lair={what === "lair" && which ? decodeURIComponent(which) : undefined}
           castle={what === "castle" ? which : undefined}
+          first={what === "first"}
         />
       </Suspense>
     );

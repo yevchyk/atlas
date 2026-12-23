@@ -1,0 +1,30 @@
+{
+  "id": "first-battle",
+  "name": "Перший бій",
+  "about": "Нечисть вилізла просто між будинками. Ярема покаже, як її гнати.",
+  "map": "basiv-kut",
+  "format": "quick",
+  "foeShare": 60,
+  "player": "attacker",
+  "zones": {
+    "attacker": { "x": 3800, "y": 13500, "w": 2800, "h": 7000, "facing": 4 },
+    "defender": { "x": 14000, "y": 14500, "w": 1800, "h": 7000, "facing": 12 }
+  },
+  "attacker": {
+    "name": "Вольниця",
+    "doctrine": "defensive",
+    "squads": [
+      {
+        "troop": "kozak",
+        "hero": { "id": "yarema", "name": "Ярема Сивий", "model": "kharakternyk", "mana": 30 }
+      },
+      { "troop": "strilets" },
+      { "troop": "vershnyk" }
+    ]
+  },
+  "defender": {
+    "name": "Нечисть",
+    "doctrine": "defensive",
+    "squads": [{ "troop": "chort" }, { "troop": "rats" }, { "troop": "wolf" }]
+  }
+}

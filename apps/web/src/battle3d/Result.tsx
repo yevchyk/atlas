@@ -36,7 +36,9 @@ export function Result(p: {
   roster: Roster;
   tickSeconds: number;
   spoils: FieldResult | null;
-  onAgain?: () => void;
+  onAgain?: (() => void) | undefined;
+  /** What the way out is called. */
+  next?: string | undefined;
   onLeave: () => void;
 }) {
   const { view, side, roster, tickSeconds, spoils } = p;
@@ -64,7 +66,7 @@ export function Result(p: {
       </div>
       <div className="fb-result-buttons">
         <button type="button" className={p.onAgain ? "fb-quiet" : "fb-main"} onClick={p.onLeave}>
-          {p.onAgain ? "Вийти" : "До битв"}
+          {p.next ?? (p.onAgain ? "Вийти" : "До битв")}
         </button>
         {p.onAgain && (
           <button type="button" className="fb-main" onClick={p.onAgain}>

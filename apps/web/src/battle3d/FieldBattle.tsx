@@ -14,7 +14,7 @@ import {
   strengthLeft,
 } from "@atlas/battle/field";
 import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { Scars, Stripes, traitOf } from "./band";
@@ -26,6 +26,8 @@ import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
 import { Opening } from "./Opening";
 import { Result } from "./Result";
+import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
+import { Teacher } from "./school/Teacher";
 import { Tags } from "./tags";
 import { time } from "./time";
 import { FieldScene, sideColors } from "./view";
@@ -55,9 +57,13 @@ interface Props {
   onLeave: () => void;
   /** The same battle once more; not for battles that cost fighters. */
   onAgain?: () => void;
+  /** The first battle: somebody leads the player through it by the hand. */
+  school?: boolean;
+  /** What the way out of a finished battle is called. */
+  next?: string;
 }
 
-export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: Props) {
+export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, school = false, next }: Props) {
   const { rules, troops } = roster.context;
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -86,9 +92,18 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
   const stopReplay = useRef<(() => void) | null>(null);
   const { side } = game;
 
+  /** How far the lesson has come; everything is learned from the start where there is none. */
+  const [course, setCourse] = useState(school ? beginning : { at: lessons.length, since: null });
+  const [given, setGiven] = useState<readonly FieldOrder[]>([]);
+  const teaching = course.at < lessons.length && view.phase !== "over";
+  const lesson = teaching ? lessonNow(course, { view, side, rules, chosen, aim, given }) : null;
+  useEffect(() => {
+    if (teaching) setCourse((now) => follow(now, { view, side, rules, chosen, aim, given }));
+  }, [teaching, view, side, rules, chosen, aim, given]);
+
   // Things the frame loop and the finger handlers read: always the latest, never a reason to redraw.
-  const live = useRef({ chosen, group, aim, condition, speed, paused, rush });
-  live.current = { chosen, group, aim, condition, speed, paused, rush };
+  const live = useRef({ chosen, group, aim, condition, speed, paused, rush, teaching, hold: false });
+  live.current = { chosen, group, aim, condition, speed, paused, rush, teaching, hold: lesson?.hold ?? false };
 
   const say = useCallback((text: string, bad = false) => setToast({ text, bad, key: Math.random() }), []);
   useEffect(() => {
@@ -118,6 +133,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       say(`${soon ? "Наказ віддано" : "Виконано"} −${cost} · ${soon ?? `запас ${left.points}/${left.cap}`}`);
       setView(game.view);
       setCondition(null);
+      if (live.current.teaching) setGiven((all) => [...all, full]);
       return true;
     },
     [game, side, say],
@@ -306,7 +322,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       last = now;
       const { speed: chosenSpeed, paused: still, rush: hurry } = live.current;
       const pace = game.phase !== "fight" || game.online ? 1 : still ? 0 : hurry ? 9 : chosenSpeed;
-      if (game.phase === "fight" && pace > 0) game.advance(dt * pace);
+      // While a lesson waits for the player only the hour stands still, not the men and the grass.
+      if (game.phase === "fight" && pace > 0 && !live.current.hold) game.advance(dt * pace);
       made.frame(dt, pace);
     };
 
@@ -317,15 +334,17 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       .then(async () => {
         if (gone) return;
         made.sync(first, 0);
-        // Drawn once behind the curtain: the first frame takes a phone long, and nobody should see it black.
-        made.frame(0, 0);
+        // Behind the curtain: it takes a phone long.
+        made.first();
         await new Promise((r) => requestAnimationFrame(r));
         if (gone) return;
         setProgress(null);
         // The first look at a battle goes from the enemy to the own line.
         const theirs = middleOf([game.grid.map.zones[otherSide(side)]], half);
-        if (first.phase === "deploy" && theirs && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-          made.camera.fly({ x: theirs.x, z: theirs.y, far: 40, turn: turn + 0.7 }, 3.4);
+        const flies = first.phase === "deploy" && theirs && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (flies) made.camera.fly({ x: theirs.x, z: theirs.y, far: 40, turn: turn + 0.7 }, 3.4);
+        // Nobody has to choose a doctrine and places in the first battle of their life.
+        if (school) setTimeout(() => !gone && game.phase === "deploy" && game.start(), flies ? 3300 : 300);
         play();
         last = performance.now();
         frame = requestAnimationFrame(loop);
@@ -344,7 +363,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       scene.current = null;
       tags.current = null;
     };
-  }, [game, map, roster, troops, side, play]);
+  }, [game, map, roster, troops, side, play, school]);
 
   // What the engine tells after every tick.
   useEffect(() => {
@@ -357,6 +376,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       setAuto(game.auto);
       // The commander leads, the player only watches.
       if (game.auto) followFight(now, 6);
+      else if (live.current.teaching) followFight(now, 3);
       const fresh = events.flatMap((e) => {
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];
@@ -402,12 +422,16 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
   }, [game, auto]);
 
   // Labels, frames and lines on the field follow the state.
+  const hint: Hint | null = lesson?.touch ?? null;
+  const pointed = hint && "squad" in hint ? hint.squad : null;
+  const lessonId = lesson?.id;
   useEffect(() => {
     const made = scene.current;
     const marks = tags.current;
     if (!made || !marks || progress) return;
     made.chosen = new Set(chosen);
     marks.chosen = made.chosen;
+    marks.guide = pointed;
     marks.sync(
       view.squads
         .filter((s) => s.status !== "dead" && s.status !== "gone")
@@ -456,29 +480,47 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       }
     }
     made.lines = lines;
-  }, [view, chosen, peek, progress, troops, side, map, game]);
+  }, [view, chosen, peek, progress, troops, side, map, game, pointed]);
+
+  // The eye goes to whoever the lesson is about.
+  useEffect(() => {
+    const [body, eye] = [pointed && scene.current?.armies.bodies.get(pointed), scene.current?.camera];
+    if (!body || !eye || !lessonId) return;
+    eye.look(body.x, body.z, 58);
+  }, [pointed, lessonId]);
 
   // The field is framed by what the panels at the bottom leave of the screen.
   const bottom = useRef<HTMLDivElement>(null);
+  const teacher = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const speaks = lesson !== null;
   const loaded = progress === null;
   useEffect(() => {
     const box = bottom.current;
     if (!box || !loaded) return;
     const fit = () => {
+      const eye = scene.current?.camera;
+      if (!eye) return;
       const tall = window.innerHeight > window.innerWidth;
-      if (scene.current) scene.current.camera.covered = tall ? box.offsetHeight : 0;
+      eye.covered = tall ? box.offsetHeight : 0;
+      const above = (speaks ? teacher.current : bar.current)?.getBoundingClientRect();
+      eye.roof = tall ? (above?.bottom ?? 0) : 0;
+      eye.aside = !tall && speaks && window.innerHeight < 560 ? (above?.right ?? 0) : 0;
     };
     fit();
     const watcher = new ResizeObserver(fit);
     watcher.observe(box);
+    if (teacher.current) watcher.observe(teacher.current);
     return () => watcher.disconnect();
-  }, [loaded]);
+  }, [loaded, speaks]);
 
   const getScene = useCallback(() => scene.current, []);
   const own = view.sides[side];
   const mine = view.squads.filter((s) => s.side === side);
   const picked = chosen.map((id) => view.squads.find((s) => s.id === id)).filter((s): s is Squad => s !== undefined);
   const first = picked[0];
+  // While somebody teaches, only what the words are about: the fire, then everything at the end.
+  const orders = !lesson || lesson.id === "alone" || (lesson.id === "spell" && first?.hero !== null);
   const fly = (id: string) => {
     const body = scene.current?.armies.bodies.get(id);
     const eye = scene.current?.camera;
@@ -502,7 +544,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
   }
 
   return (
-    <div className="fb" data-phase={view.phase}>
+    <div className="fb" data-phase={view.phase} data-lesson={lesson?.id}>
       <canvas ref={canvas} className="fb-canvas" />
       <div className="fb-shade" />
       <div ref={layer} className="fb-tags" />
@@ -526,6 +568,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       ) : (
         <>
           <Top
+            box={bar}
             view={view}
             game={game}
             side={side}
@@ -535,6 +578,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
             paused={paused}
             auto={auto}
             rush={rush}
+            teaching={teaching}
             onLeave={onLeave}
             onSpeed={() => {
               setPaused(false);
@@ -547,6 +591,17 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
               setRush((r) => !r);
             }}
           />
+          {lesson && (
+            <Teacher
+              box={teacher}
+              name="Ярема Сивий"
+              face={roster.portraits.kharakternyk}
+              id={lesson.id}
+              say={lesson.say}
+              at={course.at}
+              onSkip={() => setCourse({ at: lessons.length, since: null })}
+            />
+          )}
           <MiniMap map={game.grid.map} view={view} side={side} chosen={chosen} scene={getScene} />
           <div className="fb-news" aria-live="polite">
             {news.map((n) => (
@@ -583,7 +638,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
                 <p>Ворог шикується під стінами. Залога чекає на них.</p>
               </div>
             )}
-            {view.phase === "deploy" && !game.watching && (
+            {view.phase === "deploy" && !game.watching && !school && (
               <Deploy
                 doctrine={own.doctrine}
                 onDoctrine={(d) => {
@@ -596,13 +651,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
                 }}
               />
             )}
-            {view.phase === "fight" && first && (
+            {view.phase === "fight" && first && orders && (
               <Orders
                 squads={picked}
                 view={view}
                 roster={roster}
                 group={group}
                 aim={aim}
+                guide={hint && "spell" in hint ? hint.spell : null}
                 condition={condition}
                 onGroup={() => setGroup((g) => !g)}
                 onAim={(s) => setAim((now) => (now === s ? null : s))}
@@ -615,7 +671,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
                 }}
               />
             )}
-            {view.phase === "fight" && !game.watching && <Points view={view} side={side} game={game} />}
+            {view.phase === "fight" && !game.watching && (
+              <Points view={view} side={side} game={game} guide={hint !== null && "gems" in hint} />
+            )}
             {view.phase !== "over" && (
               <div className="fb-cards">
                 {mine.map((s) => (
@@ -624,6 +682,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
                     squad={s}
                     roster={roster}
                     chosen={chosen.includes(s.id)}
+                    guide={pointed === s.id}
                     onTap={() => {
                       touchSquad(s.id);
                       // A card of somebody out of sight also leads the eye there.
@@ -643,6 +702,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
               spoils={game.result}
               roster={roster}
               onAgain={onAgain}
+              next={next}
               onLeave={onLeave}
             />
           )}
@@ -652,12 +712,13 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
   );
 }
 
-function Points({ view, side, game }: { view: FieldView; side: FieldSide; game: FieldGame }) {
+function Points(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
+  const { view, side, game } = p;
   const { points, cap } = view.sides[side];
   const every = game.pointEvery;
   const wait = view.phase === "fight" && points < cap ? (every - (view.tick % every)) * game.tickSeconds : null;
   return (
-    <div className="fb-points">
+    <div className={`fb-points ${p.guide ? "guide" : ""}`}>
       <div className="fb-gems" role="img" aria-label={`Наказів: ${points} з ${cap}`}>
         {Array.from({ length: cap }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: gems are a counter, their order is their identity
@@ -670,6 +731,7 @@ function Points({ view, side, game }: { view: FieldView; side: FieldSide; game: 
 }
 
 interface TopProps {
+  box: RefObject<HTMLDivElement | null>;
   view: FieldView;
   game: FieldGame;
   side: FieldSide;
@@ -679,6 +741,8 @@ interface TopProps {
   paused: boolean;
   auto: boolean;
   rush: boolean;
+  /** Fewer things to press while there is a lesson. */
+  teaching: boolean;
   onLeave: () => void;
   onSpeed: () => void;
   onPause: () => void;
@@ -686,11 +750,11 @@ interface TopProps {
   onRush: () => void;
 }
 
-function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...on }: TopProps) {
+function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush, teaching, ...on }: TopProps) {
   const [a, b] = [strengthLeft(view, side) / 10, strengthLeft(view, otherSide(side)) / 10];
   const foe = otherSide(side);
   return (
-    <div className="fb-top">
+    <div ref={box} className="fb-top">
       <button type="button" className="fb-round fb-leave" onClick={on.onLeave} aria-label="Вийти з бою">
         <Icon name="back" />
       </button>
@@ -705,13 +769,13 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
           <i style={{ width: `${b}%` }} />
         </div>
       </div>
-      {view.phase === "fight" && !game.watching && (
+      {view.phase === "fight" && !game.watching && !teaching && (
         <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
           Авто
         </button>
       )}
       <div className="fb-time">
-        {view.phase === "fight" && !game.online && (
+        {view.phase === "fight" && !game.online && !teaching && (
           <>
             <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
               <Icon name={paused ? "play" : "pause"} />
@@ -802,6 +866,8 @@ interface OrdersProps {
   roster: Roster;
   group: boolean;
   aim: SpellId | null;
+  /** The spell a lesson is about. */
+  guide: SpellId | null;
   condition: SquadCondition["when"] | null;
   onGroup: () => void;
   onAim: (spell: SpellId) => void;
@@ -810,7 +876,7 @@ interface OrdersProps {
   onClose: () => void;
 }
 
-function Orders({ squads, view, roster, group, aim, condition, ...on }: OrdersProps) {
+function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: OrdersProps) {
   const { rules, troops } = roster.context;
   const first = squads[0] as Squad;
   const ids = squads.map((s) => s.id);
@@ -904,7 +970,7 @@ function Orders({ squads, view, roster, group, aim, condition, ...on }: OrdersPr
               <button
                 key={id}
                 type="button"
-                className={`fb-spell ${aim === id ? "on" : ""}`}
+                className={`fb-spell ${aim === id ? "on" : ""} ${guide === id ? "guide" : ""}`}
                 disabled={own.mana < s.mana}
                 onClick={() => (s.aim === "hero" ? on.onOrder({ type: "cast", spell: id }) : on.onAim(id))}
                 aria-label={`${s.name}, ${s.mana} мани`}
@@ -940,7 +1006,14 @@ function Orders({ squads, view, roster, group, aim, condition, ...on }: OrdersPr
   );
 }
 
-function SquadCard(p: { squad: Squad; roster: Roster; chosen: boolean; onTap: () => void; onHold: () => void }) {
+function SquadCard(p: {
+  squad: Squad;
+  roster: Roster;
+  chosen: boolean;
+  guide: boolean;
+  onTap: () => void;
+  onHold: () => void;
+}) {
   const { squad, roster } = p;
   const troop = roster.troops[squad.troop];
   const picture = roster.portraits[squad.hero?.model ?? squad.troop] ?? roster.portraits[squad.troop];
@@ -958,7 +1031,7 @@ function SquadCard(p: { squad: Squad; roster: Roster; chosen: boolean; onTap: ()
   return (
     <button
       type="button"
-      className={`fb-card ${p.chosen ? "chosen" : ""}`}
+      className={`fb-card ${p.chosen ? "chosen" : ""} ${p.guide ? "guide" : ""}`}
       data-mood={mood}
       disabled={lost}
       onClick={p.onTap}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../api";
 import type { Player } from "../auth/session";
 import { useWild } from "../battle3d/online/useWild";
+import { FirstCard } from "../battle3d/school/FirstCard";
 import { useWallet } from "../economy/wallet";
 import { getGpsStatus, restartGps, startGps, subscribeGpsStatus } from "../location/gps";
 import { type GpsStatus, type ReportedFix, shouldReport } from "../location/gps-status";
@@ -156,6 +157,13 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
           <button type="button" className="gh-say" onClick={wild.forget}>
             <span role="status">{wild.said.text}</span>
           </button>
+        )}
+        {!lost && (
+          <FirstCard
+            onStart={() => {
+              window.location.hash = "#/battles/first";
+            }}
+          />
         )}
         {lost ? (
           <LocationNotice status={status} onRetry={restartGps} />

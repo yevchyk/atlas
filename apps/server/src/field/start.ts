@@ -4,6 +4,7 @@ import {
   castleScenario,
   type FieldContext,
   type FieldStart,
+  findZones,
   type LairAttack,
   type LairPreview,
   type OwnSquads,
@@ -14,6 +15,7 @@ import {
 } from "@atlas/battle/field";
 import {
   type Army,
+  cellCenter,
   createRng,
   enemyOfWorth,
   type FieldMap,
@@ -37,6 +39,7 @@ import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
+import { getPlayerCell } from "../location/store";
 import { getLair, type LairView } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
@@ -233,6 +236,36 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
     seed,
     own: start.army === "own" ? { squads: start.squads, leader: start.leader } : null,
   });
+}
+
+/** Armies of the first battle stand closer than usual: it is over in three minutes. Centimetres from the edge. */
+const FIRST_EDGE = 9500;
+
+/**
+ * The streets around the player, for the first battle: it is a lesson played on the phone, and nothing depends on
+ * it. The field is cut around the middle of the map cell, so it does not tell where exactly the player is.
+ */
+export async function firstField(
+  pool: Pool,
+  tiles: TileSource,
+  playerId: string,
+  log?: (msg: string) => void,
+): Promise<FieldMap> {
+  const here = await getPlayerCell(pool, playerId);
+  if (!here) throw new FieldError("location_required", "Спершу надішли своє місцезнаходження.");
+  const place = await fieldAt(
+    pool,
+    tiles,
+    {
+      key: `first:${here.cell}`,
+      name: "Твій квартал",
+      ...cellCenter(here.cell),
+      zones: (map) => findZones(map, FIRST_EDGE),
+    },
+    log,
+  );
+  if (!place) throw new FieldError("no_ground", "Поруч не знайшлося поля для бою.");
+  return place.map;
 }
 
 // ---------------------------------------------------------------------------------------------------

@@ -21,6 +21,7 @@ import {
 } from "@atlas/shared";
 import dwellingsJson from "../../../../content/battle/dwellings.json";
 import rulesJson from "../../../../content/battle/field.json";
+import firstJson from "../../../../content/battle/first.json";
 import fortJson from "../../../../content/battle/fort.json";
 import troopsJson from "../../../../content/battle/troops.json";
 import veteransJson from "../../../../content/battle/veterans.json";
@@ -49,6 +50,9 @@ export const recipes = byId(recipeList);
 export const scenarios: FieldScenario[] = Object.values(scenarioFiles)
   .map((s) => fieldScenarioSchema.parse(s))
   .sort((a, b) => a.id.localeCompare(b.id));
+
+/** The lesson every new player starts with; not in the list of ready battles. */
+export const firstBattle: FieldScenario = fieldScenarioSchema.parse(firstJson);
 
 /** Fields are big, so they are loaded when a battle needs them. */
 export async function loadMap(id: string): Promise<FieldMap> {

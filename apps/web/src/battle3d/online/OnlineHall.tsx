@@ -11,6 +11,7 @@ import { FieldBattle } from "../FieldBattle";
 import { Forge, type ForgeStore } from "../forge/Forge";
 import { type FieldGame, LocalFieldGame } from "../game";
 import { HallHead, type Page } from "../HallHead";
+import { FirstBattle } from "../school/FirstBattle";
 import { server } from "./api";
 import { CastleSiege } from "./CastleSiege";
 import { LairBattle } from "./LairBattle";
@@ -48,6 +49,7 @@ export function OnlineHall({
   open,
   lair,
   castle,
+  first = false,
   page = "battles",
 }: {
   admin: boolean;
@@ -57,6 +59,8 @@ export function OnlineHall({
   lair?: string;
   /** Somebody's castle they are about to besiege. */
   castle?: string;
+  /** The first battle, with the captain at the player's side. */
+  first?: boolean;
   page?: Page;
 }) {
   const [forged, setForged] = useState<Stored | null>(null);
@@ -138,6 +142,28 @@ export function OnlineHall({
     const game = new LocalFieldGame(map, scenario, all.context, Math.floor(Math.random() * 1e9));
     setRunning({ map, scenario, roster: all, game });
   };
+
+  // Whoever has no nation yet chooses it after the first battle.
+  const [homeless, setHomeless] = useState(false);
+  useEffect(() => {
+    if (first)
+      server.army().then(
+        (army) => setHomeless(army.nation === null),
+        () => undefined,
+      );
+  }, [first]);
+  if (first && forged) {
+    return (
+      <FirstBattle
+        known={known}
+        street={server.street}
+        next={homeless ? "Обрати фракцію" : "До битв"}
+        onLeave={() => {
+          window.location.hash = homeless ? "#/battles/army" : "#/battles";
+        }}
+      />
+    );
+  }
 
   if (running) {
     return (

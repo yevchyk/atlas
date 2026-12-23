@@ -152,7 +152,7 @@ export async function cutPlace(
         turn,
       });
       const at = onField(spot, center, turn);
-      const zones = (options.zones ?? findZones)(map, at);
+      const zones = options.zones ? options.zones(map, at) : findZones(map);
       if (zones && walkable(prepareField({ ...map, zones })) >= LEAST_WALKABLE)
         return { map: { ...map, zones }, spot: at };
     }

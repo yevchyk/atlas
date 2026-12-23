@@ -201,6 +201,17 @@ export const labModules: LabModule[] = [
     ),
   },
   {
+    id: "first-battle",
+    name: "Перший бій",
+    description: "Три хвилини навчання: Ярема говорить, потрібне світиться, час чекає на гравця.",
+    status: "ready",
+    render: () => (
+      <Suspense fallback={<p>Завантаження…</p>}>
+        <FieldBattleModule first />
+      </Suspense>
+    ),
+  },
+  {
     id: "living-cards",
     name: "Живі картки",
     description: "Мальовані картки великих битв: дихання, вітер, сніг і вогонь поверх нерухомої картини.",
