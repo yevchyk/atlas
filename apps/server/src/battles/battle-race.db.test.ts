@@ -52,9 +52,9 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
      * A player next to a fresh lair, with three stacks of `size` creatures. Battles have a random seed, so
      * the sizes leave a wide margin: "long" battles outlast the first moves, "sure" ones are always won.
      */
-    const setup = async (name: string, kind: "long" | "sure") => {
+    const setup = async (name: string, kind: "long" | "sure", at?: NearbyObject) => {
       const { level, size } = kind === "long" ? { level: 3, size: 20 } : { level: 1, size: 200 };
-      const lair = lairs[next++] as NearbyObject;
+      const lair = at ?? (lairs[next++] as NearbyObject);
       await db.pool.query("UPDATE world_objects SET level = $2 WHERE id = $1", [lair.id, level]);
       const { rows } = await db.pool.query<{ id: string }>("INSERT INTO players (name) VALUES ($1) RETURNING id", [
         name,
@@ -137,11 +137,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(fought.map((card) => card.xp)).toEqual(fought.map(() => reward?.xp));
     }, 60_000);
 
-    // Known bug: startLairBattle checks that the lair is not beaten yet before it takes the player's lock
-    // and never checks again. Quick battles sent together all pass that check, then run one after another:
-    // each beats the same lair and each is paid. Fix: check again inside the transaction, after the lock.
-    // When it is fixed, this test starts to "fail": change `it.fails` to `it`.
-    it.fails("beats and pays for a lair once when five quick battles start together", async () => {
+    // Used to fail: the lair was checked only before the lock, so each of the five beat it and was paid.
+    it("beats and pays for a lair once when five quick battles start together", async () => {
       const { player, lair } = await setup("Фермер", "sure");
       const results = await runTogether(
         db,
@@ -152,6 +149,36 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
         (entry) => entry.reason === "battle_loot" && entry.resource === "gold",
       );
       expect({ won: accepted(results).length, paid: paid.length }).toEqual({ won: 1, paid: 1 });
+    }, 60_000);
+
+    it("beats and pays for a lair once when three players start quick battles on it together", async () => {
+      const first = await setup("Перший", "sure");
+      const players = [
+        first.player,
+        (await setup("Другий", "sure", first.lair)).player,
+        (await setup("Третій", "sure", first.lair)).player,
+      ];
+      const results = await runTogether(
+        db,
+        "battles",
+        players.map((player) => () => startLairBattle(db.pool, player, first.lair.id, { quick: true }, T0)),
+      );
+      const won = accepted(results);
+      expect(won).toHaveLength(1);
+      expect(refusals(results)).toEqual(["already_cleared", "already_cleared"]);
+      const paid = [];
+      for (const player of players) {
+        const loot = (await getLedger(db.pool, player)).filter(
+          (entry) => entry.reason === "battle_loot" && entry.resource === "gold",
+        );
+        paid.push(...loot.map(() => player));
+      }
+      expect(paid).toEqual([won[0]?.player_id]);
+      const { rows } = await db.pool.query<{ cleared_by: string }>(
+        "SELECT cleared_by FROM world_object_state WHERE object_id = $1",
+        [first.lair.id],
+      );
+      expect(rows).toEqual([{ cleared_by: won[0]?.player_id }]);
     }, 60_000);
   },
 );
