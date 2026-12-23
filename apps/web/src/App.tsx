@@ -1,14 +1,22 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { AuthPanel } from "./auth/AuthPanel";
 import { useSession } from "./auth/session";
+import { Welcome } from "./auth/Welcome";
 import { CastlePage } from "./castle/CastlePage";
 import { CreditsPage } from "./credits/CreditsPage";
-import { WalletBar } from "./economy/WalletBar";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
+import { Splash } from "./ui/Splash";
 
 /** The big battles bring a 3D engine with them: loaded only when somebody goes there. */
 const OnlineHall = lazy(() => import("./battle3d/online/OnlineHall").then((m) => ({ default: m.OnlineHall })));
+
+/** Pages of the hall and the paths they live at; the rest of the paths are battles. */
+const halls: Partial<Record<string, "battles" | "army" | "castle" | "forge">> = {
+  "": "battles",
+  army: "army",
+  fort: "castle",
+  forge: "forge",
+};
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
 
@@ -31,20 +39,19 @@ export function App() {
   if (path === "/castle") return <CastlePage />;
 
   if (path.startsWith("/battles") && session.state.status === "player") {
-    // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle> or #/battles/fort
+    // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle>, or a page: army, fort, forge
     const [, , what, which] = path.split("/");
+    const page = halls[what ?? ""];
+    const special = what === "lair" || what === "castle";
     return (
-      <Suspense fallback={<p className="page">Військо збирається…</p>}>
+      <Suspense fallback={<Splash text="Військо збирається…" />}>
         <OnlineHall
           admin={session.state.player.role === "admin"}
-          key={path}
-          open={["lair", "castle", "fort"].includes(what ?? "") ? undefined : what}
+          key={page ? "hall" : path}
+          page={page}
+          open={page || special ? undefined : what}
           lair={what === "lair" && which ? decodeURIComponent(which) : undefined}
           castle={what === "castle" ? which : undefined}
-          fort={what === "fort"}
-          onLeave={() => {
-            window.location.hash = "#/";
-          }}
         />
       </Suspense>
     );
@@ -56,28 +63,7 @@ export function App() {
     return <LabPage moduleId={moduleId} />;
   }
 
-  return (
-    <main className="page">
-      <h1>Atlas</h1>
-      <p>Гра ще будується: поки що тут карта і вхід.</p>
-      <AuthPanel state={session.state} onChange={session.setState} />
-      {session.state.status === "player" && (
-        <>
-          <WalletBar />
-          <p>
-            <a href="#/battles">Великі битви →</a> · <a href="#/castle">Мій замок →</a>
-          </p>
-          <HomeMap />
-        </>
-      )}
-      <p>
-        <a href="#/credits">Автори</a>
-      </p>
-      {import.meta.env.DEV && (
-        <p>
-          <a href="#/lab">Відкрити лабораторію →</a>
-        </p>
-      )}
-    </main>
-  );
+  if (session.state.status === "loading") return <Splash text="Атлас" />;
+  if (session.state.status === "guest") return <Welcome onEnter={session.setState} />;
+  return <HomeMap player={session.state.player} onLeave={() => session.setState({ status: "guest" })} />;
 }

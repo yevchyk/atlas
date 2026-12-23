@@ -1,0 +1,40 @@
+import type { ArmyView, WildView } from "@atlas/shared";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError } from "../../api";
+import { server } from "./api";
+
+/** Who waits on the map around the player, and the way to call them. `moved` changes when it is time to look again. */
+export function useWild(moved = 0, onJoined?: (army: ArmyView) => void) {
+  const [view, setView] = useState<WildView | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** What came of the last call: who joined and how many, or why not. */
+  const [said, setSaid] = useState<{ text: string; troop: string | null } | null>(null);
+  const look = useCallback(
+    () =>
+      server
+        .wild()
+        .then(setView)
+        .catch(() => undefined),
+    [],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `moved` is the reason to look again
+  useEffect(() => {
+    void look();
+  }, [look, moved]);
+
+  const call = async (band: { cell: string; name: string; troop: string }) => {
+    setBusy(true);
+    try {
+      const { army, taken } = await server.meet(band.cell);
+      setSaid({ text: `${band.name}: +${Object.values(taken)[0] ?? 0} до твого війська`, troop: band.troop });
+      onJoined?.(army);
+      await look();
+    } catch (error) {
+      setSaid({ text: error instanceof ApiError ? error.message : "Немає зв'язку з сервером.", troop: null });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rest = view?.restUntil && new Date(view.restUntil) > new Date() ? view.restUntil : null;
+  return { view, busy, said, forget: () => setSaid(null), call, restUntil: rest };
+}

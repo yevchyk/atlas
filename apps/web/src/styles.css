@@ -439,3 +439,13 @@ button.primary:disabled {
   background: #c0784f;
   color: #fbf6e8;
 }
+
+/* A transform makes the frame the window for everything fixed inside it. */
+.lab-frame {
+  position: relative;
+  height: min(84vh, 844px);
+  max-width: 480px;
+  overflow: hidden;
+  border-radius: 14px;
+  transform: translateZ(0);
+}

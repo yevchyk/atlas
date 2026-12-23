@@ -1,0 +1,106 @@
+/* What every screen of the game shares: the heading face, quiet dark glass, the bottom menu, resources. */
+@font-face {
+  font-family: "Alegreya";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/alegreya-cyrillic-700-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Alegreya";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/alegreya-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
+}
+
+/* The menu under the thumb. */
+.ui-nav {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+  background: rgb(13 26 31 / 94%);
+  border-top: 1px solid var(--line);
+}
+.fb .ui-nav button {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 120px;
+  min-height: 50px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  border-radius: 10px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.fb .ui-nav button[aria-current="page"] {
+  color: var(--gold);
+}
+.ui-nav button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  width: 34px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--gold);
+}
+.ui-nav i {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 8px);
+  min-width: 17px;
+  height: 17px;
+  border-radius: 9px;
+  background: var(--foe);
+  color: #2a1009;
+  font:
+    700 11px / 17px system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+.ui-wallet {
+  display: flex;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.ui-wallet li,
+.ui-price span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ui-wallet svg,
+.ui-wallet img,
+.ui-price svg,
+.ui-price img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.ui-price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  vertical-align: middle;
+}
+.ui-price svg,
+.ui-price img {
+  width: 17px;
+  height: 17px;
+}
+
+.ui-splash {
+  display: grid;
+  place-content: center;
+  font: 700 26px / 1.2 var(--serif);
+}

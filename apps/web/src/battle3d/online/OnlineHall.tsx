@@ -1,6 +1,9 @@
 import type { FieldBattleReply, FieldStage } from "@atlas/battle/field";
 import type { FieldMap } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { refreshWallet, useWallet } from "../../economy/wallet";
+import { hrefOf } from "../../ui/GameNav";
+import { Wallet } from "../../ui/Resource";
 import { tryOutScenario } from "../BattleHall";
 import { drillOf } from "../castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
@@ -45,8 +48,7 @@ export function OnlineHall({
   open,
   lair,
   castle,
-  fort = false,
-  onLeave,
+  page = "battles",
 }: {
   admin: boolean;
   /** A battle to go to at once. */
@@ -55,14 +57,15 @@ export function OnlineHall({
   lair?: string;
   /** Somebody's castle they are about to besiege. */
   castle?: string;
-  /** Straight to the plan of the own castle. */
-  fort?: boolean;
-  onLeave: () => void;
+  page?: Page;
 }) {
-  const [page, setPage] = useState<Page>(fort ? "castle" : "battles");
   const [forged, setForged] = useState<Stored | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
+  const balances = useWallet();
+  // Battles, buildings and walls all move the purse; every page starts with a true one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page or the end of a battle is the reason to ask
+  useEffect(() => void refreshWallet(), [page, running === null]);
 
   const load = useCallback(() => {
     setTrouble(null);
@@ -151,7 +154,18 @@ export function OnlineHall({
 
   return (
     <div className="fb fb-hall">
-      <HallHead page={page} admin={admin} heading="h1" onPage={setPage} onLeave={onLeave} />
+      <HallHead
+        page={page}
+        admin={admin}
+        heading="h1"
+        wallet={<Wallet balances={balances} />}
+        onPage={(to) => {
+          window.location.hash = hrefOf[to];
+        }}
+        onMap={() => {
+          window.location.hash = hrefOf.map;
+        }}
+      />
       {trouble && (
         <p className="fb-trouble" role="alert">
           {trouble}{" "}

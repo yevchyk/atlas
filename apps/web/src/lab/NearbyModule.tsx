@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { useSession } from "../auth/session";
 import { HomeMap } from "../map/HomeMap";
+import { InFrame } from "./InFrame";
 
 /**
  * The player's view of the world: at most N nearest objects, fixed for a window.
@@ -10,7 +11,7 @@ import { HomeMap } from "../map/HomeMap";
 export function NearbyModule() {
   const session = useSession();
   const [error, setError] = useState<string | null>(null);
-  const loggedIn = session.state.status === "player";
+  const player = session.state.status === "player" ? session.state.player : null;
 
   const devLogin = () =>
     api<{ player: unknown }>("/auth/dev-login", { method: "POST" })
@@ -29,12 +30,16 @@ export function NearbyModule() {
         об'єктами в модулі <a href="#/lab/world-objects">«Об'єкти світу»</a>.
       </p>
       {error && <p className="error">{error}</p>}
-      {!loggedIn && (
+      {!player && (
         <button type="button" onClick={devLogin}>
           Увійти як тестовий гравець
         </button>
       )}
-      {loggedIn && <HomeMap />}
+      {player && (
+        <InFrame>
+          <HomeMap player={player} onLeave={() => void session.refresh()} />
+        </InFrame>
+      )}
     </div>
   );
 }

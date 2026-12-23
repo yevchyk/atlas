@@ -9,7 +9,7 @@
   --gold: #f0d28c;
   --own: #8fd3e8;
   --foe: #ff8f70;
-  --serif: "Source Serif 4", "PT Serif", Georgia, "Times New Roman", serif;
+  --serif: "Alegreya", "PT Serif", Georgia, "Times New Roman", serif;
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -48,7 +48,7 @@
 .fb h2,
 .fb h3 {
   font-family: var(--serif);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0;
 }
 .fb-canvas {
@@ -273,7 +273,7 @@
 }
 .fb-score-names b {
   font-family: var(--serif);
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1018,7 +1018,7 @@
 .fb-big-text dd {
   margin: 0;
   color: var(--gold);
-  font: 600 19px / 1.15 var(--serif);
+  font: 700 19px / 1.15 var(--serif);
   font-variant-numeric: lining-nums tabular-nums;
 }
 .fb-big-text dt {
@@ -1074,8 +1074,26 @@
 /* Choice of a battle */
 .fb-hall {
   display: grid;
-  grid-template: auto 1fr auto / minmax(0, 1fr);
+  grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
   background: #15252a;
+}
+/* From top to bottom: the head, trouble, the page, what to do on it, the menu. */
+.fb-hall > header {
+  grid-row: 1;
+}
+.fb-hall > .fb-hall-body {
+  grid-row: 3;
+}
+.fb-hall > footer {
+  grid-row: 4;
+}
+.fb-hall > .ui-nav {
+  grid-row: 5;
+}
+.fb-hall > header .ui-wallet {
+  margin-left: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .fb-hall header,
 .fb-hall footer {
@@ -1088,11 +1106,11 @@
   margin: 0;
   font-family: var(--serif);
   font-size: 26px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .fb-hall footer {
   justify-content: space-between;
-  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  padding: 10px 16px;
   border-top: 1px solid var(--line);
 }
 .fb-hall footer small {
@@ -1129,7 +1147,7 @@
 .fb-scenarios b {
   font-family: var(--serif);
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 700;
   padding: 8px 14px 0;
 }
 .fb-scenarios small {
@@ -1190,31 +1208,6 @@
 }
 
 /* Pages of the hall */
-.fb-tabs {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
-}
-.fb .fb-tabs button {
-  padding: 9px 12px;
-  border-radius: 8px;
-  color: var(--dim);
-}
-/* Four pages do not fit beside a title on a phone, and the lit one says where we are anyway. */
-@media (max-width: 520px) {
-  .fb .fb-hall-title {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-  .fb-tabs {
-    flex: 1;
-    justify-content: space-between;
-  }
-}
-.fb .fb-tabs button.on {
-  color: var(--ink);
-  background: rgb(255 255 255 / 8%);
-}
 .fb-segment {
   display: flex;
   padding: 3px;
@@ -1378,16 +1371,13 @@
 }
 .fb-hall-forge {
   position: relative;
-  grid-row: 2 / -1;
+  grid-row: 3 / 5;
   min-height: 0;
 }
 @media (max-width: 480px) {
   .fb-hall header {
     padding-right: 8px;
     gap: 8px;
-  }
-  .fb .fb-tabs button {
-    padding: 9px 9px;
   }
 }
 /* Battles, army and news from the server */
@@ -1475,6 +1465,7 @@
   color: var(--gold);
 }
 .fb-trouble {
+  grid-row: 2;
   padding: 8px 16px;
   color: var(--foe);
 }

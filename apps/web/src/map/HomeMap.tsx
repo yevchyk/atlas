@@ -1,8 +1,10 @@
-import type { LatLng, LocationAccepted, NearbyResponse, PublicCastleView, WildView } from "@atlas/shared";
+import type { LatLng, LocationAccepted, NearbyResponse, PublicCastleView } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../api";
-import { WildNearby } from "../battle3d/online/WildNearby";
+import type { Player } from "../auth/session";
+import { useWild } from "../battle3d/online/useWild";
+import { useWallet } from "../economy/wallet";
 import { getGpsStatus, restartGps, startGps, subscribeGpsStatus } from "../location/gps";
 import { type GpsStatus, type ReportedFix, shouldReport } from "../location/gps-status";
 import { LocationNotice } from "../location/LocationNotice";
@@ -14,17 +16,23 @@ import {
   subscribeMode,
   subscribePosition,
 } from "../location/store";
-import { CastlesNearby } from "./CastlesNearby";
-import { addCastlesLayer, setCastles } from "./castles-layer";
+import { GameNav, hrefOf } from "../ui/GameNav";
+import { Wallet } from "../ui/Resource";
+import { AroundStrip } from "./AroundStrip";
+import { around } from "./around";
+import { Fronts, useFronts } from "./Fronts";
 import { GameMap } from "./GameMap";
-import { LairsNearby } from "./LairsNearby";
-import { addObjectsLayer, objectName, setObjects } from "./objects-layer";
-import { addWildLayer, setWild } from "./wild-layer";
+import { addMedallions, setMedallions } from "./medallions";
+import { addObjectsLayer, setObjects } from "./objects-layer";
+import { PlayerMenu } from "./PlayerMenu";
+import "../battle3d/battle3d.css";
+import "../ui/ui.css";
+import "./home.css";
 
 const kyiv: LatLng = { lat: 50.4501, lng: 30.5234 };
 
-/** The main game map: follows the player, explains missing location access, reports position to the server. */
-export function HomeMap() {
+/** The game itself: the city on the whole screen, what is around under the thumb. */
+export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => void }) {
   const [position, setPosition] = useState<PlayerPosition | null>(getPosition());
   const [status, setStatus] = useState<GpsStatus>(getGpsStatus());
   const [mode, setModeState] = useState<PositionMode>(getMode());
@@ -34,7 +42,10 @@ export function HomeMap() {
   const [reports, setReports] = useState(0);
   const [refused, setRefused] = useState<string | null>(null);
   const [castles, setCastleList] = useState<PublicCastleView[]>([]);
-  const [wild, setWildView] = useState<WildView | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const wild = useWild(reports);
+  const fronts = useFronts();
+  const balances = useWallet();
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -90,59 +101,87 @@ export function HomeMap() {
     return () => clearTimeout(timer);
   }, [nearby]);
 
+  const list = useMemo(
+    () => (position ? around(position, wild.view, nearby?.objects ?? [], castles) : []),
+    [position, wild.view, nearby, castles],
+  );
+
   const onReady = useCallback((instance: MapLibreMap) => {
     addObjectsLayer(instance);
-    addCastlesLayer(instance);
-    addWildLayer(instance);
+    addMedallions(instance, setPicked);
+    // The player stands above the cards, not behind them.
+    instance.setPadding({ top: 70, bottom: 230, left: 0, right: 0 });
     setMap(instance);
   }, []);
 
   useEffect(() => {
-    if (map && nearby) setObjects(map, nearby.objects);
+    if (map && nearby)
+      setObjects(
+        map,
+        nearby.objects.filter((o) => o.kind !== "lair"),
+      );
   }, [map, nearby]);
 
   useEffect(() => {
-    if (map) setCastles(map, castles);
-  }, [map, castles]);
+    if (map) void setMedallions(map, list);
+  }, [map, list]);
 
+  // Whatever lies at the bottom, the map's own signs stand above it.
+  const screen = useRef<HTMLElement>(null);
+  const low = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (map && wild) setWild(map, wild);
-  }, [map, wild]);
+    const watch = new ResizeObserver(([box]) =>
+      screen.current?.style.setProperty("--gh-low", `${Math.round(box?.contentRect.height ?? 0)}px`),
+    );
+    if (low.current) watch.observe(low.current);
+    return () => watch.disconnect();
+  }, []);
 
+  const lost = mode !== "simulator" && !position && status.kind !== "active";
   return (
-    <div>
-      {mode === "simulator" ? (
-        <p className="notice" role="status">
-          Позицію задає симулятор локації (режим розробки).
-        </p>
-      ) : (
-        <LocationNotice status={status} onRetry={restartGps} />
-      )}
-      {refused && (
-        <p className="notice" role="alert">
-          Сервер не прийняв позицію: {refused} Якщо GPS «стрибнув», зачекай — наступна точка пройде.
-        </p>
-      )}
-      <GameMap center={position ?? kyiv} player={position} follow height="70vh" onReady={onReady} />
-      {reports > 0 && <WildNearby moved={reports} onSeen={setWildView} />}
-      {nearby && position && <LairsNearby objects={nearby.objects} position={position} />}
-      <CastlesNearby castles={castles} />
-      {nearby && (
-        <details className="nearby-list">
-          <summary>
-            Поруч: {nearby.objects.length} · набір оновиться о{" "}
-            {new Date(nearby.refreshesAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}
-          </summary>
-          <ol>
-            {nearby.objects.map((o) => (
-              <li key={o.id}>
-                {objectName(o.kind)}, рівень {o.level} —{" "}
-                {o.distance < 1000 ? `${o.distance} м` : `${(o.distance / 1000).toFixed(1)} км`}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-    </div>
+    <main className="fb gh" ref={screen}>
+      <GameMap center={position ?? kyiv} player={position} follow height="100%" onReady={onReady} />
+      <header className="gh-top">
+        <PlayerMenu player={player} onLeave={onLeave} />
+        <Wallet balances={balances} />
+      </header>
+      <Fronts battles={fronts} />
+      <div className="gh-bottom" ref={low}>
+        {refused && (
+          <p className="gh-say" role="alert">
+            {refused} Якщо GPS «стрибнув», зачекай, наступна точка пройде.
+          </p>
+        )}
+        {wild.said && (
+          <button type="button" className="gh-say" onClick={wild.forget}>
+            <span role="status">{wild.said.text}</span>
+          </button>
+        )}
+        {lost ? (
+          <LocationNotice status={status} onRetry={restartGps} />
+        ) : (
+          <AroundStrip
+            list={list}
+            picked={picked}
+            busy={wild.busy}
+            restUntil={wild.restUntil}
+            asked={reports > 0}
+            onCall={(band) => void wild.call(band)}
+            onPick={(item) => {
+              setPicked(item.key);
+              map?.easeTo({ center: [item.at.lng, item.at.lat], duration: 600 });
+            }}
+          />
+        )}
+        <GameNav
+          at="map"
+          admin={player.role === "admin"}
+          badges={{ battles: fronts.length }}
+          onGo={(place) => {
+            window.location.hash = hrefOf[place];
+          }}
+        />
+      </div>
+    </main>
   );
 }
