@@ -4,17 +4,23 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Pool } from "../db/pool";
 import { mapLimit } from "../util/map-limit";
+import { queryNumber } from "../util/query-number";
 import { forbiddenShapes, placeInCell } from "./forbidden";
 import { currentPeriod, getObjectsAround } from "./generation";
 import { loadObjectsConfig } from "./objects-config";
 import { getCellTerrain } from "./terrain";
 
 const MAX_RADIUS_METERS = 1000;
+/**
+ * Highest period the Lab may ask for. Far beyond any real one (periods last hours), but low enough
+ * that the period fits the integer column and its end is still a valid date.
+ */
+const MAX_DEV_PERIOD = 1_000_000;
 
 const areaQuerySchema = latLngSchema.extend({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-  radius: z.coerce.number().min(0).max(MAX_RADIUS_METERS).default(300),
+  lat: queryNumber(z.number().min(-90).max(90)),
+  lng: queryNumber(z.number().min(-180).max(180)),
+  radius: queryNumber(z.number().min(0).max(MAX_RADIUS_METERS)).default("300"),
 });
 
 /**
@@ -72,7 +78,7 @@ export function registerWorldRoutes(app: FastifyInstance, config: Config, pool: 
       return { error: "not_found", message: "Not found" };
     }
     const parsed = areaQuerySchema
-      .extend({ period: z.coerce.number().int().min(0).optional() })
+      .extend({ period: queryNumber(z.number().int().min(0).max(MAX_DEV_PERIOD)).optional() })
       .safeParse(request.query);
     if (!parsed.success) {
       reply.code(400);
