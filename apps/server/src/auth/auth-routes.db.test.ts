@@ -137,7 +137,7 @@ describe.skipIf(!hasTestDatabase)("auth routes over HTTP (needs TEST_DATABASE_UR
   it("login trims and ignores email case; the password is case-sensitive", async () => {
     const response = await login(app, "  OLENA@Example.COM  ");
     expect(response.statusCode).toBe(200);
-    expect(response.json().player).toEqual({ id: olenaId, name: "Олена", email: "olena@example.com" });
+    expect(response.json().player).toEqual({ id: olenaId, name: "Олена", email: "olena@example.com", role: "player" });
     expect((await login(app, "olena@example.com", password.toUpperCase())).statusCode).toBe(401);
   });
 
@@ -160,7 +160,7 @@ describe.skipIf(!hasTestDatabase)("auth routes over HTTP (needs TEST_DATABASE_UR
     expect(players[0]?.password_hash).not.toContain(password);
 
     const me = await app.inject({ method: "GET", url: "/me", headers: { cookie: `${SESSION_COOKIE}=${token}` } });
-    expect(me.json()).toEqual({ player: { id: olenaId, name: "Олена", email: "olena@example.com" } });
+    expect(me.json()).toEqual({ player: { id: olenaId, name: "Олена", email: "olena@example.com", role: "player" } });
   });
 
   it("session cookie is httpOnly, SameSite=Lax, path /, 30 days; Secure outside dev mode only", async () => {

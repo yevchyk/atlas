@@ -5,6 +5,7 @@ export interface Player {
   id: string;
   name: string;
   email: string | null;
+  role: "player" | "moderator" | "admin";
 }
 
 export type SessionState = { status: "loading" } | { status: "guest" } | { status: "player"; player: Player };
