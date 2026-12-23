@@ -10,6 +10,11 @@ export class FieldError extends Error {
       | "not_enough_fighters"
       | "no_nation"
       | "too_many_battles"
+      | "leader_busy"
+      | "location_required"
+      | "too_far"
+      | "already_cleared"
+      | "already_there"
       | "not_found"
       | "finished"
       | "refused",
@@ -28,6 +33,11 @@ export const fieldStatusOf: Record<FieldError["code"], number> = {
   not_enough_fighters: 409,
   no_nation: 409,
   too_many_battles: 409,
+  leader_busy: 409,
+  location_required: 409,
+  too_far: 409,
+  already_cleared: 409,
+  already_there: 409,
   // Somebody else's battle looks the same as one that never was.
   not_found: 404,
   finished: 409,

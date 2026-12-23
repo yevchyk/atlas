@@ -103,7 +103,7 @@
 
 ## Нове поле
 
-`node tools/fields/make-field.mjs <тека з даними OSM> <місто> <опис.json>`. Приклади описів: `tools/fields/basiv-kut.json`, `tools/fields/rynok.json`. Дані: © OpenStreetMap contributors, Overture Maps Foundation (ODbL), підпис обов'язковий на екрані.
+`npx --prefix apps/server tsx tools/fields/make-field.ts <тека з даними OSM> <місто> <опис.json>`. Приклади описів: `tools/fields/basiv-kut.json`, `tools/fields/rynok.json`. Дані: © OpenStreetMap contributors, Overture Maps Foundation (ODbL), підпис обов'язковий на екрані.
 
 ## Телефон
 

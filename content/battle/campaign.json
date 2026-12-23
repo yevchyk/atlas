@@ -16,6 +16,51 @@
     "medium": { "gold": 600, "wood": 4, "ore": 4 },
     "long": { "gold": 1500, "wood": 8, "ore": 8, "crystal": 2 }
   },
+  "leaders": {
+    "note": "Who leads a battle. The captain comes with the nation; heroes made of cards lead further battles at the same time. A leader whose squad flees or falls is out for the hours set in content/heroes.json.",
+    "captains": {
+      "volnytsia": { "name": "Ярема Сивий", "model": "kharakternyk" },
+      "kniazivstvo": { "name": "Воєводиня Ольга", "model": "voievodynia" },
+      "zona": { "name": "Провідник Лис", "model": "stalker" }
+    },
+    "models": { "moss-sentinel": "moss-sentinel", "willow-healer": "mavka", "cog-gunner": "strilets" },
+    "manaPerLevel": 1,
+    "xp": { "quick": 40, "medium": 100, "long": 240 },
+    "xpLost": 25
+  },
+  "lair": {
+    "note": "Lairs on the map, by level. `worth` is the strength of the beasts (a starting army is about 1500).",
+    "doctrine": "aggressive",
+    "levels": [
+      { "name": "Мале лігво", "format": "quick", "worth": 700, "loot": { "gold": 200, "wood": 2, "ore": 2 } },
+      { "name": "Лігво", "format": "medium", "worth": 1200, "loot": { "gold": 600, "wood": 4, "ore": 4 } },
+      {
+        "name": "Велике лігво",
+        "format": "medium",
+        "worth": 1800,
+        "boss": true,
+        "loot": { "gold": 1100, "wood": 6, "ore": 6, "crystal": 2 }
+      }
+    ],
+    "bosses": {
+      "forest": { "name": "Лісовий Дід", "model": "moss-sentinel" },
+      "water": { "name": "Русальна Мати", "model": "mavka" },
+      "meadow": { "name": "Вовчий Пастир", "model": "chort" },
+      "mountains": { "name": "Кам'яна Баба", "model": "vidma" },
+      "residential": { "name": "Щуролов", "model": "stalker" },
+      "industrial": { "name": "Чорний Провідник", "model": "stalker" },
+      "center": { "name": "Підземний Пан", "model": "chort" }
+    },
+    "spareFields": {
+      "forest": "basiv-kut",
+      "water": "basiv-kut",
+      "meadow": "basiv-kut",
+      "mountains": "basiv-kut",
+      "residential": "rynok",
+      "industrial": "rynok",
+      "center": "rynok"
+    }
+  },
   "wild": {
     "chance": 45,
     "periodHours": 24,

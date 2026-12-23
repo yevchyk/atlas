@@ -1,5 +1,6 @@
-import type { Army, BattleFormatId, ResourceId } from "@atlas/shared";
+import type { Army, BattleFormatId, FieldMap, ResourceId } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
+import type { FieldStage } from "./scenario";
 import type { FieldEvent, FieldSide } from "./types";
 import type { FieldView } from "./watch";
 
@@ -12,7 +13,35 @@ export interface FieldStart {
   army: "own" | "scenario";
   format?: BattleFormatId;
   /** My squads; not needed with the army of the scenario. */
-  squads: Array<{ troop: string; count: number }>;
+  squads: OwnSquads;
+  /** `captain` or a hero card; the most experienced free leader when nobody is named. */
+  leader?: string;
+}
+export type OwnSquads = Array<{ troop: string; count: number }>;
+
+/** POST /field/lairs/:id: a battle on the streets around a lair the player stands at. */
+export interface LairAttack {
+  squads: OwnSquads;
+  leader?: string;
+}
+
+/** GET /field/lairs/:id: who sits there and what stands in the way of a battle. */
+export interface LairPreview {
+  id: string;
+  name: string;
+  level: number;
+  format: BattleFormatId;
+  /** The beasts; only roughly how many. */
+  squads: OwnSquads;
+  worth: number;
+  loot: Partial<Record<ResourceId, number>>;
+  problem: string | null;
+}
+
+/** GET /field/battles/:id/stage: the ground of a battle that is not a scenario of the game's content. */
+export interface FieldStageReply {
+  map: FieldMap;
+  stage: FieldStage;
 }
 
 /** POST /field/battles/:id/begin: the squads stand where the player wants them, the clock starts. */
@@ -30,11 +59,16 @@ export interface FieldResult {
   loot: Partial<Record<ResourceId, number>>;
   /** A hidden building whose card was found. */
   card: string | null;
+  /** What the leader has learned, and whether they are out for a while. */
+  leader?: { name: string; xp: number; out: boolean };
 }
 
 export interface FieldBattleSummary {
   id: string;
+  /** A scenario of the content, a lair on the map or somebody's castle. */
+  kind: "scenario" | "lair" | "siege";
   scenario: string;
+  name: string;
   side: FieldSide;
   army: "own" | "scenario";
   format: BattleFormatId;

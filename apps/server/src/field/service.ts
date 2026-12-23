@@ -1,4 +1,3 @@
-import { randomInt, randomUUID } from "node:crypto";
 import {
   deploy,
   type FieldBattle,
@@ -11,7 +10,7 @@ import {
   type FieldOrder,
   type FieldResult,
   type FieldSide,
-  type FieldStart,
+  type FieldStageReply,
   fightersOf,
   forecast,
   formatOf,
@@ -19,11 +18,9 @@ import {
   heardBy,
   otherSide,
   playField,
-  prepareField,
   type Squad,
-  scenarioMap,
   setDoctrine,
-  startScenario,
+  stageOf,
   strengthLeft,
   ticksDue,
   viewField,
@@ -34,32 +31,35 @@ import {
   addToArmy,
   comeHome,
   createRng,
-  enemyOfWorth,
-  type FieldScenario,
+  lairLevel,
   seedFromString,
-  takeFromArmy,
-  troopWorth,
   type WalletChanges,
 } from "@atlas/shared";
-import { ArmyError } from "../army/errors";
 import { gameSources } from "../army/forge";
-import { type ArmyRow, lockArmy, saveArmy } from "../army/service";
+import { releaseLeader } from "../army/leaders";
+import { lockArmy, saveArmy } from "../army/service";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
+import { clearObject } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
 import { carryNote, type NoteText, noteOf, saveNote } from "./notes";
+import { gridOf, mapOf, type StageRow, scenarioOf } from "./stage";
+import { contextOf } from "./start";
 
 interface LoggedEvent {
   tick: number;
   event: FieldEvent;
 }
 
-export interface FieldBattleRow {
-  id: string;
+export interface FieldBattleRow extends StageRow {
   player_id: string;
-  scenario: string;
+  kind: "scenario" | "lair" | "siege";
+  /** The lair or the castle that is attacked. */
+  target: string | null;
+  /** Who leads the player's side: `captain` or a hero card. */
+  leader: string | null;
   side: FieldSide;
   army: "own" | "scenario";
   sent: Army;
@@ -79,30 +79,6 @@ export interface FieldBattleRow {
 
 /** Blows are kept for so many ticks: enough to show the last moments, too many to keep for the whole battle. */
 const BLOWS_KEPT = 4;
-const MOST_SQUADS = 12;
-
-const grids = new Map<string, FieldGrid>();
-/** The field of a scenario. It never changes, so one is enough for every battle there. */
-function gridOf(scenario: FieldScenario): FieldGrid {
-  let grid = grids.get(scenario.id);
-  if (!grid) {
-    const map = loadFieldContent().maps.get(scenario.map);
-    if (!map) throw new Error(`no field "${scenario.map}"`);
-    grid = prepareField(scenarioMap(map, scenario));
-    grids.set(scenario.id, grid);
-  }
-  return grid;
-}
-
-function scenarioOf(id: string): FieldScenario {
-  const scenario = loadFieldContent().scenarios.get(id);
-  if (!scenario) throw new FieldError("unknown_scenario", "Такої битви немає.");
-  return scenario;
-}
-
-async function contextOf(db: Pool | PoolClient): Promise<FieldContext> {
-  return { rules: loadFieldContent().rules, troops: (await gameSources(db)).troops };
-}
 
 const tickMs = (row: Pick<FieldBattleRow, "state">): number =>
   formatOf(loadFieldContent().rules, row.state.format).tickSeconds * 1000;
@@ -117,104 +93,6 @@ export function setFieldWatcher(watcher: FieldWatcher): void {
   watch = watcher;
 }
 
-// ---------------------------------------------------------------------------------------------------
-// The start
-
-/** Squads of the player's own fighters for a scenario, led by its hero, against an enemy of the same size. */
-function ownArmyScenario(
-  scenario: FieldScenario,
-  start: FieldStart,
-  troops: FieldContext["troops"],
-  seed: number,
-): FieldScenario {
-  const { campaign } = loadFieldContent();
-  const mine = scenario.player;
-  const foe = otherSide(mine);
-  const hero = scenario[mine].squads.find((s) => s.hero)?.hero;
-  // A hero leads a crowd, not a lone beast.
-  const lead = Math.max(
-    0,
-    start.squads.findIndex((s) => (troops[s.troop]?.count ?? 0) > 5),
-  );
-  const spread = createRng(seed).int(-campaign.foeSpread, campaign.foeSpread);
-  const worth = start.squads.reduce((sum, s) => {
-    const troop = troops[s.troop];
-    return troop ? sum + troopWorth(troop, s.count) : sum;
-  }, 0);
-  return {
-    ...scenario,
-    [mine]: {
-      ...scenario[mine],
-      squads: start.squads.map(({ troop, count }, i) => ({ troop, count, ...(hero && i === lead ? { hero } : {}) })),
-    },
-    [foe]: {
-      ...scenario[foe],
-      squads: enemyOfWorth(scenario[foe].squads, troops, (worth * scenario.foeShare * (100 + spread)) / 10_000),
-    },
-  };
-}
-
-/**
- * Calls the squads to the field. The battle itself starts with `beginFieldBattle`. With `army: "own"` the fighters leave home at once, so nobody fights in two battles; those
- * who live come back when it ends. The enemy is always led by the game.
- */
-export async function startFieldBattle(pool: Pool, playerId: string, start: FieldStart): Promise<FieldBattleRow> {
-  const { campaign } = loadFieldContent();
-  const base = scenarioOf(start.scenario);
-  const context = await contextOf(pool);
-  const sent: Army = {};
-  if (start.army === "own") {
-    if (start.squads.length < campaign.squadsMin) {
-      throw new FieldError("too_few_squads", `Потрібно щонайменше ${campaign.squadsMin} загони.`);
-    }
-    if (start.squads.length > MOST_SQUADS) throw new FieldError("bad_squad", `Не більше ${MOST_SQUADS} загонів.`);
-    for (const { troop, count } of start.squads) {
-      const kind = context.troops[troop];
-      if (!kind || count > kind.count) throw new FieldError("bad_squad", "Такого загону не буває.");
-      sent[troop] = (sent[troop] ?? 0) + count;
-    }
-  }
-  const seed = randomInt(1, 2_147_483_647);
-  const picked = start.army === "own" ? ownArmyScenario(base, start, context.troops, seed) : base;
-  const scenario = { ...picked, format: start.format ?? base.format };
-
-  const row = await withTransaction(pool, async (client) => {
-    // One player's starts go one after another, so the limit of battles holds.
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`field:${playerId}`]);
-    const active = await client.query<{ n: number }>(
-      "SELECT count(*)::int AS n FROM field_battles WHERE player_id = $1 AND status = 'active'",
-      [playerId],
-    );
-    if ((active.rows[0]?.n ?? 0) >= campaign.parallel) {
-      throw new FieldError("too_many_battles", `Ти вже ведеш ${campaign.parallel} битви. Спершу заверши одну.`);
-    }
-    if (start.army === "own") {
-      let own: ArmyRow;
-      try {
-        own = await lockArmy(client, playerId);
-      } catch (error) {
-        if (error instanceof ArmyError) throw new FieldError("no_nation", error.message);
-        throw error;
-      }
-      const left = takeFromArmy(own.army, sent);
-      if (!left) throw new FieldError("not_enough_fighters", "Удома немає стільки бійців.");
-      await saveArmy(client, playerId, left);
-    }
-
-    const id = randomUUID();
-    const map = loadFieldContent().maps.get(scenario.map);
-    if (!map) throw new Error(`no field "${scenario.map}"`);
-    const { battle } = startScenario(map, scenario, context, id, seed);
-    const { rows } = await client.query<FieldBattleRow>(
-      `INSERT INTO field_battles (id, player_id, scenario, side, army, sent, state)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [id, playerId, scenario.id, scenario.player, start.army, JSON.stringify(sent), JSON.stringify(battle)],
-    );
-    return rows[0] as FieldBattleRow;
-  });
-  return row;
-}
-
 /** The squads stand where the player wants them, the first tick is played, and the clock starts. */
 export async function beginFieldBattle(
   pool: Pool,
@@ -223,10 +101,9 @@ export async function beginFieldBattle(
   { doctrine, places }: FieldBegin,
   now = gameNow(),
 ): Promise<FieldBattleRow> {
-  return withBattle(pool, battleId, playerId, now, (row, context) => {
+  return withBattle(pool, battleId, playerId, now, (row, context, grid) => {
     // A second tap on the button changes nothing.
     if (row.status === "finished" || row.state.phase !== "deploy") return;
-    const grid = gridOf(scenarioOf(row.scenario));
     for (const { squad, x, y, dir } of places) {
       // Places outside the zone are ignored: the squad stays where the line-up has put it.
       if (row.state.squads.some((s) => s.id === squad && s.side === row.side)) {
@@ -235,7 +112,7 @@ export async function beginFieldBattle(
     }
     setDoctrine(row.state, row.side, doctrine);
     row.clock_from = new Date(now - tickMs(row));
-    const played = playTicks(row, 1, context);
+    const played = playTicks(row, 1, context, grid);
     row.state = played.state;
     row.events = played.events;
   });
@@ -249,10 +126,11 @@ function playTicks(
   row: FieldBattleRow,
   ticks: number,
   context: FieldContext,
+  grid: FieldGrid,
 ): { state: FieldBattle; events: LoggedEvent[]; fresh: LoggedEvent[] } {
   const state = structuredClone(row.state);
   const fresh: LoggedEvent[] = [];
-  playField(state, gridOf(scenarioOf(row.scenario)), context, ticks, botsOf(row), (events) => {
+  playField(state, grid, context, ticks, botsOf(row), (events) => {
     for (const event of heardBy(state, row.side, events)) fresh.push({ tick: state.tick, event });
     return undefined;
   });
@@ -267,7 +145,7 @@ async function withBattle(
   battleId: string,
   playerId: string | null,
   now: number,
-  change: (row: FieldBattleRow, context: FieldContext) => void = () => undefined,
+  change: (row: FieldBattleRow, context: FieldContext, grid: FieldGrid) => void = () => undefined,
 ): Promise<FieldBattleRow> {
   const notes: NoteText[] = [];
   let changed = false;
@@ -279,8 +157,9 @@ async function withBattle(
     if (!row || (playerId !== null && row.player_id !== playerId)) {
       throw new FieldError("not_found", "Такої битви немає.");
     }
+    const grid = await gridOf(client, row);
     if (row.status === "finished") {
-      change(row, { rules: loadFieldContent().rules, troops: {} });
+      change(row, { rules: loadFieldContent().rules, troops: {} }, grid);
       return row;
     }
     const context = await contextOf(client);
@@ -288,14 +167,14 @@ async function withBattle(
     const due = row.clock_from ? ticksDue(row.state, row.clock_from.getTime(), now, tickMs(row) / 1000) : 0;
     let fresh: LoggedEvent[] = [];
     if (due > 0) {
-      const played = playTicks(row, due, context);
+      const played = playTicks(row, due, context, grid);
       row.state = played.state;
       row.events = played.events;
       fresh = played.fresh;
     }
     const waiting = row.state.waiting.length;
     if (row.state.phase !== "over") {
-      change(row, context);
+      change(row, context, grid);
       if ((row.state.phase as FieldBattle["phase"]) === "over") fresh.push(...row.events.slice(-1));
     }
     if (playerId !== null) row.seen_at = new Date();
@@ -346,7 +225,7 @@ function noteFor(row: FieldBattleRow, fresh: readonly LoggedEvent[], looking: bo
     if (Date.now() - row.seen_at.getTime() < notify.quietSeconds * 1000) return null;
     if (row.noted_at !== null && Date.now() - row.noted_at.getTime() < notify.gapMinutes * 60_000) return null;
   }
-  return noteOf(event, { name: scenarioOf(row.scenario).name, side: row.side, squads: row.state.squads });
+  return noteOf(event, { name: scenarioOf(row).name, side: row.side, squads: row.state.squads });
 }
 
 /**
@@ -368,14 +247,8 @@ export async function nextLook(pool: Pool, battleId: string): Promise<{ at: numb
   );
   const wait = Math.max(0, quiet - Date.now());
   const from = row.state.tick + Math.ceil(wait / length);
-  const seen = forecast(
-    row.state,
-    gridOf(scenarioOf(row.scenario)),
-    await contextOf(pool),
-    row.side,
-    botsOf(row),
-    from,
-  );
+  const [grid, context] = [await gridOf(pool, row), await contextOf(pool)];
+  const seen = forecast(row.state, grid, context, row.side, botsOf(row), from);
   if (!seen) return null;
   const tick = row.state.tick + seen.ticks;
   return { at: row.clock_from.getTime() + tick * length, tick };
@@ -393,6 +266,28 @@ const alive = (squads: readonly Squad[], context: FieldContext): Army => {
   return army;
 };
 
+/** What a victory brings: a lair keeps its own treasure, a scenario pays by its length. */
+async function lootOf(client: PoolClient, row: FieldBattleRow): Promise<WalletChanges> {
+  const { campaign } = loadFieldContent();
+  if (row.kind !== "lair") return campaign.rewards[row.state.format] ?? {};
+  const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
+  return lairLevel(campaign.lair, rows[0]?.level ?? 1).loot;
+}
+
+/** The leader goes home wiser; a leader whose squad was routed is out for a while. */
+async function dismissLeader(client: PoolClient, row: FieldBattleRow, result: FieldResult): Promise<void> {
+  if (!row.leader) return;
+  const { xp, xpLost } = loadFieldContent().campaign.leaders;
+  const full = xp[row.state.format];
+  const led = row.state.squads.find((s) => s.side === row.side && s.hero?.id === row.leader);
+  const lesson = {
+    routed: led?.status !== "line",
+    xp: row.winner === row.side ? full : Math.round((full * xpLost) / 100),
+  };
+  await releaseLeader(client, row.player_id, row.leader, lesson);
+  result.leader = { name: led?.hero?.name ?? "Герой", xp: lesson.xp, out: lesson.routed };
+}
+
 /** Fighters come home; a victory brings loot, beaten enemies who join, and now and then a card. */
 async function finish(client: PoolClient, row: FieldBattleRow, context: FieldContext): Promise<void> {
   row.status = "finished";
@@ -404,6 +299,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   const { home, lost } = comeHome(row.sent, alive(mine, context), campaign.returnShare);
   row.result = { ...row.result, home, lost };
   const player = await lockArmy(client, row.player_id);
+  await dismissLeader(client, row, row.result);
   let back = home;
   if (row.winner === row.side) {
     const rng = createRng(seedFromString(`spoils:${row.id}`));
@@ -417,7 +313,8 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     }
     back = addToArmy(home, row.result.joined);
 
-    const loot = campaign.rewards[row.state.format] as WalletChanges;
+    if (row.kind === "lair" && row.target) await clearObject(client, row.target, row.player_id);
+    const loot = await lootOf(client, row);
     if (Object.values(loot).some((n) => (n ?? 0) > 0)) {
       await changeWalletInTransaction(client, row.player_id, loot, {
         reason: "battle_loot",
@@ -552,7 +449,9 @@ export function summaryOf(row: FieldBattleRow): FieldBattleSummary {
   const length = tickMs(row);
   return {
     id: row.id,
+    kind: row.kind,
     scenario: row.scenario,
+    name: scenarioOf(row).name,
     side,
     army: row.army,
     format: state.format,
@@ -569,6 +468,17 @@ export function summaryOf(row: FieldBattleRow): FieldBattleSummary {
     foe: Math.round(strengthLeft(state, otherSide(side)) / 10),
     createdAt: row.created_at.toISOString(),
   };
+}
+
+/** The ground of a battle and what the player may know about it. */
+export async function stageReply(pool: Pool, playerId: string, battleId: string): Promise<FieldStageReply> {
+  const { rows } = await pool.query<StageRow>(
+    "SELECT id, scenario, plan, place_id FROM field_battles WHERE id = $1 AND player_id = $2",
+    [battleId, playerId],
+  );
+  const row = rows[0];
+  if (!row) throw new FieldError("not_found", "Такої битви немає.");
+  return { map: await mapOf(pool, row), stage: stageOf(scenarioOf(row)) };
 }
 
 /** The battle for its player: no random generator, no enemy plans. Events after the tick `since`. */

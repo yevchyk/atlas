@@ -1,5 +1,5 @@
 import { type FieldBattleReply, type FieldStart, forecast, prepareField, scenarioMap } from "@atlas/battle/field";
-import type { Army } from "@atlas/shared";
+import type { Army, FieldScenario } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -12,7 +12,6 @@ import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/
 import { loadFieldContent } from "./content";
 import {
   beginFieldBattle,
-  startFieldBattle as callToField,
   type FieldBattleRow,
   leaveFieldBattle,
   lookAtFieldBattle,
@@ -21,6 +20,7 @@ import {
   refreshFieldBattle,
   setFieldAuto,
 } from "./service";
+import { startFieldBattle as callToField } from "./start";
 
 const MINUTE = 60_000;
 
@@ -323,7 +323,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     const { id } = await player();
     const battle = await startFieldBattle(db.pool, id, tryout);
     const { maps, scenarios, rules, troops } = loadFieldContent();
-    const scenario = scenarios.get(tryout.scenario) as Parameters<typeof scenarioMap>[1];
+    const scenario = scenarios.get(tryout.scenario) as FieldScenario;
     const grid = prepareField(scenarioMap(maps.get(scenario.map) as Parameters<typeof scenarioMap>[0], scenario));
     const seen = forecast(battle.state, grid, { rules, troops }, "attacker", ["defender"], 1000);
     const end = await refreshFieldBattle(db.pool, battle.id, battle.clock_from.getTime() + 10 * MINUTE);

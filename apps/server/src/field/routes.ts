@@ -13,24 +13,28 @@ import {
   orderFieldBattle,
   replyOf,
   setFieldAuto,
-  startFieldBattle,
+  stageReply,
   summaryOf,
 } from "./service";
+import { attackLair, previewLair, startFieldBattle } from "./start";
+import type { TileSource } from "./tiles";
 
 const whole = z.number().int().min(-1_000_000).max(1_000_000);
 const point = z.object({ x: whole, y: whole }).strict();
+
+const ownSquads = z.array(z.object({ troop: idSchema, count: z.number().int().min(1).max(1000) }).strict()).max(12);
+const leader = z.string().min(1).max(40).optional();
 
 const startSchema = z
   .object({
     scenario: idSchema,
     army: z.enum(["own", "scenario"]),
     format: z.enum(battleFormatIds).optional(),
-    squads: z
-      .array(z.object({ troop: idSchema, count: z.number().int().min(1).max(1000) }).strict())
-      .max(12)
-      .default([]),
+    squads: ownSquads.default([]),
+    leader,
   })
   .strict();
+const attackSchema = z.object({ squads: ownSquads, leader }).strict();
 
 const beginSchema = z
   .object({
@@ -75,6 +79,7 @@ const orderSchema = z.discriminatedUnion("type", [
 ]);
 
 const params = z.object({ id: z.string().uuid() });
+const lairParams = z.object({ id: z.string().min(1).max(100) });
 const sinceQuery = z.object({ since: z.coerce.number().int().min(0).default(0) });
 const unauthorized = { error: "unauthorized", message: "Потрібно увійти." };
 const missing = { error: "not_found", message: "Такої битви немає." };
@@ -89,6 +94,9 @@ function sendError(reply: FastifyReply, error: unknown) {
 
 /**
  * POST /field/battles {scenario, army, format?, squads} — call my squads to the field.
+ * GET /field/lairs/:id — who sits in a lair on the map.
+ * POST /field/lairs/:id {squads, leader?} — a battle on the real streets around it; I must stand near.
+ * GET /field/battles/:id/stage — the ground of a battle that is not in the game's content.
  * POST /field/battles/:id/begin {doctrine, places} — they take their places and the clock starts.
  * GET /field/battles — mine: those that go on, then the latest finished.
  * GET /field/battles/:id?since= — the field as I may see it, with events after the tick `since`.
@@ -97,7 +105,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /field/battles/:id/leave — give up the field: a defeat, the living come home.
  * GET /notes, POST /notes/read {last} — what happened while I was not looking.
  */
-export function registerFieldRoutes(app: FastifyInstance, pool: Pool): void {
+export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: TileSource): void {
   app.post("/field/battles", async (request, reply) => {
     if (!request.player) return reply.code(401).send(unauthorized);
     const body = startSchema.safeParse(request.body);
@@ -105,6 +113,43 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool): void {
     try {
       const row = await startFieldBattle(pool, request.player.id, body.data as FieldStart);
       return reply.code(201).send({ battle: replyOf(row) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/lairs/:id", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = lairParams.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    try {
+      return { lair: await previewLair(pool, request.player.id, id.data.id) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/lairs/:id", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = lairParams.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    const body = attackSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send(invalid("Битву не почати: перевір загони."));
+    try {
+      const log = (msg: string) => app.log.warn(msg);
+      const row = await attackLair(pool, tiles, request.player.id, id.data.id, body.data, { log });
+      return reply.code(201).send({ battle: replyOf(row) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/battles/:id/stage", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    try {
+      return await stageReply(pool, request.player.id, id.data.id);
     } catch (error) {
       return sendError(reply, error);
     }

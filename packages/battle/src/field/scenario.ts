@@ -1,13 +1,13 @@
 import type { FieldMap, FieldScenario } from "@atlas/shared";
 import { type FieldGrid, prepareField } from "./grid";
 import { createFieldBattle } from "./setup";
-import type { FieldBattle, FieldContext } from "./types";
+import type { FieldBattle, FieldContext, FieldSide } from "./types";
 
 /**
  * The field of a scenario: the map, its own zones, and the keep of the castle. Real houses that would stand
  * inside the keep give way to it; nothing else on the map changes.
  */
-export function scenarioMap(map: FieldMap, scenario: FieldScenario): FieldMap {
+export function scenarioMap(map: FieldMap, scenario: Pick<FieldScenario, "castle" | "zones">): FieldMap {
   const { castle } = scenario;
   const zones = scenario.zones ?? map.zones;
   if (!castle) return { ...map, zones };
@@ -27,6 +27,21 @@ export function scenarioMap(map: FieldMap, scenario: FieldScenario): FieldMap {
     buildings: [...map.buildings.filter((b) => !near(b.outline)), { outline: keep, height: 160, kind: "castle" }],
   };
 }
+
+/** What a player may know about a scenario before the battle: names and the ground, not the enemy's plans. */
+export type FieldStage = Pick<FieldScenario, "id" | "name" | "about" | "player" | "castle" | "zones"> &
+  Record<FieldSide, { name: string }>;
+
+export const stageOf = (s: FieldScenario): FieldStage => ({
+  id: s.id,
+  name: s.name,
+  about: s.about,
+  player: s.player,
+  ...(s.castle ? { castle: s.castle } : {}),
+  ...(s.zones ? { zones: s.zones } : {}),
+  attacker: { name: s.attacker.name },
+  defender: { name: s.defender.name },
+});
 
 /** Sets up a battle from a scenario. The grid is made here because the keep changes it. */
 export function startScenario(

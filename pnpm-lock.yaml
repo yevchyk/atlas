@@ -32,6 +32,9 @@ importers:
       '@fastify/cookie':
         specifier: ^11.1.5
         version: 11.1.5
+      '@mapbox/vector-tile':
+        specifier: ^3.0.0
+        version: 3.0.0
       bullmq:
         specifier: ^6.7.13
         version: 6.7.13(ioredis@6.1.1)(pg@8.23.1)
@@ -41,6 +44,9 @@ importers:
       ioredis:
         specifier: ^6.1.1
         version: 6.1.1
+      pbf:
+        specifier: ^5.2.1
+        version: 5.2.1
       pg:
         specifier: ^8.23.1
         version: 8.23.1

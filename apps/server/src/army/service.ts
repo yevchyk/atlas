@@ -29,6 +29,7 @@ import { placeInCell } from "../world/forbidden";
 import { getCellTerrain } from "../world/terrain";
 import { ArmyError } from "./errors";
 import { gameSources } from "./forge";
+import { listLeaders } from "./leaders";
 
 export interface ArmyRow {
   player_id: string;
@@ -97,11 +98,12 @@ async function fightersAway(db: Pool | PoolClient, playerId: string): Promise<Ar
 export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Promise<ArmyView> {
   const row = await findArmy(pool, playerId, false);
   const at = new Date(now).toISOString();
-  if (!row) return { now: at, nation: null, canChange: true, army: {}, away: {}, dwellings: [] };
-  const [{ dwellings }, built, away] = await Promise.all([
+  if (!row) return { now: at, nation: null, canChange: true, army: {}, away: {}, dwellings: [], leaders: [] };
+  const [{ dwellings }, built, away, leaders] = await Promise.all([
     gameSources(pool),
     readDwellings(pool, playerId),
     fightersAway(pool, playerId),
+    listLeaders(pool, playerId, now),
   ]);
   return {
     now: at,
@@ -110,6 +112,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
     army: row.army,
     away,
     dwellings: dwellings.filter((d) => d.nation === row.nation).map((d) => dwellingView(d, row, built.get(d.id), now)),
+    leaders,
   };
 }
 

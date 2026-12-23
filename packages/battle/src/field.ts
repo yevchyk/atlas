@@ -3,6 +3,7 @@ export * from "./field/api";
 export * from "./field/commander";
 export * from "./field/engine";
 export * from "./field/grid";
+export * from "./field/ground";
 export * from "./field/math";
 export * from "./field/orders";
 export * from "./field/scenario";

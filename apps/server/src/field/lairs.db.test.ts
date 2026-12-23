@@ -1,0 +1,257 @@
+import type { FieldBattleReply, FieldStageReply, LairPreview } from "@atlas/battle/field";
+import { type ArmyView, cellOf, fieldMapSchema, type LatLng, type LeaderView } from "@atlas/shared";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../app";
+import { CAPTAIN, listLeaders } from "../army/leaders";
+import { chooseNation, getArmy } from "../army/service";
+import { createSession, SESSION_COOKIE } from "../auth/sessions";
+import { grantCard } from "../cards/service";
+import { loadConfig } from "../config";
+import { getBalances } from "../economy/wallet";
+import { loadHeroConfig } from "../heroes/config";
+import { promoteHero } from "../heroes/service";
+import { savePlayerCell } from "../location/store";
+import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
+import { drawnTiles, drawTown } from "../test/tiles";
+import { getLair } from "../world/lairs";
+import { loadFieldContent } from "./content";
+import { type FieldBattleRow, lookAtFieldBattle } from "./service";
+import type { TileSource } from "./tiles";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
+  let db: TestDatabase;
+  let app: FastifyInstance;
+  let tiles: TileSource & { asked: number };
+  let silent = false;
+  let count = 0;
+
+  beforeAll(async () => {
+    db = await createTestDatabase();
+    const town = drawnTiles(drawTown(50.62, 26.25));
+    tiles = Object.assign(
+      async (at: Parameters<TileSource>[0]) => {
+        if (silent) throw new Error("no answer");
+        tiles.asked += 1;
+        return town(at);
+      },
+      { asked: 0 },
+    );
+    app = buildApp({ config: loadConfig({}), pool: db.pool, tiles });
+    await app.ready();
+  });
+  afterAll(async () => {
+    await app?.close();
+    await db?.drop();
+  });
+
+  const lairAt = async (at: LatLng, level = 1, terrain = "residential") => {
+    count += 1;
+    const [id, cell] = [`lair-${count}`, cellOf(at)];
+    await db.pool.query(
+      `INSERT INTO world_cell_generations (cell, period, terrain, allowed_share, rules_hash)
+       VALUES ($1, 7, $2, 1, 'test') ON CONFLICT DO NOTHING`,
+      [cell, terrain],
+    );
+    await db.pool.query(
+      `INSERT INTO world_objects (id, cell, period, kind, level, location)
+       VALUES ($1, $2, 7, 'lair', $3, ST_SetSRID(ST_MakePoint($5, $4), 4326))`,
+      [id, cell, level, at.lat, at.lng],
+    );
+    return id;
+  };
+  /** Every test has a lair of its own somewhere in the town. */
+  const spot = (): LatLng => ({ lat: 50.62 + (count % 5) * 0.0003, lng: 26.25 });
+
+  const player = async (at: LatLng | null) => {
+    count += 1;
+    const { rows } = await db.pool.query<{ id: string }>("INSERT INTO players (name) VALUES ($1) RETURNING id", [
+      `Гравець ${count}`,
+    ]);
+    const id = rows[0]?.id as string;
+    await chooseNation(db.pool, id, "volnytsia");
+    if (at) await savePlayerCell(db.pool, id, at, "gps");
+    const cookies = { [SESSION_COOKIE]: await createSession(db.pool, id) };
+    const call = async <T>(method: "GET" | "POST", url: string, payload?: object) => {
+      const reply = await app.inject({ method, url, cookies, ...(payload ? { payload } : {}) });
+      return { code: reply.statusCode, body: reply.json() as T & { error?: string } };
+    };
+    return { id, call };
+  };
+  const small = [
+    { troop: "kozak", count: 40 },
+    { troop: "strilets", count: 36 },
+  ];
+  const strong = [
+    ...small,
+    { troop: "kozak", count: 40 },
+    { troop: "strilets", count: 36 },
+    { troop: "vershnyk", count: 20 },
+  ];
+
+  /** Ends a battle as the test wants it: the engine has its own tests. */
+  const end = async (player: string, battle: string, winner: "attacker" | "defender", routed = false) => {
+    const { rows } = await db.pool.query<FieldBattleRow>("SELECT * FROM field_battles WHERE id = $1", [battle]);
+    const { state } = rows[0] as FieldBattleRow;
+    state.tick = 5;
+    for (const s of state.squads) {
+      if (s.side !== winner) s.status = "dead";
+      if (routed && s.hero && s.side === winner) s.status = "gone";
+    }
+    await db.pool.query("UPDATE field_battles SET state = $2, clock_from = $3 WHERE id = $1", [
+      battle,
+      JSON.stringify({ ...state, phase: "fight" }),
+      new Date(Date.now() - 24 * HOUR),
+    ]);
+    return lookAtFieldBattle(db.pool, player, battle);
+  };
+
+  it("shows who sits in a lair and lets only those who stand near attack", async () => {
+    const at = spot();
+    const lair = await lairAt(at);
+    const near = await player(at);
+    const view = await near.call<{ lair: LairPreview }>("GET", `/field/lairs/${lair}`);
+    expect(view.code).toBe(200);
+    expect(view.body.lair).toMatchObject({ level: 1, format: "quick", problem: null });
+    expect(view.body.lair.squads.length).toBeGreaterThanOrEqual(2);
+
+    const lost = await player(null);
+    expect((await lost.call("POST", `/field/lairs/${lair}`, { squads: small })).body.error).toBe("location_required");
+    const far = await player({ lat: at.lat + 0.05, lng: at.lng });
+    expect((await far.call("POST", `/field/lairs/${lair}`, { squads: small })).body.error).toBe("too_far");
+    expect((await far.call<{ lair: LairPreview }>("GET", `/field/lairs/${lair}`)).body.lair.problem).toMatch(/ближче/);
+    expect((await near.call("GET", "/field/lairs/nothing")).code).toBe(404);
+  });
+
+  it("fights on the real streets around the lair, the same for everybody", async () => {
+    const at = spot();
+    const lair = await lairAt(at, 2);
+    const [one, two] = [await player(at), await player(at)];
+    const asked = tiles.asked;
+    const first = await one.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: strong });
+    expect(first.code).toBe(201);
+    const { battle } = first.body;
+    expect(battle).toMatchObject({ kind: "lair", name: "Лігво, Головна вулиця", side: "attacker", format: "medium" });
+    expect(tiles.asked).toBeGreaterThan(asked);
+    const before = tiles.asked;
+    const second = await two.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small });
+    expect(tiles.asked).toBe(before);
+
+    const stage = await one.call<FieldStageReply>("GET", `/field/battles/${battle.id}/stage`);
+    expect(stage.code).toBe(200);
+    expect(fieldMapSchema.parse(stage.body.map).city).toBe("Дослідне");
+    expect(stage.body.stage).toMatchObject({ player: "attacker", attacker: { name: "Вольниця" } });
+    // Nothing about the plans or the strength of the enemy.
+    expect(Object.keys(stage.body.stage.defender)).toEqual(["name"]);
+    expect((await two.call("GET", `/field/battles/${battle.id}/stage`)).code).toBe(404);
+    const other = await two.call<FieldStageReply>("GET", `/field/battles/${second.body.battle.id}/stage`);
+    expect(other.body.map).toEqual(stage.body.map);
+
+    // The battle can be fought: squads stand on the ground of this field and move when the clock runs.
+    const begun = await one.call<{ battle: FieldBattleReply }>("POST", `/field/battles/${battle.id}/begin`, {
+      doctrine: "aggressive",
+      places: [],
+    });
+    expect(begun.body.battle).toMatchObject({ tick: 1, status: "active" });
+    const later = await lookAtFieldBattle(db.pool, one.id, battle.id, Date.now() + 40 * MINUTE);
+    expect(later.state.tick).toBeGreaterThan(30);
+  });
+
+  it("does not let one army be in two places, nor two armies at one lair", async () => {
+    const at = spot();
+    const lair = await lairAt(at);
+    const { call } = await player(at);
+    expect((await call("POST", `/field/lairs/${lair}`, { squads: small })).code).toBe(201);
+    expect((await call("POST", `/field/lairs/${lair}`, { squads: small })).body.error).toBe("already_there");
+    expect(
+      (await call("POST", `/field/lairs/${await lairAt(at)}`, { squads: [...strong, ...strong] })).body.error,
+    ).toBe("not_enough_fighters");
+  });
+
+  it("pays the treasure of the lair once, clears it, and teaches the captain", async () => {
+    const at = spot();
+    const lair = await lairAt(at, 3);
+    const { id, call } = await player(at);
+    const { battle } = (await call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: strong }))
+      .body;
+    expect(battle.view.squads.filter((s) => s.side === "attacker" && s.hero)).toMatchObject([
+      { hero: { id: CAPTAIN, name: "Ярема Сивий" } },
+    ]);
+    expect((await listLeaders(db.pool, id))[0]).toMatchObject({ id: CAPTAIN, battleId: battle.id });
+    const gold = (await getBalances(db.pool, id)).gold ?? 0;
+
+    const over = await end(id, battle.id, "attacker");
+    const { campaign } = loadFieldContent();
+    const { loot } = campaign.lair.levels[2] as (typeof campaign.lair.levels)[number];
+    expect(over).toMatchObject({ status: "finished", winner: "attacker", result: { loot } });
+    expect(over.result?.leader).toEqual({ name: "Ярема Сивий", xp: campaign.leaders.xp.medium, out: false });
+    expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));
+    expect((await getLair(db.pool, lair))?.cleared).toBe(true);
+    const next = await player(at);
+    expect((await next.call("POST", `/field/lairs/${lair}`, { squads: small })).body.error).toBe("already_cleared");
+
+    const captain = (await listLeaders(db.pool, id))[0] as LeaderView;
+    expect(captain).toMatchObject({ battleId: null, outUntil: null });
+    // Looking again pays nothing more.
+    await lookAtFieldBattle(db.pool, id, battle.id);
+    expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));
+  });
+
+  it("sends a routed leader to rest and lets a hero card lead the next battle", async () => {
+    const at = spot();
+    const { id, call } = await player(at);
+    const card = await grantCard(db.pool, id, "moss-sentinel", "permanent");
+    await promoteHero(db.pool, id, card.id);
+    await db.pool.query("UPDATE heroes SET level = 3 WHERE card_id = $1", [card.id]);
+    const attack = async (leader?: string) =>
+      call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${await lairAt(at)}`, {
+        squads: [
+          { troop: "kozak", count: 20 },
+          { troop: "strilets", count: 20 },
+        ],
+        ...(leader ? { leader } : {}),
+      });
+
+    const first = (await attack(CAPTAIN)).body.battle;
+    const lost = await end(id, first.id, "defender");
+    expect(lost.result?.leader).toMatchObject({ out: true, xp: 10 });
+    const [captain] = (await getArmy(db.pool, id)).leaders;
+    const rest = new Date(captain?.outUntil ?? 0).getTime() - Date.now();
+    expect(rest / HOUR).toBeCloseTo(loadHeroConfig().defeat.outHours, 1);
+    expect((await attack(CAPTAIN)).body.error).toBe("leader_busy");
+
+    // Nobody is named: the hero card takes over, and its experience brings more mana.
+    const second = (await attack()).body.battle;
+    const led = second.view.squads.find((s) => s.side === "attacker" && s.hero);
+    expect(led?.hero).toMatchObject({ id: card.id, model: "moss-sentinel" });
+    const { rules, campaign } = loadFieldContent();
+    expect(second.view.sides.attacker.mana).toBe(rules.mana.start + 2 * campaign.leaders.manaPerLevel);
+    expect(((await call<ArmyView>("GET", "/army")).body.leaders ?? []).map((l) => l.battleId)).toEqual([
+      null,
+      second.id,
+    ]);
+
+    // A third battle is led by nobody: fewer orders, no magic.
+    const third = (await attack()).body.battle;
+    expect(third.view.squads.some((s) => s.side === "attacker" && s.hero)).toBe(false);
+    expect(third.view.sides.attacker.cap).toBe(rules.command.leaderCap);
+  });
+
+  it("takes a ready field when the map service is silent, and asks again next time", async () => {
+    const at = spot();
+    const lair = await lairAt(at);
+    const [one, two] = [await player(at), await player(at)];
+    silent = true;
+    const spare = (await one.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small }))
+      .body;
+    silent = false;
+    expect(spare.battle).toMatchObject({ kind: "lair", name: "Мале лігво" });
+    const stage = await one.call<FieldStageReply>("GET", `/field/battles/${spare.battle.id}/stage`);
+    expect(stage.body.map.id).toBe("rynok");
+    const real = await two.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small });
+    expect(real.body.battle.name).toBe("Мале лігво, Головна вулиця");
+  });
+});

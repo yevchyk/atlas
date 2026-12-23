@@ -31,6 +31,8 @@ export interface SquadHero {
   name: string;
   /** Recipe in content/models. */
   model: string;
+  /** Mana brought to the start of the battle on top of the usual. */
+  mana?: number;
 }
 
 export interface Squad {

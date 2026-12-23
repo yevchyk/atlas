@@ -61,6 +61,19 @@ export function loadFieldContent(): FieldContent {
       if (!troops[id]) throw new Error(`campaign.json: ${nation} starts with an unknown troop "${id}"`);
     }
   }
+  const models = new Set(
+    readdirSync(fileURLToPath(new URL("../../../../content/models/", import.meta.url))).map((f) =>
+      f.replace(/\.json$/, ""),
+    ),
+  );
+  const { captains, models: heroModels } = campaign.leaders;
+  const figures = [...Object.values(captains), ...Object.values(campaign.lair.bosses)].map((f) => f.model);
+  for (const id of [...figures, ...Object.values(heroModels)]) {
+    if (!models.has(id)) throw new Error(`campaign.json: no 3D figure "${id}"`);
+  }
+  for (const id of Object.values(campaign.lair.spareFields)) {
+    if (!maps.has(id)) throw new Error(`campaign.json: no field "${id}"`);
+  }
   cached = { rules: fieldRulesSchema.parse(read("field.json")), troops, dwellings, wilds, campaign, scenarios, maps };
   return cached;
 }

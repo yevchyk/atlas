@@ -17,6 +17,20 @@ export interface DwellingView {
 }
 
 /** GET /army */
+/** Somebody who can lead a big battle: the nation's captain or a hero card. */
+export interface LeaderView {
+  /** `captain` or the id of the card. */
+  id: string;
+  name: string;
+  /** Recipe in content/models. */
+  model: string;
+  level: number;
+  /** The battle they lead now. */
+  battleId: string | null;
+  /** After a rout they are out until this moment. */
+  outUntil: string | null;
+}
+
 export interface ArmyView {
   now: string;
   /** Null until the player has chosen. */
@@ -27,6 +41,8 @@ export interface ArmyView {
   /** Fighters who are at battles now. */
   away: Army;
   dwellings: DwellingView[];
+  /** Who can lead a big battle, the nation's captain first. */
+  leaders: LeaderView[];
 }
 
 /** GET /army/wild: who waits around the player. */

@@ -278,7 +278,7 @@ const armySchema = z
             count: whole.min(1).optional(),
             temporary: z.boolean().optional(),
             hero: z
-              .object({ id: idSchema, name: z.string().min(1), model: idSchema })
+              .object({ id: idSchema, name: z.string().min(1), model: idSchema, mana: whole.min(0).optional() })
               .strict()
               .optional(),
             at: z

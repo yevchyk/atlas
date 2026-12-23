@@ -7,6 +7,9 @@ import { idSchema, resourceIdSchema, terrainSchema } from "./schemas";
 const percent = z.number().int().min(0).max(100);
 const amounts = z.record(resourceIdSchema, z.number().int().min(0));
 const army = z.record(idSchema, z.number().int().min(1));
+const count = z.number().int().min(0);
+/** A name and a recipe in content/models. */
+const figure = z.object({ name: z.string().min(1), model: idSchema }).strict();
 
 /** Nations a player can belong to; the wild ones belong to nobody. */
 export const playerNationSchema = nationSchema.exclude(["wild"]);
@@ -33,6 +36,44 @@ export const campaignSchema = z
     rewards: z.object(
       Object.fromEntries(battleFormatIds.map((id) => [id, amounts])) as Record<BattleFormat, typeof amounts>,
     ),
+    leaders: z
+      .object({
+        note: z.string().optional(),
+        /** Everybody has one from the start; heroes made of cards come on top. */
+        captains: z.record(playerNationSchema, figure),
+        /** Which 3D figure a hero card takes, by creature; the captain's one for all others. */
+        models: z.record(idSchema, idSchema),
+        /** Every level after the first brings so much more mana to the start of a battle. */
+        manaPerLevel: z.number().int().min(0).max(10),
+        /** What a leader learns from a victory; from anything else only `xpLost` percent of it. */
+        xp: z.object({ quick: count, medium: count, long: count }).strict(),
+        xpLost: percent,
+      })
+      .strict(),
+    lair: z
+      .object({
+        note: z.string().optional(),
+        doctrine: z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]),
+        /** The first one is level 1; higher levels than listed fight like the last one. */
+        levels: z
+          .array(
+            z
+              .object({
+                name: z.string().min(1),
+                format: z.enum(battleFormatIds),
+                worth: z.number().int().min(100),
+                boss: z.boolean().default(false),
+                loot: amounts,
+              })
+              .strict(),
+          )
+          .min(1),
+        /** Who leads the beasts of a big lair, by terrain. */
+        bosses: z.record(terrainSchema, figure),
+        /** A ready field for a lair whose own place does not suit a battle or cannot be reached. */
+        spareFields: z.record(terrainSchema, idSchema),
+      })
+      .strict(),
     wild: z
       .object({
         /** How many cells have somebody in them. */

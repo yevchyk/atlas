@@ -177,7 +177,7 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
       doctrine: setup[side].doctrine,
       points: Math.min(cap, rules.command.start),
       cap,
-      mana: rules.mana.start,
+      mana: Math.min(rules.mana.cap, rules.mana.start + own.reduce((sum, s) => sum + (s.hero?.mana ?? 0), 0)),
       squads: own.length,
       spent: 0,
     };

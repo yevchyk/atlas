@@ -8,6 +8,8 @@ export interface Config {
   devMode: boolean;
   /** Contact that push services of browsers may write to when something is wrong with our notes: mailto: or https:. */
   pushContact: string;
+  /** TileJSON of vector map tiles (OpenMapTiles schema): battle fields are cut from them. */
+  tilesUrl: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -18,5 +20,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     redisUrl: env.REDIS_URL ?? "redis://localhost:6379",
     devMode: env.ATLAS_DEV_MODE === "true",
     pushContact: env.ATLAS_PUSH_CONTACT ?? "mailto:nobody@example.com",
+    tilesUrl: env.ATLAS_TILES_URL ?? "https://tiles.openfreemap.org/planet",
   };
 }
