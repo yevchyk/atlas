@@ -1,0 +1,13 @@
+{
+  "allowedRarities": ["common", "rare", "epic"],
+  "text": { "nameMin": 2, "nameMax": 40, "loreMin": 10, "loreMax": 400 },
+  "abilities": { "min": 1, "max": 3 },
+  "submissionsPerWeek": 3,
+  "art": {
+    "maxBytes": 3145728,
+    "minSide": 256,
+    "maxSide": 2048,
+    "maxAspect": 1.5,
+    "uploadsPerDay": 20
+  }
+}
