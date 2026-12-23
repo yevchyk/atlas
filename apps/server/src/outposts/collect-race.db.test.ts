@@ -64,11 +64,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(await auditWallet(db.pool, few.player)).toEqual([]);
     }, 60_000);
 
-    // Known bug: collectOutpost reads the world through the pool while its transaction already holds a
-    // connection. With as many requests as the pool has connections (10), everyone waits for one more
-    // connection forever, and so does every other request to the server.
-    // When it is fixed, this test starts to "fail": change `it.fails` to `it`.
-    it.fails("does not use up the connection pool when many requests arrive together", async () => {
+    // Requests used to hold a connection while waiting for another to read the world, so they used up the pool.
+    it("does not use up the connection pool when many requests arrive together", async () => {
       const work = collectMany(many, 20);
       let timer: NodeJS.Timeout | undefined;
       const stuck = new Promise<"stuck">((resolve) => {
