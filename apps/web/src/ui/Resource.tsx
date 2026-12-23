@@ -107,7 +107,8 @@ export function Wallet({ balances }: { balances: Balances | null }) {
 
 /** A price or a reward: pictures with numbers, words for those who listen. */
 export function Price({ of }: { of: Partial<Record<ResourceId, number>> }) {
-  const list = (Object.entries(of) as Array<[ResourceId, number]>).filter(([, n]) => n > 0);
+  // Always in the same order, whatever order the server has sent.
+  const list = (Object.keys(drawings) as ResourceId[]).map((id) => [id, of[id] ?? 0] as const).filter(([, n]) => n > 0);
   return (
     <span className="ui-price">
       {list.map(([id, n]) => (

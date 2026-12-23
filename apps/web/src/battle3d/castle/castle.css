@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
 /* The plan of the castle: the drawing first, tools under the thumb below it. */
 .fc {
   display: grid;
@@ -18,7 +19,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-height: 76px;
+  min-height: 60px;
 }
 .fc-under small {
   color: var(--dim);
@@ -40,11 +41,12 @@
 .fb .fc-tools button {
   display: grid;
   align-content: start;
+  justify-items: center;
   gap: 1px;
-  min-height: 54px;
-  padding: 8px 9px;
-  text-align: left;
-  border-radius: 8px;
+  min-height: 104px;
+  padding: 10px 4px 8px;
+  text-align: center;
+  border-radius: 10px;
   border: 1px solid var(--line);
   background: #1c3036;
 }
@@ -55,8 +57,23 @@
 .fb .fc-tools button:disabled {
   opacity: 0.45;
 }
+.fb .fc-tools button.on svg {
+  color: var(--gold);
+}
 .fc-tools b {
+  margin-top: 4px;
   font-size: 13px;
+}
+.fc-tools .ui-price {
+  justify-content: center;
+  gap: 1px 7px;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.fc-tools .ui-price svg,
+.fc-tools .ui-price img {
+  width: 14px;
+  height: 14px;
 }
 .fc-tools small {
   color: var(--dim);

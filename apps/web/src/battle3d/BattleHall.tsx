@@ -4,6 +4,7 @@ import { Barracks } from "./Barracks";
 import { DemoCastle } from "./castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios } from "./data";
 import { FieldBattle } from "./FieldBattle";
+import { FieldPicker } from "./FieldPicker";
 import { Forge } from "./forge/Forge";
 import { LocalFieldGame } from "./game";
 import { HallHead, type Page } from "./HallHead";
@@ -120,35 +121,15 @@ export function BattleHall({ admin = false, onLeave }: { admin?: boolean; onLeav
       {page !== "battles" ? null : (
         <>
           <div className="fb-hall-body">
-            <div className="fb-scenarios" role="radiogroup" aria-label="Битва">
-              {scenarios.map((s) => (
-                // biome-ignore lint/a11y/useSemanticElements: a card with a picture is chosen, not a dot
-                <button
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={s.id === pick}
-                  className={s.id === pick ? "on" : ""}
-                  onClick={() => {
-                    setPick(s.id);
-                    setArmies({});
-                    setEditing(null);
-                  }}
-                >
-                  <span className="fb-scenario-faces">
-                    {[
-                      s[s.player].squads.find((q) => q.hero) ?? s[s.player].squads[0],
-                      s[s.player === "attacker" ? "defender" : "attacker"].squads.at(-1),
-                    ].map((q, i) => {
-                      const url = q && known.portraits[q.hero?.model ?? q.troop];
-                      return url ? <img key={i === 0 ? "own" : "foe"} src={url} alt="" /> : null;
-                    })}
-                  </span>
-                  <b>{s.name}</b>
-                  <small>{s.about}</small>
-                </button>
-              ))}
-            </div>
+            <FieldPicker
+              known={known}
+              pick={pick}
+              onPick={(id) => {
+                setPick(id);
+                setArmies({});
+                setEditing(null);
+              }}
+            />
             {([scenario.player, scenario.player === "attacker" ? "defender" : "attacker"] as const).map((side, i) => {
               const list = troopsOf(side);
               return (

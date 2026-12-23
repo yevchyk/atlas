@@ -1,0 +1,222 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
+/* The end of a battle: a painting of who decided it, and under it what the battle has cost and brought. */
+.fb-result {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  background: #0d1a1f;
+  animation: fb-in 0.6s;
+}
+.fb-result-art {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(66vh, 150vw);
+  overflow: hidden;
+}
+.fb-result-art .fb-living {
+  inset: 0 auto auto 50%;
+  width: max(100%, 44vh);
+  max-width: 760px;
+  aspect-ratio: 384 / 561;
+  border-radius: 0;
+  transform: translateX(-50%);
+}
+.fb-result.lost .fb-result-art {
+  filter: saturate(0.45) brightness(0.8);
+}
+.fb-result-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(13 26 31 / 10%) 30%, rgb(13 26 31 / 84%) 72%, #0d1a1f);
+}
+.fb-result-page {
+  position: relative;
+  width: min(100%, 460px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 40vh 18px 18px;
+  scrollbar-width: none;
+}
+.fb-result h2 {
+  font-size: 54px;
+  line-height: 1;
+  color: var(--gold);
+}
+.fb-result.lost h2 {
+  color: var(--foe);
+}
+.fb .fb-result p {
+  margin-top: 6px;
+  color: #d3d8d1;
+  font-size: 15px;
+}
+.fb-result .fb-spoils {
+  margin: 16px 0 0;
+}
+.fb .fb-result ul {
+  margin-top: 14px;
+  list-style: none;
+}
+.fb-result li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.fb-result li img {
+  width: 44px;
+  height: 52px;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border-radius: 7px;
+}
+.fb-result li.dead img {
+  filter: grayscale(1) brightness(0.7);
+}
+.fb-result li > span {
+  display: grid;
+}
+.fb-result li small {
+  color: var(--dim);
+}
+.fb-result li .fb-bar {
+  margin-top: 5px;
+}
+.fb-result li em {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dim);
+  font: 700 22px / 1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.fb-result li em.best {
+  color: var(--gold);
+}
+.fb-result-buttons {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  width: min(100%, 460px);
+  box-sizing: border-box;
+  padding: 12px 18px max(14px, env(safe-area-inset-bottom));
+}
+.fb .fb-result-buttons button {
+  flex: 1;
+  height: 50px;
+}
+@media (min-width: 860px) {
+  .fb-result {
+    justify-items: end;
+    padding-right: 7vw;
+  }
+  .fb-result-art {
+    inset: 0 auto 0 0;
+    width: 58%;
+    height: auto;
+  }
+  .fb-result-art .fb-living {
+    width: 100%;
+    max-width: none;
+  }
+  .fb-result-art::after {
+    background: linear-gradient(90deg, rgb(13 26 31 / 0%) 40%, #0d1a1f);
+  }
+  .fb-result-page {
+    padding-top: 12vh;
+  }
+}
+
+.fb-spoils {
+  display: grid;
+  gap: 1px;
+  margin: 10px 0 12px;
+}
+.fb-spoils div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 34px;
+  padding: 3px 0;
+}
+.fb-spoils div + div {
+  border-top: 1px solid var(--line);
+}
+.fb-spoils dt {
+  color: var(--dim);
+}
+.fb-spoils dd {
+  margin: 0;
+  text-align: right;
+}
+.fb-spoils .ui-price {
+  justify-content: end;
+}
+.fb-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 4px 10px;
+}
+.fb-faces span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.fb-faces img {
+  width: 26px;
+  height: 30px;
+  object-fit: cover;
+  object-position: 50% 16%;
+  border-radius: 5px;
+}
+
+/* A picture over the page of a lair or a castle. */
+.fb-banner {
+  position: relative;
+  display: grid;
+  align-content: end;
+  height: min(46vh, 380px);
+  margin: 0 -16px 12px;
+  padding: 0 16px 6px;
+  overflow: hidden;
+}
+.fb-banner > img,
+.fb-banner > .fb-living {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+.fb-banner .fb-living > * {
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+.fb-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(21 37 42 / 30%), transparent 30%, rgb(21 37 42 / 86%) 80%, #15252a);
+}
+.fb-banner h2,
+.fb-banner > span:last-child {
+  position: relative;
+  z-index: 1;
+}
+.fb-banner h2 {
+  font-size: 34px;
+  line-height: 1;
+}
+.fb-banner > span:last-child {
+  color: var(--gold);
+}

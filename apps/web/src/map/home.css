@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
 /* The city on the whole screen. Glass lies only where a thumb or an eye needs it. */
 .gh .game-map-wrap {
   position: absolute;

@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   PMREMGenerator,
   Scene,
+  ShaderMaterial,
   SphereGeometry,
   type Texture,
   Vector3,
@@ -25,6 +26,47 @@ export const mood = {
   /** Where the sun stands, as seen from the field. */
   sunFrom: new Vector3(-0.62, 0.72, -0.34).normalize(),
 } as const;
+
+/** The sky over the field: it meets the haze at the edge of the world, and glows where the sun stands. */
+export function skyDome(radius: number): Mesh {
+  const material = new ShaderMaterial({
+    side: BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uHaze: { value: new Color(mood.haze) },
+      uZenith: { value: new Color("#4f6b80") },
+      uGlow: { value: new Color("#ffd9a0") },
+      uSun: { value: mood.sunFrom },
+    },
+    vertexShader: `varying vec3 vWay; void main() { vWay = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vWay;
+      uniform vec3 uHaze; uniform vec3 uZenith; uniform vec3 uGlow; uniform vec3 uSun;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+      }
+      void main() {
+        vec3 way = normalize(vWay);
+        float up = max(way.y, 0.0);
+        vec3 c = mix(uHaze, uZenith, smoothstep(0.02, 0.5, up));
+        vec2 p = way.xz / (up + 0.16) * 1.3;
+        float cloud = noise(p) * 0.55 + noise(p * 2.3 + 7.0) * 0.3 + noise(p * 5.1) * 0.15;
+        float torn = smoothstep(0.42, 0.72, cloud) * smoothstep(0.015, 0.14, up);
+        float sun = max(dot(way, uSun), 0.0);
+        c = mix(c, mix(vec3(0.36, 0.39, 0.42), vec3(0.93, 0.86, 0.76), smoothstep(0.5, 0.8, cloud) * 0.6 + sun * 0.4), torn * 0.75);
+        c += uGlow * (pow(sun, 6.0) * 0.16 + pow(max(dot(normalize(way.xz + 1e-5), normalize(uSun.xz)), 0.0), 5.0) * 0.2 * (1.0 - smoothstep(0.0, 0.3, up)));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const dome = new Mesh(new SphereGeometry(radius, 24, 12), material);
+  dome.renderOrder = -10;
+  dome.frustumCulled = false;
+  return dome;
+}
 
 function skySphere(radius: number): Mesh {
   const geometry = new SphereGeometry(radius, 32, 24);

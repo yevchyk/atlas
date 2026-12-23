@@ -3,8 +3,10 @@ import { type Army, type BattleFormatId, battleFormatIds, type LeaderView, type 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api";
 import { type Roster, rules, scenarios } from "../data";
-import { time } from "../FieldBattle";
+import { FieldPicker } from "../FieldPicker";
+import { Icon } from "../icons";
 import { type OwnSquad, strongest } from "../squads";
+import { time } from "../time";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
 import { type Push, usePush } from "./push";
@@ -109,9 +111,13 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
               </button>
             </div>
             <ul>
-              {unread.slice(0, 5).map((n) => (
+              {unread.slice(0, 3).map((n) => (
                 <li key={n.id}>
-                  <b>{n.title}</b> {n.text}
+                  <Icon name="rally" size={18} />
+                  <span>
+                    <b>{n.title}</b>
+                    <small>{n.text}</small>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -129,31 +135,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
         )}
         <Alerts push={push} />
         <h2>Нова битва</h2>
-        <div className="fb-scenarios" role="radiogroup" aria-label="Битва">
-          {scenarios.map((s) => (
-            // biome-ignore lint/a11y/useSemanticElements: a card with a picture is chosen, not a dot
-            <button
-              key={s.id}
-              type="button"
-              role="radio"
-              aria-checked={s.id === pick}
-              className={s.id === pick ? "on" : ""}
-              onClick={() => setPick(s.id)}
-            >
-              <span className="fb-scenario-faces">
-                {[
-                  s[s.player].squads.find((q) => q.hero) ?? s[s.player].squads[0],
-                  s[s.player === "attacker" ? "defender" : "attacker"].squads.at(-1),
-                ].map((q, i) => {
-                  const url = q && known.portraits[q.hero?.model ?? q.troop];
-                  return url ? <img key={i === 0 ? "own" : "foe"} src={url} alt="" /> : null;
-                })}
-              </span>
-              <b>{s.name}</b>
-              <small>{s.about}</small>
-            </button>
-          ))}
-        </div>
+        <FieldPicker known={known} pick={pick} onPick={setPick} />
         <div className="fb-segment" role="radiogroup" aria-label="Скільки триває">
           {battleFormatIds.map((f) => (
             // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
@@ -210,8 +192,11 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             <ul className="fb-past">
               {finished.map((b) => (
                 <li key={b.id}>
-                  <b>{b.name}</b>
-                  <span>{b.winner === "draw" ? "нічия" : b.winner === b.side ? "перемога" : "поразка"}</span>
+                  <Icon name={b.winner === b.side ? "star" : b.winner === "draw" ? "pause" : "skull"} size={18} />
+                  <span>
+                    <b>{b.name}</b>
+                    <small>{b.winner === "draw" ? "Нічия" : b.winner === b.side ? "Перемога" : "Поразка"}</small>
+                  </span>
                   <button type="button" onClick={() => onOpen(b.id)}>
                     Поле
                   </button>

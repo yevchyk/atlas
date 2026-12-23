@@ -12,11 +12,12 @@ import {
   terrainIds,
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Price } from "../ui/Resource";
 import { BigCard } from "./BigCard";
 import { loadFighters, type Roster, sources } from "./data";
 import { Icon } from "./icons";
 import { buildingOf } from "./portraits";
-import { nations, priceText, terrains } from "./words";
+import { nations, terrains } from "./words";
 
 const storageKey = "atlas.barracks";
 const hour = 3_600_000;
@@ -218,11 +219,6 @@ function Dwelling(p: BarracksProps & { about: TroopDwelling; state: DwellingView
         );
       })}
       {!state.open && <small className="fb-hint">Відкриває картка. Її можна здобути в битві.</small>}
-      {state.open && state.cost && Object.keys(state.cost).length > 0 && (
-        <small className="fb-hint">
-          {built ? `До ${state.level + 1} рівня` : "Збудувати"}: {priceText(state.cost)}
-        </small>
-      )}
       <footer>
         {!built && (
           <button
@@ -249,6 +245,7 @@ function Dwelling(p: BarracksProps & { about: TroopDwelling; state: DwellingView
             До {state.level + 1} рівня
           </button>
         )}
+        {state.open && state.cost && <Price of={state.cost} />}
       </footer>
     </article>
   );

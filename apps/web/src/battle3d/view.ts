@@ -9,14 +9,15 @@ import {
 } from "@atlas/battle/field";
 import { nationPalettes } from "@atlas/models";
 import type { FieldMap, ModelRecipe, Troop } from "@atlas/shared";
-import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, Color, type Material, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
 import { Armies, type Body } from "./armies";
 import { FieldCamera, type TapInfo } from "./camera";
 import { Puffs, Shots } from "./effects";
 import { Fort } from "./fort";
 import { createGround, type Ground } from "./ground";
-import { type Daylight, daylight, haze } from "./light";
+import { type Daylight, daylight, haze, skyDome } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
+import { createScatter, type Scatter } from "./scatter";
 import { createTown, seeThrough, type Town } from "./town";
 import { createTrees, type Trees, treePlaces } from "./trees";
 
@@ -46,6 +47,16 @@ export interface TagPlace {
   shown: boolean;
 }
 
+/** Square centimetres inside a flat list of corners. */
+function areaOf(flat: readonly number[]): number {
+  let twice = 0;
+  for (let i = 0; i < flat.length; i += 2) {
+    const j = (i + 2) % flat.length;
+    twice += (flat[i] as number) * (flat[j + 1] as number) - (flat[j] as number) * (flat[i + 1] as number);
+  }
+  return Math.abs(twice) / 2;
+}
+
 /** The battlefield on the screen: the city, the armies and everything that flies. Knows nothing about rules. */
 export class FieldScene {
   readonly camera: FieldCamera;
@@ -56,6 +67,8 @@ export class FieldScene {
   private ground: Ground | null = null;
   private town: Town | null = null;
   private trees: Trees | null = null;
+  private scatter: Scatter | null = null;
+  private sky = skyDome(800);
   private fort = new Fort();
   private puffs: Puffs;
   private shots: Shots;
@@ -83,7 +96,7 @@ export class FieldScene {
     const renderer = new WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer = renderer;
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     haze(this.scene, 170, 430);
@@ -92,11 +105,14 @@ export class FieldScene {
       shadowPixels: o.plain ? 2048 : 4096,
       still: true,
     });
-    this.camera = new FieldCamera(o.canvas, this.half);
+    // How much of the field is under roofs: a dense city is looked at from higher up.
+    const roofs = o.map.buildings.reduce((sum, b) => sum + areaOf(b.outline), 0) / o.map.size ** 2;
+    this.camera = new FieldCamera(o.canvas, this.half, undefined, Math.min(0.52, roofs * 2));
     this.puffs = new Puffs(o.plain ? 260 : 520);
     this.shots = new Shots(o.plain ? 260 : 420);
     this.armies = new Armies({ ...o, puffs: this.puffs, shots: this.shots });
     this.scene.add(
+      this.sky,
       this.armies.group,
       this.puffs.mesh,
       this.shots.mesh,
@@ -145,6 +161,8 @@ export class FieldScene {
     };
     this.trees = await createTrees(treePlaces(map, free, plain ? 0.62 : 1));
     this.scene.add(this.trees.group);
+    this.scatter = createScatter(map, grid, plain ? 5200 : 11000);
+    this.scene.add(this.scatter.group);
     await this.fort.build(battle, map.size);
     onStep(0.45, "army");
     await breath();
@@ -177,7 +195,12 @@ export class FieldScene {
     if (!b) return false;
     const { x, y, z } = this.point.set(b.x, b.lift + 1, b.z).project(this.camera.camera);
     const tall = this.height > this.width;
-    return z < 1 && Math.abs(x) < 0.85 && y < (tall ? 0.72 : 0.8) && y > (tall ? -0.12 : -0.55);
+    return (
+      z < 1 &&
+      Math.abs(x) < 0.85 &&
+      y < (tall ? 0.72 : 0.8) &&
+      y > (tall ? (2 * this.camera.covered) / this.height - 0.95 : -0.55)
+    );
   }
 
   /** The squad under a finger: the closest one within a fingertip. */
@@ -347,6 +370,8 @@ export class FieldScene {
     }
     this.ground?.setTime(this.clock);
     this.trees?.setTime(this.clock);
+    this.scatter?.setTime(this.clock);
+    this.sky.position.copy(this.camera.camera.position);
     this.marks();
     this.lookThrough();
     this.armies.draw(this.camera.camera, this.height * this.sharpness);
@@ -407,6 +432,9 @@ export class FieldScene {
     this.fort.dispose();
     this.town?.dispose();
     this.trees?.dispose();
+    this.scatter?.dispose();
+    this.sky.geometry.dispose();
+    (this.sky.material as Material).dispose();
     this.ground?.dispose();
     this.puffs.dispose();
     this.shots.dispose();

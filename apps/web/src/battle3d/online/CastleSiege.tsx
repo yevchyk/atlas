@@ -1,7 +1,8 @@
 import type { FieldBattleReply } from "@atlas/battle/field";
 import { useCallback } from "react";
+import { Price } from "../../ui/Resource";
 import type { Roster } from "../data";
-import { priceText } from "../words";
+import { buildingOf } from "../portraits";
 import { Assault, lengths, type Target } from "./Assault";
 import { server } from "./api";
 
@@ -13,6 +14,7 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
     return {
       ...castle,
       name: `Замок · ${owner}`,
+      art: <img src={buildingOf("hrydnytsia") ?? ""} alt="" />,
       about: (
         <>
           <dl className="fb-spoils">
@@ -26,7 +28,9 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
             </div>
             <div>
               <dt>Ціна облоги</dt>
-              <dd>{priceText(cost)}: за неї ведуть турів-таранів</dd>
+              <dd>
+                <Price of={cost} /> за турів-таранів
+              </dd>
             </div>
           </dl>
           <p className="fb-hint">

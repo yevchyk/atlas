@@ -7,11 +7,13 @@ import {
   strategyIds,
 } from "@atlas/battle/field";
 import { type Army, type FortPiece, fortLimits, type ResourceId, type StructureKind } from "@atlas/shared";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Price } from "../../ui/Resource";
 import { type Roster, fortRules as rules } from "../data";
+import { Icon } from "../icons";
 import { drawLand } from "../MiniMap";
 import { SquadPicker } from "../SquadPicker";
-import { doctrines, priceText } from "../words";
+import { doctrines } from "../words";
 import { drawPlan, windowOf } from "./draw";
 import { anyAt, type GridPoint, groundOf, pieceAt, put, sameFort, spotAt, type Tool, without } from "./plan";
 import "./castle.css";
@@ -26,14 +28,10 @@ const tools: ReadonlyArray<{ id: StructureKind; name: string; about: string }> =
 ];
 
 /** What goes out of the purse (`sign` −1) or comes back into it. */
-const part = (bill: Partial<Record<ResourceId, number>>, sign: 1 | -1): string =>
-  priceText(
-    Object.fromEntries(
-      Object.entries(bill)
-        .filter(([, n]) => n * sign > 0)
-        .map(([r, n]) => [r, n * sign]),
-    ),
-  );
+const part = (bill: Partial<Record<ResourceId, number>>, sign: 1 | -1): ReactNode => {
+  const some = Object.entries(bill).filter(([, n]) => n * sign > 0);
+  return some.length > 0 && <Price of={Object.fromEntries(some.map(([r, n]) => [r, n * sign]))} />;
+};
 
 /** The player draws the defence of their castle on the real streets around it. */
 export function FortEditor(p: {
@@ -100,7 +98,7 @@ export function FortEditor(p: {
               <small role="status" className={told ? "bad" : ""}>
                 {told ??
                   (about
-                    ? `${about.about}${p.money ? ` Ціна: ${priceText(rules.cost[about.id])}.` : ""}`
+                    ? about.about
                     : `Торкнись того, що треба прибрати.${p.money ? ` Вертається ${rules.refundShare}% ціни.` : ""}`)}
               </small>
               <button type="button" disabled={locked} onClick={() => setPieces(fort.ready)}>
@@ -126,8 +124,10 @@ export function FortEditor(p: {
                       setTold(null);
                     }}
                   >
+                    <Icon name={t.id} size={26} />
                     <b>{t.name}</b>
                     <small>{limits[t.id] === 0 ? "згодом" : `${used} з ${limits[t.id]}`}</small>
+                    {p.money && limits[t.id] > 0 && <Price of={rules.cost[t.id]} />}
                   </button>
                 );
               })}
@@ -142,13 +142,14 @@ export function FortEditor(p: {
                   setTold(null);
                 }}
               >
+                <Icon name="trash" size={26} />
                 <b>Прибрати</b>
               </button>
             </div>
             {broken > 0 && (
               <div className="fc-broken">
                 <p>
-                  Після облоги зламано: {broken}. Полагодити: {priceText(repairPrice(fort.pieces, rules))}.
+                  Після облоги зламано: {broken}. Ремонт: <Price of={repairPrice(fort.pieces, rules)} />
                 </p>
                 <button type="button" className="fb-quiet" disabled={locked} onClick={p.onRepair}>
                   Полагодити
@@ -192,8 +193,8 @@ export function FortEditor(p: {
       <footer className="fc-foot">
         {p.money && dirty && (
           <small>
-            {cost && `Коштує: ${cost}. `}
-            {back && `Повернеться: ${back}. `}
+            {cost && <>Коштує {cost} </>}
+            {back && <>Повернеться {back}</>}
             {!cost && !back && "Ці зміни безплатні."}
           </small>
         )}

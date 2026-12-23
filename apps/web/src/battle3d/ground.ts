@@ -63,21 +63,29 @@ function paintMasks(map: FieldMap, size: number, castle: readonly (readonly [num
   c.fillRect(0, 0, size, size);
   c.lineCap = "round";
   c.lineJoin = "round";
-  // Yards: earth trodden around every house.
-  c.strokeStyle = c.fillStyle = "rgba(0,150,0,1)";
-  for (const b of map.buildings) {
-    outlinePath(c, b.outline, k);
-    c.lineWidth = 420 * k;
-    c.stroke();
-    c.fill();
-  }
-  // Shoulders of the roads.
-  for (const s of map.streets) {
-    outlinePath(c, s.line, k, false);
-    c.strokeStyle = "rgba(0,190,0,1)";
-    c.lineWidth = (s.width + (s.kind === "path" ? 40 : 260)) * k;
-    c.stroke();
-  }
+  // Yards: earth trodden around every house. Several strokes, each narrower and barer: an edge the grass can cross.
+  const soften = [1, 0.72, 0.46] as const;
+  c.globalCompositeOperation = "lighten";
+  soften.forEach((share, i) => {
+    c.strokeStyle = c.fillStyle = `rgb(0,${70 + i * 45},0)`;
+    for (const b of map.buildings) {
+      outlinePath(c, b.outline, k);
+      c.lineWidth = 520 * share * k;
+      c.stroke();
+      c.fill();
+    }
+  });
+  // Shoulders of the roads, and paths trodden to the bare earth in the middle.
+  soften.forEach((share, i) => {
+    for (const s of map.streets) {
+      const wide = s.kind === "path" ? s.width * 0.75 + 190 * share : s.width + 420 * share;
+      outlinePath(c, s.line, k, false);
+      c.strokeStyle = `rgb(0,${80 + i * 62},0)`;
+      c.lineWidth = wide * k;
+      c.stroke();
+    }
+  });
+  c.globalCompositeOperation = "source-over";
   for (const [x, y, r] of castle) {
     c.fillStyle = "rgba(0,210,0,1)";
     c.beginPath();
@@ -198,22 +206,24 @@ float onMap = inField.x * inField.y;
 vec4 wide = texture2D(uNoise, vField * 0.0068);
 vec4 fine = texture2D(uNoise, vField * 0.061);
 // The edge of every patch follows the grain of the ground instead of a clean line.
-vec2 waver = (fine.xy - 0.5) * 0.9 / uSide;
+vec2 waver = ((fine.xy - 0.5) * 0.5 + (wide.ba - 0.5) * 1.2) / uSide;
 vec4 sharp = texture2D(uSharp, fieldUv + waver) * onMap;
 vec4 soft = texture2D(uSoft, fieldUv) * onMap;
 
 vec3 grass = texture2D(uGrass, vField * 0.21).rgb;
 grass = mix(grass, texture2D(uGrass, vField.yx * 0.063 + 0.37).rgb, 0.45);
 vec3 dry = mix(texture2D(uDry, vField * 0.19).rgb, texture2D(uDry, vField.yx * 0.057).rgb, 0.4);
-float thirst = clamp(smoothstep(0.42, 0.72, wide.r) * 0.85 - soft.b * 0.75, 0.0, 1.0);
-vec3 land = mix(grass, dry, thirst);
-land *= 0.82 + 0.36 * wide.g;
+float thirst = clamp(smoothstep(0.3, 0.86, wide.r + (lum(dry) - 0.4) * 0.5) * 0.62 - soft.b * 0.6, 0.0, 1.0);
+// Straw of the picture is yellower than an autumn field after rain.
+dry = mix(vec3(lum(dry)), dry, 0.72) * vec3(0.86, 0.88, 0.78);
+vec3 land = mix(grass * vec3(1.02, 1.12, 0.92), dry, thirst);
+land *= 0.86 + 0.28 * wide.g;
 land = mix(land, land * vec3(0.82, 1.02, 0.78), soft.b * 0.7);
 
 vec3 dirt = texture2D(uDirt, vField * 0.17).rgb;
 // Clay of the picture is redder than wet city mud.
-dirt = mix(vec3(lum(dirt)), dirt, 0.62) * vec3(0.98, 1.0, 0.86) * (0.85 + 0.4 * wide.b);
-float bare = smoothstep(0.34, 0.62, sharp.g + (fine.b - 0.5) * 0.75 + (lum(dirt) - 0.35) * 0.4);
+dirt = mix(vec3(lum(dirt)), dirt, 0.5) * vec3(1.16, 1.12, 0.98) * (0.9 + 0.3 * wide.b);
+float bare = smoothstep(0.3, 0.72, sharp.g * 1.15 + (fine.b - 0.5) * 0.34 + (lum(dirt) - 0.35) * 0.35);
 land = mix(land, dirt, bare);
 vec3 stone = texture2D(uCobbles, vField * 0.24).rgb * (0.82 + 0.3 * wide.b);
 float paved = smoothstep(0.36, 0.58, sharp.r + (fine.a - 0.5) * 0.5);
@@ -223,7 +233,7 @@ land = mix(land, stone, paved);
 land *= 1.0 - soft.g * 0.42;
 
 // After the rain: dark damp ground, and puddles where the noise is low.
-float low = smoothstep(0.6, 0.86, texture2D(uNoise, vField * 0.0125 + 0.21).b * 0.85 + fine.g * 0.18) * max(paved, bare * 0.8);
+float low = smoothstep(0.66, 0.8, texture2D(uNoise, vField * 0.0052 + 0.21).b * 0.92 + fine.g * 0.1) * max(paved, bare * 0.8);
 gWet = low * onMap;
 land *= mix(1.0, 0.5, gWet);
 

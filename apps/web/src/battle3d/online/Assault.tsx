@@ -6,6 +6,7 @@ import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
+import "../result.css";
 
 export const lengths: Record<BattleFormatId, string> = {
   quick: "до 40 хвилин",
@@ -26,6 +27,8 @@ export interface Target {
   name: string;
   worth: number;
   problem: string | null;
+  /** The picture over the page. */
+  art: ReactNode;
   /** Who and what is there, and what the battle costs and brings. */
   about: ReactNode;
 }
@@ -80,13 +83,12 @@ export function Assault(p: {
   return (
     <>
       <div className="fb-hall-body">
-        <section className="fb-army">
-          <div className="fb-army-head">
-            <h2>{target.name}</h2>
-            <span>сила {target.worth}</span>
-          </div>
-          {target.about}
-        </section>
+        <header className="fb-banner">
+          {target.art}
+          <h2>{target.name}</h2>
+          <span>сила {target.worth}</span>
+        </header>
+        <section>{target.about}</section>
         <section className="fb-army">
           {army.nation === null ? (
             <p>Спершу обери фракцію у «Війську», і матимеш своїх бійців.</p>

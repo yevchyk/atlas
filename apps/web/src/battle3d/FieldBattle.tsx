@@ -1,7 +1,6 @@
 import {
   type FieldEvent,
   type FieldOrder,
-  type FieldResult,
   type FieldSide,
   type FieldStage,
   type FieldView,
@@ -17,26 +16,23 @@ import {
 import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TapInfo } from "./camera";
-import { dwellings, type Roster } from "./data";
+import type { Roster } from "./data";
 import type { FieldGame, LogLine } from "./game";
 import { Icon } from "./icons";
 import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
+import { Opening } from "./Opening";
+import { Result } from "./Result";
 import { Tags } from "./tags";
+import { time } from "./time";
 import { FieldScene, sideColors } from "./view";
-import { doctrines, doing, type News, newsOf, priceText, problems, stances } from "./words";
+import { doctrines, doing, type News, newsOf, problems, stances } from "./words";
 import "./battle3d.css";
 
 const speeds = [1, 2, 4] as const;
 /** Seconds: a tick of a replay, and the whole of it at most. */
 const SHOT = 0.55;
 const REPLAY = 12;
-
-export const time = (seconds: number) => {
-  const s = Math.max(0, Math.ceil(seconds));
-  if (s >= 3600) return `${Math.floor(s / 3600)} год ${Math.floor((s % 3600) / 60)} хв`;
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
 /** The middle of some places of the field, metres from its centre. */
 function middleOf(places: readonly { x: number; y: number }[], half: number): { x: number; y: number } | null {
@@ -191,8 +187,13 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       if (!camera || camera.idle <= idle) return;
       const line = now.squads.filter((s) => s.side === side && s.status === "line");
       const fight = line.filter((s) => s.fighting);
-      const heart = middleOf(fight.length > 0 ? fight : line, map.size / 200);
-      if (heart) camera.look(heart.x, heart.y);
+      const near = fight.length > 0 ? fight : line;
+      const heart = middleOf(near, 0);
+      if (!heart) return;
+      // Squads around a block have their middle inside a house: the eye goes to the squad closest to it.
+      const away = (s: Squad) => Math.hypot(s.x / 100 - heart.x, s.y / 100 - heart.y);
+      const best = near.reduce((a, b) => (away(b) < away(a) ? b : a));
+      camera.look(best.x / 100 - map.size / 200, best.y / 100 - map.size / 200);
     },
     [side, map],
   );
@@ -265,7 +266,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     const first = game.replay[0]?.view ?? game.view;
     const line = first.phase === "deploy" ? [] : first.squads.filter((s) => s.side === side && s.status === "line");
     const start = middleOf(line.length > 0 ? line : [zone], half) as { x: number; y: number };
-    made.camera.look(start.x, start.y, board.clientWidth < board.clientHeight ? 118 : 88, turn, true);
+    made.camera.look(start.x, start.y, board.clientWidth < board.clientHeight ? 74 : 66, turn, true);
     made.zone = game.watching ? null : zone;
 
     let carried: string | null = null;
@@ -311,6 +312,10 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
         if (gone) return;
         made.sync(first, 0);
         setProgress(null);
+        // The first look at a battle goes from the enemy to the own line.
+        const theirs = middleOf([game.grid.map.zones[otherSide(side)]], half);
+        if (first.phase === "deploy" && theirs && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          made.camera.fly({ x: theirs.x, z: theirs.y, far: 40, turn: turn + 0.7 }, 3.4);
         play();
         last = performance.now();
         frame = requestAnimationFrame(loop);
@@ -346,7 +351,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];
       });
-      if (fresh.length > 0) setNews((old) => [...old, ...fresh].slice(-4));
+      if (fresh.length > 0) setNews((old) => [...old, ...fresh].slice(-3));
       if (live.current.rush && (fresh.some((n) => n.tone === "bad") || now.phase === "over")) setRush(false);
       setChosen((ids) => {
         const alive = ids.filter((id) =>
@@ -442,6 +447,22 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     made.lines = lines;
   }, [view, chosen, peek, progress, troops, side, map, game]);
 
+  // The field is framed by what the panels at the bottom leave of the screen.
+  const bottom = useRef<HTMLDivElement>(null);
+  const loaded = progress === null;
+  useEffect(() => {
+    const box = bottom.current;
+    if (!box || !loaded) return;
+    const fit = () => {
+      const tall = window.innerHeight > window.innerWidth;
+      if (scene.current) scene.current.camera.covered = tall ? box.offsetHeight : 0;
+    };
+    fit();
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(box);
+    return () => watcher.disconnect();
+  }, [loaded]);
+
   const getScene = useCallback(() => scene.current, []);
   const own = view.sides[side];
   const mine = view.squads.filter((s) => s.side === side);
@@ -451,10 +472,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
     const body = scene.current?.armies.bodies.get(id);
     const eye = scene.current?.camera;
     if (!body || !eye) return;
-    const far = Math.min(70, eye.distance);
-    // On a tall screen the orders lie over the lower half: the squad goes to the middle of what is left.
-    const lower = window.innerHeight > window.innerWidth && live.current.chosen.length > 0 ? far * 0.22 : 0;
-    eye.look(body.x + Math.sin(eye.turn) * lower, body.z + Math.cos(eye.turn) * lower, far);
+    eye.look(body.x, body.z, Math.min(52, eye.distance));
   };
   const total = rules.formats[view.format]?.maxTicks ?? 240;
 
@@ -475,6 +493,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
   return (
     <div className="fb" data-phase={view.phase}>
       <canvas ref={canvas} className="fb-canvas" />
+      <div className="fb-shade" />
       <div ref={layer} className="fb-tags" />
       <div ref={sprites} hidden>
         {troopClassIds.map((c) => (
@@ -484,13 +503,15 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
         ))}
       </div>
       {progress ? (
-        <div className="fb-loading">
-          <h2>{scenario.name}</h2>
-          <p>{progress.what === "city" ? "Будуємо місто" : "Військо шикується"}</p>
-          <div className="fb-bar">
-            <i style={{ width: `${Math.round(progress.share * 100)}%` }} />
-          </div>
-        </div>
+        <Opening
+          view={view}
+          side={side}
+          roster={roster}
+          name={scenario.name}
+          about={scenario.about}
+          share={progress.share}
+          doing={progress.what === "city" ? "Будуємо місто" : "Військо шикується"}
+        />
       ) : (
         <>
           <Top
@@ -532,7 +553,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
               <span>Пропустити</span>
             </button>
           )}
-          <div className="fb-bottom">
+          <div className="fb-bottom" ref={bottom}>
             {trouble && (
               <div className="fb-toast bad" role="alert">
                 {trouble}
@@ -554,7 +575,6 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
             {view.phase === "deploy" && !game.watching && (
               <Deploy
                 doctrine={own.doctrine}
-                about={scenario.about}
                 onDoctrine={(d) => {
                   game.setDoctrine(d);
                   setView(game.view);
@@ -584,6 +604,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
                 }}
               />
             )}
+            {view.phase === "fight" && !game.watching && <Points view={view} side={side} game={game} />}
             {view.phase !== "over" && (
               <div className="fb-cards">
                 {mine.map((s) => (
@@ -625,17 +646,14 @@ function Points({ view, side, game }: { view: FieldView; side: FieldSide; game: 
   const every = game.pointEvery;
   const wait = view.phase === "fight" && points < cap ? (every - (view.tick % every)) * game.tickSeconds : null;
   return (
-    <div className="fb-panel fb-points">
-      <div className="fb-points-row">
-        <span>Накази</span>
-        {wait !== null && <em>+1 за {time(wait)}</em>}
-      </div>
+    <div className="fb-points">
       <div className="fb-gems" role="img" aria-label={`Наказів: ${points} з ${cap}`}>
         {Array.from({ length: cap }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: gems are a counter, their order is their identity
           <i key={i} className={i < points ? "full" : ""} />
         ))}
       </div>
+      {wait !== null && <small>+1 за {time(wait)}</small>}
     </div>
   );
 }
@@ -665,7 +683,6 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
       <button type="button" className="fb-round fb-leave" onClick={on.onLeave} aria-label="Вийти з бою">
         <Icon name="back" />
       </button>
-      {!game.watching && <Points view={view} side={side} game={game} />}
       <div className="fb-panel fb-score">
         <div className="fb-score-names">
           <b>{scenario[side].name}</b>
@@ -677,31 +694,27 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
           <i style={{ width: `${b}%` }} />
         </div>
       </div>
-      {view.phase === "fight" && (
-        <div className="fb-right">
-          {!game.online && (
-            <>
-              <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
-                <Icon name={paused ? "play" : "pause"} />
-              </button>
-              <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
-                ×{speed}
-              </button>
-              <button
-                type="button"
-                className={`fb-round ${rush ? "on" : ""}`}
-                onClick={on.onRush}
-                aria-label="До важливої події"
-              >
-                <Icon name="bell" />
-              </button>
-            </>
-          )}
-          {!game.watching && (
-            <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
-              Авто
-            </button>
-          )}
+      {view.phase === "fight" && !game.watching && (
+        <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
+          Авто
+        </button>
+      )}
+      {view.phase === "fight" && !game.online && (
+        <div className="fb-time">
+          <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
+            <Icon name={paused ? "play" : "pause"} />
+          </button>
+          <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
+            ×{speed}
+          </button>
+          <button
+            type="button"
+            className={`fb-round ${rush ? "on" : ""}`}
+            onClick={on.onRush}
+            aria-label="До важливої події"
+          >
+            <Icon name="bell" />
+          </button>
         </div>
       )}
     </div>
@@ -749,10 +762,9 @@ function Missed(p: {
   );
 }
 
-function Deploy(p: { doctrine: StrategyId; about: string; onDoctrine: (d: StrategyId) => void; onStart: () => void }) {
+function Deploy(p: { doctrine: StrategyId; onDoctrine: (d: StrategyId) => void; onStart: () => void }) {
   return (
     <div className="fb-panel fb-deploy">
-      <p>{p.about}</p>
       <div className="fb-doctrines">
         {strategyIds.map((d) => (
           <button key={d} type="button" className={d === p.doctrine ? "on" : ""} onClick={() => p.onDoctrine(d)}>
@@ -806,6 +818,8 @@ function Orders({ squads, view, roster, group, aim, condition, ...on }: OrdersPr
         : "Торкнись поля: іти. Торкнись ворога: бити";
   // The common hint is for the first orders; later it only takes up the screen.
   const taught = own.spent > 4 && !aim && !fleeing;
+  /** Conditions are for those who know the plain orders: they open by their own button. */
+  const [terms, setTerms] = useState(false);
   const next: Stance[] = shoots ? ["attack", "defend", "hold-fire"] : ["attack", "defend"];
   return (
     <div className="fb-panel fb-orders">
@@ -850,6 +864,17 @@ function Orders({ squads, view, roster, group, aim, condition, ...on }: OrdersPr
           <Icon name="group" />
           <span>Разом</span>
         </button>
+        {!fleeing && (
+          <button
+            type="button"
+            className={`fb-order ${terms || condition ? "on" : ""}`}
+            onClick={() => setTerms((t) => !t)}
+            aria-expanded={terms}
+          >
+            <Icon name="condition" />
+            <span>Умова</span>
+          </button>
+        )}
       </div>
       {first.hero && !many && (
         <div className="fb-spells">
@@ -875,27 +900,25 @@ function Orders({ squads, view, roster, group, aim, condition, ...on }: OrdersPr
           )}
         </div>
       )}
-      <div className="fb-foot">
-        {!taught && <small>{hint}</small>}
-        {!fleeing && (
-          <div className="fb-conditions">
-            <button
-              type="button"
-              className={condition === "enemy-near" ? "on" : ""}
-              onClick={() => on.onCondition("enemy-near")}
-            >
-              ворог за 50 м: бий +1
-            </button>
-            <button
-              type="button"
-              className={condition === "morale-low" ? "on" : ""}
-              onClick={() => on.onCondition("morale-low")}
-            >
-              дух нижче 30: відійди +1
-            </button>
-          </div>
-        )}
-      </div>
+      {terms && !fleeing && (
+        <div className="fb-conditions">
+          <button
+            type="button"
+            className={condition === "enemy-near" ? "on" : ""}
+            onClick={() => on.onCondition("enemy-near")}
+          >
+            Ворог ближче 50 м: бий <em>+1</em>
+          </button>
+          <button
+            type="button"
+            className={condition === "morale-low" ? "on" : ""}
+            onClick={() => on.onCondition("morale-low")}
+          >
+            Дух нижче 30: відійди <em>+1</em>
+          </button>
+        </div>
+      )}
+      {!taught && <small className="fb-hint">{hint}</small>}
     </div>
   );
 }
@@ -962,96 +985,5 @@ function Peek({ squad, roster, onClose }: { squad: Squad | undefined; roster: Ro
         <small>{troop.lore}</small>
       </span>
     </button>
-  );
-}
-
-function Result(p: {
-  view: FieldView;
-  side: FieldSide;
-  roster: Roster;
-  tickSeconds: number;
-  spoils: FieldResult | null;
-  onAgain?: () => void;
-  onLeave: () => void;
-}) {
-  const { view, side, roster, tickSeconds, spoils } = p;
-  const won = view.winner === side;
-  const list = view.squads.filter((s) => s.side === side).sort((a, b) => b.kills - a.kills);
-  return (
-    <div className="fb-result">
-      <div className="fb-panel">
-        <h2>{view.winner === "draw" ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
-        <p>
-          {won ? "Поле твоє." : view.winner === "draw" ? "Обидва війська розійшлися." : "Військо відступило."} Бій
-          тривав {time(view.tick * tickSeconds)}.
-        </p>
-        {spoils && <Spoils spoils={spoils} roster={roster} />}
-        <small className="fb-result-head">убили</small>
-        <ul>
-          {list.map((s) => {
-            const troop = roster.troops[s.troop];
-            if (!troop) return null;
-            const left = s.status === "dead" ? 0 : fightersOf(s, troop);
-            return (
-              <li key={s.id}>
-                {roster.portraits[s.troop] ? <img src={roster.portraits[s.troop]} alt="" /> : <span />}
-                <span>
-                  <b>{s.hero?.name ?? s.name}</b>
-                  <small>
-                    {s.status === "gone"
-                      ? "втекли з поля"
-                      : left === 0
-                        ? "полягли"
-                        : `вціліло ${left} з ${Math.round(s.maxHp / (troop.hp * 100))}`}
-                  </small>
-                </span>
-                <em>{s.kills}</em>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="fb-result-buttons">
-          <button type="button" className={p.onAgain ? "fb-quiet" : "fb-main"} onClick={p.onLeave}>
-            {p.onAgain ? "Вийти" : "До битв"}
-          </button>
-          {p.onAgain && (
-            <button type="button" className="fb-main" onClick={p.onAgain}>
-              Ще раз
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** What the battle has cost and brought. */
-function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
-  const list = (army: Record<string, number>) =>
-    Object.entries(army)
-      .map(([id, n]) => `${roster.troops[id]?.name ?? id} ${n}`)
-      .join(", ");
-  const rows = [
-    ["Здобич", priceText(spoils.loot)],
-    ["Пристали до тебе", list(spoils.joined)],
-    ["Відкрито будівлю", spoils.card ? (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card) : ""],
-    ["Винесли з замку", priceText(spoils.taken ?? {})],
-    ["Зламано укріплень", spoils.broken ? `${spoils.broken}` : ""],
-    ["Не повернуться", list(spoils.lost)],
-    [
-      spoils.leader?.name ?? "",
-      spoils.leader ? `+${spoils.leader.xp} досвіду${spoils.leader.out ? ", лікує рани 6 годин" : ""}` : "",
-    ],
-  ].filter(([, text]) => text);
-  if (rows.length === 0) return null;
-  return (
-    <dl className="fb-spoils">
-      {rows.map(([name, text]) => (
-        <div key={name}>
-          <dt>{name}</dt>
-          <dd>{text}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

@@ -33,11 +33,19 @@ export class FieldCamera {
   private dragging = false;
   /** When the player last moved the camera or tapped the field. */
   private touched = performance.now();
+  /** Pixels at the bottom of the screen that lie under panels: the eye rests in the middle of what is left. */
+  covered = 0;
+  private shift = 0;
+  private size = { w: 1, h: 1 };
+  /** Seconds left of a slow flight; the first touch ends it. */
+  private flight = 0;
 
   constructor(
     private readonly element: HTMLElement,
     private readonly half: number,
     private readonly limits = { near: 13, far: 235 },
+    /** Radians added to the look from above: between houses the streets are seen only from higher up. */
+    private readonly steep = 0,
   ) {
     const on = <K extends keyof HTMLElementEventMap>(
       name: K,
@@ -81,10 +89,16 @@ export class FieldCamera {
   }
 
   resize(width: number, height: number): void {
+    this.size = { w: width, h: height };
     this.camera.aspect = width / Math.max(1, height);
     // A tall phone screen sees as much of the field across as a wide one sees down.
     this.camera.fov = this.camera.aspect < 0.8 ? 46 : 34;
-    this.camera.updateProjectionMatrix();
+    this.frameUp();
+  }
+
+  private frameUp(): void {
+    const { w, h } = this.size;
+    this.camera.setViewOffset(w, h, 0, this.shift, w, h);
   }
 
   /** Flies to a place. Without `jump` the way there is smooth. */
@@ -96,6 +110,13 @@ export class FieldCamera {
     this.speed.x = this.speed.z = 0;
     this.limit();
     if (jump) this.now = { ...this.goal };
+  }
+
+  /** From one place to another as in a film: the eye glides, the player may take over at any moment. */
+  fly(from: { x: number; z: number; far: number; turn: number }, seconds: number): void {
+    this.now = { ...this.now, ...from };
+    this.flight = seconds;
+    this.place();
   }
 
   /** Seconds since the player last used the camera. */
@@ -134,6 +155,7 @@ export class FieldCamera {
 
   private down(e: PointerEvent): void {
     this.touched = performance.now();
+    this.flight = 0;
     this.element.setPointerCapture?.(e.pointerId);
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.speed.x = this.speed.z = 0;
@@ -243,8 +265,8 @@ export class FieldCamera {
 
   private place(): void {
     const { x, z, far, turn, lean } = this.now;
-    const t = MathUtils.smoothstep(Math.log(far), Math.log(this.limits.near), Math.log(150));
-    const pitch = MathUtils.clamp(0.42 + t * 0.62 + lean, 0.16, 1.45);
+    const t = MathUtils.clamp(Math.log(far / this.limits.near) / Math.log(170 / this.limits.near), 0, 1);
+    const pitch = MathUtils.clamp(0.3 + t ** 1.6 * 0.72 + this.steep * (0.45 + 0.55 * t) + lean, 0.16, 1.45);
     this.camera.position.set(
       x + Math.sin(turn) * Math.cos(pitch) * far,
       Math.sin(pitch) * far + 0.6,
@@ -275,9 +297,16 @@ export class FieldCamera {
       this.speed.z *= slow;
     }
     this.limit();
-    const ease = 1 - Math.exp(-dt * 9);
+    if (this.fingers.size > 0 || this.keys.size > 0) this.flight = 0;
+    this.flight = Math.max(0, this.flight - dt);
+    const ease = 1 - Math.exp(-dt * (this.flight > 0 ? 1.5 : 9));
     for (const k of ["x", "z", "far", "turn", "lean"] as const) this.now[k] += (this.goal[k] - this.now[k]) * ease;
     this.place();
+    const wish = Math.min(this.covered, this.size.h * 0.6) / 2;
+    if (Math.abs(wish - this.shift) > 0.5) {
+      this.shift += (wish - this.shift) * (1 - Math.exp(-dt * 6));
+      this.frameUp();
+    }
   }
 
   dispose(): void {
