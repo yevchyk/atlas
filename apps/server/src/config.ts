@@ -6,6 +6,8 @@ export interface Config {
   redisUrl: string;
   /** Enables dev-only features such as the location simulator. Never true in production. */
   devMode: boolean;
+  /** Closed alpha: registration needs an invite code. */
+  inviteOnly: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -15,5 +17,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: env.DATABASE_URL ?? "postgres://atlas:atlas@localhost:5432/atlas",
     redisUrl: env.REDIS_URL ?? "redis://localhost:6379",
     devMode: env.ATLAS_DEV_MODE === "true",
+    inviteOnly: env.ATLAS_INVITE_ONLY === "true",
   };
 }
