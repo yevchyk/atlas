@@ -17,6 +17,7 @@ import { Fort } from "./fort";
 import { createGround, type Ground } from "./ground";
 import { type Daylight, daylight, haze, skyDome } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
+import { BattleNoise } from "./noise";
 import { createScatter, type Scatter } from "./scatter";
 import { createTown, seeThrough, type Town } from "./town";
 import { createTrees, type Trees, treePlaces } from "./trees";
@@ -76,6 +77,7 @@ export class FieldScene {
   private frames: Frame[] = [];
   private ways = new Ways();
   private battle: FieldView | null = null;
+  private noise: BattleNoise;
   private clock = 0;
   private half: number;
   private width = 1;
@@ -111,6 +113,7 @@ export class FieldScene {
     this.puffs = new Puffs(o.plain ? 260 : 520);
     this.shots = new Shots(o.plain ? 260 : 420);
     this.armies = new Armies({ ...o, puffs: this.puffs, shots: this.shots });
+    this.noise = new BattleNoise(this.armies, this.camera, o.side, this.half);
     this.scene.add(
       this.sky,
       this.armies.group,
@@ -167,6 +170,7 @@ export class FieldScene {
     onStep(0.45, "army");
     await breath();
     await this.armies.prepare(battle, (done, all) => onStep(0.45 + (0.5 * done) / all, "army"));
+    await this.noise.prepare();
     this.light.sun.shadow.needsUpdate = true;
     this.renderer.compile(this.scene, this.camera.camera);
     onStep(1, "army");
@@ -186,6 +190,7 @@ export class FieldScene {
   sync(battle: FieldView, seconds: number, events: readonly FieldEvent[] = []): void {
     this.battle = battle;
     this.armies.sync(battle, seconds, events);
+    this.noise.sync(battle, seconds, events);
     if (this.fort.sync(battle)) this.light.sun.shadow.needsUpdate = true;
   }
 
@@ -368,6 +373,7 @@ export class FieldScene {
       this.puffs.update(time);
       this.weather(time);
     }
+    this.noise.update(this.battle, pace === 0);
     this.ground?.setTime(this.clock);
     this.trees?.setTime(this.clock);
     this.scatter?.setTime(this.clock);
@@ -427,6 +433,7 @@ export class FieldScene {
 
   dispose(): void {
     this.onTags = null;
+    this.noise.dispose();
     this.camera.dispose();
     this.armies.dispose();
     this.fort.dispose();

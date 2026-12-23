@@ -92,6 +92,18 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   mana: <path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />,
+  sound: (
+    <>
+      <path d="M4 9.5v5h3.5L12 18V6L7.5 9.500z" />
+      <path d="M15.5 9c1.3 1.8 1.3 4.2 0 6M18 6.500c2.7 3.2 2.7 7.8 0 11" />
+    </>
+  ),
+  mute: (
+    <>
+      <path d="M4 9.500v5h3.500L12 18V6L7.5 9.500z" />
+      <path d="M16 10l5 5M21 10l-5 5" />
+    </>
+  ),
   condition: (
     <>
       <path d="M6 3h12M6 21h12M8 3c0 6 8 6 8 9s-8 3-8 9M16 3c0 6-8 6-8 9s8 3 8 9" />

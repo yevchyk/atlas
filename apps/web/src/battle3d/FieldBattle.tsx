@@ -15,6 +15,8 @@ import {
 } from "@atlas/battle/field";
 import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { sound } from "../sound/player";
+import { SoundSwitch } from "../sound/SoundSwitch";
 import type { TapInfo } from "./camera";
 import type { Roster } from "./data";
 import type { FieldGame, LogLine } from "./game";
@@ -105,8 +107,11 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain }: P
       const problem = game.order(full);
       if (problem) {
         say(problems[problem], true);
+        sound.shake([15, 50, 15]);
         return false;
       }
+      sound.play("order");
+      sound.shake(12);
       const left = game.view.sides[side];
       const soon = game.online && game.nextIn > 3 ? `рушать за ${time(game.nextIn)}` : null;
       say(`${soon ? "Наказ віддано" : "Виконано"} −${cost} · ${soon ?? `запас ${left.points}/${left.cap}`}`);
@@ -699,24 +704,27 @@ function Top({ view, game, side, scenario, total, speed, paused, auto, rush, ...
           Авто
         </button>
       )}
-      {view.phase === "fight" && !game.online && (
-        <div className="fb-time">
-          <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
-            <Icon name={paused ? "play" : "pause"} />
-          </button>
-          <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
-            ×{speed}
-          </button>
-          <button
-            type="button"
-            className={`fb-round ${rush ? "on" : ""}`}
-            onClick={on.onRush}
-            aria-label="До важливої події"
-          >
-            <Icon name="bell" />
-          </button>
-        </div>
-      )}
+      <div className="fb-time">
+        {view.phase === "fight" && !game.online && (
+          <>
+            <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
+              <Icon name={paused ? "play" : "pause"} />
+            </button>
+            <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
+              ×{speed}
+            </button>
+            <button
+              type="button"
+              className={`fb-round ${rush ? "on" : ""}`}
+              onClick={on.onRush}
+              aria-label="До важливої події"
+            >
+              <Icon name="bell" />
+            </button>
+          </>
+        )}
+        <SoundSwitch />
+      </div>
     </div>
   );
 }

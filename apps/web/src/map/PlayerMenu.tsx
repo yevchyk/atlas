@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Player } from "../auth/session";
 import { Icon } from "../battle3d/icons";
+import { SoundSwitch } from "../sound/SoundSwitch";
 
 const roles = { player: "", moderator: "модератор", admin: "адмін" } as const;
 
@@ -37,6 +38,7 @@ export function PlayerMenu({ player, onLeave }: { player: Player; onLeave: () =>
             <b>{player.name}</b>
             <small>{roles[player.role]}</small>
           </p>
+          <SoundSwitch className="gh-sound" text />
           <a href="#/castle">Господарство замку</a>
           <a href="#/credits">Автори</a>
           {import.meta.env.DEV && <a href="#/lab">Лабораторія</a>}

@@ -1,6 +1,7 @@
 import type { ArmyView, WildView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
+import { sound } from "../../sound/player";
 import { server } from "./api";
 
 /** Who waits on the map around the player, and the way to call them. `moved` changes when it is time to look again. */
@@ -27,6 +28,8 @@ export function useWild(moved = 0, onJoined?: (army: ArmyView) => void) {
     try {
       const { army, taken } = await server.meet(band.cell);
       setSaid({ text: `${band.name}: +${Object.values(taken)[0] ?? 0} до твого війська`, troop: band.troop });
+      sound.play("horn", { rate: 1.2, volume: 0.6 });
+      sound.shake([20, 40, 60]);
       onJoined?.(army);
       await look();
     } catch (error) {

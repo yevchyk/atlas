@@ -133,6 +133,11 @@
   text-align: left;
   text-decoration: none;
 }
+.fb .gh-menu > .gh-sound {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .gh-menu > a:hover,
 .gh-menu > button:hover {
   background: rgb(255 255 255 / 7%);
