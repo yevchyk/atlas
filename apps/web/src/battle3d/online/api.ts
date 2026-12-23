@@ -1,4 +1,13 @@
-import type { FieldBattleReply, FieldBattleSummary, FieldBegin, FieldOrder, FieldStart } from "@atlas/battle/field";
+import type {
+  FieldBattleReply,
+  FieldBattleSummary,
+  FieldBegin,
+  FieldOrder,
+  FieldStageReply,
+  FieldStart,
+  LairAttack,
+  LairPreview,
+} from "@atlas/battle/field";
 import type { Army, ArmyView, NoteView, PlayerNation, WildView } from "@atlas/shared";
 import { api } from "../../api";
 import type { OwnFighter } from "../data";
@@ -25,6 +34,10 @@ export const server = {
   battles: async () => (await api<{ battles: FieldBattleSummary[] }>("/field/battles")).battles,
   start: async (start: FieldStart) => (await post<Battle>("/field/battles", start)).battle,
   battle: async (id: string, since: number) => (await api<Battle>(`/field/battles/${id}?since=${since}`)).battle,
+  stage: (id: string) => api<FieldStageReply>(`/field/battles/${id}/stage`),
+  lair: async (id: string) => (await api<{ lair: LairPreview }>(`/field/lairs/${encodeURIComponent(id)}`)).lair,
+  attackLair: async (id: string, attack: LairAttack) =>
+    (await post<Battle>(`/field/lairs/${encodeURIComponent(id)}`, attack)).battle,
   begin: async (id: string, begin: FieldBegin) => (await post<Battle>(`/field/battles/${id}/begin`, begin)).battle,
   order: async (id: string, order: FieldOrder, since: number) =>
     (await post<Battle>(`/field/battles/${id}/orders?since=${since}`, { order })).battle,

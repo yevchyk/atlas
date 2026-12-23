@@ -3,6 +3,7 @@ import {
   type FieldOrder,
   type FieldResult,
   type FieldSide,
+  type FieldStage,
   type FieldView,
   fightersOf,
   otherSide,
@@ -13,7 +14,7 @@ import {
   strategyIds,
   strengthLeft,
 } from "@atlas/battle/field";
-import { type FieldMap, type FieldScenario, type ResourceId, type SpellId, troopClassIds } from "@atlas/shared";
+import { type FieldMap, type ResourceId, type SpellId, troopClassIds } from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TapInfo } from "./camera";
 import { dwellings, type Roster } from "./data";
@@ -46,7 +47,7 @@ const weak = () => Math.min(window.innerWidth, window.innerHeight) < 700 || (nav
 
 interface Props {
   map: FieldMap;
-  scenario: FieldScenario;
+  scenario: FieldStage;
   roster: Roster;
   game: FieldGame;
   onLeave: () => void;
@@ -578,7 +579,7 @@ interface TopProps {
   view: FieldView;
   game: FieldGame;
   side: FieldSide;
-  scenario: FieldScenario;
+  scenario: FieldStage;
   total: number;
   speed: number;
   paused: boolean;
@@ -914,12 +915,8 @@ function Result(p: {
       <div className="fb-panel">
         <h2>{view.winner === "draw" ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
         <p>
-          {won
-            ? "Поле твоє."
-            : view.winner === "draw"
-              ? "Обидва війська розійшлися."
-              : "Військо відступило, та герой живий."}{" "}
-          Бій тривав {time(view.tick * tickSeconds)}.
+          {won ? "Поле твоє." : view.winner === "draw" ? "Обидва війська розійшлися." : "Військо відступило."} Бій
+          тривав {time(view.tick * tickSeconds)}.
         </p>
         {spoils && <Spoils spoils={spoils} roster={roster} />}
         <small className="fb-result-head">убили</small>
@@ -977,6 +974,10 @@ function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
     ["Пристали до тебе", list(spoils.joined)],
     ["Відкрито будівлю", spoils.card ? (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card) : ""],
     ["Не повернуться", list(spoils.lost)],
+    [
+      spoils.leader?.name ?? "",
+      spoils.leader ? `+${spoils.leader.xp} досвіду${spoils.leader.out ? ", лікує рани 6 годин" : ""}` : "",
+    ],
   ].filter(([, text]) => text);
   if (rows.length === 0) return null;
   return (

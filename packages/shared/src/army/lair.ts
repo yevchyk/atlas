@@ -11,6 +11,7 @@ export const lairLevel = (rules: Campaign["lair"], level: number): LairLevel =>
   rules.levels[Math.min(rules.levels.length, Math.max(1, level)) - 1] as LairLevel;
 
 export interface LairArmy {
+  /** The boss, if there is one. */
   name: string;
   squads: FieldScenario["attacker"]["squads"];
   worth: number;
@@ -43,7 +44,7 @@ export function lairArmy(
     if (led) squads[lead] = { ...led, hero: { id: "boss", ...boss } };
   }
   return {
-    name: boss?.name ?? level.name,
+    name: boss?.name ?? "Звірі",
     squads,
     worth: Math.round(
       squads.reduce((sum, s) => {

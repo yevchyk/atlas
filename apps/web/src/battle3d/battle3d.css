@@ -1188,6 +1188,43 @@
 .fb-army > .fb-hint {
   margin-top: 8px;
 }
+.fb-leaders {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  overflow-x: auto;
+}
+.fb .fb-leaders button {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 14px 6px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+}
+.fb .fb-leaders button.on {
+  border-color: var(--gold);
+  background: rgb(240 210 140 / 10%);
+}
+.fb .fb-leaders button:disabled {
+  opacity: 0.5;
+}
+.fb-leaders img {
+  width: 40px;
+  height: 48px;
+  object-fit: cover;
+  object-position: 50% 16%;
+  border-radius: 6px;
+}
+.fb-leaders b,
+.fb-leaders small {
+  display: block;
+}
+.fb-leaders small {
+  color: var(--dim);
+}
 .fb-alerts {
   display: flex;
   gap: 12px;

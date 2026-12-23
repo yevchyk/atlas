@@ -31,11 +31,14 @@ export function App() {
   if (path === "/castle") return <CastlePage />;
 
   if (path.startsWith("/battles") && session.state.status === "player") {
+    // #/battles/<battle> or #/battles/lair/<lair>
+    const [, , what, which] = path.split("/");
     return (
       <Suspense fallback={<p className="page">Військо збирається…</p>}>
         <OnlineHall
           admin={session.state.player.role === "admin"}
-          open={path.split("/")[2]}
+          open={what === "lair" ? undefined : what}
+          lair={what === "lair" && which ? decodeURIComponent(which) : undefined}
           onLeave={() => {
             window.location.hash = "#/";
           }}

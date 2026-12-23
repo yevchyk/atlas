@@ -7,6 +7,7 @@ import {
   type FieldOrder,
   type FieldResult,
   type FieldSide,
+  type FieldStage,
   type FieldView,
   giveOrder,
   type OrderProblem,
@@ -17,7 +18,7 @@ import {
   scenarioMap,
   setDoctrine,
 } from "@atlas/battle/field";
-import type { FieldMap, FieldScenario } from "@atlas/shared";
+import type { FieldMap } from "@atlas/shared";
 import { ApiError } from "../../api";
 import type { FieldGame, LogLine } from "../game";
 import { problems } from "../words";
@@ -64,7 +65,7 @@ export class RemoteFieldGame implements FieldGame {
 
   constructor(
     map: FieldMap,
-    readonly scenario: FieldScenario,
+    readonly scenario: FieldStage,
     private readonly context: FieldContext,
     reply: FieldBattleReply,
     private readonly from: BattleServer = server,

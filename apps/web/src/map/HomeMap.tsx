@@ -16,6 +16,7 @@ import {
 } from "../location/store";
 import { addCastlesLayer, setCastles } from "./castles-layer";
 import { GameMap } from "./GameMap";
+import { LairsNearby } from "./LairsNearby";
 import { addObjectsLayer, objectName, setObjects } from "./objects-layer";
 import { addWildLayer, setWild } from "./wild-layer";
 
@@ -123,6 +124,7 @@ export function HomeMap() {
       )}
       <GameMap center={position ?? kyiv} player={position} follow height="70vh" onReady={onReady} />
       {reports > 0 && <WildNearby moved={reports} onSeen={setWildView} />}
+      {nearby && position && <LairsNearby objects={nearby.objects} position={position} />}
       {nearby && (
         <details className="nearby-list">
           <summary>

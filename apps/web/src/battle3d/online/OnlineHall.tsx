@@ -1,5 +1,5 @@
-import type { FieldBattleReply } from "@atlas/battle/field";
-import type { FieldMap, FieldScenario } from "@atlas/shared";
+import type { FieldBattleReply, FieldStage } from "@atlas/battle/field";
+import type { FieldMap } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tryOutScenario } from "../BattleHall";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
@@ -8,6 +8,7 @@ import { Forge, type ForgeStore } from "../forge/Forge";
 import { type FieldGame, LocalFieldGame } from "../game";
 import { HallHead, type Page } from "../HallHead";
 import { server } from "./api";
+import { LairBattle } from "./LairBattle";
 import { OnlineArmy } from "./OnlineArmy";
 import { OnlineBattles } from "./OnlineBattles";
 import { RemoteFieldGame } from "./remote";
@@ -16,19 +17,39 @@ import "../battle3d.css";
 
 interface Running {
   map: FieldMap;
-  scenario: FieldScenario;
+  scenario: FieldStage;
   roster: Roster;
   game: FieldGame;
 }
 
 type Stored = Awaited<ReturnType<typeof server.fighters>>;
+/** Ready battles travel with the game; the field of any other comes from the server once. */
+async function stageFor({ id, kind, scenario }: FieldBattleReply): Promise<{ map: FieldMap; stage: FieldStage }> {
+  if (kind !== "scenario") return server.stage(id);
+  const stage = scenarios.find((s) => s.id === scenario);
+  if (!stage) throw new Error("Ця битва відбувається на полі, якого ця версія гри не знає. Онови сторінку.");
+  return { map: await loadMap(stage.map), stage };
+}
+
 const givenOut = (list: Stored): OwnFighter[] => list.filter((f) => !f.retired).map((f) => f.fighter);
 
 /**
  * The big battles of a player: battles, army and fighters live on the server. The forge opens only for an
  * admin; hiding the tab is a courtesy, the server refuses everybody else anyway.
  */
-export function OnlineHall({ admin, open, onLeave }: { admin: boolean; open?: string; onLeave: () => void }) {
+export function OnlineHall({
+  admin,
+  open,
+  lair,
+  onLeave,
+}: {
+  admin: boolean;
+  /** A battle to go to at once. */
+  open?: string;
+  /** A lair on the map the player is about to attack. */
+  lair?: string;
+  onLeave: () => void;
+}) {
   const [page, setPage] = useState<Page>("battles");
   const [forged, setForged] = useState<Stored | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
@@ -56,12 +77,10 @@ export function OnlineHall({ admin, open, onLeave }: { admin: boolean; open?: st
 
   const enter = useCallback(
     async (reply: FieldBattleReply) => {
-      const scenario = scenarios.find((s) => s.id === reply.scenario);
-      if (!scenario) throw new Error("Ця битва відбувається на полі, якого ця версія гри не знає. Онови сторінку.");
-      const map = await loadMap(scenario.map);
-      const game = new RemoteFieldGame(map, scenario, known.context, reply);
+      const { map, stage } = await stageFor(reply);
+      const game = new RemoteFieldGame(map, stage, known.context, reply);
       game.onSeen = (tick) => setSeenTick(reply.id, game.phase === "over" ? null : tick);
-      setRunning({ map, scenario, roster: known, game });
+      setRunning({ map, scenario: stage, roster: known, game });
     },
     [known],
   );
@@ -115,7 +134,7 @@ export function OnlineHall({ admin, open, onLeave }: { admin: boolean; open?: st
         {...running}
         onLeave={() => {
           setRunning(null);
-          if (open) window.location.hash = "#/battles";
+          if (open || lair) window.location.hash = "#/battles";
         }}
       />
     );
@@ -132,7 +151,8 @@ export function OnlineHall({ admin, open, onLeave }: { admin: boolean; open?: st
           </button>
         </p>
       )}
-      {forged && page === "battles" && <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />}
+      {forged && page === "battles" && !lair && <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />}
+      {forged && page === "battles" && lair && <LairBattle id={lair} known={known} onStarted={enter} />}
       {forged && page === "army" && (
         <div className="fb-hall-body">
           <OnlineArmy known={known} from={from} />

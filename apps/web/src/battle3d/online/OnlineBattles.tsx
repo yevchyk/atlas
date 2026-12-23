@@ -1,13 +1,13 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
-import { type Army, type BattleFormatId, battleFormatIds, type NoteView, troopWorth } from "@atlas/shared";
+import { type Army, type BattleFormatId, battleFormatIds, type LeaderView, type NoteView } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api";
-import { Mini } from "../BattleHall";
 import { type Roster, rules, scenarios } from "../data";
 import { time } from "../FieldBattle";
 import { server } from "./api";
+import { leaderFor, OwnArmy } from "./OwnArmy";
 import { type Push, usePush } from "./push";
-import { leftAtHome, mostSquads, type OwnSquad, strongest } from "./squads";
+import { type OwnSquad, strongest } from "./squads";
 
 const formatNames: Record<BattleFormatId, string> = { quick: "Швидка", medium: "Середня", long: "Довга" };
 /** A usual battle takes about a hundred ticks. */
@@ -32,7 +32,8 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const [format, setFormat] = useState<BattleFormatId>("medium");
   const [own, setOwn] = useState(true);
   const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [leaders, setLeaders] = useState<LeaderView[]>([]);
+  const [leader, setLeader] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
@@ -42,6 +43,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setBattles(list);
       setHome(army.army);
       setNation(army.nation);
+      setLeaders(army.leaders);
       setNotes(news);
       if (army.nation === null) setOwn(false);
     } catch (error) {
@@ -57,20 +59,21 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const push = usePush(load);
 
   const squads = useMemo(() => chosen ?? strongest(home, known.troops), [chosen, home, known]);
-  const left = leftAtHome(home, squads);
   const scenario = scenarios.find((s) => s.id === pick);
   if (!scenario) return null;
-  const worth = squads.reduce((sum, s) => {
-    const troop = known.troops[s.troop];
-    return troop ? sum + troopWorth(troop, s.count) : sum;
-  }, 0);
-
   const go = async () => {
     setBusy(true);
     setSaid(null);
     try {
+      const leads = own ? leaderFor(leaders, leader) : null;
       await onStarted(
-        await server.start({ scenario: pick, army: own ? "own" : "scenario", format, squads: own ? squads : [] }),
+        await server.start({
+          scenario: pick,
+          army: own ? "own" : "scenario",
+          format,
+          squads: own ? squads : [],
+          ...(leads ? { leader: leads.id } : {}),
+        }),
       );
     } catch (error) {
       setSaid((error as Error).message);
@@ -186,46 +189,15 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
           {nation === null && <p className="fb-hint">Обери фракцію у «Війську», і матимеш своїх бійців.</p>}
           {own ? (
             <>
-              <div className="fb-army-head">
-                <h2>Твоє військо</h2>
-                <span>сила {Math.round(worth)}</span>
-                <button type="button" onClick={() => setEditing((e) => !e)}>
-                  {editing ? "Готово" : "Змінити"}
-                </button>
-              </div>
-              {squads.length === 0 && <p className="fb-hint">Удома нікого. Забери бійців із будівель у «Війську».</p>}
-              <div className="fb-cards">
-                {squads.map((s, k) => (
-                  <Mini
-                    // biome-ignore lint/suspicious/noArrayIndexKey: the same troop may stand in the list twice
-                    key={`${s.troop}-${k}`}
-                    id={s.troop}
-                    known={known}
-                    count={s.count}
-                    mark={editing ? "minus" : null}
-                    onTap={() => editing && setChosen(squads.filter((_, j) => j !== k))}
-                  />
-                ))}
-              </div>
-              {editing && (
-                <div className="fb-pool">
-                  {Object.entries(left)
-                    .filter(([id, n]) => n > 0 && known.troops[id])
-                    .map(([id, n]) => {
-                      const count = Math.min(n, known.troops[id]?.count ?? 1);
-                      return (
-                        <Mini
-                          key={id}
-                          id={id}
-                          known={known}
-                          count={count}
-                          mark="plus"
-                          onTap={() => squads.length < mostSquads && setChosen([...squads, { troop: id, count }])}
-                        />
-                      );
-                    })}
-                </div>
-              )}
+              <OwnArmy
+                home={home}
+                known={known}
+                squads={squads}
+                onSquads={setChosen}
+                leaders={leaders}
+                leader={leader}
+                onLeader={setLeader}
+              />
               <p className="fb-hint">Половина поранених повертається. Перемога дає здобич і нових бійців.</p>
             </>
           ) : (
@@ -238,7 +210,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             <ul className="fb-past">
               {finished.map((b) => (
                 <li key={b.id}>
-                  <b>{scenarios.find((s) => s.id === b.scenario)?.name}</b>
+                  <b>{b.name}</b>
                   <span>{b.winner === "draw" ? "нічия" : b.winner === b.side ? "перемога" : "поразка"}</span>
                   <button type="button" onClick={() => onOpen(b.id)}>
                     Поле
@@ -266,7 +238,7 @@ function Going(p: { battle: FieldBattleSummary; onOpen: () => void; onGiveUp: ()
   const total = rules.formats[b.format]?.maxTicks ?? 240;
   return (
     <article>
-      <h3>{scenarios.find((s) => s.id === b.scenario)?.name}</h3>
+      <h3>{b.name}</h3>
       <small>
         {b.nextTickAt === null
           ? "Загони чекають, доки ти їх розставиш"

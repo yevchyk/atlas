@@ -61,3 +61,30 @@
   color: #a9b5b3;
   background: rgb(255 255 255 / 9%);
 }
+.wild-near li a {
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-weight: 650;
+  text-decoration: none;
+  color: #1d2a2c;
+  background: #f0d28c;
+}
+.lair-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font:
+    600 18px Georgia,
+    serif;
+  color: #f7e9d8;
+  background: #6d2a22;
+}
+.lair-mark.lair-2 {
+  background: #8a2f22;
+}
+.lair-mark.lair-3 {
+  background: #a3261c;
+  box-shadow: 0 0 0 3px rgb(240 210 140 / 55%);
+}

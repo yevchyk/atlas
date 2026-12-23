@@ -238,7 +238,7 @@ export async function previewLair(pool: Pool, playerId: string, lairId: string, 
   const level = lairLevel(rules, lair.level);
   return {
     id: lair.id,
-    name: army.name,
+    name: level.boss ? `${level.name}: ${army.name}` : level.name,
     level: lair.level,
     format: level.format,
     squads: army.squads.map(({ troop, count }) => ({ troop, count: count ?? troops[troop]?.count ?? 1 })),
@@ -268,23 +268,21 @@ export async function attackLair(
 
   const { troops, wilds } = await gameSources(pool);
   const army = lairArmy(lair, troops, wilds, rules);
+  const level = lairLevel(rules, lair.level);
   // Fighters are counted before the map is asked for: a wrong army should not make anybody wait.
   headCount(attack.squads, troops);
   const place = await fieldAt(
     pool,
     tiles,
-    { key: `lair:${lair.id}`, name: army.name, lat: lair.lat, lng: lair.lng },
+    { key: `lair:${lair.id}`, name: level.name, lat: lair.lat, lng: lair.lng },
     log,
   );
   const map = place?.map ?? maps.get(rules.spareFields[lair.terrain] ?? "") ?? [...maps.values()][0];
   if (!map) throw new Error("no fields in the content");
-  const level = lairLevel(rules, lair.level);
   const scenario: FieldScenario = {
     id: "lair",
     name: place ? `${level.name}, ${map.name}` : level.name,
-    about: place
-      ? `${army.name} не пускає перехожих. Поле битви — справжні вулиці довкола лігва.`
-      : `${army.name} не пускає перехожих.`,
+    about: place ? "Битва йде на справжніх вулицях довкола лігва." : "Звірі не пускають перехожих.",
     map: map.id,
     format: level.format,
     foeShare: 100,
