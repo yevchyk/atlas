@@ -14,7 +14,8 @@ export default defineConfig({
     },
     outDir: "../dist-demo",
     emptyOutDir: true,
-    assetsInlineLimit: (file) => file.includes("/textures/"),
+    // The page is shown where its files count as foreign: WebGL takes only pictures that are inside the code.
+    assetsInlineLimit: (file) => file.includes("/textures/") || file.includes("/cards-large/"),
     chunkSizeWarningLimit: 2000,
   },
 });

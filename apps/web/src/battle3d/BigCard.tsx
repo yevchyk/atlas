@@ -32,8 +32,20 @@ export function BigCard({ id, known, among = [], onTurn, onClose }: BigCardProps
   useEffect(() => {
     box.current?.showModal();
   }, []);
+  /** The large painting comes a moment later; until then the small one holds its place. */
+  const [large, setLarge] = useState<{ id: string; url: string | null } | null>(null);
+  useEffect(() => {
+    let gone = false;
+    largePortraitOf(id)
+      .catch(() => null)
+      .then((url) => !gone && setLarge({ id, url }));
+    return () => {
+      gone = true;
+    };
+  }, [id]);
   if (!troop) return null;
-  const url = largePortraitOf(id) ?? known.portraits[id];
+  const come = large?.id === id;
+  const url = (come && large.url) || known.portraits[id];
 
   return (
     <dialog
@@ -56,7 +68,7 @@ export function BigCard({ id, known, among = [], onTurn, onClose }: BigCardProps
       }}
     >
       <article className="fb-big-card" data-class={troop.class}>
-        {url && <LivingPicture key={id} id={id} url={url} />}
+        {url && <LivingPicture key={id} id={id} url={url} still={!come} />}
         <span className="fb-big-class">
           <Icon name={troop.class} size={18} />
           {classes[troop.class]}

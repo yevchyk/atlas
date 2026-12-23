@@ -7,13 +7,12 @@ import { plain, scenes } from "./scenes";
  * when the device has no WebGL or the player has asked for less motion.
  */
 export function LivingPicture({ id, url, still = false }: { id: string; url: string; still?: boolean }) {
-  const picture = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [alive, setAlive] = useState(false);
 
   useEffect(() => {
-    const [img, cv] = [picture.current, canvas.current];
-    if (!img || !cv || still || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = canvas.current;
+    if (!cv || still || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let gone = false;
     let player: LivingPlayer | null = null;
     const watch = () => (document.hidden ? player?.stop() : player?.play());
@@ -28,6 +27,8 @@ export function LivingPicture({ id, url, still = false }: { id: string; url: str
       if (e.gamma === null || e.beta === null) return;
       player?.tilt(Math.max(-1, Math.min(1, e.gamma / 25)), Math.max(-1, Math.min(1, (e.beta - 45) / 25)));
     };
+    const img = new Image();
+    img.src = url;
     img
       .decode()
       .then(() => {
@@ -50,11 +51,11 @@ export function LivingPicture({ id, url, still = false }: { id: string; url: str
       window.removeEventListener("pointermove", lean);
       window.removeEventListener("deviceorientation", turn);
     };
-  }, [id, still]);
+  }, [id, url, still]);
 
   return (
     <span className="fb-living">
-      <img ref={picture} src={url} alt="" />
+      <img src={url} alt="" />
       <canvas ref={canvas} className={alive ? "alive" : ""} />
     </span>
   );
