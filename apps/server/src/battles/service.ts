@@ -43,7 +43,7 @@ import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction, getBalances } from "../economy/wallet";
 import { assignHero, HeroError, heroForBattle, playerBattleLimit, releaseHero } from "../heroes/service";
 import { getPlayerCell } from "../location/store";
-import { clearObject, getLair, lairSide } from "../world/lairs";
+import { clearedObjectIds, clearObject, getLair, lairSide } from "../world/lairs";
 import { type BattleKind, loadBattleConfig } from "./config";
 
 export class BattleError extends Error {
@@ -221,8 +221,14 @@ export async function startLairBattle(
   if (!strategyIds.includes(strategy)) throw new BattleError("invalid_move", `Невідома стратегія ${strategy}.`);
 
   return withTransaction(pool, async (client) => {
+    // Starts on one lair, by anyone, are serialised: a quick battle clears it before the next one looks.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`lair:${lair.id}`]);
     // One player's starts are serialised so the parallel-battle limit holds.
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`battles:${playerId}`]);
+    // Again under the locks: the check above may be stale by now.
+    if ((await clearedObjectIds(client, [lair.id])).has(lair.id)) {
+      throw new BattleError("already_cleared", "Це лігво вже зачистили.");
+    }
     const active = await client.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM battles WHERE player_id = $1 AND status = 'active'",
       [playerId],
