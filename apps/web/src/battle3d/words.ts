@@ -1,5 +1,5 @@
 import type { FieldEvent, FieldSide, FieldView, OrderProblem, Squad, Stance, StrategyId } from "@atlas/battle/field";
-import type { NationId, ResourceId, Terrain } from "@atlas/shared";
+import type { NationId, ResourceId, Terrain, TroopClassId, TroopTraitId } from "@atlas/shared";
 
 /** Everything the battle screen says. */
 
@@ -45,6 +45,29 @@ export function doing(s: Squad, foe: string | null): string {
   if (s.order.kind === "hold") return "Тримає місце";
   return s.stance === "attack" ? "Чекає ворога, рветься в бій" : "Стоїть в обороні";
 }
+
+export const classes: Record<TroopClassId, string> = {
+  infantry: "Піхота",
+  spears: "Щитоносці",
+  ranged: "Стрільці",
+  cavalry: "Кіннота",
+  flyer: "Летючі",
+  monster: "Чудовисько",
+  swarm: "Зграя",
+  support: "Підмога",
+};
+
+export const traits: Record<TroopTraitId, { name: string; about: string }> = {
+  brace: { name: "Стіна щитів", about: "Навала спереду розбивається об них." },
+  charge: { name: "Навала", about: "Перший удар з розгону вдвічі сильніший." },
+  flies: { name: "Летить", about: "Дахи, річки й стіни не перешкода." },
+  fear: { name: "Жах", about: "Вороги поруч втрачають дух." },
+  sweep: { name: "Широкий замах", about: "Б'є кількох одразу." },
+  stalker: { name: "Скрадання", about: "У парку його не видно стрільцям, доки не вдарить." },
+  mender: { name: "Цілителі", about: "Лікують найбільше пораненого поруч." },
+  breaker: { name: "Стінолом", about: "Паркани й брами ламає вдвічі швидше." },
+  fearless: { name: "Безстрашні", about: "Ніколи не тікають." },
+};
 
 export interface News {
   text: string;

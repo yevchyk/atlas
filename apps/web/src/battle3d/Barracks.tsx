@@ -12,8 +12,10 @@ import {
   terrainIds,
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { BigCard } from "./BigCard";
 import { loadFighters, type Roster, sources } from "./data";
 import { Icon } from "./icons";
+import { buildingOf } from "./portraits";
 import { nations, priceText, terrains } from "./words";
 
 const storageKey = "atlas.barracks";
@@ -71,6 +73,9 @@ export function BarracksView(p: BarracksProps) {
   const { known, from } = p;
   const army = Object.entries(p.army).filter(([id, n]) => n > 0 && known.troops[id]);
   const away = Object.entries(p.away ?? {}).filter(([id, n]) => n > 0 && known.troops[id]);
+  /** The card on the whole screen and those it lies among. */
+  const [open, setOpen] = useState<{ id: string; among: readonly string[] } | null>(null);
+  const look = (among: readonly string[]) => (id: string) => setOpen({ id, among });
   return (
     <div className="fb-barracks">
       {p.nation === null && (
@@ -103,7 +108,7 @@ export function BarracksView(p: BarracksProps) {
           <h2>У казармі</h2>
           <div className="fb-cards">
             {army.map(([id, n]) => (
-              <Fighter key={id} id={id} known={known} foot={`${n}`} />
+              <Fighter key={id} id={id} known={known} foot={`${n}`} onOpen={look(army.map(([a]) => a))} />
             ))}
           </div>
         </section>
@@ -113,7 +118,7 @@ export function BarracksView(p: BarracksProps) {
           <h2>У битвах</h2>
           <div className="fb-cards">
             {away.map(([id, n]) => (
-              <Fighter key={id} id={id} known={known} foot={`${n}`} />
+              <Fighter key={id} id={id} known={known} foot={`${n}`} onOpen={look(away.map(([a]) => a))} />
             ))}
           </div>
         </section>
@@ -130,7 +135,9 @@ export function BarracksView(p: BarracksProps) {
           <div className="fb-dwellings">
             {p.dwellings.map((d) => {
               const about = from.dwellings.find((x) => x.id === d.id);
-              return about ? <Dwelling key={d.id} about={about} state={d} {...p} /> : null;
+              return about ? (
+                <Dwelling key={d.id} about={about} state={d} onOpen={look(about.fighters.map((f) => f.troop))} {...p} />
+              ) : null;
             })}
           </div>
         </section>
@@ -149,6 +156,7 @@ export function BarracksView(p: BarracksProps) {
                     id={w.troop}
                     known={known}
                     foot={w.joins[0] === w.joins[1] ? `+${w.joins[0]}` : `${w.joins[0]}–${w.joins[1]}`}
+                    onOpen={look((from.wilds.byTerrain[t] ?? []).map((x) => x.troop))}
                   />
                 ))}
               </div>
@@ -156,17 +164,22 @@ export function BarracksView(p: BarracksProps) {
           ))}
         </div>
       </section>
+      {open && (
+        <BigCard {...open} known={known} onTurn={(id) => setOpen({ ...open, id })} onClose={() => setOpen(null)} />
+      )}
     </div>
   );
 }
 
-function Dwelling(p: BarracksProps & { about: TroopDwelling; state: DwellingView }) {
+function Dwelling(p: BarracksProps & { about: TroopDwelling; state: DwellingView; onOpen: (troop: string) => void }) {
   const { about, state, known } = p;
   const built = state.level > 0;
   const levels = about.cost.length;
   const ready = built ? state.stock.reduce((sum, s) => sum + s.ready, 0) : 0;
+  const picture = buildingOf(about.id);
   return (
     <article className={built ? "built" : ""}>
+      {picture && <img className="fb-building" src={picture} alt="" loading="lazy" />}
       <header>
         <h3>{about.name}</h3>
         <span className="fb-levels" role="img" aria-label={`Рівень ${state.level} з ${levels}`}>
@@ -182,7 +195,9 @@ function Dwelling(p: BarracksProps & { about: TroopDwelling; state: DwellingView
         const later = about.fighters.find((f) => f.troop === s.troop)?.perDay.findIndex((n) => n > 0) ?? 0;
         return (
           <div key={s.troop} className="fb-coming">
-            {url && <img src={url} alt="" loading="lazy" />}
+            <button type="button" aria-label={known.troops[s.troop]?.name} onClick={() => p.onOpen(s.troop)}>
+              {url && <img src={url} alt="" loading="lazy" />}
+            </button>
             <div>
               <b>{known.troops[s.troop]?.name}</b>
               <small>
@@ -307,20 +322,20 @@ export function Barracks({ known }: { known: Roster }) {
   );
 }
 
-export function Fighter({ id, known, foot }: { id: string; known: Roster; foot: string }) {
-  const troop = known.troops[id];
-  const url = known.portraits[id];
+export function Fighter(p: { id: string; known: Roster; foot: string; onOpen: (id: string) => void }) {
+  const troop = p.known.troops[p.id];
+  const url = p.known.portraits[p.id];
   if (!troop) return null;
   return (
-    <div className="fb-card" title={troop.name}>
+    <button type="button" className="fb-card" title={troop.name} onClick={() => p.onOpen(p.id)}>
       {url && <img src={url} alt="" loading="lazy" />}
       <span className="fb-card-class">
         <Icon name={troop.class} size={14} />
       </span>
       <span className="fb-card-foot">
         <small>{troop.name}</small>
-        <b>{foot}</b>
+        <b>{p.foot}</b>
       </span>
-    </div>
+    </button>
   );
 }

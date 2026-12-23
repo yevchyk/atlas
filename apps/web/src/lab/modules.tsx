@@ -27,6 +27,7 @@ import { WorldObjectsModule } from "./WorldObjectsModule";
  */
 /** Brings its own 3D library, so it loads only when opened. */
 const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => ({ default: m.FieldBattleModule })));
+const LivingCardsModule = lazy(() => import("./LivingCardsModule").then((m) => ({ default: m.LivingCardsModule })));
 
 export interface LabModule {
   id: string;
@@ -196,6 +197,17 @@ export const labModules: LabModule[] = [
     render: () => (
       <Suspense fallback={<p>Завантаження…</p>}>
         <FieldBattleModule />
+      </Suspense>
+    ),
+  },
+  {
+    id: "living-cards",
+    name: "Живі картки",
+    description: "Мальовані картки великих битв: дихання, вітер, сніг і вогонь поверх нерухомої картини.",
+    status: "ready",
+    render: () => (
+      <Suspense fallback={<p>Завантаження…</p>}>
+        <LivingCardsModule />
       </Suspense>
     ),
   },
