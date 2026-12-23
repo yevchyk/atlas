@@ -6,10 +6,8 @@ import type { Config } from "../config";
 import type { Pool } from "../db/pool";
 import { collectOutpost, listOutposts, OutpostError, placeOutpost } from "./service";
 
-const pointSchema = latLngSchema.extend({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-});
+/** A JSON body point: numbers only, so null, "", true or [47.1] are refused instead of coerced to 0,0. */
+const pointSchema = latLngSchema;
 
 const statusOf: Record<OutpostError["code"], number> = {
   location_required: 409,
