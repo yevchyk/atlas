@@ -18,6 +18,8 @@ import {
   troopDwellingListSchema,
   troopListSchema,
   troopWildsSchema,
+  type VeteranRules,
+  veteranRulesSchema,
 } from "@atlas/shared";
 
 const dir = fileURLToPath(new URL("../../../../content/battle/", import.meta.url));
@@ -30,6 +32,7 @@ const names = (folder: string) =>
 export interface FieldContent extends TroopSources {
   rules: FieldRules;
   campaign: Campaign;
+  veterans: VeteranRules;
   fort: FortRules;
   scenarios: Map<string, FieldScenario>;
   maps: Map<string, FieldMap>;
@@ -47,6 +50,7 @@ export function loadFieldContent(): FieldContent {
   const wilds: TroopWilds = troopWildsSchema.parse(read("wilds.json"));
   const campaign = campaignSchema.parse(read("campaign.json"));
   const fort = fortRulesSchema.parse(read("fort.json"));
+  const veterans = veteranRulesSchema.parse(read("veterans.json"));
   const scenarios = new Map(
     names("scenarios").map((f) => {
       const s = fieldScenarioSchema.parse(read(`scenarios/${f}`));
@@ -86,6 +90,7 @@ export function loadFieldContent(): FieldContent {
     dwellings,
     wilds,
     campaign,
+    veterans,
     fort,
     scenarios,
     maps,

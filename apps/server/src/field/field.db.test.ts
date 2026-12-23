@@ -128,8 +128,9 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     for (const [troop, sent] of Object.entries(done.sent)) {
       expect((result.home[troop] ?? 0) + (result.lost[troop] ?? 0), troop).toBe(sent);
     }
-    const after = (await getArmy(db.pool, id)).army;
-    expect(sum(after)).toBe(sum(before) - sum(result.lost) + sum(result.joined));
+    const { army: after, bands } = await getArmy(db.pool, id);
+    const named = bands.reduce((n, b) => n + b.count, 0);
+    expect(sum(after) + named).toBe(sum(before) - sum(result.lost) + sum(result.joined));
     const gold = (await getBalances(db.pool, id)).gold;
     expect(gold).toBe(done.winner === done.side ? loadFieldContent().campaign.rewards.medium.gold : 0);
     // Nothing is paid twice.

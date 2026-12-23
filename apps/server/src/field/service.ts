@@ -36,8 +36,10 @@ import {
   createRng,
   lairLevel,
   seedFromString,
+  takeFromArmy,
   type WalletChanges,
 } from "@atlas/shared";
+import { settleBands } from "../army/bands";
 import { gameSources } from "../army/forge";
 import { releaseLeader } from "../army/leaders";
 import { lockArmy, saveArmy } from "../army/service";
@@ -382,7 +384,14 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   const plunder = row.kind === "siege" ? await endSiege(client, row, context) : {};
   const player = await lockArmy(client, row.player_id);
   await dismissLeader(client, row, row.result);
-  let back = home;
+  const { news, inBands } = await settleBands(
+    client,
+    row.player_id,
+    { id: row.id, name: scenarioOf(row).name, won: row.winner === row.side, squads: mine },
+    context.troops,
+  );
+  if (news.length > 0) row.result.bands = news;
+  let back = takeFromArmy(home, inBands) ?? {};
   if (row.winner === row.side) {
     const rng = createRng(seedFromString(`spoils:${row.id}`));
     const foes = row.state.squads.filter((s) => s.side !== row.side);
@@ -393,7 +402,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
       const joined = Math.floor((came * campaign.joinShare) / 100);
       if (joined > 0) row.result.joined = { [beaten.troop]: joined };
     }
-    back = addToArmy(home, row.result.joined);
+    back = addToArmy(back, row.result.joined);
 
     if (row.kind === "lair" && row.target) await clearObject(client, row.target, row.player_id);
     const loot = await lootOf(client, row);

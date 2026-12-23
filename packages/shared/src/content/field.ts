@@ -265,6 +265,32 @@ export type FieldMap = z.infer<typeof fieldMapSchema>;
 
 const place = z.object({ x: whole, y: whole }).strict();
 
+/** What a squad has learned: a little on top of what its troop can do. Power and steadiness are percent. */
+export const drillSchema = z
+  .object({
+    power: whole.min(0).max(50).optional(),
+    defense: whole.min(0).max(10).optional(),
+    speed: whole.min(0).max(5).optional(),
+    /** So much less heart lost to wounds, blows from behind and fear. */
+    steady: whole.min(0).max(60).optional(),
+  })
+  .strict();
+export type Drill = z.infer<typeof drillSchema>;
+
+/** A squad with a name of its own: it has come through battles together. */
+export const squadBandSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    name: z.string().min(1).max(40),
+    /** Place in the list of ranks, from 0. */
+    rank: whole.min(0).max(9),
+    scars: whole.min(0),
+    traits: z.array(idSchema).max(6),
+    drill: drillSchema,
+  })
+  .strict();
+export type SquadBand = z.infer<typeof squadBandSchema>;
+
 const armySchema = z
   .object({
     name: z.string().min(1),
@@ -277,6 +303,7 @@ const armySchema = z
             /** Fighters alive now; a full squad by default. */
             count: whole.min(1).optional(),
             temporary: z.boolean().optional(),
+            band: squadBandSchema.optional(),
             hero: z
               .object({ id: idSchema, name: z.string().min(1), model: idSchema, mana: whole.min(0).optional() })
               .strict()

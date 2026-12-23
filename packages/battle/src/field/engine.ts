@@ -672,7 +672,7 @@ function march(
     if (!goal) continue;
     began.set(s, { x: s.x, y: s.y });
     const troop = view.troop(s);
-    let pace = rules.move.base + troop.speed * 100;
+    let pace = rules.move.base + (troop.speed + (s.band?.drill.speed ?? 0)) * 100;
     if (s.status === "fleeing") pace = pct(pace, rules.move.fleeing);
     else if (goal.early) pace = pct(pace, rules.move.early.pace);
     speed.set(s, pace);
@@ -910,9 +910,10 @@ function fight(
     const b = view.troop(to);
     const skin = effectOf(to, "stone-skin");
     const call = effectOf(from, "rally-call");
-    const defense = b.defense + (skin ? Math.max(2, pct(b.defense, skin.power)) : 0);
+    const defense = b.defense + (to.band?.drill.defense ?? 0) + (skin ? Math.max(2, pct(b.defense, skin.power)) : 0);
     let amount = fighters * a.power * matchup(a.power, defense, rules);
     amount = pct(pct(amount, d.scale), percent);
+    if (from.band?.drill.power) amount = pct(amount, 100 + from.band.drill.power);
     if (call) amount = pct(amount, 100 + call.power);
     if (skin) amount = div(amount * 100, 100 + skin.power);
     return pct(amount, roll());
@@ -943,6 +944,12 @@ function fight(
       hurt(foe, amount);
       const fell = Math.min(fightersOf(foe, other), kills(foe, amount));
       s.kills += fell;
+      if (s.deeds) {
+        if (view.grid.ground[cellAt(view.grid, s)] === ground.bridge) s.deeds.bridge += 1;
+        if (side !== "front") s.deeds.flank += 1;
+        if (charges && !braced) s.deeds.charges += 1;
+        if (other.class === "monster") s.deeds.monsters += fell;
+      }
       events.push({ type: "hit", from: s.id, to: foe.id, how: "melee", kills: fell });
       const weight = side === "rear" ? rules.morale.rear - 100 : side === "flank" ? rules.morale.flank - 100 : 0;
       if (weight > 0) shake(foe, div(div(amount * 10000, foe.maxHp) * weight * rules.morale.perLoss, 10000));
@@ -977,6 +984,7 @@ function fight(
         turned.set(s, turnTo(s.dir, facing(at.x - s.x, at.y - s.y), 4));
         if (wall.hp <= 0) {
           wall.hp = 0;
+          for (const b of battle.squads) if (b.breaking === wall.id && b.deeds) b.deeds.breaches += 1;
           events.push({ type: "breach", structure: wall.id });
         }
       }
@@ -1014,6 +1022,10 @@ function fight(
       hurt(e, amount);
       const fell = Math.min(fightersOf(e, view.troop(e)), kills(e, amount));
       s.kills += fell;
+      if (s.deeds) {
+        s.deeds.shot += fell;
+        if (view.troop(e).class === "monster") s.deeds.monsters += fell;
+      }
       events.push({ type: "hit", from: s.id, to: e.id, how: magic ? "magic" : "ranged", kills: fell });
     }
   }
@@ -1110,13 +1122,14 @@ function spirit(
       }
       continue;
     }
-    s.morale -= div(div(wound * 10000, s.maxHp) * m.perLoss, 100);
-    s.morale -= shock.get(s) ?? 0;
+    const fright = div(div(wound * 10000, s.maxHp) * m.perLoss, 100) + (shock.get(s) ?? 0);
+    s.morale -= pct(fright, 100 - (s.band?.drill.steady ?? 0));
     const led = battle.squads.some((h) => h.side === s.side && h.hero && inLine(h) && distance(h, s) <= m.heroReach);
     if (!s.fighting && wound === 0) s.morale += led ? m.heroRest : m.rest;
     else if (led) s.morale += div(m.heroRest, 5);
     s.morale = clamp(s.morale, 0, m.full * 100);
     if (troop.traits.includes("fearless")) s.morale = Math.max(s.morale, 100);
+    if (s.deeds) s.deeds.lowest = Math.min(s.deeds.lowest, s.morale);
     if (before > m.shaken * 100 && s.morale <= m.shaken * 100 && s.morale > 0)
       events.push({ type: "shaken", squad: s.id });
   }

@@ -25,6 +25,13 @@ const whole = z.number().int().min(-1_000_000).max(1_000_000);
 const point = z.object({ x: whole, y: whole }).strict();
 
 const ownSquads = z.array(z.object({ troop: idSchema, count: z.number().int().min(1).max(1000) }).strict()).max(12);
+const sentSquads = z
+  .array(
+    z
+      .object({ troop: idSchema, count: z.number().int().min(1).max(1000), band: z.string().uuid().optional() })
+      .strict(),
+  )
+  .max(12);
 const leader = z.string().min(1).max(40).optional();
 
 const startSchema = z
@@ -32,11 +39,11 @@ const startSchema = z
     scenario: idSchema,
     army: z.enum(["own", "scenario"]),
     format: z.enum(battleFormatIds).optional(),
-    squads: ownSquads.default([]),
+    squads: sentSquads.default([]),
     leader,
   })
   .strict();
-const attackSchema = z.object({ squads: ownSquads, leader }).strict();
+const attackSchema = z.object({ squads: sentSquads, leader }).strict();
 
 /** `broken` is the server's to say. */
 const fortSchema = z

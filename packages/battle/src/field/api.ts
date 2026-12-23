@@ -14,15 +14,17 @@ export interface FieldStart {
   army: "own" | "scenario";
   format?: BattleFormatId;
   /** My squads; not needed with the army of the scenario. */
-  squads: OwnSquads;
+  squads: SentSquads;
   /** `captain` or a hero card; the most experienced free leader when nobody is named. */
   leader?: string;
 }
 export type OwnSquads = Array<{ troop: string; count: number }>;
+/** With `band` it is a squad with a name; those in `count` it does not have yet are recruits from home. */
+export type SentSquads = Array<{ troop: string; count: number; band?: string }>;
 
 /** POST /field/lairs/:id: a battle on the streets around a lair the player stands at. */
 export interface LairAttack {
-  squads: OwnSquads;
+  squads: SentSquads;
   leader?: string;
 }
 
@@ -92,6 +94,18 @@ export interface FieldBegin {
   places: Array<{ squad: string; x: number; y: number; dir?: number }>;
 }
 
+/** What the battle has changed for a squad with a name, or for one that has just got it. */
+export interface BandNews {
+  what: "named" | "wiser" | "fallen";
+  name: string;
+  troop: string;
+  /** Ids of the traits it has earned here. */
+  traits: string[];
+  /** Its new rank, when the battle has raised it. */
+  rank?: number;
+  scar?: boolean;
+}
+
 export interface FieldResult {
   /** Own fighters by troop: who came home (with those who were healed) and who did not. */
   home: Army;
@@ -103,6 +117,7 @@ export interface FieldResult {
   card: string | null;
   /** What the leader has learned, and whether they are out for a while. */
   leader?: { name: string; xp: number; out: boolean };
+  bands?: BandNews[];
   /** For the owner of a castle that was taken: what was carried away, and how many pieces of the fort lie broken. */
   taken?: Partial<Record<ResourceId, number>>;
   broken?: number;

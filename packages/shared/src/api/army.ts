@@ -1,4 +1,5 @@
 import type { Army } from "../army/army";
+import type { Band } from "../army/veterans";
 import type { DwellingStock } from "../castle/dwellings";
 import type { PlayerNation } from "../content/campaign";
 import type { WalletChanges } from "../economy/wallet";
@@ -16,7 +17,6 @@ export interface DwellingView {
   stock: DwellingStock[];
 }
 
-/** GET /army */
 /** Somebody who can lead a big battle: the nation's captain or a hero card. */
 export interface LeaderView {
   /** `captain` or the id of the card. */
@@ -31,6 +31,27 @@ export interface LeaderView {
   outUntil: string | null;
 }
 
+/** A squad with a name of its own. Its fighters are not among the nameless ones of `army`. */
+export interface BandView extends Band {
+  id: string;
+  /** The battle it is at now. */
+  battleId: string | null;
+}
+
+/** A band that has fallen to the last fighter: it is remembered, not kept. */
+export interface FallenBand {
+  id: string;
+  troop: string;
+  name: string;
+  battles: number;
+  kills: number;
+  traits: string[];
+  /** The battle it fell in. */
+  where: string;
+  at: string;
+}
+
+/** GET /army */
 export interface ArmyView {
   now: string;
   /** Null until the player has chosen. */
@@ -43,6 +64,8 @@ export interface ArmyView {
   dwellings: DwellingView[];
   /** Who can lead a big battle, the nation's captain first. */
   leaders: LeaderView[];
+  bands: BandView[];
+  fallen: FallenBand[];
 }
 
 /** GET /army/wild: who waits around the player. */

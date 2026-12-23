@@ -8,6 +8,7 @@ import {
   type LairPreview,
   type OwnSquads,
   otherSide,
+  type SentSquads,
   type SquadHero,
   startScenario,
 } from "@atlas/battle/field";
@@ -20,10 +21,12 @@ import {
   lairArmy,
   lairLevel,
   type PlayerNation,
+  type SquadBand,
   type Terrain,
   takeFromArmy,
   troopWorth,
 } from "@atlas/shared";
+import { takeBands } from "../army/bands";
 import { ArmyError } from "../army/errors";
 import { gameSources } from "../army/forge";
 import { takeLeader } from "../army/leaders";
@@ -81,7 +84,8 @@ const worthOf = (squads: OwnSquads, troops: FieldContext["troops"]): number =>
 /** The player's squads take their side of the scenario; the leader goes with the first crowd, not with a lone beast. */
 function withOwnArmy(
   scenario: FieldScenario,
-  squads: OwnSquads,
+  squads: SentSquads,
+  bands: ReadonlyMap<string, SquadBand>,
   leader: SquadHero | null,
   troops: FieldContext["troops"],
   made: boolean,
@@ -95,7 +99,10 @@ function withOwnArmy(
     [scenario.player]: {
       ...scenario[scenario.player],
       squads: [
-        ...squads.map(({ troop, count }, i) => ({ troop, count, ...(leader && i === lead ? { hero: leader } : {}) })),
+        ...squads.map(({ troop, count, band: id }, i) => {
+          const band = id === undefined ? undefined : bands.get(id);
+          return { troop, count, ...(band ? { band } : {}), ...(leader && i === lead ? { hero: leader } : {}) };
+        }),
         // Siege engines and other helpers of this one battle.
         ...(made ? scenario[scenario.player].squads : []),
       ],
@@ -114,7 +121,7 @@ interface Launch {
   placeId: string | null;
   seed: number;
   /** The player's own fighters; null for a try-out with the army of the scenario. */
-  own: { squads: OwnSquads; leader: string | undefined } | null;
+  own: { squads: SentSquads; leader: string | undefined } | null;
   /** Something that must happen together with the start, under its locks: a siege is paid for, its defenders called. */
   prepare?: (client: PoolClient, battleId: string) => Promise<Prepared>;
 }
@@ -156,14 +163,17 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
         if (error instanceof ArmyError) throw new FieldError("no_nation", error.message);
         throw error;
       }
-      const left = takeFromArmy(own.army, sent);
+      const named = await takeBands(client, playerId, id, plan.own.squads);
+      if (!named) throw new FieldError("band_away", "Цей загін уже не вдома. Подивись, хто лишився.");
+      // Whoever is in a band comes with it, the others come out of the nameless army.
+      const left = takeFromArmy(own.army, takeFromArmy(sent, named.fighters) ?? {});
       if (!left) throw new FieldError("not_enough_fighters", "Удома немає стільки бійців.");
       await saveArmy(client, playerId, left);
       leader = await takeLeader(client, playerId, id, plan.own.leader);
       if (!leader && plan.own.leader !== undefined) {
         throw new FieldError("leader_busy", "Цей герой зараз не може вести битву.");
       }
-      scenario = withOwnArmy(scenario, plan.own.squads, leader, context.troops, plan.made);
+      scenario = withOwnArmy(scenario, plan.own.squads, named.bands, leader, context.troops, plan.made);
       if (plan.made) {
         const side = scenario[scenario.player];
         scenario = { ...scenario, [scenario.player]: { ...side, name: nationNames[own.nation] } };

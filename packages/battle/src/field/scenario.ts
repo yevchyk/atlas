@@ -53,11 +53,12 @@ export function startScenario(
 ): { battle: FieldBattle; grid: FieldGrid } {
   const grid = prepareField(scenarioMap(map, scenario));
   const squads = (list: FieldScenario["attacker"]["squads"]) =>
-    list.map(({ troop, count, temporary, hero, at }) => ({
+    list.map(({ troop, count, temporary, hero, band, at }) => ({
       troop,
       ...(count === undefined ? {} : { count }),
       ...(temporary === undefined ? {} : { temporary }),
       ...(hero === undefined ? {} : { hero }),
+      ...(band === undefined ? {} : { band }),
       ...(at === undefined
         ? {}
         : { at: at.dir === undefined ? { x: at.x, y: at.y } : { x: at.x, y: at.y, dir: at.dir } }),

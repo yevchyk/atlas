@@ -5,9 +5,10 @@ import { requireRole } from "../auth/roles";
 import type { Pool } from "../db/pool";
 import { ArmyError, armyStatusOf } from "./errors";
 import { listForged, retireForged, saveForged } from "./forge";
-import { chooseNation, getArmy, meetWild, raiseOwnDwelling, takeFighters, wildAround } from "./service";
+import { breakUpBand, chooseNation, getArmy, meetWild, raiseOwnDwelling, takeFighters, wildAround } from "./service";
 
 const params = z.object({ id: idSchema });
+const bandParams = z.object({ id: z.string().uuid() });
 const nationBody = z.object({ nation: playerNationSchema });
 const raiseBody = z.object({ level: z.number().int().min(1).max(10) });
 const wildBody = z.object({ cell: z.string().refine((c) => isCell(c), "not a cell") });
@@ -28,6 +29,7 @@ const invalid = (message: string) => ({ error: "invalid_input", message });
  * PUT /army/nation {nation} — choose the nation; the first choice brings the starting army.
  * POST /army/dwellings/:id/raise {level} — build it (level 1) or raise it.
  * POST /army/dwellings/:id/take — fighters who have gathered there join my army.
+ * DELETE /army/bands/:id — a squad with a name breaks up, its fighters stay in the army.
  * GET /army/wild — who waits on the map around me. POST /army/wild {cell} — call them, standing there.
  * GET /fighters — fighters made in the forge: everybody sees them on the field.
  * PUT /admin/fighters/:id, DELETE /admin/fighters/:id — the forge itself, for admins only.
@@ -66,6 +68,17 @@ export function registerArmyRoutes(app: FastifyInstance, pool: Pool): void {
     if (!path.success) return reply.code(400).send(invalid("Потрібна будівля."));
     try {
       return await takeFighters(pool, request.player.id, path.data.id);
+    } catch (error) {
+      return sendArmyError(reply, error);
+    }
+  });
+
+  app.delete("/army/bands/:id", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const path = bandParams.safeParse(request.params);
+    if (!path.success) return reply.code(400).send(invalid("Потрібен загін."));
+    try {
+      return await breakUpBand(pool, request.player.id, path.data.id);
     } catch (error) {
       return sendArmyError(reply, error);
     }

@@ -27,6 +27,7 @@ import { loadFieldContent } from "../field/content";
 import { getPlayerCell } from "../location/store";
 import { placeInCell } from "../world/forbidden";
 import { getCellTerrain } from "../world/terrain";
+import { breakUp, listBands } from "./bands";
 import { ArmyError } from "./errors";
 import { gameSources } from "./forge";
 import { listLeaders } from "./leaders";
@@ -98,13 +99,34 @@ async function fightersAway(db: Pool | PoolClient, playerId: string): Promise<Ar
 export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Promise<ArmyView> {
   const row = await findArmy(pool, playerId, false);
   const at = new Date(now).toISOString();
-  if (!row) return { now: at, nation: null, canChange: true, army: {}, away: {}, dwellings: [], leaders: [] };
-  const [{ dwellings }, built, away, leaders] = await Promise.all([
+  if (!row) {
+    return {
+      now: at,
+      nation: null,
+      canChange: true,
+      army: {},
+      away: {},
+      dwellings: [],
+      leaders: [],
+      bands: [],
+      fallen: [],
+    };
+  }
+  const [{ dwellings }, built, sent, leaders, { bands, fallen }] = await Promise.all([
     gameSources(pool),
     readDwellings(pool, playerId),
     fightersAway(pool, playerId),
     listLeaders(pool, playerId, now),
+    listBands(pool, playerId),
   ]);
+  // Those who are away in a band are shown with it.
+  const inBands = bands.reduce<Army>((all, b) => (b.battleId ? addToArmy(all, { [b.troop]: b.count }) : all), {});
+  const away = Object.fromEntries(
+    Object.entries(sent).flatMap(([troop, n]) => {
+      const nameless = n - (inBands[troop] ?? 0);
+      return nameless > 0 ? [[troop, nameless]] : [];
+    }),
+  );
   return {
     now: at,
     nation: row.nation,
@@ -113,7 +135,18 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
     away,
     dwellings: dwellings.filter((d) => d.nation === row.nation).map((d) => dwellingView(d, row, built.get(d.id), now)),
     leaders,
+    bands,
+    fallen,
   };
+}
+
+/** A band is broken up at the player's wish: its fighters stay, its name does not. */
+export async function breakUpBand(pool: Pool, playerId: string, id: string): Promise<ArmyView> {
+  await withTransaction(pool, async (client) => {
+    const { army } = await lockArmy(client, playerId);
+    await saveArmy(client, playerId, addToArmy(army, await breakUp(client, playerId, id)));
+  });
+  return getArmy(pool, playerId);
 }
 
 /** The first choice brings the starting army. The nation can be changed until something is built. */

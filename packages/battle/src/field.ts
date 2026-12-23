@@ -1,6 +1,7 @@
 /** Big battles on a piece of a real city, tick by tick. See docs/battle-field.md. */
 export * from "./field/api";
 export * from "./field/commander";
+export * from "./field/deeds";
 export * from "./field/engine";
 export * from "./field/film";
 export * from "./field/fort";

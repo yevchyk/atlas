@@ -1,4 +1,4 @@
-import type { BattleFormatId, FieldRules, SpellId, StructureKind, Troop } from "@atlas/shared";
+import type { BattleFormatId, FieldRules, SpellId, SquadBand, StructureKind, Troop } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import type { Point } from "./math";
 
@@ -33,6 +33,19 @@ export interface SquadHero {
   model: string;
   /** Mana brought to the start of the battle on top of the usual. */
   mana?: number;
+}
+
+/** What a squad has done in this battle: afterwards it may earn a name or a trait (content/battle/veterans.json). */
+export interface SquadDeeds {
+  /** Ticks of fighting on a bridge, and of blows into a flank or the back. */
+  bridge: number;
+  flank: number;
+  breaches: number;
+  monsters: number;
+  charges: number;
+  shot: number;
+  /** The least heart it has had while still in line, hundredths of a point. */
+  lowest: number;
 }
 
 export interface Squad {
@@ -75,6 +88,10 @@ export interface Squad {
   kills: number;
   /** Tick it broke and ran. */
   fledAt: number;
+  /** A squad with a name of its own and what it has learned. */
+  band?: SquadBand;
+  /** Missing in battles that began before deeds were written down. */
+  deeds?: SquadDeeds;
 }
 
 export interface FieldStructure {

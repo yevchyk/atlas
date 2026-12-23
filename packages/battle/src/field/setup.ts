@@ -1,4 +1,4 @@
-import type { BattleFormatId, FieldMap, StructureKind } from "@atlas/shared";
+import type { BattleFormatId, FieldMap, SquadBand, StructureKind } from "@atlas/shared";
 import { createRng } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import { type FieldGrid, nearestFree, solid } from "./grid";
@@ -22,6 +22,8 @@ export interface SquadSetup {
   count?: number;
   temporary?: boolean;
   hero?: SquadHero;
+  /** The squad has a name of its own. */
+  band?: SquadBand;
   /** A place chosen by the player; the engine lines up the rest. */
   at?: Point & { dir?: number };
 }
@@ -128,7 +130,7 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
         id: s.id ?? `${side === "attacker" ? "a" : "d"}${i + 1}`,
         side,
         troop: troop.id,
-        name: troop.name,
+        name: s.band?.name ?? troop.name,
         temporary: s.temporary ?? false,
         hero: s.hero ?? null,
         x: at.x,
@@ -154,6 +156,8 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
         wayTick: 0,
         kills: 0,
         fledAt: 0,
+        ...(s.band ? { band: s.band } : {}),
+        deeds: { bridge: 0, flank: 0, breaches: 0, monsters: 0, charges: 0, shot: 0, lowest: rules.morale.full * 100 },
       });
     });
   }
