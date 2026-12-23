@@ -305,12 +305,8 @@ describe.skipIf(!hasTestDatabase)("card, squad, garrison and hero routes over HT
       expect((await stateOf(id)).garrison).toEqual([]);
     });
 
-    // Known bug: getSquad drops cards that are gone (a temporary card whose creatures all fell), getGarrison
-    // does not, and nothing removes them from castles.garrison. The client then shows a ghost defender that
-    // GET /cards does not know, and sending the garrison back as shown is refused (409 "не твоя").
-    // Sieges are not affected (lockDefenders in battles/service.ts skips such cards). Fix: filter like getSquad does.
-    // When fixed, this test starts to "fail": change `it.fails` to `it`.
-    it.fails("GET /castle/garrison does not show a card that is gone (as GET /squad does not)", async () => {
+    // Used to happen: the garrison showed a lost card, and sending it back as shown was refused (409 "не твоя").
+    it("GET /castle/garrison does not show a card that is gone (as GET /squad does not)", async () => {
       const { id, cards, call } = await newPlayer("Найманий гарнізон", { castle: true });
       const hired = (await grantCard(db.pool, id, "cog-gunner", "temporary", 2)).id;
       const slots = [front(cards[0] as string), back(hired)];

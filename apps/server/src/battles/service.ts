@@ -30,6 +30,7 @@ import {
 } from "@atlas/shared";
 import {
   CardError,
+  lockCardJobs,
   lockCardsForBattle,
   lockSquadForBattle,
   playerLevel,
@@ -467,6 +468,10 @@ export async function startSiege(
     // One siege start at a time per castle and per attacker.
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`siege:${castleId}`]);
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`battles:${playerId}`]);
+    // Cards of both sides go into battle: both card-job locks now, in one order, so two players who
+    // besiege each other at once do not wait for each other (and the garrison read below is current).
+    const owner = await client.query<{ owner_id: string }>("SELECT owner_id FROM castles WHERE id = $1", [castleId]);
+    await lockCardJobs(client, playerId, ...owner.rows.map((row) => row.owner_id));
     const preview = await previewSiege(client, playerId, castleId, now);
     const blocking = preview.problems.filter((p) => p !== "insufficient_resources");
     const first = blocking[0];

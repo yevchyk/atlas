@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSiege } from "../battles/service";
-import { listCards } from "../cards/service";
+import { getSquad, listCards } from "../cards/service";
 import { auditWallet, changeWallet, getLedger } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { runTogether } from "../test/run-together";
 import { getCastleBuildings } from "./buildings";
 import { loadCastleRules } from "./config";
+import { setGarrison } from "./garrison";
 import { getCastle, placeCastle } from "./service";
 
 /** The error codes of the refused calls. */
@@ -86,5 +87,31 @@ describe.skipIf(!hasTestDatabase)("castle requests in parallel (needs TEST_DATAB
       expect(fighting.length > 0).toBe(started);
       expect(await auditWallet(db.pool, attacker)).toEqual([]);
     }
+  });
+
+  it("starts both sieges when two neighbours besiege each other at the same moment (no deadlock)", async () => {
+    // A siege locks the cards of both players (the squad, then the garrison). Held at the card write, each
+    // start already holds its own side, so without one lock order the two wait for each other.
+    const neighbour = async (name: string, at: { lat: number; lng: number }) => {
+      const player = await newPlayer(name, at);
+      const castle = await placeCastle(db.pool, player, at, "iron-guild");
+      await changeWallet(db.pool, player, { gold: 100_000, wood: 1000, ore: 1000 }, { reason: "dev_grant" });
+      const [guard] = (await getSquad(db.pool, player)).slots;
+      await setGarrison(db.pool, player, [{ cardId: guard?.cardId ?? "", row: "front", slot: 0 }]);
+      return { player, castle };
+    };
+    const { player: first, castle: firstCastle } = await neighbour("Суперник 1", { lat: 50.4, lng: 30.5 });
+    const { player: second, castle: secondCastle } = await neighbour("Суперник 2", { lat: 50.4, lng: 30.509 });
+    // Each stands at the other's castle.
+    await savePlayerCell(db.pool, first, secondCastle, "gps");
+    await savePlayerCell(db.pool, second, firstCastle, "gps");
+    const results = await runTogether(db, "player_cards", [
+      () => startSiege(db.pool, first, secondCastle.id),
+      () => startSiege(db.pool, second, firstCastle.id),
+    ]);
+    expect(results.map((r) => (r.status === "rejected" ? (r.reason as Error).message : r.status))).toEqual([
+      "fulfilled",
+      "fulfilled",
+    ]);
   });
 });
