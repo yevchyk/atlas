@@ -11,11 +11,12 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Price } from "../../ui/Resource";
 import { type Roster, fortRules as rules } from "../data";
 import { Icon } from "../icons";
-import { drawLand } from "../MiniMap";
 import { SquadPicker } from "../SquadPicker";
 import { doctrines } from "../words";
 import { drawPlan, windowOf } from "./draw";
+import { loadPaints, type Paints, paintLand } from "./land";
 import { anyAt, type GridPoint, groundOf, pieceAt, put, sameFort, spotAt, type Tool, without } from "./plan";
+import "../battle3d.css";
 import "./castle.css";
 
 const tools: ReadonlyArray<{ id: StructureKind; name: string; about: string }> = [
@@ -223,7 +224,22 @@ function Plan(p: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pixels, setPixels] = useState(0);
   const window_ = useMemo(() => windowOf(fort, rules), [fort]);
-  const land = useMemo(() => (pixels > 0 ? drawLand(fort.map, pixels, window_) : null), [fort, pixels, window_]);
+  const [paints, setPaints] = useState<Paints | null>(null);
+  useEffect(() => {
+    let gone = false;
+    // The plain map serves until the paintings are here, or without them.
+    loadPaints().then(
+      (all) => !gone && setPaints(all),
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const land = useMemo(
+    () => (pixels > 0 ? paintLand(fort.map, pixels, window_, paints) : null),
+    [fort, pixels, window_, paints],
+  );
   /** The latest plan: several moves of a finger may come before the screen is drawn again. */
   const now = useRef(pieces);
   now.current = pieces;

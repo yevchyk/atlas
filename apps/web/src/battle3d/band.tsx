@@ -9,6 +9,7 @@ import {
   type VeteranTrait,
 } from "@atlas/shared";
 import { veterans } from "./data";
+import "./battle3d.css";
 import "./veterans.css";
 
 /** What a card shows of a squad's past. */

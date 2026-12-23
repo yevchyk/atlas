@@ -34,6 +34,7 @@ import {
   species,
   surfaces,
 } from "./words";
+import "../battle3d.css";
 import "./forge.css";
 
 const tabs = {

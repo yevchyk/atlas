@@ -1,4 +1,5 @@
 import { Icon } from "../battle3d/icons";
+import "../battle3d/battle3d.css";
 import "./ui.css";
 
 const places = {

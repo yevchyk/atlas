@@ -1,6 +1,7 @@
 import type { FieldScenario } from "@atlas/shared";
 import { useEffect, useRef } from "react";
 import { type Roster, scenarios } from "./data";
+import "./battle3d.css";
 import "./picker.css";
 
 /** Who meets whom: the leader of the player's side and the most dangerous squad of the other. */

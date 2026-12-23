@@ -1,6 +1,7 @@
 import type { Balances, ResourceId } from "@atlas/shared";
 import type { ReactNode } from "react";
 import { resourceNames } from "../battle3d/words";
+import "../battle3d/battle3d.css";
 import "./ui.css";
 
 /** Small drawings with a light and a dark side, so that they read on dark glass at the size of a letter. */

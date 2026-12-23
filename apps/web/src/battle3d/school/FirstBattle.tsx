@@ -58,7 +58,8 @@ export function FirstBattle(p: {
       school
       next={p.next}
       onLeave={() => {
-        learned.set();
+        // Whoever turned back half way is asked again.
+        if (running.game.view.phase === "over") learned.set();
         p.onLeave();
       }}
     />

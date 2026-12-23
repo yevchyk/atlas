@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { lessons } from "./lessons";
+import "../battle3d.css";
 import "./school.css";
 
 /** The captain speaks: one thing at a time, and what he means glows on the field. */

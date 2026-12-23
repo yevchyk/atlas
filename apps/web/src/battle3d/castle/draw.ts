@@ -44,13 +44,17 @@ export function drawPlan(
   const py = (y: number) => (y - window.y) * k;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(p.land, 0, 0, pixels, pixels);
-  c.fillStyle = "rgba(12,27,33,0.3)";
-  c.fillRect(0, 0, pixels, pixels);
-
-  // The yard: lines for walls, squares for towers.
+  // The yard: lines for walls, squares for towers. What lies outside of it is darker.
   const cell = rules.step * k;
   const [left, top, side] = [RIM * k, RIM * k, rules.cells * cell];
-  c.strokeStyle = "rgba(241,234,217,0.13)";
+  c.fillStyle = "rgba(10,20,24,0.16)";
+  c.fillRect(0, 0, pixels, pixels);
+  c.fillStyle = "rgba(10,20,24,0.5)";
+  c.beginPath();
+  c.rect(0, 0, pixels, pixels);
+  c.rect(left, top, side, side);
+  c.fill("evenodd");
+  c.strokeStyle = "rgba(241,234,217,0.2)";
   c.lineWidth = Math.max(1, pixels / 700);
   c.beginPath();
   for (let i = 0; i <= rules.cells; i++) {
@@ -68,26 +72,15 @@ export function drawPlan(
       const { a } = pieceOnField(piece, fort.castle, rules);
       c.beginPath();
       c.arc(px(a.x), py(a.y), far, 0, Math.PI * 2);
-      c.fillStyle = "rgba(240,210,140,0.07)";
+      c.fillStyle = "rgba(240,210,140,0.045)";
       c.fill();
       c.strokeStyle = "rgba(240,210,140,0.35)";
       c.stroke();
     }
   }
 
-  // The keep: a square with four corner towers.
   const { castle } = fort;
-  const half = (castle.size / 2) * k;
-  c.fillStyle = "#8d8474";
-  c.fillRect(px(castle.x) - half, py(castle.y) - half, half * 2, half * 2);
-  c.fillStyle = "#b9ae98";
-  for (const dx of [-1, 1]) {
-    for (const dy of [-1, 1]) {
-      c.beginPath();
-      c.arc(px(castle.x) + dx * half * 0.86, py(castle.y) + dy * half * 0.86, half * 0.36, 0, Math.PI * 2);
-      c.fill();
-    }
-  }
+  keep(c, px(castle.x), py(castle.y), (castle.size / 2) * k);
 
   const all = p.under ? [...pieces, p.under] : pieces;
   // Water lies under the walls, towers stand above them.
@@ -102,6 +95,53 @@ export function drawPlan(
     }
   }
   c.globalAlpha = 1;
+}
+
+/** The keep from above: a hipped roof between four round towers, all in the sun of the south-west. */
+function keep(c: CanvasRenderingContext2D, x: number, y: number, half: number): void {
+  const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dy) => [x + dx * half * 0.86, y + dy * half * 0.86] as const));
+  const tower = half * 0.38;
+  c.fillStyle = "rgba(8,12,14,0.24)";
+  for (const step of [0.25, 0.5, 0.75]) {
+    const [sx, sy] = [half * step, -half * step * 0.8];
+    c.beginPath();
+    c.rect(x - half + sx, y - half + sy, half * 2, half * 2);
+    for (const [tx, ty] of corners) {
+      c.moveTo(tx + sx + tower, ty + sy);
+      c.arc(tx + sx, ty + sy, tower, 0, Math.PI * 2);
+    }
+    c.fill();
+  }
+  c.fillStyle = "#6f675a";
+  c.fillRect(x - half, y - half, half * 2, half * 2);
+  // Four slopes that meet over the hall.
+  const r = half * 0.8;
+  const slopes: ReadonlyArray<readonly [string, number, number, number, number]> = [
+    ["#5f3a2c", -r, -r, r, -r],
+    ["#74452f", r, -r, r, r],
+    ["#a5684a", r, r, -r, r],
+    ["#91583d", -r, r, -r, -r],
+  ];
+  for (const [color, ax, ay, bx, by] of slopes) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + ax, y + ay);
+    c.lineTo(x + bx, y + by);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  }
+  for (const [tx, ty] of corners) {
+    const round = (size: number, color: string) => {
+      c.beginPath();
+      c.arc(tx, ty, tower * size, 0, Math.PI * 2);
+      c.fillStyle = color;
+      c.fill();
+    };
+    round(1, "#40382f");
+    round(0.88, "#b9ab90");
+    round(0.6, "#7c7363");
+  }
 }
 
 /** Where the enemy comes from. */
@@ -140,10 +180,10 @@ function wall(
   [x1, y1, x2, y2]: readonly [number, number, number, number],
   cell: number,
 ): void {
-  const line = (width: number, color: string, from = 0, to = 1) => {
+  const line = (width: number, color: string, from = 0, to = 1, dx = 0, dy = 0) => {
     c.beginPath();
-    c.moveTo(x1 + (x2 - x1) * from, y1 + (y2 - y1) * from);
-    c.lineTo(x1 + (x2 - x1) * to, y1 + (y2 - y1) * to);
+    c.moveTo(x1 + (x2 - x1) * from + dx, y1 + (y2 - y1) * from + dy);
+    c.lineTo(x1 + (x2 - x1) * to + dx, y1 + (y2 - y1) * to + dy);
     c.lineWidth = width;
     c.strokeStyle = color;
     c.stroke();
@@ -152,10 +192,18 @@ function wall(
   c.setLineDash(piece.broken ? [cell * 0.16, cell * 0.22] : []);
   if (piece.kind === "moat") line(cell * 0.42, piece.broken ? colors.broken : colors.moat);
   else {
+    line(cell * 0.24, "rgba(8,12,14,0.5)", 0, 1, cell * 0.15, -cell * 0.12);
     line(cell * 0.26, colors.dark);
     line(cell * 0.15, piece.broken ? colors.broken : colors.fence);
   }
   c.setLineDash([]);
+  if (piece.kind === "fence" && !piece.broken) {
+    // Stakes, one by one.
+    c.lineCap = "butt";
+    c.setLineDash([cell * 0.03, cell * 0.095]);
+    line(cell * 0.15, "rgba(52,34,18,0.62)");
+    c.setLineDash([]);
+  }
   if (piece.kind === "gate") {
     c.lineCap = "butt";
     line(cell * 0.44, colors.dark, 0.16, 0.84);
@@ -185,6 +233,10 @@ function post(c: CanvasRenderingContext2D, piece: FortPiece, x: number, y: numbe
     }
     return;
   }
+  c.beginPath();
+  c.arc(x + 0.2 * cell, y - 0.17 * cell, 0.4 * cell, 0, Math.PI * 2);
+  c.fillStyle = "rgba(8,12,14,0.45)";
+  c.fill();
   disc(0.42, colors.dark);
   disc(0.34, color(piece.kind === "cannon" ? colors.cannon : colors.tower));
   c.strokeStyle = colors.dark;

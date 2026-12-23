@@ -2,6 +2,7 @@ import type { ArmyView } from "@atlas/shared";
 import { clock } from "../../ui/words";
 import { portraitOf } from "../portraits";
 import { useWild } from "./useWild";
+import "../battle3d.css";
 import "./wild.css";
 
 /** The nearest bands are listed, the rest are only marks on the map. */

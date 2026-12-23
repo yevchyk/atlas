@@ -6,6 +6,7 @@ import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
+import "../battle3d.css";
 import "../result.css";
 
 export const lengths: Record<BattleFormatId, string> = {

@@ -109,6 +109,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
     <>
       <div className="fb-hall-body">
         <FirstCard
+          home
           onStart={() => {
             window.location.hash = "#/battles/first";
           }}

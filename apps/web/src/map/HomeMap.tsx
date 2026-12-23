@@ -160,6 +160,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         )}
         {!lost && (
           <FirstCard
+            home
             onStart={() => {
               window.location.hash = "#/battles/first";
             }}

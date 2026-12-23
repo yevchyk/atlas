@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Icon } from "../icons";
 import { portraitOf } from "../portraits";
 import { learned } from "./learned";
+import "../battle3d.css";
 import "./school.css";
 
-/** The way into the first battle, until it has been fought or put off. */
-export function FirstCard({ onStart }: { onStart: () => void }) {
+/** The way into the first battle, until it has been fought or put off. `home`: it runs where the player stands. */
+export function FirstCard({ home = false, onStart }: { home?: boolean; onStart: () => void }) {
   const [gone, setGone] = useState(learned.get);
   if (gone) return null;
   const face = portraitOf("kharakternyk");
@@ -15,7 +16,8 @@ export function FirstCard({ onStart }: { onStart: () => void }) {
       <div>
         <h2>Перший бій</h2>
         <p>
-          Три хвилини на твоїй вулиці. <span>Ярема покаже, що до чого.</span>
+          {home ? "Три хвилини на твоїй вулиці." : "Три хвилини, і ти знаєш головне."}{" "}
+          <span>Ярема покаже, що до чого.</span>
         </p>
         <button type="button" className="fb-main" onClick={onStart}>
           Почати

@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import { LivingPicture } from "./living/LivingPicture";
 import { largePortraitOf, portraitOf } from "./portraits";
 import { time } from "./time";
+import "./battle3d.css";
 import "./result.css";
 
 /** Whose face stands over the end of a battle: who decided it. A hero counts for more than the crowd. */
