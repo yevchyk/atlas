@@ -214,26 +214,43 @@ export async function collectOutpost(
     await requirePresence(pool, playerId, row.cell, config.presence.collectMaxCellSteps);
   }
 
-  const collected = await withTransaction(pool, async (client) => {
-    const locked = await client.query<OutpostRow>(`${selectOutpost} WHERE id = $1 FOR UPDATE`, [outpostId]);
-    const current = locked.rows[0];
-    if (!current) throw new OutpostError("not_found", "Такого аванпоста немає.");
-    const state = await computeState(pool, current, now);
-    const { whole, remainder } = splitWhole(state.stored);
-    if (Object.keys(whole).length > 0) {
-      await changeWalletInTransaction(client, playerId, whole, {
-        reason: "outpost_collect",
-        ref: `outpost:${outpostId}`,
-        idempotencyKey: `outpost:${outpostId}:${current.accrued_at.toISOString()}`,
-      });
-    }
-    await client.query("UPDATE outposts SET stored = $2, accrued_at = $3 WHERE id = $1", [
-      outpostId,
-      JSON.stringify(remainder),
-      new Date(now),
-    ]);
-    return whole;
-  });
+  let latest: OutpostRow = row;
+  let collected: Amounts | null = null;
+  // Each repeat means another collect finished in between, so this ends.
+  while (collected === null) {
+    const read = latest;
+    // Production reads the world through the pool, so it runs before the transaction takes a connection:
+    // a request that held one connection while waiting for another could use up the pool.
+    const state = await computeState(pool, read, now);
+    const outcome = await withTransaction<{ collected: Amounts } | { changed: OutpostRow }>(pool, async (client) => {
+      const locked = await client.query<OutpostRow>(`${selectOutpost} WHERE id = $1 FOR UPDATE`, [outpostId]);
+      const current = locked.rows[0];
+      if (!current) throw new OutpostError("not_found", "Такого аванпоста немає.");
+      // Changed since it was read: compute again from what the other collect left.
+      if (
+        current.accrued_at.getTime() !== read.accrued_at.getTime() ||
+        JSON.stringify(current.stored) !== JSON.stringify(read.stored)
+      ) {
+        return { changed: current };
+      }
+      const { whole, remainder } = splitWhole(state.stored);
+      if (Object.keys(whole).length > 0) {
+        await changeWalletInTransaction(client, playerId, whole, {
+          reason: "outpost_collect",
+          ref: `outpost:${outpostId}`,
+          idempotencyKey: `outpost:${outpostId}:${current.accrued_at.toISOString()}`,
+        });
+      }
+      await client.query("UPDATE outposts SET stored = $2, accrued_at = $3 WHERE id = $1", [
+        outpostId,
+        JSON.stringify(remainder),
+        new Date(now),
+      ]);
+      return { collected: whole };
+    });
+    if ("changed" in outcome) latest = outcome.changed;
+    else collected = outcome.collected;
+  }
 
   const { rows } = await pool.query<OutpostRow>(`${selectOutpost} WHERE id = $1`, [outpostId]);
   return { collected, outpost: await toView(pool, rows[0] as OutpostRow, now) };
