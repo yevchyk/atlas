@@ -139,6 +139,31 @@ export async function playerLevel(db: Pool | PoolClient, playerId: string): Prom
   return rows[0]?.level ?? 1;
 }
 
+/**
+ * A card has one job at a time (squad, garrison, hero, battle). Every change of a job takes this lock for
+ * the card's owner first and checks after it, so two changes never both see the card free. An advisory
+ * lock, not the players row: FK inserts take KEY SHARE on that row, and placeOutpost updates it after the
+ * wallet. Several players are locked in one order (by id), so two of them never wait for each other.
+ */
+export async function lockCardJobs(client: PoolClient, ...playerIds: string[]): Promise<void> {
+  for (const id of [...new Set(playerIds)].sort()) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`cards:${id}`]);
+  }
+}
+
+/** The player's cards that are still there: whether each is a hero and the battle it fights in. */
+export async function cardJobs(
+  client: PoolClient,
+  playerId: string,
+): Promise<Map<string, { hero: boolean; battleId: string | null }>> {
+  const { rows } = await client.query<{ id: string; battle_id: string | null; hero: boolean }>(
+    `SELECT id, battle_id, EXISTS (SELECT 1 FROM heroes h WHERE h.card_id = player_cards.id) AS hero
+     FROM player_cards WHERE player_id = $1 AND lost_at IS NULL`,
+    [playerId],
+  );
+  return new Map(rows.map((row) => [row.id, { hero: row.hero, battleId: row.battle_id }]));
+}
+
 export async function getSquad(pool: Pool, playerId: string): Promise<{ slots: SquadSlot[]; maxCards: number }> {
   await ensureStarterCards(pool, playerId);
   const { rows } = await pool.query<{ slots: SquadSlot[] }>("SELECT slots FROM player_squads WHERE player_id = $1", [
@@ -151,25 +176,27 @@ export async function getSquad(pool: Pool, playerId: string): Promise<{ slots: S
 }
 
 export async function setSquad(pool: Pool, playerId: string, slots: SquadSlot[]): Promise<SquadSlot[]> {
-  const maxCards = squadSizeFor(await playerLevel(pool, playerId), loadContent().cards);
-  const problems = squadProblems(slots, maxCards);
-  const cards = await listCards(pool, playerId);
-  const owned = new Set(cards.map((c) => c.id));
-  const heroes = new Set(cards.filter((c) => c.hero).map((c) => c.id));
-  const garrison = new Set(await garrisonCardIds(pool, playerId));
-  for (const slot of slots) {
-    if (!owned.has(slot.cardId)) problems.push(`картка ${slot.cardId} не твоя`);
-    else if (heroes.has(slot.cardId))
-      problems.push(`картка ${slot.cardId} — герой: герої ведуть бій, а не б'ються в загоні`);
-    else if (garrison.has(slot.cardId)) problems.push(`картка ${slot.cardId} обороняє замок`);
-  }
-  if (problems.length > 0) throw new CardError("invalid_squad", "Такий загін не можна зібрати.", problems);
-  await pool.query(
-    `INSERT INTO player_squads (player_id, slots, updated_at) VALUES ($1, $2, now())
-     ON CONFLICT (player_id) DO UPDATE SET slots = EXCLUDED.slots, updated_at = now()`,
-    [playerId, JSON.stringify(slots)],
-  );
-  return slots;
+  await ensureStarterCards(pool, playerId);
+  return withTransaction(pool, async (client) => {
+    await lockCardJobs(client, playerId);
+    const maxCards = squadSizeFor(await playerLevel(client, playerId), loadContent().cards);
+    const problems = squadProblems(slots, maxCards);
+    const cards = await cardJobs(client, playerId);
+    const garrison = new Set(await garrisonCardIds(client, playerId));
+    for (const slot of slots) {
+      const card = cards.get(slot.cardId);
+      if (!card) problems.push(`картка ${slot.cardId} не твоя`);
+      else if (card.hero) problems.push(`картка ${slot.cardId} — герой: герої ведуть бій, а не б'ються в загоні`);
+      else if (garrison.has(slot.cardId)) problems.push(`картка ${slot.cardId} обороняє замок`);
+    }
+    if (problems.length > 0) throw new CardError("invalid_squad", "Такий загін не можна зібрати.", problems);
+    await client.query(
+      `INSERT INTO player_squads (player_id, slots, updated_at) VALUES ($1, $2, now())
+       ON CONFLICT (player_id) DO UPDATE SET slots = EXCLUDED.slots, updated_at = now()`,
+      [playerId, JSON.stringify(slots)],
+    );
+    return slots;
+  });
 }
 
 /**
@@ -182,6 +209,8 @@ export async function lockSquadForBattle(
   battleId: string,
   idPrefix = "",
 ): Promise<UnitInput[]> {
+  // Before reading the squad: a hero promoted meanwhile has left it by then.
+  await lockCardJobs(client, playerId);
   const squad = await client.query<{ slots: SquadSlot[] }>("SELECT slots FROM player_squads WHERE player_id = $1", [
     playerId,
   ]);
@@ -192,7 +221,8 @@ export async function lockSquadForBattle(
 
 /**
  * Marks the given cards (in their places) as fighting in `battleId` and returns them as battle stacks.
- * All or nothing. Used for the squad and for a castle's garrison.
+ * All or nothing. Used for the squad and for a castle's garrison. Takes the owner's card-jobs lock; a
+ * transaction that locks cards of two players takes both locks first (lockCardJobs orders them).
  */
 export async function lockCardsForBattle(
   client: PoolClient,
@@ -201,6 +231,7 @@ export async function lockCardsForBattle(
   battleId: string,
   idPrefix = "",
 ): Promise<UnitInput[]> {
+  await lockCardJobs(client, playerId);
   const content = loadContent();
   const ids = slots.map((s) => s.cardId);
   const { rows } = await client.query<CardRow>(

@@ -1,5 +1,6 @@
 import type { HeroInput } from "@atlas/battle";
 import { battleLimit, type HeroView, heroLevelFromXp } from "@atlas/shared";
+import { lockCardJobs } from "../cards/service";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
@@ -83,6 +84,8 @@ async function checkNomad(client: PoolClient, playerId: string, now: number): Pr
 export async function promoteHero(pool: Pool, playerId: string, cardId: string, now = gameNow()): Promise<HeroView> {
   const config = loadHeroConfig();
   await withTransaction(pool, async (client) => {
+    // Before the players row (checkNomad): the order every card-job change uses.
+    await lockCardJobs(client, playerId);
     await checkNomad(client, playerId, now);
     const card = await client.query<{ kind: string; battle_id: string | null }>(
       "SELECT kind, battle_id FROM player_cards WHERE id = $1 AND player_id = $2 AND lost_at IS NULL FOR UPDATE",
@@ -127,6 +130,7 @@ export async function promoteHero(pool: Pool, playerId: string, cardId: string, 
 export async function returnHero(pool: Pool, playerId: string, cardId: string, now = gameNow()): Promise<void> {
   const config = loadHeroConfig();
   await withTransaction(pool, async (client) => {
+    await lockCardJobs(client, playerId);
     await checkNomad(client, playerId, now);
     const { rows } = await client.query<{ promoted_at: Date; battle_id: string | null }>(
       "SELECT promoted_at, battle_id FROM heroes WHERE card_id = $1 AND player_id = $2 FOR UPDATE",

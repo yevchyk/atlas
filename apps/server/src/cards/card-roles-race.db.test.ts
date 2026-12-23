@@ -114,13 +114,11 @@ describe.skipIf(!hasTestDatabase)("card requests in parallel (needs TEST_DATABAS
     expect(await listHeroes(db.pool, player)).toEqual([]);
   });
 
-  // The three known bugs below have one cause: a card has one job at a time (squad, garrison, hero, battle),
-  // but the check that it is free is made before the write and not repeated under a lock that all these
-  // changes share. Fix: lock the player's row first (promoteHero already does) and check after that.
-  // When a bug is fixed, its test starts to "fail": change `it.fails` to `it`.
+  // A card has one job at a time (squad, garrison, hero, battle); these changes now check under one shared
+  // lock per player (lockCardJobs in cards/service.ts).
 
-  // setSquad checks the garrison, then saves; setGarrison in between takes the card, and the save puts it back.
-  it.fails("does not leave a card in the squad and in the garrison", async () => {
+  // Used to happen: setSquad checked the garrison, setGarrison took the card in between, the save put it back.
+  it("does not leave a card in the squad and in the garrison", async () => {
     const { player, card } = await withCastle("Двоє місць");
     const slots = [{ cardId: card, row: "front" as const, slot: 0 }];
     await runInside(
@@ -132,8 +130,8 @@ describe.skipIf(!hasTestDatabase)("card requests in parallel (needs TEST_DATABAS
     expect([await inSquad(player, card), await inGarrison(player, card)].filter(Boolean)).toHaveLength(1);
   });
 
-  // setGarrison checks that the card is not a hero, then saves; promoteHero in between makes it one.
-  it.fails("does not leave a hero in the garrison", async () => {
+  // Used to happen: setGarrison checked the card was not a hero, promoteHero made it one before the save.
+  it("does not leave a hero in the garrison", async () => {
     const { player, card } = await withCastle("Герой на мурах");
     await runInside(
       db,
@@ -144,9 +142,8 @@ describe.skipIf(!hasTestDatabase)("card requests in parallel (needs TEST_DATABAS
     expect([await isHero(player, card), await inGarrison(player, card)].filter(Boolean)).toHaveLength(1);
   });
 
-  // lockCardsForBattle waits for the card while promoteHero holds it, but its "not a hero" condition was
-  // evaluated before the wait. The new hero then leads the battle and fights in it as a creature too.
-  it.fails("does not send a card into battle as a creature and as its hero at once", async () => {
+  // Used to happen: the battle's "not a hero" check ran before it waited for promoteHero, so the new hero fought twice.
+  it("does not send a card into battle as a creature and as its hero at once", async () => {
     const { player, card } = await newPlayer("Сам собі герой");
     const battle = randomUUID();
     const [promotion, start] = await runInside(
