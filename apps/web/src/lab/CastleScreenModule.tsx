@@ -1,7 +1,10 @@
 import type { CastleBuildingsView, CastleView, HeroView } from "@atlas/shared";
 import { useMemo, useState } from "react";
-import { creatureName, factionName } from "../castle/CastlePage";
+import { creatureName } from "../castle/CastlePage";
 import { CastleScreen } from "../castle/CastleScreen";
+import { CastleTabs } from "../castle/CastleTabs";
+import { factionName } from "../castle/PlaceCastle";
+import { InFrame } from "./InFrame";
 
 const HOUR = 3_600_000;
 
@@ -135,22 +138,32 @@ export function CastleScreenModule() {
         Фікстура без сервера; кнопки лише кажуть, що зробили б. Справжній екран — на <a href="#/castle">#/castle</a>{" "}
         після входу.
       </p>
-      <CastleScreen
-        castle={data.castle}
-        factionName={factionName(data.castle.faction)}
-        view={data.view}
-        receivedAt={receivedAt}
-        heroes={data.heroes}
-        creatureName={creatureName}
-        message={message}
-        headingLevel={2}
-        onBuild={(id) => setMessage(`(фікстура) Будувати: ${id}`)}
-        onCancel={(id) => setMessage(`(фікстура) Скасувати: ${id}`)}
-        onRepair={(id) => setMessage(`(фікстура) Відремонтувати: ${id}`)}
-        onRecruit={(creature) => setMessage(`(фікстура) Найняти: ${creatureName(creature)}`)}
-        onCollect={() => setMessage("(фікстура) Забрати дохід")}
-        onTrade={(trade) => setMessage(`(фікстура) Обмін: ${trade.amount} ${trade.give} → ${trade.take}`)}
-      />
+      <InFrame>
+        <div className="fb fb-hall">
+          <header>
+            <h2 className="fb-hall-title">Замок</h2>
+          </header>
+          <div className="fb-hall-body">
+            <CastleTabs at="household" />
+            <CastleScreen
+              castle={data.castle}
+              factionName={factionName(data.castle.faction)}
+              view={data.view}
+              receivedAt={receivedAt}
+              heroes={data.heroes}
+              creatureName={creatureName}
+              balances={{ gold: 6200, wood: 34, ore: 21, mercury: 1, sulfur: 0, crystal: 7, gems: 2 }}
+              message={message}
+              onBuild={(id) => setMessage(`(фікстура) Будувати: ${id}`)}
+              onCancel={(id) => setMessage(`(фікстура) Скасувати: ${id}`)}
+              onRepair={(id) => setMessage(`(фікстура) Відремонтувати: ${id}`)}
+              onRecruit={(creature) => setMessage(`(фікстура) Найняти: ${creatureName(creature)}`)}
+              onCollect={() => setMessage("(фікстура) Забрати дохід")}
+              onTrade={(trade) => setMessage(`(фікстура) Обмін: ${trade.amount} ${trade.give} → ${trade.take}`)}
+            />
+          </div>
+        </div>
+      </InFrame>
     </div>
   );
 }

@@ -1147,6 +1147,9 @@
 .fb-barracks > section {
   min-width: 0;
 }
+.fb-hall-body .fb-cards {
+  padding-inline: 0;
+}
 .fb-barracks h2 {
   font-size: 18px;
 }

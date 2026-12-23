@@ -1,7 +1,9 @@
 import type { FortPlan, FortView } from "@atlas/battle/field";
 import type { Army } from "@atlas/shared";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
+import { CastleTabs } from "../../castle/CastleTabs";
+import { PlaceCastle } from "../../castle/PlaceCastle";
 import { FortEditor } from "../castle/FortEditor";
 import type { Roster } from "../data";
 import { server } from "./api";
@@ -14,7 +16,9 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setNone(false);
+    setSaid(null);
     Promise.all([server.fort(), server.army()])
       .then(([castle, army]) => {
         setFort(castle);
@@ -26,6 +30,7 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
         setSaid((error as Error).message);
       });
   }, []);
+  useEffect(load, [load]);
 
   const change = async (request: () => Promise<FortView>) => {
     setBusy(true);
@@ -41,11 +46,13 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
   if (!fort) {
     return (
       <div className="fb-hall-body">
-        {said ? <p role="alert">{said}</p> : <p>Міряємо двір довкола замку…</p>}
-        {none && (
-          <p>
-            <a href="#/castle">Поставити замок</a>
-          </p>
+        {!none && <CastleTabs at="fort" />}
+        {none ? (
+          <PlaceCastle onPlaced={load} />
+        ) : said ? (
+          <p role="alert">{said}</p>
+        ) : (
+          <p>Міряємо двір довкола замку…</p>
         )}
       </div>
     );
@@ -53,6 +60,7 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
   return (
     <FortEditor
       fort={fort}
+      top={<CastleTabs at="fort" />}
       known={known}
       home={home}
       busy={busy}

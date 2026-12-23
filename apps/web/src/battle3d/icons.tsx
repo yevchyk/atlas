@@ -203,6 +203,24 @@ const paths: Record<string, ReactNode> = {
       <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
     </>
   ),
+  chest: (
+    <>
+      <path d="M4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M4 11h16v8H4z" />
+      <path d="M10.500 11v3h3v-3" />
+    </>
+  ),
+  scales: (
+    <>
+      <path d="M12 4v16M8 20h8M5 7l7-1.500L19 7" />
+      <path d="M5 7l-2.500 6h5zM19 7l-2.500 6h5zM2.500 13a2.500 2.500 0 0 0 5 0M16.500 13a2.500 2.500 0 0 0 5 0" />
+    </>
+  ),
+  house: (
+    <>
+      <path d="M3 12l9-8 9 8M5.500 10v10h13V10" />
+      <path d="M10 20v-5h4v5" />
+    </>
+  ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   walk: (
     <>

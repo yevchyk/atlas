@@ -36,7 +36,9 @@ export function App() {
   const session = useSession();
 
   if (path === "/credits") return <CreditsPage />;
-  if (path === "/castle") return <CastlePage />;
+  if (path === "/castle" && session.state.status === "player") {
+    return <CastlePage admin={session.state.player.role === "admin"} />;
+  }
 
   if (path.startsWith("/battles") && session.state.status === "player") {
     // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle>, #/battles/first, or a page: army, fort, forge

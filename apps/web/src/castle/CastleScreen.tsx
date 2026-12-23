@@ -1,24 +1,22 @@
-import {
-  type BuildingStatus,
-  type CastleBuildingsView,
-  type CastleView,
-  type HeroView,
-  marketQuote,
-  type ResourceId,
-  type WalletChanges,
+import type {
+  Balances,
+  BuildingStatus,
+  CastleBuildingsView,
+  CastleView,
+  HeroView,
+  Rarity,
+  ResourceId,
 } from "@atlas/shared";
 import { useEffect, useState } from "react";
-import { resources } from "../economy/wallet";
+import { Icon } from "../battle3d/icons";
+import { buildingOf } from "../battle3d/portraits";
+import { Price, ResourceIcon } from "../ui/Resource";
+import { Market, type Trade } from "./Market";
+import "../battle3d/battle3d.css";
+import "../ui/ui.css";
+import "./household.css";
 
-const resourceName = (id: string) => resources.find((r) => r.id === id)?.name ?? id;
-
-export const amountsText = (amounts: WalletChanges, empty = "нічого") =>
-  Object.entries(amounts)
-    .filter(([, amount]) => amount)
-    .map(([id, amount]) => `${resourceName(id)} ${Math.floor(amount ?? 0)}`)
-    .join(", ") || empty;
-
-const rarityNames: Record<string, string> = {
+const rarityNames: Record<Rarity, string> = {
   common: "звичайна",
   rare: "рідкісна",
   epic: "епічна",
@@ -26,11 +24,18 @@ const rarityNames: Record<string, string> = {
 };
 
 const problemText: Record<NonNullable<BuildingStatus["problem"]>, string> = {
-  unknown_building: "недоступна",
-  max_level: "найвищий рівень",
-  requirements: "потрібні інші будівлі",
-  busy: "будівельники зайняті",
-  already_building: "будується",
+  unknown_building: "Недоступна",
+  max_level: "Найвищий рівень",
+  requirements: "Потрібні інші будівлі",
+  busy: "Будівельники зайняті",
+  already_building: "Будується",
+};
+
+const emblems: Record<string, string> = {
+  "town-hall": "castle",
+  storage: "chest",
+  market: "scales",
+  infirmary: "regrowth",
 };
 
 /** Ticks every `ms` so countdowns move without asking the server. */
@@ -52,6 +57,9 @@ function duration(ms: number): string {
   return `${Math.round(hours / 24)} дн`;
 }
 
+const day = (iso: string) =>
+  new Date(iso).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
 export interface CastleScreenProps {
   castle: CastleView;
   factionName: string;
@@ -60,6 +68,8 @@ export interface CastleScreenProps {
   receivedAt: number;
   heroes: HeroView[];
   creatureName: (id: string) => string;
+  /** What the player has; null while unknown. */
+  balances: Balances | null;
   busy?: boolean;
   message?: string | null;
   onBuild: (building: string) => void;
@@ -68,254 +78,231 @@ export interface CastleScreenProps {
   onRecruit: (creature: string) => void;
   onCollect: () => void;
   onTrade: (trade: { give: ResourceId; amount: number; take: ResourceId }) => void;
-  /** 1 on its own page; 2 inside another page (the Lab) that has its own title. */
-  headingLevel?: 1 | 2;
 }
 
-/** The castle: income, buildings with timers, recruiting, market and heroes. Pure view; actions go up. */
+/** The household of a castle: income, buildings with timers, recruiting, market and heroes. Pure view; actions go up. */
 export function CastleScreen(props: CastleScreenProps) {
   const { castle, view, heroes } = props;
-  const Title = props.headingLevel === 2 ? "h2" : "h1";
   const clock = useNow();
   const gameNow = Date.parse(view.now) + (clock - props.receivedAt);
-  const [trade, setTrade] = useState<{ give: ResourceId; amount: number; take: ResourceId }>({
-    give: "wood",
-    amount: 10,
-    take: "gold",
-  });
   const gold = view.income.ready.gold ?? 0;
   const goldCap = view.income.caps.gold ?? 0;
   const goldStored = view.income.stored.gold ?? 0;
+  const nameOf = (id: string) => view.buildings.find((b) => b.id === id)?.name ?? id;
 
   return (
-    <div className="castle">
-      <header className="castle-header">
-        <div>
-          <Title>Замок</Title>
-          <p className="muted">
-            {props.factionName} · на карті {castle.lat.toFixed(4)}, {castle.lng.toFixed(4)} · перенести можна після{" "}
-            {new Date(castle.relocateAfter).toLocaleDateString("uk-UA")}
-          </p>
-        </div>
-      </header>
-
+    <div className="hs">
       {props.message && (
-        <p className="notice" role="status">
+        <p className="hs-said" role="status">
           {props.message}
         </p>
       )}
-      {view.siege.debuffUntil && (
-        <p className="notice notice-blocking" role="status">
-          Замок нещодавно взяли в облогу: до {new Date(view.siege.debuffUntil).toLocaleString("uk-UA")} дохід і приріст
-          найму слабші.
-        </p>
-      )}
-      {view.siege.shieldUntil && (
-        <p className="notice" role="status">
-          Захисний щит: до {new Date(view.siege.shieldUntil).toLocaleString("uk-UA")} замок не можна взяти в облогу.
-        </p>
-      )}
 
-      <section className="castle-panel castle-income">
+      <section className="hs-gold" aria-label="Скарбниця">
+        <ResourceIcon id="gold" />
         <div>
-          <h2>Скарбниця</h2>
-          <p className="castle-big">{gold} золота</p>
-          <div className="meter" title={`${Math.floor(goldStored)} з ${goldCap}`}>
-            <div style={{ width: `${goldCap ? Math.min(100, (goldStored / goldCap) * 100) : 0}%` }} />
-          </div>
-          <p className="muted">
-            За добу: {amountsText(view.income.perDay)}. Вміщає: {amountsText(view.income.caps)}.{" "}
+          <b>{gold} золота</b>
+          <span className="fb-bar">
+            <i style={{ width: `${goldCap ? Math.min(100, (goldStored / goldCap) * 100) : 0}%` }} />
+          </span>
+          <small>
             {view.income.fullAt
-              ? `Заповниться за ${duration(Date.parse(view.income.fullAt) - gameNow)}.`
-              : "Ратуша ще нічого не дає."}
-          </p>
+              ? `${(view.income.perDay.gold ?? 0).toLocaleString("uk-UA")} на добу, повна за ${duration(Date.parse(view.income.fullAt) - gameNow)}`
+              : goldCap > 0 && goldStored >= goldCap
+                ? "Скарбниця повна"
+                : "Ратуша ще нічого не дає"}
+          </small>
         </div>
-        <button type="button" className="primary" disabled={props.busy || gold < 1} onClick={props.onCollect}>
+        <button type="button" className="fb-main" disabled={props.busy || gold < 1} onClick={props.onCollect}>
           Забрати
         </button>
       </section>
+      {view.siege.debuffUntil && (
+        <p className="hs-siege bad">
+          <Icon name="condition" size={18} />
+          Після облоги дохід і найм слабші до {day(view.siege.debuffUntil)}.
+        </p>
+      )}
+      {view.siege.shieldUntil && (
+        <p className="hs-siege">
+          <Icon name="hold" size={18} />
+          Щит: до {day(view.siege.shieldUntil)} на замок не нападуть.
+        </p>
+      )}
 
       <section>
         <h2>Будівлі</h2>
-        <div className="castle-grid">
-          {view.buildings.map((building) => {
-            const left = building.construction ? Date.parse(building.construction.finishesAt) - gameNow : 0;
-            const total = building.construction
-              ? Date.parse(building.construction.finishesAt) - Date.parse(building.construction.startedAt)
-              : 1;
-            return (
-              <article key={building.id} className={building.damaged ? "castle-card damaged" : "castle-card"}>
-                <h3>
-                  {building.name}
-                  {building.damaged && <span className="badge">пошкоджена</span>}
-                </h3>
-                <p className="pips" title={`рівень ${building.level} з ${building.maxLevel}`}>
-                  {Array.from({ length: building.maxLevel }, (_, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: pips are positional
-                    <span key={i} className={i < building.level ? "pip on" : "pip"} />
-                  ))}
-                </p>
-                <p className="muted small">{building.description}</p>
-                {building.damaged && (
-                  <>
-                    <p className="small">
-                      Не працює до ремонту. Ремонт: {amountsText(building.repairCost ?? {}, "безкоштовно")}.
-                    </p>
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={props.busy}
-                      onClick={() => props.onRepair(building.id)}
-                    >
-                      Відремонтувати
-                    </button>
-                  </>
-                )}
-                {building.construction ? (
-                  <>
-                    <p>
-                      Будується рівень {building.construction.level}: {duration(left)}
-                    </p>
-                    <div className="meter">
-                      <div style={{ width: `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%` }} />
-                    </div>
-                    <button type="button" disabled={props.busy} onClick={() => props.onCancel(building.id)}>
-                      Скасувати
-                    </button>
-                  </>
-                ) : building.next ? (
-                  <>
-                    <p className="small">
-                      Рівень {building.next.level}: {amountsText(building.next.cost, "безкоштовно")} ·{" "}
-                      {duration(building.next.minutes * 60_000)}
-                    </p>
-                    {Object.keys(building.missing).length > 0 && (
-                      <p className="muted small">
-                        Потрібно:{" "}
-                        {Object.entries(building.missing)
-                          .map(([id, level]) => `${view.buildings.find((b) => b.id === id)?.name ?? id} ${level}`)
-                          .join(", ")}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className={building.problem ? undefined : "primary"}
-                      disabled={props.busy || building.problem !== null}
-                      onClick={() => props.onBuild(building.id)}
-                    >
-                      {building.problem
-                        ? problemText[building.problem]
-                        : building.level === 0
-                          ? "Збудувати"
-                          : "Покращити"}
-                    </button>
-                  </>
-                ) : (
-                  <p className="muted small">Найвищий рівень.</p>
-                )}
-              </article>
-            );
-          })}
+        <div className="fb-dwellings">
+          {view.buildings.map((building) => (
+            <Building
+              key={building.id}
+              building={building}
+              now={gameNow}
+              nameOf={nameOf}
+              busy={props.busy}
+              onBuild={props.onBuild}
+              onCancel={props.onCancel}
+              onRepair={props.onRepair}
+            />
+          ))}
         </div>
       </section>
 
       <section>
         <h2>Найм</h2>
         {view.recruits.length === 0 ? (
-          <p className="muted">Найм відкривають житла: збудуй житло своєї фракції.</p>
+          <p className="fb-hint">Збудуй житло своєї фракції, і до замку прийдуть ті, кого можна найняти.</p>
         ) : (
-          <div className="castle-grid">
+          <ul className="hs-rows">
             {view.recruits.map((offer) => (
-              <article key={offer.creature} className="castle-card">
-                <h3>{offer.name}</h3>
-                <p className="muted small">
-                  {rarityNames[offer.rarity] ?? offer.rarity} · {offer.perWeek} на тиждень · до {offer.cap}
-                </p>
-                <p className="castle-big">{offer.available} готово</p>
-                <p className="small">Ціна: {amountsText(offer.cost)}</p>
+              <li key={offer.creature}>
+                <span className="hs-emblem">
+                  <Icon name="monster" size={22} />
+                </span>
+                <div>
+                  <b>{offer.name}</b>
+                  <small>
+                    {rarityNames[offer.rarity as Rarity] ?? offer.rarity}, {offer.perWeek} на тиждень
+                  </small>
+                  <Price of={offer.cost} />
+                </div>
                 <button
                   type="button"
-                  className="primary"
+                  className="fb-main"
                   disabled={props.busy || offer.available < 1}
                   onClick={() => props.onRecruit(offer.creature)}
+                  aria-label="Найняти"
                 >
-                  Найняти
+                  {offer.available < 1 ? "Ще немає" : `Найняти · ${offer.available}`}
                 </button>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="castle-panel">
-        <div>
-          <h2>Ринок</h2>
-          {view.market.rate <= 0 ? (
-            <p className="muted">Обмін відкриває ринок.</p>
-          ) : (
-            <div className="row">
-              <span>Курс {Math.round(view.market.rate * 100)}%. Віддати</span>
-              <input
-                type="number"
-                min={1}
-                aria-label="Скільки віддати"
-                value={trade.amount}
-                onChange={(event) => setTrade({ ...trade, amount: Math.max(1, Number(event.target.value) || 1) })}
-                style={{ width: 90 }}
-              />
-              <select
-                aria-label="Що віддати"
-                value={trade.give}
-                onChange={(event) => setTrade({ ...trade, give: event.target.value as ResourceId })}
-              >
-                {resources.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-              <span>за</span>
-              <select
-                aria-label="Що взяти"
-                value={trade.take}
-                onChange={(event) => setTrade({ ...trade, take: event.target.value as ResourceId })}
-              >
-                {resources.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-              <span>
-                →{" "}
-                <strong>
-                  {marketQuote(view.market.values, view.market.rate, trade.give, trade.amount, trade.take)}
-                </strong>
-              </span>
-              <button type="button" disabled={props.busy} onClick={() => props.onTrade(trade)}>
-                Обміняти
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section>
-        <h2>Герої</h2>
-        {heroes.length === 0 ? (
-          <p className="muted">Героїв немає. Будь-яка постійна картка може стати героєм.</p>
-        ) : (
-          <ul className="castle-heroes">
-            {heroes.map((hero) => (
-              <li key={hero.cardId}>
-                <strong>{props.creatureName(hero.creatureId)}</strong> · рівень {hero.level}
-                {hero.battleId ? " · веде бій" : ""}
-                {hero.outUntil ? " · оговтується" : ""}
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <section>
+        <h2>Ринок</h2>
+        {view.market.rate <= 0 ? (
+          <p className="fb-hint">Збудуй ринок, щоб міняти одні ресурси на інші.</p>
+        ) : (
+          <Market
+            market={view.market}
+            balances={props.balances}
+            busy={props.busy}
+            onTrade={(trade: Trade) => props.onTrade(trade)}
+          />
+        )}
+      </section>
+
+      <section>
+        <h2>Герої</h2>
+        {heroes.length === 0 ? (
+          <p className="fb-hint">Героїв немає. Будь-яка постійна картка може стати героєм.</p>
+        ) : (
+          <ul className="hs-rows">
+            {heroes.map((hero) => (
+              <li key={hero.cardId}>
+                <span className="hs-emblem">
+                  <Icon name="star" size={22} />
+                </span>
+                <div>
+                  <b>{props.creatureName(hero.creatureId)}</b>
+                  <small>
+                    {hero.level} рівень{hero.battleId ? ", у бою" : hero.outUntil ? ", відпочиває" : ", вдома"}
+                  </small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="fb-hint">
+        {props.factionName}. Перенести замок можна після{" "}
+        {new Date(castle.relocateAfter).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}.
+      </p>
     </div>
+  );
+}
+
+function Building(p: {
+  building: BuildingStatus;
+  now: number;
+  nameOf: (id: string) => string;
+  busy?: boolean;
+  onBuild: (building: string) => void;
+  onCancel: (building: string) => void;
+  onRepair: (building: string) => void;
+}) {
+  const { building, now, busy } = p;
+  const { construction, next, damaged } = building;
+  const picture = buildingOf(building.id);
+  const left = construction ? Date.parse(construction.finishesAt) - now : 0;
+  const total = construction ? Date.parse(construction.finishesAt) - Date.parse(construction.startedAt) : 1;
+  const missing = Object.entries(building.missing);
+  return (
+    <article className={`${building.level > 0 ? "built" : ""} ${damaged ? "hs-damaged" : ""}`}>
+      {picture && <img className="fb-building" src={picture} alt="" loading="lazy" />}
+      <header>
+        <h3>
+          {!picture && <Icon name={emblems[building.id] ?? "house"} size={22} />}
+          {building.name}
+        </h3>
+        <span className="fb-levels" role="img" aria-label={`Рівень ${building.level} з ${building.maxLevel}`}>
+          {Array.from({ length: building.maxLevel }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: dots of a level never change places
+            <i key={i} className={i < building.level ? "full" : ""} />
+          ))}
+        </span>
+      </header>
+      <p>{building.description}</p>
+      {damaged && <p className="hs-bad">Пошкоджена, не працює до ремонту.</p>}
+      {missing.length > 0 && (
+        <p className="hs-needs">Потрібно: {missing.map(([id, level]) => `${p.nameOf(id)} ${level}`).join(", ")}</p>
+      )}
+      {construction && (
+        <div className="hs-works">
+          <b>
+            Будується рівень {construction.level}: {duration(left)}
+          </b>
+          <span className="fb-bar">
+            <i style={{ width: `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%` }} />
+          </span>
+        </div>
+      )}
+      <footer>
+        {damaged && (
+          <>
+            <button type="button" className="fb-main" disabled={busy} onClick={() => p.onRepair(building.id)}>
+              Відремонтувати
+            </button>
+            <Price of={building.repairCost ?? {}} />
+          </>
+        )}
+        {construction ? (
+          <button type="button" className="fb-quiet" disabled={busy} onClick={() => p.onCancel(building.id)}>
+            Скасувати
+          </button>
+        ) : next && !damaged ? (
+          <>
+            <button
+              type="button"
+              className="fb-main"
+              disabled={busy || building.problem !== null}
+              onClick={() => p.onBuild(building.id)}
+            >
+              {building.problem ? problemText[building.problem] : building.level === 0 ? "Збудувати" : "Покращити"}
+            </button>
+            <span className="hs-cost">
+              <Price of={next.cost} />
+              <small>{duration(next.minutes * 60_000)}</small>
+            </span>
+          </>
+        ) : (
+          !next && <small className="fb-hint">Найвищий рівень</small>
+        )}
+      </footer>
+    </article>
   );
 }

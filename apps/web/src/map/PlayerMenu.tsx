@@ -40,7 +40,6 @@ export function PlayerMenu({ player, onLeave }: { player: Player; onLeave: () =>
           </p>
           <SoundSwitch className="gh-sound" text />
           <a href="#/battles/first">Перший бій: навчання</a>
-          <a href="#/castle">Господарство замку</a>
           <a href="#/credits">Автори</a>
           {import.meta.env.DEV && <a href="#/lab">Лабораторія</a>}
           <button type="button" onClick={logout}>

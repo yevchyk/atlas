@@ -31,7 +31,7 @@ export function loadPaints(): Promise<Paints> {
 /** Metres one picture covers. Larger than in the battle: from this high small stones would only shimmer. */
 const covers: Record<Name, number> = {
   grass: 26,
-  cobbles: 13,
+  cobbles: 19,
   "dirt-road": 14,
   "roof-tiles-red": 9,
   "roof-slate-blue": 9,

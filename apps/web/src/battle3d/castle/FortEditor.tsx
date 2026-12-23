@@ -41,6 +41,8 @@ export function FortEditor(p: {
   home: Army;
   busy: boolean;
   said: string | null;
+  /** Above the plan. */
+  top?: ReactNode;
   /** Without it nothing is paid for and saved at once: the demo. */
   money: boolean;
   onSave: (plan: FortPlan) => void;
@@ -77,6 +79,7 @@ export function FortEditor(p: {
   return (
     <>
       <div className="fb-hall-body">
+        {p.top}
         <div className="fc">
           <div className="fc-plan">
             <Plan

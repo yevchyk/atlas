@@ -191,6 +191,14 @@ export function OnlineHall({
         onMap={() => {
           window.location.hash = hrefOf.map;
         }}
+        // Whoever came here from a place on the map goes back to it.
+        onLeave={
+          lair || castle
+            ? () => {
+                window.location.hash = hrefOf.map;
+              }
+            : undefined
+        }
       />
       {trouble && (
         <p className="fb-trouble" role="alert">

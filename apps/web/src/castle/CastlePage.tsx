@@ -1,15 +1,13 @@
-import type { CastleBuildingsView, CastleView, Creature, Faction, HeroView, LatLng, ResourceId } from "@atlas/shared";
+import type { CastleBuildingsView, CastleView, Creature, HeroView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
-import factionsJson from "../../../../content/factions.json";
-import { ApiError, api } from "../api";
-import { useSession } from "../auth/session";
-import { WalletBar } from "../economy/WalletBar";
-import { refreshWallet } from "../economy/wallet";
-import { getPosition } from "../location/store";
+import { api } from "../api";
+import { HallHead } from "../battle3d/HallHead";
+import { refreshWallet, useWallet } from "../economy/wallet";
+import { hrefOf } from "../ui/GameNav";
+import { Wallet } from "../ui/Resource";
 import { CastleScreen } from "./CastleScreen";
-
-const factions = factionsJson as Faction[];
-export const factionName = (id: string) => factions.find((f) => f.id === id)?.name ?? id;
+import { CastleTabs } from "./CastleTabs";
+import { factionName, PlaceCastle } from "./PlaceCastle";
 
 const creatureFiles = import.meta.glob("../../../../content/creatures/*.json", {
   import: "default",
@@ -19,20 +17,17 @@ export const creatureName = (id: string) => Object.values(creatureFiles).find((c
 
 interface Loaded {
   castle: CastleView | null;
-  factions: string[];
   view: CastleBuildingsView | null;
   receivedAt: number;
   heroes: HeroView[];
 }
 
-/** #/castle: the player's castle from the server, or placing one where they stand. */
-export function CastlePage() {
-  const session = useSession();
-  const loggedIn = session.state.status === "player";
+/** #/castle: the household of the player's castle, or placing one where they stand. */
+export function CastlePage({ admin }: { admin: boolean }) {
+  const balances = useWallet();
   const [data, setData] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [faction, setFaction] = useState("grove-wardens");
 
   const load = useCallback(async () => {
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
@@ -42,13 +37,13 @@ export function CastlePage() {
           api<{ heroes: HeroView[] }>("/heroes").then((h) => h.heroes),
         ])
       : [null, []];
-    setData({ castle: mine.castle, factions: mine.factions, view, receivedAt: Date.now(), heroes });
+    setData({ castle: mine.castle, view, receivedAt: Date.now(), heroes });
     await refreshWallet();
   }, []);
-
-  useEffect(() => {
-    if (loggedIn) load().catch((error: Error) => setMessage(error.message));
-  }, [loggedIn, load]);
+  const reload = useCallback(() => {
+    load().catch((error: Error) => setMessage(error.message));
+  }, [load]);
+  useEffect(reload, [reload]);
 
   // Reload when the next construction is due, so the new level shows without a click.
   useEffect(() => {
@@ -61,135 +56,83 @@ export function CastlePage() {
     return () => clearTimeout(timer);
   }, [data, load]);
 
-  const run = (action: () => Promise<unknown>, done?: (result: unknown) => string) => {
+  // Good news does not stay for ever.
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), 6000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const run = async (action: () => Promise<unknown>, done?: (result: unknown) => string) => {
     setBusy(true);
     setMessage(null);
-    action()
-      .then(async (result) => {
-        if (done) setMessage(done(result));
-        await load();
-      })
-      .catch((error: unknown) => setMessage(error instanceof ApiError ? error.message : String(error)))
-      .finally(() => setBusy(false));
+    try {
+      const result = await action();
+      if (done) setMessage(done(result));
+      await load();
+    } catch (error) {
+      setMessage((error as Error).message);
+    }
+    setBusy(false);
   };
-
-  if (!loggedIn) {
-    return (
-      <main className="page">
-        <p>
-          <a href="#/">← Карта</a>
-        </p>
-        <p>Увійди, щоб побачити свій замок.</p>
-      </main>
-    );
-  }
+  const building = (id: string, what: "build" | "repair" | "cancel") => () =>
+    api(`/castle/buildings/${id}/${what}`, { method: "POST" });
 
   return (
-    <main className="page">
-      <p>
-        <a href="#/">← Карта</a>
-      </p>
-      <WalletBar />
-      {!data && !message && <p className="muted">Завантажую замок…</p>}
-      {data && !data.castle && (
-        <PlaceCastle
-          factions={data.factions}
-          faction={faction}
-          setFaction={setFaction}
-          busy={busy}
-          message={message}
-          onPlace={(at) =>
-            run(
-              () => api("/castle", { method: "POST", body: { ...at, faction } }),
-              () => "Замок закладено.",
-            )
-          }
-        />
-      )}
-      {data?.castle && data.view && (
-        <CastleScreen
-          castle={data.castle}
-          factionName={factionName(data.castle.faction)}
-          view={data.view}
-          receivedAt={data.receivedAt}
-          heroes={data.heroes}
-          creatureName={creatureName}
-          busy={busy}
-          message={message}
-          onBuild={(id) => run(() => api(`/castle/buildings/${id}/build`, { method: "POST" }))}
-          onRepair={(id) =>
-            run(
-              () => api(`/castle/buildings/${id}/repair`, { method: "POST" }),
-              () => "Відремонтовано.",
-            )
-          }
-          onCancel={(id) =>
-            run(
-              () => api(`/castle/buildings/${id}/cancel`, { method: "POST" }),
-              () => "Будівництво скасовано, частину ресурсів повернуто.",
-            )
-          }
-          onRecruit={(creature) =>
-            run(
-              () => api("/castle/recruit", { method: "POST", body: { creature } }),
-              () => `Найнято: ${creatureName(creature)}.`,
-            )
-          }
-          onCollect={() =>
-            run(
-              () => api<{ collected: Record<string, number> }>("/castle/collect", { method: "POST" }),
-              (result) => `Забрано: ${(result as { collected: { gold?: number } }).collected.gold ?? 0} золота.`,
-            )
-          }
-          onTrade={(trade: { give: ResourceId; amount: number; take: ResourceId }) =>
-            run(() => api("/castle/market", { method: "POST", body: { ...trade, requestId: crypto.randomUUID() } }))
-          }
-        />
-      )}
-      {message && !data?.castle && <p className="notice">{message}</p>}
-    </main>
-  );
-}
-
-function PlaceCastle(props: {
-  factions: string[];
-  faction: string;
-  setFaction: (id: string) => void;
-  busy: boolean;
-  message: string | null;
-  onPlace: (at: LatLng) => void;
-}) {
-  const here = getPosition();
-  return (
-    <section className="castle-panel">
-      <div>
-        <h1>Заклади замок</h1>
-        <p>
-          Замок стає там, де ти стоїш. Іншим гравцям він видний не на твоїй адресі, а в точці поблизу (у межах кількох
-          сотень метрів). Переносити можна раз на 30 днів.
-        </p>
-        <div className="row">
-          <label>
-            Фракція{" "}
-            <select value={props.faction} onChange={(event) => props.setFaction(event.target.value)}>
-              {props.factions.map((id) => (
-                <option key={id} value={id}>
-                  {factionName(id)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="primary"
-            disabled={props.busy || !here}
-            onClick={() => here && props.onPlace(here)}
-          >
-            Закласти тут
-          </button>
-        </div>
-        {!here && <p className="muted">Спершу дозволь доступ до місцезнаходження на карті.</p>}
+    <div className="fb fb-hall">
+      <HallHead
+        page="castle"
+        admin={admin}
+        heading="h1"
+        wallet={<Wallet balances={balances} />}
+        onPage={(to) => {
+          window.location.hash = hrefOf[to];
+        }}
+        onMap={() => {
+          window.location.hash = hrefOf.map;
+        }}
+      />
+      <div className="fb-hall-body">
+        {!data && <p role="status">{message ?? "Заходимо у двір…"}</p>}
+        {data && !data.castle && <PlaceCastle onPlaced={reload} />}
+        {data?.castle && data.view && (
+          <>
+            <CastleTabs at="household" />
+            <CastleScreen
+              castle={data.castle}
+              factionName={factionName(data.castle.faction)}
+              view={data.view}
+              receivedAt={data.receivedAt}
+              heroes={data.heroes}
+              creatureName={creatureName}
+              balances={balances}
+              busy={busy}
+              message={message}
+              onBuild={(id) => run(building(id, "build"))}
+              onRepair={(id) => run(building(id, "repair"), () => "Відремонтовано.")}
+              onCancel={(id) => run(building(id, "cancel"), () => "Скасовано, частину ресурсів повернуто.")}
+              onRecruit={(creature) =>
+                run(
+                  () => api("/castle/recruit", { method: "POST", body: { creature } }),
+                  () => `Найнято: ${creatureName(creature)}.`,
+                )
+              }
+              onCollect={() =>
+                run(
+                  () => api<{ collected: Record<string, number> }>("/castle/collect", { method: "POST" }),
+                  (result) => `Забрано: ${(result as { collected: { gold?: number } }).collected.gold ?? 0} золота.`,
+                )
+              }
+              onTrade={(trade) =>
+                run(
+                  () => api("/castle/market", { method: "POST", body: { ...trade, requestId: crypto.randomUUID() } }),
+                  () => "Обміняно.",
+                )
+              }
+            />
+          </>
+        )}
       </div>
-    </section>
+    </div>
   );
 }
