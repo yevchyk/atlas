@@ -3,12 +3,13 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Pool } from "../db/pool";
 import { getPlayerCell } from "../location/store";
+import { queryNumber } from "../util/query-number";
 import { getNearby } from "./nearby";
 import { loadNearbyConfig } from "./nearby-config";
 
 const querySchema = latLngSchema.extend({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
+  lat: queryNumber(z.number().min(-90).max(90)),
+  lng: queryNumber(z.number().min(-180).max(180)),
 });
 
 /** gridDistance throws for cells too far apart to measure; that is a mismatch too. */

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { squadSchema } from "../cards/routes";
 import { CardError } from "../cards/service";
 import type { Pool } from "../db/pool";
+import { queryNumber } from "../util/query-number";
 import {
   BuildingError,
   cancelBuilding,
@@ -18,13 +19,15 @@ import { loadCastleRules } from "./config";
 import { getGarrison, setGarrison } from "./garrison";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
-const point = {
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-};
-const placeSchema = latLngSchema.extend({ ...point, faction: z.string().min(1) });
-const relocateSchema = latLngSchema.extend(point);
-const nearSchema = latLngSchema.extend({ ...point, radius: z.coerce.number().positive().max(5000).default(2000) });
+/** JSON bodies carry numbers: null, "", true or [47.1] are refused instead of coerced to 0,0. */
+const placeSchema = latLngSchema.extend({ faction: z.string().min(1) });
+const relocateSchema = latLngSchema;
+/** Query values are text: coerced, but an empty value is refused instead of read as 0. */
+const nearSchema = z.object({
+  lat: queryNumber(z.number().min(-90).max(90)),
+  lng: queryNumber(z.number().min(-180).max(180)),
+  radius: queryNumber(z.number().positive().max(5000)).default("2000"),
+});
 
 const statusOf: Record<CastleError["code"], number> = {
   location_required: 409,
