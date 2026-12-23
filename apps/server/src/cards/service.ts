@@ -45,6 +45,7 @@ interface CardRow {
   wounded: number;
   wounded_at: Date | null;
   hero?: boolean;
+  print_number?: number | null;
 }
 
 /** Wounds of a permanent card at `now`, healed lazily at `perHour` (no healing while it fights). */
@@ -69,6 +70,7 @@ function toCard(row: CardRow, perHour = 0, now = gameNow()): PlayerCard {
     wounded: wounds.wounded,
     healedAt: wounds.healedAt === null ? null : new Date(wounds.healedAt).toISOString(),
     hero: row.hero ?? false,
+    ...(row.print_number ? { printNumber: row.print_number } : {}),
   };
 }
 
@@ -107,7 +109,7 @@ export async function listCards(pool: Pool, playerId: string, now = gameNow()): 
   await ensureStarterCards(pool, playerId);
   const perHour = await healingPerHour(pool, playerId, now);
   const { rows } = await pool.query<CardRow>(
-    `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at,
+    `SELECT id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at, print_number,
             EXISTS (SELECT 1 FROM heroes h WHERE h.card_id = player_cards.id) AS hero
      FROM player_cards WHERE player_id = $1 AND lost_at IS NULL ORDER BY created_at, id`,
     [playerId],
@@ -128,7 +130,7 @@ export async function grantCard(
   }
   const { rows } = await db.query<CardRow>(
     `INSERT INTO player_cards (player_id, creature_id, kind, count) VALUES ($1, $2, $3, $4)
-     RETURNING id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at`,
+     RETURNING id, creature_id, kind, level, xp, count, battle_id, wounded, wounded_at, print_number`,
     [playerId, creatureId, kind, kind === "temporary" ? Math.max(1, Math.trunc(count ?? 1)) : null],
   );
   return toCard(rows[0] as CardRow);

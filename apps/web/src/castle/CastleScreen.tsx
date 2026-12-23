@@ -228,6 +228,10 @@ export function CastleScreen(props: CastleScreenProps) {
             {view.recruits.map((offer) => (
               <article key={offer.creature} className="castle-card">
                 <h3>{offer.name}</h3>
+                {offer.author && <p className="small muted">Картка гравця · автор {offer.author}</p>}
+                {offer.printLeft !== undefined && (
+                  <p className="small winner-badge">🏆 Тираж: лишилось {offer.printLeft}</p>
+                )}
                 <p className="muted small">
                   {rarityNames[offer.rarity] ?? offer.rarity} · {offer.perWeek} на тиждень · до {offer.cap}
                 </p>
