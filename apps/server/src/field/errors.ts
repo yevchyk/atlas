@@ -15,6 +15,12 @@ export class FieldError extends Error {
       | "too_far"
       | "already_cleared"
       | "already_there"
+      | "no_castle"
+      | "no_ground"
+      | "bad_fort"
+      | "besieged"
+      | "siege_refused"
+      | "insufficient_resources"
       | "not_found"
       | "finished"
       | "refused",
@@ -38,6 +44,12 @@ export const fieldStatusOf: Record<FieldError["code"], number> = {
   too_far: 409,
   already_cleared: 409,
   already_there: 409,
+  no_castle: 409,
+  no_ground: 503,
+  bad_fort: 400,
+  besieged: 409,
+  siege_refused: 409,
+  insufficient_resources: 409,
   // Somebody else's battle looks the same as one that never was.
   not_found: 404,
   finished: 409,

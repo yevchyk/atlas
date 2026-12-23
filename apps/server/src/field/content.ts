@@ -6,9 +6,11 @@ import {
   type FieldMap,
   type FieldRules,
   type FieldScenario,
+  type FortRules,
   fieldMapSchema,
   fieldRulesSchema,
   fieldScenarioSchema,
+  fortRulesSchema,
   type Troop,
   type TroopDwelling,
   type TroopSources,
@@ -28,6 +30,7 @@ const names = (folder: string) =>
 export interface FieldContent extends TroopSources {
   rules: FieldRules;
   campaign: Campaign;
+  fort: FortRules;
   scenarios: Map<string, FieldScenario>;
   maps: Map<string, FieldMap>;
 }
@@ -43,6 +46,7 @@ export function loadFieldContent(): FieldContent {
   const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(read("dwellings.json"));
   const wilds: TroopWilds = troopWildsSchema.parse(read("wilds.json"));
   const campaign = campaignSchema.parse(read("campaign.json"));
+  const fort = fortRulesSchema.parse(read("fort.json"));
   const scenarios = new Map(
     names("scenarios").map((f) => {
       const s = fieldScenarioSchema.parse(read(`scenarios/${f}`));
@@ -67,13 +71,24 @@ export function loadFieldContent(): FieldContent {
     ),
   );
   const { captains, models: heroModels } = campaign.leaders;
-  const figures = [...Object.values(captains), ...Object.values(campaign.lair.bosses)].map((f) => f.model);
+  const { castellans, militia } = fort.garrison;
+  const figures = [captains, campaign.lair.bosses, castellans].flatMap((f) => Object.values(f)).map((f) => f.model);
+  for (const id of Object.values(militia).flat()) if (!troops[id]) throw new Error(`fort.json: no troop "${id}"`);
   for (const id of [...figures, ...Object.values(heroModels)]) {
     if (!models.has(id)) throw new Error(`campaign.json: no 3D figure "${id}"`);
   }
   for (const id of Object.values(campaign.lair.spareFields)) {
     if (!maps.has(id)) throw new Error(`campaign.json: no field "${id}"`);
   }
-  cached = { rules: fieldRulesSchema.parse(read("field.json")), troops, dwellings, wilds, campaign, scenarios, maps };
+  cached = {
+    rules: fieldRulesSchema.parse(read("field.json")),
+    troops,
+    dwellings,
+    wilds,
+    campaign,
+    fort,
+    scenarios,
+    maps,
+  };
   return cached;
 }

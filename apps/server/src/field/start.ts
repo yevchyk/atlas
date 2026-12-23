@@ -1,5 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import {
+  type CastlePreview,
+  castleScenario,
   type FieldContext,
   type FieldStart,
   type LairAttack,
@@ -27,12 +29,16 @@ import { gameSources } from "../army/forge";
 import { takeLeader } from "../army/leaders";
 import { type ArmyRow, lockArmy, saveArmy } from "../army/service";
 import { loadBattleConfig } from "../battles/config";
+import { previewSiege, siegeMessages } from "../battles/service";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
 import { getLair, type LairView } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
+import { findCastle, type Hold, holdOf, presentGarrison, scout, strongholdOf } from "./fort";
+import { carryNote, saveNote } from "./notes";
 import { fieldAt } from "./place";
 import type { FieldBattleRow } from "./service";
 import { scenarioOf } from "./stage";
@@ -78,6 +84,7 @@ function withOwnArmy(
   squads: OwnSquads,
   leader: SquadHero | null,
   troops: FieldContext["troops"],
+  made: boolean,
 ): FieldScenario {
   const lead = Math.max(
     0,
@@ -87,11 +94,11 @@ function withOwnArmy(
     ...scenario,
     [scenario.player]: {
       ...scenario[scenario.player],
-      squads: squads.map(({ troop, count }, i) => ({
-        troop,
-        count,
-        ...(leader && i === lead ? { hero: leader } : {}),
-      })),
+      squads: [
+        ...squads.map(({ troop, count }, i) => ({ troop, count, ...(leader && i === lead ? { hero: leader } : {}) })),
+        // Siege engines and other helpers of this one battle.
+        ...(made ? scenario[scenario.player].squads : []),
+      ],
     },
   };
 }
@@ -108,6 +115,12 @@ interface Launch {
   seed: number;
   /** The player's own fighters; null for a try-out with the army of the scenario. */
   own: { squads: OwnSquads; leader: string | undefined } | null;
+  /** Something that must happen together with the start, under its locks: a siege is paid for, its defenders called. */
+  prepare?: (client: PoolClient, battleId: string) => Promise<Prepared>;
+}
+interface Prepared {
+  scenario: FieldScenario;
+  owner: { id: string; sent: Army };
 }
 
 /**
@@ -132,7 +145,8 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
     }
 
     const id = randomUUID();
-    let { scenario } = plan;
+    const prepared = await plan.prepare?.(client, id);
+    let scenario = prepared?.scenario ?? plan.scenario;
     let leader: SquadHero | null = null;
     if (plan.own) {
       let own: ArmyRow;
@@ -149,7 +163,7 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
       if (!leader && plan.own.leader !== undefined) {
         throw new FieldError("leader_busy", "Цей герой зараз не може вести битву.");
       }
-      scenario = withOwnArmy(scenario, plan.own.squads, leader, context.troops);
+      scenario = withOwnArmy(scenario, plan.own.squads, leader, context.troops, plan.made);
       if (plan.made) {
         const side = scenario[scenario.player];
         scenario = { ...scenario, [scenario.player]: { ...side, name: nationNames[own.nation] } };
@@ -157,8 +171,9 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
     }
     const { battle } = startScenario(plan.map, scenario, context, id, plan.seed);
     const { rows } = await client.query<FieldBattleRow>(
-      `INSERT INTO field_battles (id, player_id, kind, target, scenario, plan, place_id, side, army, sent, leader, state)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+      `INSERT INTO field_battles (id, player_id, kind, target, scenario, plan, place_id, side, army, sent, leader, state,
+         owner_id, owner_sent)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
       [
         id,
         playerId,
@@ -172,6 +187,8 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
         JSON.stringify(sent),
         leader?.id ?? null,
         JSON.stringify(battle),
+        prepared?.owner.id ?? null,
+        prepared ? JSON.stringify(prepared.owner.sent) : null,
       ],
     );
     return rows[0] as FieldBattleRow;
@@ -306,4 +323,112 @@ export async function attackLair(
       own: { squads: attack.squads, leader: attack.leader },
     },
   );
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Castles
+
+/** What besieging a castle costs and what stands in the way. */
+async function siegeTerms(db: Pool | PoolClient, playerId: string, castleId: string, now: number) {
+  const { cost, problems } = await previewSiege(db, playerId, castleId, now);
+  // Players do not gain levels yet, and big battles count their own limit.
+  const problem = problems.find((p) => p !== "level_too_low" && p !== "too_many_battles");
+  return { cost, problem: problem ? siegeMessages[problem] : null };
+}
+
+export async function previewCastle(
+  pool: Pool,
+  tiles: TileSource,
+  playerId: string,
+  castleId: string,
+  now = gameNow(),
+): Promise<CastlePreview> {
+  const castle = await findCastle(pool, "id", castleId);
+  if (!castle) throw new FieldError("not_found", "Такого замку немає.");
+  const hold = await holdOf(pool, tiles, castle);
+  return { ...(await scout(pool, hold)), ...(await siegeTerms(pool, playerId, castleId, now)) };
+}
+
+/**
+ * Besieges somebody's castle on its real streets, with the fort its owner has drawn. The price of the siege
+ * buys rams. The garrison that is at home fights by the owner's doctrine, together with the townsfolk.
+ */
+export async function besiegeCastle(
+  pool: Pool,
+  tiles: TileSource,
+  playerId: string,
+  castleId: string,
+  attack: LairAttack,
+  { now = gameNow(), log }: { now?: number; log?: (msg: string) => void } = {},
+): Promise<FieldBattleRow> {
+  const { fort: rules } = loadFieldContent();
+  const castle = await findCastle(pool, "id", castleId);
+  if (!castle) throw new FieldError("not_found", "Такого замку немає.");
+  const context = await contextOf(pool);
+  headCount(attack.squads, context.troops);
+  const hold = await holdOf(pool, tiles, castle, log);
+  const rams = rules.siege.engines.map((e) => ({ ...e, temporary: true }));
+  const scenario = async (db: Pool | PoolClient, fort: Hold["fort"]) =>
+    castleScenario(
+      await strongholdOf(db, hold, fort),
+      {
+        id: "siege",
+        name: `Облога: ${castle.owner_name}`,
+        about: "Проломи ворота або знайди обхід між будинками. Замок тримають залога й містяни.",
+        format: rules.siege.format,
+        player: "attacker",
+      },
+      { name: "Твоє військо", doctrine: "aggressive", squads: rams },
+      rules,
+    );
+
+  const alarm = {
+    title: "Твій замок в облозі",
+    text: "Залога й містяни стали на стіни. Подивись, як вони тримаються.",
+  };
+  const row = await launch(pool, playerId, context, {
+    kind: "siege",
+    target: castle.id,
+    scenario: await scenario(pool, hold.fort),
+    made: true,
+    map: hold.place.map,
+    placeId: hold.place.id,
+    seed: newSeed(),
+    own: { squads: attack.squads, leader: attack.leader },
+    prepare: async (client, battleId) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`siege:${castle.id}`]);
+      const { cost, problem } = await siegeTerms(client, playerId, castle.id, now);
+      if (problem) throw new FieldError("siege_refused", problem);
+      // Both armies are locked in one order, so two players who besiege each other do not wait forever.
+      await lockArmies(client, [playerId, castle.owner_id]);
+      await changeWalletInTransaction(
+        client,
+        playerId,
+        Object.fromEntries(Object.entries(cost).map(([resource, n]) => [resource, -(n ?? 0)])),
+        { reason: "siege", ref: `field:${battleId}`, idempotencyKey: `siege:${battleId}` },
+      );
+      const { rows } = await client.query<Hold["fort"]>(
+        "SELECT pieces, garrison, doctrine FROM castle_forts WHERE castle_id = $1 FOR UPDATE",
+        [castle.id],
+      );
+      const fort = rows[0] ?? hold.fort;
+      const home = await client.query<{ army: Army }>("SELECT army FROM army_players WHERE player_id = $1", [
+        castle.owner_id,
+      ]);
+      const army = home.rows[0]?.army ?? {};
+      const { squads, sent } = presentGarrison(fort.garrison, army);
+      if (Object.keys(sent).length > 0) await saveArmy(client, castle.owner_id, takeFromArmy(army, sent) ?? army);
+      await saveNote(client, castle.owner_id, battleId, alarm);
+      return { scenario: await scenario(client, { ...fort, garrison: squads }), owner: { id: castle.owner_id, sent } };
+    },
+  });
+  carryNote(castle.owner_id, { ...alarm, ref: row.id });
+  return row;
+}
+
+/** Locks the armies of several players, always in the same order. */
+export async function lockArmies(client: PoolClient, players: readonly string[]): Promise<void> {
+  await client.query("SELECT 1 FROM army_players WHERE player_id = ANY($1::uuid[]) ORDER BY player_id FOR UPDATE", [
+    players,
+  ]);
 }

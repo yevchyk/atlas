@@ -114,7 +114,7 @@ export const humanBuildSchema = z
   .strict();
 export type HumanBuild = z.infer<typeof humanBuildSchema>;
 
-export const beastSpecies = ["horse", "wolf", "hound", "bear", "boar", "lion", "elk", "wyrm", "rat"] as const;
+export const beastSpecies = ["horse", "wolf", "hound", "bear", "boar", "lion", "elk", "tur", "wyrm", "rat"] as const;
 export const beastBuildSchema = z
   .object({
     species: z.enum(beastSpecies),
@@ -131,7 +131,8 @@ export const beastBuildSchema = z
     wingSpan: share(0.4, 2.5),
     horns: z.enum(["none", "short", "long", "antlers", "crown"]).default("none"),
     spikes: z.enum(["none", "ridge", "quills", "crystals"]).default("none"),
-    tack: z.enum(["none", "saddle", "caparison", "plate"]).default("none"),
+    /** `ram`: an iron-shod log on a frame, for breaking gates. */
+    tack: z.enum(["none", "saddle", "caparison", "plate", "ram"]).default("none"),
     mane: z.boolean().default(true),
   })
   .strict();

@@ -1,0 +1,22 @@
+{
+  "id": "taran",
+  "name": "Тур-таран",
+  "nation": "wild",
+  "kind": "monster",
+  "beast": {
+    "species": "tur",
+    "size": 1.7,
+    "bulk": 1.15,
+    "horns": "long",
+    "tack": "ram"
+  },
+  "palette": {
+    "hair": "#1d1512",
+    "skin": "#4a372c",
+    "hide": "#3b2a20",
+    "bone": "#d8c9a4",
+    "wood": "#7a5636",
+    "metal": "#6d7176",
+    "metal2": "#8a5a34"
+  }
+}

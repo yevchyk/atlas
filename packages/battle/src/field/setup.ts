@@ -40,6 +40,8 @@ export interface FieldSetup {
   attacker: { doctrine: StrategyId; squads: SquadSetup[] };
   defender: { doctrine: StrategyId; squads: SquadSetup[] };
   structures?: StructureSetup[];
+  /** The defenders hold a castle: they wait for the enemy, and time is on their side. By default, when it has walls. */
+  siege?: boolean;
 }
 
 export const stanceOfDoctrine = (doctrine: StrategyId): Stance =>
@@ -195,7 +197,7 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
     sides: { attacker: sideState("attacker"), defender: sideState("defender") },
     waiting: [],
     rng: createRng(setup.seed).state(),
-    siege: structures.length > 0,
+    siege: setup.siege ?? structures.length > 0,
   };
 }
 

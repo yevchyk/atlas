@@ -348,8 +348,19 @@ async function findSiegeTarget(db: Pool | PoolClient, castleId: string): Promise
   return rows[0] ?? null;
 }
 
+/** Whether anybody stands at the walls now, in a battle of either kind. */
+export async function isBesieged(db: Pool | PoolClient, castleId: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM battles WHERE kind = 'siege' AND target_id = $1 AND status = 'active'
+     UNION ALL
+     SELECT 1 FROM field_battles WHERE kind = 'siege' AND target = $1 AND status = 'active' LIMIT 1`,
+    [castleId],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
 /** A castle's building levels as of `now` (finished constructions count, lazily). */
-async function castleLevels(db: Pool | PoolClient, castleId: string, now: number): Promise<BuildingLevels> {
+export async function castleLevels(db: Pool | PoolClient, castleId: string, now: number): Promise<BuildingLevels> {
   const levels = await db.query<{ building: string; level: number }>(
     "SELECT building, level FROM castle_buildings WHERE castle_id = $1",
     [castleId],
@@ -411,11 +422,7 @@ export async function previewSiege(
     if (distance > rules.siege.radiusMeters) problems.push("too_far");
   }
 
-  const besieged = await db.query(
-    "SELECT 1 FROM battles WHERE kind = 'siege' AND target_id = $1 AND status = 'active' LIMIT 1",
-    [castleId],
-  );
-  if ((besieged.rowCount ?? 0) > 0) problems.push("under_siege");
+  if (await isBesieged(db, castleId)) problems.push("under_siege");
   const shield = await db.query<{ shield_until: Date | null }>("SELECT shield_until FROM castles WHERE id = $1", [
     castleId,
   ]);
@@ -435,7 +442,7 @@ export async function previewSiege(
   return { castleId, defenderLevel, cost, distance, problems };
 }
 
-const siegeMessages: Record<SiegeProblem, string> = {
+export const siegeMessages: Record<SiegeProblem, string> = {
   not_found: "Такого замку немає.",
   own_castle: "Це твій замок.",
   level_too_low: "Облога відкривається з вищим рівнем гравця.",

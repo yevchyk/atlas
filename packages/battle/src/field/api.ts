@@ -1,4 +1,4 @@
-import type { Army, BattleFormatId, FieldMap, ResourceId } from "@atlas/shared";
+import type { Army, BattleFormatId, FieldMap, FieldScenario, FortPiece, PlayerNation, ResourceId } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import type { FieldStage } from "./scenario";
 import type { FieldEvent, FieldSide } from "./types";
@@ -38,6 +38,47 @@ export interface LairPreview {
   problem: string | null;
 }
 
+export type FieldScenarioSquads = FieldScenario["attacker"]["squads"];
+
+/** GET /field/fort: the ground around the player's castle and what stands on it. */
+export interface FortView {
+  castleId: string;
+  owner: string;
+  nation: PlayerNation;
+  map: FieldMap;
+  castle: { x: number; y: number; size: number };
+  townHall: number;
+  pieces: FortPiece[];
+  /** A sensible fort for this ground, for those who do not want to draw. */
+  ready: FortPiece[];
+  garrison: OwnSquads;
+  /** Townsfolk who stand by the castle in any case. */
+  militia: OwnSquads;
+  doctrine: StrategyId;
+  /** Somebody is at the walls now: nothing can be changed. */
+  besieged: boolean;
+}
+
+/** PUT /field/fort */
+export interface FortPlan {
+  pieces: FortPiece[];
+  garrison: OwnSquads;
+  doctrine: StrategyId;
+}
+
+/** GET /field/castles/:id: somebody's castle as a scout sees it. Traps and the garrison's squads stay hidden. */
+export interface CastlePreview {
+  id: string;
+  owner: string;
+  format: BattleFormatId;
+  walls: number;
+  towers: number;
+  /** Rounded: a scout counts fires, not heads. */
+  worth: number;
+  cost: Partial<Record<ResourceId, number>>;
+  problem: string | null;
+}
+
 /** GET /field/battles/:id/stage: the ground of a battle that is not a scenario of the game's content. */
 export interface FieldStageReply {
   map: FieldMap;
@@ -61,12 +102,17 @@ export interface FieldResult {
   card: string | null;
   /** What the leader has learned, and whether they are out for a while. */
   leader?: { name: string; xp: number; out: boolean };
+  /** For the owner of a castle that was taken: what was carried away, and how many pieces of the fort lie broken. */
+  taken?: Partial<Record<ResourceId, number>>;
+  broken?: number;
 }
 
 export interface FieldBattleSummary {
   id: string;
-  /** A scenario of the content, a lair on the map or somebody's castle. */
+  /** A scenario of the content, a lair on the map, or somebody's castle. */
   kind: "scenario" | "lair" | "siege";
+  /** False for the owner of a besieged castle: they watch, the garrison fights by their doctrine. */
+  mine: boolean;
   scenario: string;
   name: string;
   side: FieldSide;

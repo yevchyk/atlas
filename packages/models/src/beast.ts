@@ -157,6 +157,30 @@ const anatomy: Record<Species, Anatomy> = {
     coat: "fur",
     mane: 0.08,
   },
+  // The aurochs: a hump over the shoulders and a low heavy head.
+  tur: {
+    trunk: [
+      [-0.9, 1.14, 0.05, 0.05, 0.05],
+      [-0.84, 1.14, 0.2, 0.2, 0.2],
+      [-0.58, 1.1, 0.32, 0.3, 0.36],
+      [-0.2, 1.08, 0.36, 0.33, 0.42],
+      [0.16, 1.1, 0.37, 0.44, 0.46],
+      [0.46, 1.14, 0.33, 0.52, 0.46],
+      [0.7, 1.1, 0.25, 0.36, 0.36],
+      [0.83, 1.06, 0.08, 0.1, 0.1],
+    ],
+    hind: { hip: [0.2, 0.98, -0.58], hock: [0.48, -0.12], r: [0.21, 0.09, 0.06, 0.054] },
+    fore: { hip: [0.21, 0.9, 0.44], hock: [0.46, 0.0], r: [0.19, 0.09, 0.06, 0.054] },
+    neck: { from: [0, 1.18, 0.6], to: [0, 1.06, 0.98], r0: [0.25, 0.37], r1: [0.17, 0.22] },
+    head: { length: 0.58, w: 0.15, h: 0.175, muzzle: 0.62, pitch: 0.8 },
+    ears: [0.15, 0.055, 1],
+    pattern: { back: -0.25, legs: 0.7, belly: 0.2, muzzle: -0.5 },
+    tail: { from: [0, 1.28, -0.86], to: [0, 0.5, -1.0], r: [0.028, 0.05], hair: 0.35 },
+    foot: "hoof",
+    footSize: 0.07,
+    coat: "fur",
+    mane: 0.15,
+  },
   boar: {
     trunk: [
       [-0.68, 0.62, 0.04, 0.04, 0.04],
@@ -1008,6 +1032,10 @@ function tack(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => 
   const { a, s, build } = f;
   const seat = f.saddle;
   const skin: Skin = [j("root"), j("bchest"), 0.6];
+  if (build.tack === "ram") {
+    b.part("tack.ram", () => ram(b, f, ring, skin));
+    return;
+  }
   b.part(`tack.${build.tack}`, () => {
     // Saddle and girth.
     b.loft(
@@ -1138,6 +1166,72 @@ function tack(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => 
         );
       }
     });
+  });
+}
+
+/** A log with an iron beak, tied to two trestles on the back: it strikes the gate before the beast does. */
+function ram(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => Ring, skin: Skin): void {
+  const { a, s, build } = f;
+  const wide = build.bulk ** 0.5;
+  const top = Math.max(...a.trunk.map((x) => x[1] + x[3])) * s + f.lift + 0.24 * s;
+  const nose = (f.neckEnds[0] as V3)[2] + (a.head.length * build.head + 0.42) * s;
+  const tail = (a.trunk[0] as Slice)[0] * s - 0.1 * s;
+  const wood: LoftOptions = { slot: "wood", tile: "bark", density: 2.2 / s, seg: 9 };
+  b.tube(
+    [
+      { p: [0, top, tail], r: 0.15 * s },
+      { p: [0, top, (tail + nose) / 2], r: 0.17 * s },
+      { p: [0, top, nose - 0.2 * s], r: 0.18 * s },
+    ],
+    skin,
+    { ...wood, up: [0, 1, 0], capStart: true, capEnd: true },
+  );
+  const iron: LoftOptions = { slot: "metal", tile: "steel", density: 3 / s, seg: 9, up: [0, 1, 0] } as LoftOptions;
+  b.tube(
+    [
+      { p: [0, top, nose - 0.42 * s], r: 0.205 * s },
+      { p: [0, top, nose - 0.12 * s], r: 0.22 * s },
+      { p: [0, top, nose + 0.08 * s], r: 0.15 * s },
+      { p: [0, top, nose + 0.2 * s], r: 0.03 * s },
+    ],
+    skin,
+    { ...iron, capStart: true, capEnd: true },
+  );
+  // Rows of the trunk that carry the trestles and the straps.
+  const rows = a.trunk.filter((x) => x[0] > a.hind.hip[2] * 0.9 && x[0] < a.fore.hip[2] * 1.2);
+  const carriers = [rows[0], rows[rows.length - 1]].filter((x): x is Slice => x !== undefined);
+  for (const slice of carriers) {
+    const z = slice[0] * s;
+    for (const x of [-1, 1]) {
+      b.tube(
+        [
+          { p: [x * slice[2] * wide * s * 1.08, slice[1] * s + f.lift, z], r: 0.05 * s },
+          { p: [x * 0.13 * s, top + 0.12 * s, z], r: 0.045 * s },
+        ],
+        skin,
+        { ...wood, seg: 6, capEnd: true },
+      );
+    }
+    b.tube(
+      [-1, 1].map((x) => ({ p: [x * 0.24 * s, top - 0.16 * s, z] as V3, r: 0.045 * s })),
+      skin,
+      { ...wood, seg: 6, up: [0, 1, 0], capStart: true, capEnd: true },
+    );
+    const g = ring(slice, 0.025 * s);
+    b.loft(
+      [-0.06, 0.06].map((d) => ({ ...g, c: [g.c[0], g.c[1], g.c[2] + d * s] as V3 })),
+      { slot: "leather", tile: "leather", density: 6 / s, seg: 14 },
+    );
+  }
+  b.detail(1, () => {
+    for (const t of [0.12, 0.42, 0.66]) {
+      const z = lerp(tail, nose, t);
+      b.tube(
+        [-0.05, 0.05].map((d) => ({ p: [0, top, z + d * s] as V3, r: 0.185 * s })),
+        skin,
+        { slot: t === 0.42 ? "leather" : "metal2", seg: 9, up: [0, 1, 0] },
+      );
+    }
   });
 }
 

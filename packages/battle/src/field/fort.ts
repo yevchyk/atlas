@@ -1,0 +1,351 @@
+import {
+  type BattleFormatId,
+  enemyOfWorth,
+  type FieldMap,
+  type FieldScenario,
+  type FortPiece,
+  type FortRules,
+  fortLimits,
+  isWall,
+  type PlayerNation,
+  type ResourceId,
+  structureKinds,
+  type Troop,
+} from "@atlas/shared";
+import type { StrategyId } from "../strategies";
+import type { FieldScenarioSquads, OwnSquads } from "./api";
+import { cellAt, cellSize, type FieldGrid, ground, nearestFree, prepareField, solid } from "./grid";
+import { approach } from "./ground";
+import { clamp, distance, div, type Point } from "./math";
+import type { StructureSetup } from "./setup";
+import type { FieldSide } from "./types";
+
+/** The player's own castle: where its pieces may stand, and a sensible fort for those who do not want to draw. */
+
+export type FortProblem = "outside" | "keep" | "taken" | "water" | "house" | "too-many" | "shape";
+
+/** The keep stands at the castle's place, or at the nearest open ground large enough for it. */
+function keepSpot(map: Omit<FieldMap, "zones">, spot: Point, rules: FortRules): Point | null {
+  const nowhere = { x: 0, y: 0, w: 0, h: 0, facing: 0 };
+  const grid = prepareField({ ...map, zones: { attacker: nowhere, defender: nowhere } });
+  // The attackers need a strip of open field between the edge and the walls.
+  const rim = div(div(rules.cells * rules.step, 2) + 4000, cellSize);
+  const wish = {
+    x: clamp(spot.x, rim * cellSize, map.size - rim * cellSize),
+    y: clamp(spot.y, rim * cellSize, map.size - rim * cellSize),
+  };
+  // Real houses stay where they are: the keep looks for a yard or a square of its size.
+  const reach = Math.ceil((div(rules.keep, 2) + 400) / cellSize);
+  const yard = (c: number) => {
+    const [cx, cy] = [c % grid.n, div(c, grid.n)];
+    if (cx < rim || cy < rim || cx > grid.n - rim || cy > grid.n - rim) return false;
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const at = c + dy * grid.n + dx;
+        if (solid(grid, at) || grid.ground[at] === ground.bridge) return false;
+      }
+    }
+    return true;
+  };
+  return nearestFree(grid, wish, yard, 60);
+}
+
+/** Where the keep stands and where both sides of a siege line up. Null when no castle can stand on this field. */
+export function castleGround(
+  map: Omit<FieldMap, "zones">,
+  spot: Point,
+  rules: FortRules,
+): { castle: Point & { size: number }; zones: FieldMap["zones"] } | null {
+  const keep = keepSpot(map, spot, rules);
+  // Room between the widest wall and those who only line up; a keep in the very middle of a field must have it too.
+  const attacker = keep && approach(map, keep, div(rules.cells * rules.step, 2) + 1500);
+  if (!keep || !attacker) return null;
+  const reach = Math.max(3300, div(rules.keep, 2) + 200);
+  return {
+    castle: { x: keep.x, y: keep.y, size: rules.keep },
+    zones: { attacker, defender: { x: keep.x, y: keep.y, w: reach, h: reach, facing: (attacker.facing + 8) % 16 } },
+  };
+}
+
+const corner = (keep: Point, rules: FortRules, x: number, y: number): Point => ({
+  x: keep.x + (x - div(rules.cells, 2)) * rules.step,
+  y: keep.y + (y - div(rules.cells, 2)) * rules.step,
+});
+
+/** A piece as the engine wants it. */
+export function pieceOnField(piece: FortPiece, keep: Point, rules: FortRules): StructureSetup {
+  const { kind, x, y, dir } = piece;
+  const a = corner(keep, rules, x, y);
+  if (!isWall(kind)) {
+    const half = div(rules.step, 2);
+    return { kind, side: "defender", a: { x: a.x + half, y: a.y + half } };
+  }
+  return { kind, side: "defender", a, b: corner(keep, rules, x + (dir === "h" ? 1 : 0), y + (dir === "v" ? 1 : 0)) };
+}
+
+/** Pieces that stand; broken ones wait for repair. */
+export const fortOnField = (pieces: readonly FortPiece[], keep: Point, rules: FortRules): StructureSetup[] =>
+  pieces.filter((p) => !p.broken).map((p) => pieceOnField(p, keep, rules));
+
+/** Two pieces cannot be in one place: one wall on a line, one thing in a cell. */
+export const pieceKey = (p: Pick<FortPiece, "kind" | "x" | "y" | "dir">): string =>
+  isWall(p.kind) ? `${p.x}:${p.y}:${p.dir}` : `${p.x}:${p.y}`;
+
+const middleOf = (piece: FortPiece, keep: Point, rules: FortRules): Point => {
+  const { a, b } = pieceOnField(piece, keep, rules);
+  return b ? { x: div(a.x + b.x, 2), y: div(a.y + b.y, 2) } : a;
+};
+
+/** Whether one piece may stand where it is, whatever else there is. Null means yes. */
+export function pieceProblem(grid: FieldGrid, piece: FortPiece, keep: Point, rules: FortRules): FortProblem | null {
+  const { kind, x, y, dir } = piece;
+  const wall = isWall(kind);
+  if (wall !== (dir !== undefined)) return "shape";
+  const last = rules.cells - 1;
+  if (x > (wall && dir === "v" ? rules.cells : last) || y > (wall && dir === "h" ? rules.cells : last))
+    return "outside";
+  const at = middleOf(piece, keep, rules);
+  const reach = div(rules.keep, 2) + (wall ? 200 : 400);
+  if (Math.abs(at.x - keep.x) < reach && Math.abs(at.y - keep.y) < reach) return "keep";
+  if (at.x < 0 || at.y < 0 || at.x >= grid.map.size || at.y >= grid.map.size) return "outside";
+  const under = grid.ground[cellAt(grid, at)];
+  if (under === ground.water) return "water";
+  // A house is a wall already.
+  if (under === ground.building) return "house";
+  return null;
+}
+
+/** What is wrong with a whole fort; null when it may be built. */
+export function fortProblem(
+  grid: FieldGrid,
+  pieces: readonly FortPiece[],
+  keep: Point,
+  rules: FortRules,
+  townHall: number,
+): { piece: FortPiece | null; problem: FortProblem } | null {
+  const limits = fortLimits(rules, townHall);
+  const seen = new Set<string>();
+  const count: Partial<Record<FortPiece["kind"], number>> = {};
+  for (const piece of pieces) {
+    const problem = pieceProblem(grid, piece, keep, rules);
+    if (problem) return { piece, problem };
+    const key = pieceKey(piece);
+    if (seen.has(key)) return { piece, problem: "taken" };
+    seen.add(key);
+    count[piece.kind] = (count[piece.kind] ?? 0) + 1;
+    if ((count[piece.kind] as number) > limits[piece.kind]) return { piece, problem: "too-many" };
+  }
+  return null;
+}
+
+/**
+ * A ready fort: a wall around the keep with a gate towards the enemy, towers at its corners. What the limits
+ * do not allow stays open on the far side. Lines that houses already block are left to the houses.
+ */
+export function readyFort(
+  grid: FieldGrid,
+  keep: Point,
+  attackers: Point,
+  rules: FortRules,
+  townHall: number,
+): FortPiece[] {
+  const limits = fortLimits(rules, townHall);
+  const half = div(rules.cells, 2);
+  const ring = Math.min(limits.ring, half);
+  const [low, high] = [half - ring, half + ring];
+  const lines: FortPiece[] = [];
+  for (let i = low; i < high; i++) {
+    lines.push({ kind: "fence", x: i, y: low, dir: "h" }, { kind: "fence", x: i, y: high, dir: "h" });
+    lines.push({ kind: "fence", x: low, y: i, dir: "v" }, { kind: "fence", x: high, y: i, dir: "v" });
+  }
+  const far = (p: FortPiece) => distance(middleOf(p, keep, rules), attackers);
+  const nearest = (a: FortPiece, b: FortPiece) => far(a) - far(b) || a.x - b.x || a.y - b.y;
+  const free = lines.filter((p) => pieceProblem(grid, p, keep, rules) === null).sort(nearest);
+  // Gates where the wall is closest to the enemy, and the second one as far from the first as can be.
+  const gates: FortPiece[] = [];
+  const first = free[0];
+  if (first && limits.gate > 0) gates.push(first);
+  if (first && limits.gate > 1) gates.push(free.at(-1) as FortPiece);
+  const walls = free.filter((p) => !gates.includes(p)).slice(0, limits.fence);
+
+  const towers: FortPiece[] = [];
+  const put = (kind: "archer-tower" | "cannon" | "trap", spots: Array<[number, number]>, most: number) => {
+    const able = spots
+      .map(([x, y]): FortPiece => ({ kind, x, y }))
+      .filter((p) => pieceProblem(grid, p, keep, rules) === null)
+      .filter((p) => !towers.some((t) => t.x === p.x && t.y === p.y))
+      .sort(nearest);
+    towers.push(...able.slice(0, most));
+  };
+  const inner: Array<[number, number]> = [];
+  const outer: Array<[number, number]> = [];
+  for (let y = low - 2; y <= high + 1; y++) {
+    for (let x = low - 2; x <= high + 1; x++) {
+      if (x < 0 || y < 0) continue;
+      const inside = x >= low && x < high && y >= low && y < high;
+      const edge = x === low || x === high - 1 || y === low || y === high - 1;
+      if (inside && edge) inner.push([x, y]);
+      if (x === low - 2 || x === high + 1 || y === low - 2 || y === high + 1) outer.push([x, y]);
+    }
+  }
+  const corners = inner.filter(([x, y]) => (x === low || x === high - 1) && (y === low || y === high - 1));
+  put("archer-tower", corners, limits["archer-tower"]);
+  put("archer-tower", inner, limits["archer-tower"] - towers.length);
+  put("cannon", inner, limits.cannon);
+  put("trap", outer, limits.trap);
+  return [...gates.map((g): FortPiece => ({ ...g, kind: "gate" })), ...walls, ...towers];
+}
+
+// ---------------------------------------------------------------------------------------------------
+// The bill
+
+type Price = Partial<Record<ResourceId, number>>;
+
+function priceOf(kind: FortPiece["kind"], count: number, percent: number, rules: FortRules): Price {
+  const price = Object.entries(rules.cost[kind]).map(([r, n]) => [r, Math.trunc((n * count * percent) / 100)]);
+  return Object.fromEntries(price.filter(([, n]) => n !== 0));
+}
+
+function sum(prices: readonly Price[]): Price {
+  const all: Price = {};
+  for (const price of prices) {
+    for (const [r, n] of Object.entries(price) as Array<[ResourceId, number]>) all[r] = (all[r] ?? 0) + n;
+  }
+  return Object.fromEntries(Object.entries(all).filter(([, n]) => n !== 0));
+}
+
+/** What the pieces that stand have cost: all of it comes back when the castle moves to another place. */
+export const fortWorth = (pieces: readonly FortPiece[], rules: FortRules): Price =>
+  sum(pieces.filter((p) => !p.broken).map((p) => priceOf(p.kind, 1, 100, rules)));
+
+/** What it takes to mend everything that is broken. */
+export const repairPrice = (pieces: readonly FortPiece[], rules: FortRules): Price =>
+  sum(
+    structureKinds
+      .map((k) => priceOf(k, pieces.filter((p) => p.broken && p.kind === k).length, 100, rules))
+      .map(
+        (price) =>
+          Object.fromEntries(
+            Object.entries(price).map(([r, n]) => [r, Math.ceil((n * rules.repairShare) / 100)]),
+          ) as Price,
+      ),
+  );
+
+/**
+ * What changes when a fort is redrawn; in `pay` the player's money goes down with a minus. To move a piece
+ * costs nothing, a new one is paid for, one taken down gives a part of its price back. Broken pieces stay
+ * broken wherever they are moved, until they are mended.
+ */
+export function redrawFort(
+  old: readonly FortPiece[],
+  plan: readonly FortPiece[],
+  rules: FortRules,
+): { pieces: FortPiece[]; pay: Price } {
+  const pieces: FortPiece[] = [];
+  const bill: Price[] = [];
+  for (const kind of structureKinds) {
+    const [was, now] = [old.filter((p) => p.kind === kind), plan.filter((p) => p.kind === kind)];
+    const broken = new Set(was.filter((p) => p.broken).map(pieceKey));
+    const removed = Math.max(0, was.length - now.length);
+    // Rubble is carted away first, and nobody pays for it.
+    const stillBroken = Math.max(0, broken.size - removed);
+    const sold = removed - (broken.size - stillBroken);
+    bill.push(priceOf(kind, -Math.max(0, now.length - was.length), 100, rules));
+    bill.push(priceOf(kind, sold, rules.refundShare, rules));
+    const inPlace = now.filter((p) => broken.has(pieceKey(p)));
+    const others = now.filter((p) => !broken.has(pieceKey(p)));
+    [...inPlace, ...others].forEach(({ x, y, dir }, i) => {
+      pieces.push({ kind, x, y, ...(dir ? { dir } : {}), ...(i < stillBroken ? { broken: true as const } : {}) });
+    });
+  }
+  return { pieces, pay: sum(bill) };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// The battle at the walls
+
+const levelled = <T>(list: readonly T[], level: number): T => list[Math.min(list.length, Math.max(1, level)) - 1] as T;
+
+/** Townsfolk who take up arms, by nation and town hall. They cost nothing and never join anybody's army. */
+export function militiaOf(
+  nation: PlayerNation,
+  townHall: number,
+  rules: FortRules,
+  troops: Record<string, Troop>,
+): OwnSquads {
+  const { militia, militiaSquads, militiaShare } = rules.garrison;
+  return (militia[nation] ?? []).slice(0, levelled(militiaSquads, townHall)).map((troop) => ({
+    troop,
+    count: Math.max(1, Math.round(((troops[troop]?.count ?? 1) * militiaShare) / 100)),
+  }));
+}
+
+/** The defenders: a castellan leads, the militia is marked as nobody's own. */
+function defenders(nation: PlayerNation, garrison: OwnSquads, militia: OwnSquads, rules: FortRules) {
+  const castellan = rules.garrison.castellans[nation];
+  const all: FieldScenarioSquads = [...garrison, ...militia.map((m) => ({ ...m, temporary: true }))];
+  // The largest crowd is the safest place to command from.
+  const lead = all.reduce((best, s, i) => ((s.count ?? 0) > (all[best]?.count ?? 0) ? i : best), 0);
+  return all.map((s, i) => (i === lead && castellan ? { ...s, hero: { id: "castellan", ...castellan } } : s));
+}
+
+/** Somebody's castle on its ground, with everybody and everything that defends it. */
+export interface Stronghold {
+  /** Of the field. */
+  mapId: string;
+  owner: string;
+  nation: PlayerNation;
+  castle: Point & { size: number };
+  zones: FieldMap["zones"];
+  pieces: readonly FortPiece[];
+  garrison: OwnSquads;
+  militia: OwnSquads;
+  doctrine: StrategyId;
+}
+
+/** A battle at the walls as a scenario: the same for a siege on the server and a drill on the player's screen. */
+export function castleScenario(
+  hold: Stronghold,
+  about: { id: string; name: string; about: string; format: BattleFormatId; player: FieldSide },
+  attacker: FieldScenario["attacker"],
+  rules: FortRules,
+): FieldScenario {
+  return {
+    ...about,
+    map: hold.mapId,
+    foeShare: 100,
+    castle: hold.castle,
+    zones: hold.zones,
+    attacker,
+    defender: {
+      name: `Замок · ${hold.owner}`,
+      doctrine: hold.doctrine,
+      squads: defenders(hold.nation, hold.garrison, hold.militia, rules),
+    },
+    structures: fortOnField(hold.pieces, hold.castle, rules),
+  };
+}
+
+/** The horde tries the player's own walls, before they are paid for. Nobody loses anything. */
+export function drillScenario(
+  hold: Stronghold,
+  townHall: number,
+  horde: FieldScenario["attacker"],
+  rules: FortRules,
+  troops: Record<string, Troop>,
+): FieldScenario {
+  // Their places are made for another field.
+  const squads = horde.squads.map(({ at: _, ...s }) => s);
+  return castleScenario(
+    hold,
+    {
+      id: "drill",
+      name: "Пробна облога",
+      about: "Орда пробує твої стіни. Утрат і здобичі не буде.",
+      format: rules.siege.drillFormat,
+      player: "defender",
+    },
+    { ...horde, squads: enemyOfWorth(squads, troops, levelled(rules.siege.drillWorth, townHall)) },
+    rules,
+  );
+}

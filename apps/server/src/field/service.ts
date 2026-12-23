@@ -38,15 +38,17 @@ import {
 import { gameSources } from "../army/forge";
 import { releaseLeader } from "../army/leaders";
 import { lockArmy, saveArmy } from "../army/service";
+import { applySiegeLoss } from "../castle/buildings";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { clearObject } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
+import { breakFort } from "./fort";
 import { carryNote, type NoteText, noteOf, saveNote } from "./notes";
 import { gridOf, mapOf, type StageRow, scenarioOf } from "./stage";
-import { contextOf } from "./start";
+import { contextOf, lockArmies } from "./start";
 
 interface LoggedEvent {
   tick: number;
@@ -63,6 +65,10 @@ export interface FieldBattleRow extends StageRow {
   side: FieldSide;
   army: "own" | "scenario";
   sent: Army;
+  /** The owner of a besieged castle, their fighters in it, and what the siege has cost them. */
+  owner_id: string | null;
+  owner_sent: Army | null;
+  owner_result: FieldResult | null;
   status: "active" | "finished";
   state: FieldBattle;
   events: LoggedEvent[];
@@ -147,7 +153,7 @@ async function withBattle(
   now: number,
   change: (row: FieldBattleRow, context: FieldContext, grid: FieldGrid) => void = () => undefined,
 ): Promise<FieldBattleRow> {
-  const notes: NoteText[] = [];
+  const notes: Array<{ to: string; note: NoteText }> = [];
   let changed = false;
   const row = await withTransaction(pool, async (client) => {
     const { rows } = await client.query<FieldBattleRow>("SELECT * FROM field_battles WHERE id = $1 FOR UPDATE", [
@@ -163,6 +169,9 @@ async function withBattle(
       return row;
     }
     const context = await contextOf(client);
+    // A besieger who does not begin holds the castle's owner up, so the battle begins without them.
+    const begins = lineUpEnds(row);
+    if (begins !== null && now >= begins) row.clock_from = new Date(begins);
     const before = JSON.stringify([row.state.tick, row.auto]);
     const due = row.clock_from ? ticksDue(row.state, row.clock_from.getTime(), now, tickMs(row) / 1000) : 0;
     let fresh: LoggedEvent[] = [];
@@ -182,14 +191,21 @@ async function withBattle(
 
     const note = noteFor(row, fresh, playerId !== null);
     if (note) {
-      notes.push(note);
+      notes.push({ to: row.player_id, note });
       await saveNote(client, row.player_id, row.id, note);
       row.noted_at = new Date();
     }
-    if (row.state.phase === "over") await finish(client, row, context);
+    if (row.state.phase === "over") {
+      await finish(client, row, context);
+      const news = row.owner_id !== null && ownerNote(row);
+      if (row.owner_id !== null && news) {
+        notes.push({ to: row.owner_id, note: news });
+        await saveNote(client, row.owner_id, row.id, news);
+      }
+    }
     await client.query(
       `UPDATE field_battles SET state = $2, events = $3, auto = $4, seen_at = $5, noted_at = $6, status = $7,
-         winner = $8, result = $9, clock_from = $10, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
+         winner = $8, result = $9, clock_from = $10, owner_result = $11, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
        WHERE id = $1`,
       [
         row.id,
@@ -202,13 +218,20 @@ async function withBattle(
         row.winner,
         row.result === null ? null : JSON.stringify(row.result),
         row.clock_from,
+        row.owner_result === null ? null : JSON.stringify(row.owner_result),
       ],
     );
     return row;
   });
-  for (const note of notes) carryNote(row.player_id, { ...note, ref: row.id });
+  for (const { to, note } of notes) carryNote(to, { ...note, ref: row.id });
   if (changed && row.status === "active") watch(row.id);
   return row;
+}
+
+/** When a siege begins without its besieger's word (milliseconds); null when there is nothing to wait for. */
+function lineUpEnds(row: FieldBattleRow): number | null {
+  if (row.kind !== "siege" || row.clock_from !== null || row.status !== "active") return null;
+  return row.created_at.getTime() + loadFieldContent().fort.siege.deployMinutes * 60_000;
 }
 
 /** At most one note at a time, not too often and not right after a look. The end is told in any case. */
@@ -237,7 +260,10 @@ export async function nextLook(pool: Pool, battleId: string): Promise<{ at: numb
     battleId,
   ]);
   const row = rows[0];
-  if (!row?.clock_from) return null;
+  if (!row) return null;
+  const begins = lineUpEnds(row);
+  if (begins !== null) return { at: begins, tick: 0 };
+  if (!row.clock_from) return null;
   const length = tickMs(row);
   // Notes that would not be sent anyway are not worth a timer: a quick battle is only told about at its end.
   const { quietSeconds, gapMinutes } = loadFieldContent().campaign.notify;
@@ -257,13 +283,22 @@ export async function nextLook(pool: Pool, battleId: string): Promise<{ at: numb
 // ---------------------------------------------------------------------------------------------------
 // The end
 
+/** Fighters who live; helpers of this one battle belong to nobody and go their own way. */
 const alive = (squads: readonly Squad[], context: FieldContext): Army => {
   const army: Army = {};
   for (const s of squads) {
     const troop = context.troops[s.troop];
-    if (troop && s.status !== "dead") army[s.troop] = (army[s.troop] ?? 0) + fightersOf(s, troop);
+    if (troop && !s.temporary && s.status !== "dead") army[s.troop] = (army[s.troop] ?? 0) + fightersOf(s, troop);
   }
   return army;
+};
+
+const addUp = (a: WalletChanges, b: WalletChanges): WalletChanges => {
+  const sum = { ...a };
+  for (const [resource, n] of Object.entries(b) as Array<[keyof WalletChanges, number]>) {
+    sum[resource] = (sum[resource] ?? 0) + n;
+  }
+  return sum;
 };
 
 /** What a victory brings: a lair keeps its own treasure, a scenario pays by its length. */
@@ -288,6 +323,39 @@ async function dismissLeader(client: PoolClient, row: FieldBattleRow, result: Fi
   result.leader = { name: led?.hero?.name ?? "Герой", xp: lesson.xp, out: lesson.routed };
 }
 
+/**
+ * After a siege: the garrison goes back home, what has fallen in the fort stays broken, and a castle that is
+ * taken pays for it (plunder, damaged buildings, a shield). Returns what the besieger carries away.
+ */
+async function endSiege(client: PoolClient, row: FieldBattleRow, context: FieldContext): Promise<WalletChanges> {
+  const castleId = row.target;
+  if (row.owner_id === null || castleId === null) return {};
+  const { returnShare } = loadFieldContent().campaign;
+  const own = row.state.squads.filter((s) => s.side !== row.side);
+  const { home, lost } = comeHome(row.owner_sent ?? {}, alive(own, context), returnShare);
+  if (Object.keys(home).length > 0) {
+    const { army } = await lockArmy(client, row.owner_id);
+    await saveArmy(client, row.owner_id, addToArmy(army, home));
+  }
+  const standing = row.state.structures.map((t) => t.hp > 0 && !t.spent);
+  await breakFort(client, castleId, standing);
+  row.owner_result = { home, lost, joined: {}, loot: {}, card: null, broken: standing.filter((ok) => !ok).length };
+  if (row.winner !== row.side) return {};
+  const loss = await applySiegeLoss(client, castleId, row.player_id, row.id);
+  row.owner_result.taken = loss?.plunder ?? {};
+  return loss?.plunder ?? {};
+}
+
+function ownerNote(row: FieldBattleRow): NoteText | null {
+  if (row.kind !== "siege") return null;
+  const broken = row.owner_result?.broken ?? 0;
+  const mend = broken > 0 ? ` Полагодь укріплення: зламано ${broken}.` : "";
+  if (row.winner === row.side) {
+    return { title: "Замок узяли", text: `Частину припасів винесли. Кілька днів замок під щитом.${mend}` };
+  }
+  return { title: "Замок вистояв", text: `Облогу відбито.${mend}` };
+}
+
 /** Fighters come home; a victory brings loot, beaten enemies who join, and now and then a card. */
 async function finish(client: PoolClient, row: FieldBattleRow, context: FieldContext): Promise<void> {
   row.status = "finished";
@@ -298,6 +366,9 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   const mine = row.state.squads.filter((s) => s.side === row.side);
   const { home, lost } = comeHome(row.sent, alive(mine, context), campaign.returnShare);
   row.result = { ...row.result, home, lost };
+  // Two players may besiege each other at once: their armies are always locked in the same order.
+  if (row.owner_id !== null) await lockArmies(client, [row.player_id, row.owner_id]);
+  const plunder = row.kind === "siege" ? await endSiege(client, row, context) : {};
   const player = await lockArmy(client, row.player_id);
   await dismissLeader(client, row, row.result);
   let back = home;
@@ -323,6 +394,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
       });
       row.result.loot = loot;
     }
+    row.result.loot = addUp(row.result.loot, plunder);
 
     const hidden = (await gameSources(client)).dwellings.filter(
       (d) => d.needsCard && d.nation === player.nation && !player.cards.includes(d.id),
@@ -353,7 +425,11 @@ export async function lookAtFieldBattle(
   battleId: string,
   now = gameNow(),
 ): Promise<FieldBattleRow> {
-  const row = await withBattle(pool, battleId, playerId, now);
+  const { rows } = await pool.query<{ owner_id: string | null }>("SELECT owner_id FROM field_battles WHERE id = $1", [
+    battleId,
+  ]);
+  // The owner of a besieged castle watches; the battle is led by the besieger and by the owner's doctrine.
+  const row = await withBattle(pool, battleId, rows[0]?.owner_id === playerId ? null : playerId, now);
   // Whoever looks at the field sees what the notes were about.
   await pool.query("UPDATE notes SET read_at = now() WHERE player_id = $1 AND ref = $2 AND read_at IS NULL", [
     playerId,
@@ -423,15 +499,15 @@ export async function listFieldBattles(
   finished = 8,
 ): Promise<FieldBattleRow[]> {
   const active = await pool.query<{ id: string }>(
-    "SELECT id FROM field_battles WHERE player_id = $1 AND status = 'active'",
+    "SELECT id FROM field_battles WHERE (player_id = $1 OR owner_id = $1) AND status = 'active'",
     [playerId],
   );
   // A line in the list is not the battle itself: whatever has just come to an end is still news.
   for (const { id } of active.rows) await refreshFieldBattle(pool, id, now);
   const { rows } = await pool.query<FieldBattleRow>(
-    `(SELECT * FROM field_battles WHERE player_id = $1 AND status = 'active')
+    `(SELECT * FROM field_battles WHERE (player_id = $1 OR owner_id = $1) AND status = 'active')
      UNION ALL
-     (SELECT * FROM field_battles WHERE player_id = $1 AND status = 'finished' ORDER BY finished_at DESC LIMIT $2)`,
+     (SELECT * FROM field_battles WHERE (player_id = $1 OR owner_id = $1) AND status = 'finished' ORDER BY finished_at DESC LIMIT $2)`,
     [playerId, finished],
   );
   return rows.sort(
@@ -441,17 +517,33 @@ export async function listFieldBattles(
   );
 }
 
-// ---------------------------------------------------------------------------------------------------
-// What the player sees
+/** Plays the sieges of a castle up to now, so that one that has ended does not hold its owner or the next army. */
+export async function settleSieges(pool: Pool, castle: { id: string } | { owner: string }, now = gameNow()) {
+  const [by, value] = "id" in castle ? ["target", castle.id] : ["owner_id::text", castle.owner];
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM field_battles WHERE kind = 'siege' AND ${by} = $1 AND status = 'active'`,
+    [value],
+  );
+  for (const { id } of rows) await refreshFieldBattle(pool, id, now);
+}
 
-export function summaryOf(row: FieldBattleRow): FieldBattleSummary {
-  const { state, side } = row;
+// ---------------------------------------------------------------------------------------------------
+// What the player sees. A battle is told to the one who leads it, or to the owner of the castle in it.
+
+const sideFor = (row: Pick<FieldBattleRow, "side" | "player_id">, viewer: string): FieldSide =>
+  viewer === row.player_id ? row.side : otherSide(row.side);
+
+export function summaryOf(row: FieldBattleRow, viewer = row.player_id): FieldBattleSummary {
+  const { state } = row;
+  const side = sideFor(row, viewer);
+  const mine = viewer === row.player_id;
   const length = tickMs(row);
   return {
     id: row.id,
     kind: row.kind,
+    mine,
     scenario: row.scenario,
-    name: scenarioOf(row).name,
+    name: mine ? scenarioOf(row).name : `Оборона: ${scenarioOf(row).attacker.name}`,
     side,
     army: row.army,
     format: state.format,
@@ -472,23 +564,26 @@ export function summaryOf(row: FieldBattleRow): FieldBattleSummary {
 
 /** The ground of a battle and what the player may know about it. */
 export async function stageReply(pool: Pool, playerId: string, battleId: string): Promise<FieldStageReply> {
-  const { rows } = await pool.query<StageRow>(
-    "SELECT id, scenario, plan, place_id FROM field_battles WHERE id = $1 AND player_id = $2",
+  const { rows } = await pool.query<StageRow & Pick<FieldBattleRow, "player_id" | "side">>(
+    `SELECT id, scenario, plan, place_id, player_id, side FROM field_battles
+     WHERE id = $1 AND (player_id = $2 OR owner_id = $2)`,
     [battleId, playerId],
   );
   const row = rows[0];
   if (!row) throw new FieldError("not_found", "Такої битви немає.");
-  return { map: await mapOf(pool, row), stage: stageOf(scenarioOf(row)) };
+  return { map: await mapOf(pool, row), stage: { ...stageOf(scenarioOf(row)), player: sideFor(row, playerId) } };
 }
 
 /** The battle for its player: no random generator, no enemy plans. Events after the tick `since`. */
-export function replyOf(row: FieldBattleRow, since = 0, now = gameNow()): FieldBattleReply {
+export function replyOf(row: FieldBattleRow, since = 0, now = gameNow(), viewer = row.player_id): FieldBattleReply {
+  const side = sideFor(row, viewer);
+  const mine = viewer === row.player_id;
   return {
-    ...summaryOf(row),
+    ...summaryOf(row, viewer),
     now: new Date(now).toISOString(),
-    auto: row.auto,
-    view: viewField(row.state, row.side),
-    events: row.events.filter((e) => e.tick > since),
-    result: row.result,
+    auto: mine ? row.auto : true,
+    view: viewField(row.state, side),
+    events: row.events.filter((e) => e.tick > since && heardBy(row.state, side, [e.event]).length > 0),
+    result: mine ? row.result : row.owner_result,
   };
 }

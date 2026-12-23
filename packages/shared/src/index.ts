@@ -16,6 +16,7 @@ export * from "./content/cards";
 export * from "./content/credits";
 export * from "./content/dwellings";
 export * from "./content/field";
+export * from "./content/fort";
 export * from "./content/models";
 export * from "./content/schemas";
 export * from "./content/validate";

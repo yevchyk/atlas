@@ -194,6 +194,7 @@ export const species: Record<BeastBuild["species"], string> = {
   boar: "вепр",
   lion: "лев",
   elk: "лось",
+  tur: "тур",
   wyrm: "змій",
   rat: "щур",
 };
@@ -207,7 +208,10 @@ export const beastChoices = {
     options: { none: "немає", short: "короткі", long: "довгі", antlers: "оленячі", crown: "корона" },
   },
   spikes: { name: "Спина", options: { none: "гладка", ridge: "гребінь", quills: "голки", crystals: "кристали" } },
-  tack: { name: "Збруя", options: { none: "немає", saddle: "сідло", caparison: "попона", plate: "обладунок" } },
+  tack: {
+    name: "Збруя",
+    options: { none: "немає", saddle: "сідло", caparison: "попона", plate: "обладунок", ram: "таран" },
+  },
 } as const satisfies {
   [K in "wings" | "headShape" | "horns" | "spikes" | "tack"]: { name: string; options: Record<BeastBuild[K], string> };
 };

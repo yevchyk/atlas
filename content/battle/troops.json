@@ -403,5 +403,20 @@
     "traits": ["flies"],
     "spacing": 240,
     "lore": "З кожної дзвіниці одразу."
+  },
+  {
+    "id": "taran",
+    "name": "Тури-тарани",
+    "model": "taran",
+    "class": "monster",
+    "attack": "melee",
+    "count": 2,
+    "hp": 620,
+    "power": 30,
+    "defense": 7,
+    "speed": 4,
+    "traits": ["breaker", "fearless"],
+    "spacing": 700,
+    "lore": "Ворота для них — просто ще один сніп."
   }
 ]

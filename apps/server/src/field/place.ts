@@ -112,6 +112,8 @@ export interface FieldPlace {
   spot: { x: number; y: number };
 }
 
+type LineUp = (map: Omit<FieldMap, "zones">, spot: FieldPlace["spot"]) => FieldMap["zones"] | null;
+
 /** Cuts a field at a place, or answers null when no battle can be fought around there. */
 export async function cutPlace(
   tiles: TileSource,
@@ -121,6 +123,8 @@ export async function cutPlace(
     /** Used when no street is near. */
     name: string;
     forbidden?: (point: LatLng) => Promise<boolean>;
+    /** Where the armies stand; the field moves on until there is room for them. */
+    zones?: LineUp;
   },
 ): Promise<Omit<FieldPlace, "id"> | null> {
   const wanted = tilesAround(spot, REACH + Math.max(...SHIFTS));
@@ -147,10 +151,10 @@ export async function cutPlace(
         center,
         turn,
       });
-      const zones = findZones(map);
-      if (zones && walkable(prepareField({ ...map, zones })) >= LEAST_WALKABLE) {
-        return { map: { ...map, zones }, spot: onField(spot, center, turn) };
-      }
+      const at = onField(spot, center, turn);
+      const zones = (options.zones ?? findZones)(map, at);
+      if (zones && walkable(prepareField({ ...map, zones })) >= LEAST_WALKABLE)
+        return { map: { ...map, zones }, spot: at };
     }
   }
   return null;
@@ -163,7 +167,7 @@ export async function cutPlace(
 export async function fieldAt(
   pool: Pool,
   tiles: TileSource,
-  place: { key: string; name: string } & LatLng,
+  place: { key: string; name: string; zones?: LineUp } & LatLng,
   log: (msg: string) => void = () => undefined,
 ): Promise<FieldPlace | null> {
   const known = await find(pool, "key", place.key);
@@ -174,6 +178,7 @@ export async function fieldAt(
     cut = await cutPlace(tiles, place, {
       id: `place-${id}`,
       name: place.name,
+      zones: place.zones,
       forbidden: async (point) => (await forbiddenZonesAt(pool, point)).length > 0,
     });
   } catch (error) {

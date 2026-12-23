@@ -1,0 +1,43 @@
+{
+  "note": "The player's own castle in the big battles. A square of cells x cells around the keep; walls stand on its lines, towers and traps in its cells. Limits by town-hall level, the last one holds for all higher levels. First numbers; tune them here, never in code.",
+  "cells": 12,
+  "step": 1000,
+  "keep": 1500,
+  "limits": [
+    { "fence": 12, "gate": 1, "archer-tower": 2, "cannon": 0, "moat": 4, "trap": 2, "ring": 2 },
+    { "fence": 20, "gate": 1, "archer-tower": 3, "cannon": 1, "moat": 8, "trap": 3, "ring": 3 },
+    { "fence": 28, "gate": 2, "archer-tower": 4, "cannon": 2, "moat": 12, "trap": 4, "ring": 4 }
+  ],
+  "cost": {
+    "fence": { "wood": 1 },
+    "gate": { "wood": 2, "ore": 1 },
+    "archer-tower": { "gold": 400, "wood": 4, "ore": 2 },
+    "cannon": { "gold": 800, "ore": 8 },
+    "moat": { "gold": 100 },
+    "trap": { "gold": 100, "ore": 1 }
+  },
+  "refundShare": 50,
+  "repairShare": 30,
+  "garrison": {
+    "most": 8,
+    "militia": {
+      "volnytsia": ["kozak", "strilets", "kozak", "kharakternyk"],
+      "kniazivstvo": ["druzhynnyk", "luchnytsia", "druzhynnyk", "polianytsia"],
+      "zona": ["stalker", "shukachka", "pes", "stalker"]
+    },
+    "militiaSquads": [2, 3, 4],
+    "militiaShare": 75,
+    "castellans": {
+      "volnytsia": { "name": "Сотник Гордій", "model": "kozak" },
+      "kniazivstvo": { "name": "Воєвода Мстислав", "model": "druzhynnyk" },
+      "zona": { "name": "Стара Сова", "model": "shukachka" }
+    }
+  },
+  "siege": {
+    "format": "long",
+    "deployMinutes": 10,
+    "engines": [{ "troop": "taran", "count": 2 }],
+    "drillFormat": "quick",
+    "drillWorth": [900, 1500, 2100]
+  }
+}

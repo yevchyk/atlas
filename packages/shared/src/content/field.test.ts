@@ -3,8 +3,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { modelRecipeSchema, terrainIds } from "..";
+import { playerNationSchema } from "./campaign";
 import { type TroopDwelling, troopDwellingListSchema, troopWildsSchema } from "./dwellings";
 import { fieldMapSchema, fieldRulesSchema, fieldScenarioSchema, troopListSchema } from "./field";
+import { fortRulesSchema } from "./fort";
 
 const content = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../content");
 const read = (path: string): unknown => JSON.parse(readFileSync(join(content, path), "utf8"));
@@ -19,6 +21,8 @@ const scenarios = files("battle/scenarios").map((file) => ({
 }));
 const dwellings = troopDwellingListSchema.parse(read("battle/dwellings.json"));
 const wilds = troopWildsSchema.parse(read("battle/wilds.json"));
+
+const fort = fortRulesSchema.parse(read("battle/fort.json"));
 
 const modelIds = new Set(models.map((m) => m.recipe.id));
 const troopIds = new Set(troops.map((t) => t.id));
@@ -55,8 +59,18 @@ describe("content of the big battles", () => {
     const fromBuildings = dwellings.flatMap((d) => d.fighters.map((f) => f.troop));
     const fromMap = terrainIds.flatMap((t) => (wilds.byTerrain[t] ?? []).map((w) => w.troop));
     const sources = new Set([...fromBuildings, ...fromMap]);
-    for (const id of sources) expect(troopIds).toContain(id);
-    expect([...troopIds].filter((id) => !sources.has(id))).toEqual([]);
+    // Helpers that the price of a siege buys never stay with the player.
+    const engines = fort.siege.engines.map((e) => e.troop);
+    for (const id of [...sources, ...engines]) expect(troopIds).toContain(id);
+    expect([...troopIds].filter((id) => !sources.has(id))).toEqual(engines);
+  });
+
+  it("defends every nation's castle with troops and figures the game knows", () => {
+    const { militia, castellans } = fort.garrison;
+    for (const nation of playerNationSchema.options) {
+      for (const troop of militia[nation] ?? []) expect(troopIds).toContain(troop);
+      expect(modelIds).toContain(castellans[nation]?.model);
+    }
   });
 
   it("puts somebody on every terrain and buildings in every nation", () => {

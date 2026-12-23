@@ -85,6 +85,33 @@ export function findZones(map: Omit<FieldMap, "zones">): FieldMap["zones"] | nul
   return best?.zones ?? null;
 }
 
+/** The best of the four edges for an army that comes for one place, at least `clear` away from it. Null: no way in. */
+export function approach(map: Omit<FieldMap, "zones">, target: Point, clear: number): Zone | null {
+  const { size } = map;
+  const nowhere: Zone = { x: div(size, 2), y: div(size, 2), w: 0, h: 0, facing: 0 };
+  const g = prepareField({ ...map, zones: { attacker: nowhere, defender: nowhere } });
+  const edge = EDGE - 1000;
+  let best: { attacker: Zone; score: number } | null = null;
+  for (const facing of [4, 0, 12, 8]) {
+    const along = facing === 4 || facing === 12;
+    const depth = facing === 4 || facing === 8 ? edge : size - edge;
+    if (Math.abs((along ? target.x : target.y) - depth) < clear + DEEP) continue;
+    for (const shift of [0, 4000, -4000, 7000, -7000]) {
+      const side = clamp((along ? target.y : target.x) + shift, WIDE + 500, size - WIDE - 500);
+      const attacker: Zone = along
+        ? { x: depth, y: side, w: DEEP, h: WIDE, facing }
+        : { x: side, y: depth, w: WIDE, h: DEEP, facing };
+      const open = openShare(g, attacker);
+      const way = open < LEAST_OPEN ? null : wayLength(g, attacker, target);
+      if (way === null) continue;
+      const straight = Math.max(1, distance(attacker, target));
+      const score = open - div(Math.max(0, way - straight) * 60, straight) - div(Math.abs(shift), 1000);
+      if (!best || score > best.score) best = { attacker, score };
+    }
+  }
+  return best?.attacker ?? null;
+}
+
 /** Share of the whole field an army can walk on, percent. A place in the middle of a lake is no battlefield. */
 export function walkable(g: FieldGrid): number {
   let open = 0;
