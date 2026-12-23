@@ -225,12 +225,8 @@ describe.skipIf(!hasTestDatabase)("economy routes over HTTP (needs TEST_DATABASE
     }
   });
 
-  // Found by this test: GET /wallet/ledger validates `limit` with `.parse(request.query)`, which
-  // throws a ZodError that the app has no handler for, so limit=0, 501, -1, 1.5 or "abc" is a
-  // 500 Internal Server Error instead of a 400 (Fastify's default body, with the raw Zod issues as
-  // `message`). Nothing changes, but the client gets the wrong code. Fix: `safeParse` and reply 400 invalid_input, as the
-  // other routes do. When it is fixed, this test starts to "fail": change `it.fails` to `it`.
-  it.fails("a bad ledger limit is a 400 invalid_input, not a 500", async () => {
+  // Was a 500: `limit` was checked with `.parse`, which threw. Now a 400 like the other routes.
+  it("a bad ledger limit is a 400 invalid_input, not a 500", async () => {
     const player = await newPlayer("Цікавий", { gold: 5 });
     for (const limit of ["0", "501", "-1", "1.5", "abc"]) {
       const response = await player.call("GET", `/wallet/ledger?limit=${limit}`);

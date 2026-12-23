@@ -81,6 +81,13 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
         ["GET", "/castles?lat=50.45", undefined],
         ["GET", "/castles?lat=50.45&lng=30.1&radius=5001", undefined],
         ["GET", "/castles?lat=50.45&lng=30.1&radius=-1", undefined],
+        // Empty or non-number values used to be coerced to 0 (the point 0,0).
+        ["POST", "/castle", { lat: null, lng: null, faction: "iron-guild" }],
+        ["POST", "/castle", { lat: "", lng: "", faction: "iron-guild" }],
+        ["POST", "/castle/relocate", { lat: true, lng: false }],
+        ["POST", "/castle/relocate", { lat: [50.45], lng: [30.1] }],
+        ["GET", "/castles?lat=&lng=", undefined],
+        ["GET", "/castles?lat=50.45&lng=30.1&radius=", undefined],
       ];
       for (const [method, url, payload] of cases) {
         const response = await call(method as "GET" | "POST", url, payload);

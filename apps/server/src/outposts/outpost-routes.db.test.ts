@@ -120,12 +120,9 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(await getLedger(db.pool, player.id)).toEqual([]);
     });
 
-    // Found by this test: the route coerces lat/lng with z.coerce.number(), so null, "" and false
-    // become 0, true becomes 1 and [47.1] becomes 47.1. A null point reaches the game as 0,0 (the Gulf
-    // of Guinea) and is refused as too_far (403) instead of invalid_input (400). It is a wrong error
-    // code, not a cheat: the presence check still stops placing anywhere but where the player stands.
-    // When it is fixed, this test starts to "fail": change `it.fails` to `it`.
-    it.fails("null, empty, boolean or array coordinates are a 400, not a point at 0,0", async () => {
+    // Was a 403 too_far: z.coerce.number() turned null, "", false into 0 and [47.1] into 47.1.
+    // The body now takes numbers only, as POST /location does.
+    it("null, empty, boolean or array coordinates are a 400, not a point at 0,0", async () => {
       const player = await newPlayer("Порожні координати");
       for (const payload of [
         { lat: null, lng: null },

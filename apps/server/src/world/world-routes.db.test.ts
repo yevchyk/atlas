@@ -250,12 +250,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(now.json().cells.map((c: { cell: string }) => c.cell)).toEqual(cellsWithinRadius(schaan, 300));
     }, 60_000);
 
-    // Known bug: the area query uses z.coerce.number(), so an empty value becomes 0 instead of a 400.
-    // `lat=&lng=` is read as the point 0,0 (terrain of the Gulf of Guinea; /world/nearby answers
-    // 409 location_mismatch), and `radius=` as 0 m instead of the 300 m default. Not a cheat: the
-    // presence check still holds. Fix: refuse empty strings before coercing (e.g. z.string().min(1)
-    // piped into z.coerce.number()).
-    it.fails("empty lat, lng or radius are refused with 400, not read as 0", async () => {
+    // Empty query values used to be coerced to 0 (the point 0,0, radius 0). queryNumber() refuses them.
+    it("empty lat, lng or radius are refused with 400, not read as 0", async () => {
       const player = await newPlayer("Порожній", schaan);
       for (const query of ["lat=&lng=", `lat=${schaan.lat}&lng=`, `lat=${schaan.lat}&lng=${schaan.lng}&radius=`]) {
         expectRefusal(await app.inject({ method: "GET", url: `/world/terrain?${query}` }), 400, "invalid_query");
@@ -263,11 +259,9 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expectRefusal(await player.get("/world/nearby?lat=&lng="), 400, "invalid_query");
     });
 
-    // Known bug (dev only): `period` has no upper bound, and world_cell_generations.period is an integer,
-    // so a period past 2^31 reaches PostgreSQL and comes back as a 500 with the raw database error.
-    // `period=` (empty) is read as period 0, like the coordinates above. Fix: cap period (for example
-    // at currentPeriod() + a few) and refuse empty values.
-    it.fails("/dev/world/objects refuses a period the database cannot store with 400, not 500", async () => {
+    // Dev only. A period past 2^31 used to reach the integer column and come back as a 500; now it is
+    // capped, and an empty period is refused instead of read as 0.
+    it("/dev/world/objects refuses a period the database cannot store with 400, not 500", async () => {
       for (const period of ["3000000000", "1e12", ""]) {
         const response = await devApp.inject({
           method: "GET",
