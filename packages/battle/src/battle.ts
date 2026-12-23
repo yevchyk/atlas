@@ -139,7 +139,8 @@ export function advanceTurn(state: BattleState): void {
     }
     const id = state.order[state.turn];
     const unit = id ? state.units[id] : undefined;
-    if (unit && isAlive(unit) && startOfTurn(state, unit)) return;
+    // The start of a turn can decide the battle (a turret shot kills the last enemy): then nobody moves.
+    if (unit && isAlive(unit) && startOfTurn(state, unit) && !checkResult(state)) return;
     state.turn += 1;
   }
 }
@@ -368,6 +369,8 @@ function startOfTurn(state: BattleState, unit: UnitState): boolean {
     const through = absorbByShield(state, victim, Math.max(1, status.power));
     if (through > 0) loseHp(state, victim, through);
   }
+  // The victim's last stand may have killed the turret's owner.
+  if (!isAlive(unit)) return false;
   unit.energy += 1;
 
   const stunned = unit.statuses.some((s) => state.rules.statuses[s.kind].behavior === "stun");
@@ -411,8 +414,11 @@ function attack(state: BattleState, attacker: UnitState, target: UnitState): voi
       ? aliveUnits(state, target.side).find((u) => u.row === "back" && u.slot === target.slot)
       : undefined;
 
-  for (const victim of victims) dealDamage(state, attacker, victim, rule.factor * rowFactor);
-  if (behind && rule.pierce !== undefined) dealDamage(state, attacker, behind, rule.factor * rule.pierce);
+  // A stack killed meanwhile (by a chain of last stands set off by an earlier hit) is not hit again.
+  for (const victim of victims) if (isAlive(victim)) dealDamage(state, attacker, victim, rule.factor * rowFactor);
+  if (behind && rule.pierce !== undefined && isAlive(behind)) {
+    dealDamage(state, attacker, behind, rule.factor * rule.pierce);
+  }
 }
 
 /**
