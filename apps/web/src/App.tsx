@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { AuthPanel } from "./auth/AuthPanel";
+import { InvitesPanel } from "./auth/InvitesPanel";
 import { useSession } from "./auth/session";
 import { CastlePage } from "./castle/CastlePage";
 import { CreditsPage } from "./credits/CreditsPage";
 import { WalletBar } from "./economy/WalletBar";
+import { FeedbackButton } from "./feedback/FeedbackForm";
 import { LabPage } from "./lab/LabPage";
 import { HomeMap } from "./map/HomeMap";
+import { ModerationPage } from "./moderation/ModerationPage";
+import { CreateCardPage } from "./ugc/CreateCardPage";
+import { loadPlayerCreatures } from "./ugc/playerCreatures";
 
 const readHashPath = () => window.location.hash.replace(/^#/, "") || "/";
 
@@ -23,9 +28,38 @@ function useHashPath(): string {
 export function App() {
   const path = useHashPath();
   const session = useSession();
+  const signedIn = session.state.status === "player";
+  // Cards approved while the page is open show up on the next screen change or when the tab comes back.
+  useEffect(() => {
+    if (signedIn && path) void loadPlayerCreatures();
+  }, [signedIn, path]);
+  useEffect(() => {
+    if (!signedIn) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadPlayerCreatures();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [signedIn]);
+
+  const feedback = session.state.status === "player" && <FeedbackButton />;
 
   if (path === "/credits") return <CreditsPage />;
-  if (path === "/castle") return <CastlePage />;
+  if (path === "/moderation") return <ModerationPage session={session.state} />;
+  if (path === "/create")
+    return (
+      <>
+        <CreateCardPage />
+        {feedback}
+      </>
+    );
+  if (path === "/castle")
+    return (
+      <>
+        <CastlePage />
+        {feedback}
+      </>
+    );
 
   if (path.startsWith("/lab")) {
     if (!import.meta.env.DEV) return <p className="page">Лабораторія доступна лише в режимі розробки.</p>;
@@ -40,10 +74,19 @@ export function App() {
       <AuthPanel state={session.state} onChange={session.setState} />
       {session.state.status === "player" && (
         <>
+          {session.state.player.role === "admin" && <InvitesPanel />}
           <WalletBar />
           <p>
             <a href="#/castle">Мій замок →</a>
           </p>
+          <p>
+            <a href="#/create">Створити картку →</a>
+          </p>
+          {session.state.player.role !== "player" && (
+            <p>
+              <a href="#/moderation">Модерація →</a>
+            </p>
+          )}
           <HomeMap />
         </>
       )}
@@ -55,6 +98,7 @@ export function App() {
           <a href="#/lab">Відкрити лабораторію →</a>
         </p>
       )}
+      {feedback}
     </main>
   );
 }
