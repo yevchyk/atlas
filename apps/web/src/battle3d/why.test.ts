@@ -1,7 +1,7 @@
 import type { FieldView, Squad } from "@atlas/battle/field";
 import type { FieldRules } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
-import { leftToBreak, whyLost } from "./why";
+import { leftToBreak, whyLost, whyWon } from "./why";
 
 const formats = { quick: { maxTicks: 240 } } as FieldRules["formats"];
 const rules = { defeatPercent: 30, formats };
@@ -51,5 +51,17 @@ describe("whyLost", () => {
 
   it("does not teach a player who has led the army away", () => {
     expect(whyLost(field([squad("А"), squad("Б")], 0, 30), "attacker", rules)[1]).toBeNull();
+  });
+});
+
+describe("whyWon", () => {
+  const foe = (name: string, status: Squad["status"]) => squad(name, { side: "defender", status });
+
+  it("tells how the enemy went and who did the most", () => {
+    const own = [squad("Козаки", { kills: 30 }), squad("Стрільці", { kills: 12 })];
+    const ran = field([...own, foe("Вовки", "gone"), foe("Круки", "fleeing"), foe("Упирі", "dead")], 0, 90);
+    expect(whyWon(ran, "attacker", rules)).toBe("Ворог зламався: утекли 2 загони. Відзнака бою: Козаки.");
+    const fell = field([...own, foe("Вовки", "dead"), foe("Круки", "dead")], 0, 90);
+    expect(whyWon(fell, "attacker", rules)).toContain("розбито 2 загони з 2");
   });
 });

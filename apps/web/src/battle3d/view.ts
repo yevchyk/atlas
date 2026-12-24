@@ -450,7 +450,12 @@ export class FieldScene {
     const sign = edgeOf(from, best, this.camera.turn, box);
     // The small map lies in the upper right corner.
     if (sign.y < roof + 130) sign.x = Math.min(sign.x, this.width - 172);
-    return { id: best.id, metres: Math.round(least / 10) * 10, ...sign };
+    // How far it is from the own army, not from the middle of the screen.
+    const foe = best;
+    const gaps = [...this.armies.bodies.values()]
+      .filter((b) => b.side === this.o.side && b.count > 0 && !b.gone)
+      .map((b) => Math.hypot(b.x - foe.x, b.z - foe.z));
+    return { id: foe.id, metres: Math.round(Math.min(...gaps, 9990) / 10) * 10, ...sign };
   }
 
   /** Too few frames for a while: draw fewer pixels, then plainer figures. The battle stays smooth. */

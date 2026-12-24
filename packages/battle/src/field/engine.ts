@@ -1156,6 +1156,10 @@ function spirit(
     s.condition = null;
     s.way = [];
     s.wayTo = null;
+    // Whoever was sent against it turns to those who still stand; a chase needs an order of its own.
+    for (const o of battle.squads) {
+      if (o.order.kind === "attack" && o.order.target === s.id) o.order = { kind: "none" };
+    }
     events.push({ type: "fled", squad: s.id });
   };
   const fled = battle.squads.filter((s) => inLine(s) && s.morale <= 0);

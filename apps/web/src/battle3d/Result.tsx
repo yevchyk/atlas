@@ -14,7 +14,7 @@ import { BandNewsList } from "./Bands";
 import { dwellings, type Roster, rules } from "./data";
 import { Icon } from "./icons";
 import { time } from "./time";
-import { whyLost } from "./why";
+import { whyLost, whyWon } from "./why";
 import "./battle3d.css";
 import "./result.css";
 
@@ -41,7 +41,7 @@ export function Result(p: {
       <div className="fb-result-page">
         <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
         <p>
-          {won ? "Поле твоє." : draw ? "Обидва війська розійшлися." : why?.[0]} Бій тривав{" "}
+          {won ? whyWon(view, side, rules) : draw ? "Обидва війська розійшлися." : why?.[0]} Бій тривав{" "}
           {time(view.tick * tickSeconds)}.
         </p>
         {why?.[1] && <p className="fb-why">{why[1]}</p>}

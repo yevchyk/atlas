@@ -19,7 +19,15 @@ interface Tag {
   morale: HTMLElement;
   text: string;
   y: number;
+  /** How many were seen the last time, and how many have fallen since the last number over the squad. */
+  seen: number;
+  fallen: number;
 }
+
+/** Fewer than this share of a squad fall unnoticed until there are more of them, percent. */
+const NOTED = 4;
+/** A blow that takes so much of a squad at once is a hard one, percent. */
+const HARD = 15;
 
 /**
  * Labels over squads: a class icon, how many are left and their morale. They move every frame,
@@ -78,7 +86,16 @@ export class Tags {
     });
     this.layer.append(root);
     const find = (q: string) => root.querySelector(q) as HTMLElement;
-    const tag: Tag = { root, count: find("b"), name: find(".fb-tag-name"), morale: find("i"), text: "", y: 0 };
+    const tag: Tag = {
+      root,
+      count: find("b"),
+      name: find(".fb-tag-name"),
+      morale: find("i"),
+      text: "",
+      y: 0,
+      seen: info.count,
+      fallen: 0,
+    };
     tag.name.textContent = info.name;
     this.tags.set(id, tag);
     return tag;
@@ -89,6 +106,7 @@ export class Tags {
     for (const i of list) {
       const { squad } = i;
       const tag = this.tags.get(squad.id) ?? this.make(squad.id, i);
+      this.strike(tag, i);
       const mood =
         squad.status === "fleeing" ? "fleeing" : squad.morale < 3000 ? "shaken" : squad.fighting ? "fighting" : "calm";
       const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${this.chosen.has(squad.id)}|${this.guide === squad.id}`;
@@ -102,6 +120,20 @@ export class Tags {
       tag.root.classList.toggle("lead", squad.hero !== null);
     }
     void battle;
+  }
+
+  /** The fallen are seen: a number flies up from the squad. One at a time, small losses wait for each other. */
+  private strike(tag: Tag, { count }: TagInfo): void {
+    tag.fallen = Math.max(0, tag.fallen + tag.seen - count);
+    tag.seen = count;
+    const share = (100 * tag.fallen) / Math.max(1, count + tag.fallen);
+    if (tag.fallen === 0 || share < NOTED || tag.root.querySelector(".fb-hit")) return;
+    const hit = document.createElement("span");
+    hit.className = share >= HARD ? "fb-hit hard" : "fb-hit";
+    hit.textContent = `−${tag.fallen}`;
+    hit.addEventListener("animationend", () => hit.remove());
+    tag.root.append(hit);
+    tag.fallen = 0;
   }
 
   /** Puts the labels on their places; those that would cover each other step up. */

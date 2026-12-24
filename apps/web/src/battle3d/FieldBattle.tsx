@@ -10,7 +10,6 @@ import {
   isGifted,
   otherSide,
   type Squad,
-  type SquadCondition,
   type Stance,
   type StrategyId,
   spellCost,
@@ -85,7 +84,6 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   const [chosen, setChosen] = useState<string[]>([]);
   const [group, setGroup] = useState(false);
   const [aim, setAim] = useState<SpellId | null>(null);
-  const [condition, setCondition] = useState<SquadCondition["when"] | null>(null);
   const [speed, setSpeed] = useState<number>(1);
   const [paused, setPaused] = useState(game.paused);
   const [auto, setAuto] = useState(game.auto);
@@ -110,8 +108,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   }, [teaching, view, side, rules, chosen, aim, given]);
 
   // Things the frame loop and the finger handlers read: always the latest, never a reason to redraw.
-  const live = useRef({ chosen, group, aim, condition, speed, paused, rush, teaching, hold: false });
-  live.current = { chosen, group, aim, condition, speed, paused, rush, teaching, hold: lesson?.hold ?? false };
+  const live = useRef({ chosen, group, aim, speed, paused, rush, teaching, hold: false });
+  live.current = { chosen, group, aim, speed, paused, rush, teaching, hold: lesson?.hold ?? false };
 
   const say = useCallback((text: string, bad = false) => setToast({ text, bad, key: Math.random() }), []);
   useEffect(() => {
@@ -122,12 +120,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
 
   const give = useCallback(
     (order: FieldOrder): boolean => {
-      const when = live.current.condition;
-      const full: FieldOrder =
-        when && order.type !== "cast" && order.type !== "rally" && order.type !== "disengage"
-          ? { ...order, condition: when === "enemy-near" ? { when, act: "attack" } : { when, act: "retreat" } }
-          : order;
-      const problem = game.order(full);
+      const problem = game.order(order);
       if (problem) {
         say(problems[problem], true);
         sound.shake([15, 50, 15]);
@@ -138,8 +131,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       // What is done at once is seen on the field; words are for an order that has to wait.
       if (game.online && game.nextIn > 3) say(`Наказ віддано, рушать за ${time(game.nextIn)}`);
       setView(game.view);
-      setCondition(null);
-      if (live.current.teaching) setGiven((all) => [...all, full]);
+      if (live.current.teaching) setGiven((all) => [...all, order]);
       return true;
     },
     [game, say],
@@ -175,6 +167,16 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       else setPeek((now) => (now === id ? null : id));
     },
     [game, side, rules, give, select],
+  );
+
+  /** A finger on a card: a spell for a place on the field is put away, the card chooses its squad. */
+  const touchCard = useCallback(
+    (id: string) => {
+      const { aim: spell } = live.current;
+      if (spell && rules.spells[spell]?.aim !== "own-squad") select(id);
+      else touchSquad(id);
+    },
+    [rules, select, touchSquad],
   );
 
   const touchGround = useCallback(
@@ -222,10 +224,20 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       const near = fight.length > 0 ? fight : line;
       const heart = middleOf(near, 0);
       if (!heart) return;
-      // Squads around a block have their middle inside a house: the eye goes to the squad closest to it.
-      const away = (s: Squad) => Math.hypot(s.x / 100 - heart.x, s.y / 100 - heart.y);
+      const foes = now.squads.filter((s) => s.side !== side && s.status === "line");
+      const gap = (a: Squad, b: Squad) => Math.hypot(a.x - b.x, a.y - b.y);
+      // Squads around a block have their middle inside a house: the eye goes to the squad closest to it. While
+      // nobody fights yet it goes to whoever will meet the enemy first.
+      const away = (s: Squad) =>
+        fight.length > 0 || foes.length === 0
+          ? Math.hypot(s.x / 100 - heart.x, s.y / 100 - heart.y)
+          : Math.min(...foes.map((f) => gap(s, f)));
       const best = near.reduce((a, b) => (away(b) < away(a) ? b : a));
-      camera.look(best.x / 100 - map.size / 200, best.y / 100 - map.size / 200);
+      // The enemy it stands against is in the picture too, when they are close.
+      const foe = foes.reduce<Squad | null>((a, b) => (a && gap(best, a) <= gap(best, b) ? a : b), null);
+      const lean = foe && gap(best, foe) < 9000 ? 0.5 : 0;
+      const [x, y] = foe ? [best.x + (foe.x - best.x) * lean, best.y + (foe.y - best.y) * lean] : [best.x, best.y];
+      camera.look(x / 100 - map.size / 200, y / 100 - map.size / 200);
     },
     [side, map],
   );
@@ -677,6 +689,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
             {view.phase === "deploy" && !game.watching && !school && (
               <Deploy
                 doctrine={own.doctrine}
+                hired={mine.some((s) => s.temporary)}
                 onDoctrine={(d) => {
                   game.setDoctrine(d);
                   setView(game.view);
@@ -698,14 +711,12 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                 group={group}
                 aim={aim}
                 guide={hint && "spell" in hint ? hint.spell : null}
-                condition={condition}
                 onGroup={() => setGroup((g) => !g)}
                 onAim={(s) => {
                   // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.
                   if (aim === s && rules.spells[s]?.aim === "hero") give({ type: "cast", spell: s });
                   setAim((now) => (now === s ? null : s));
                 }}
-                onCondition={(c) => setCondition((now) => (now === c ? null : c))}
                 onOrder={give}
                 onClose={() => {
                   setChosen([]);
@@ -729,7 +740,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                     chosen={chosen.includes(s.id)}
                     guide={pointed === s.id}
                     onTap={() => {
-                      touchSquad(s.id);
+                      touchCard(s.id);
                       // A card of somebody out of sight also leads the eye there.
                       if (!aim && !chosen.includes(s.id) && !scene.current?.inSight(s.id)) fly(s.id);
                     }}
@@ -906,17 +917,25 @@ function Missed(p: {
 }
 
 /** Before the battle: one button. How the squads behave on their own is for those who ask. */
-function Deploy(p: { doctrine: StrategyId; onDoctrine: (d: StrategyId) => void; onStart: () => void }) {
+function Deploy(p: {
+  doctrine: StrategyId;
+  /** Some of the squads are only hired. */
+  hired: boolean;
+  onDoctrine: (d: StrategyId) => void;
+  onStart: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="fb-panel fb-deploy">
       {open && (
         <div className="fb-doctrines">
-          {strategyIds.map((d) => (
-            <button key={d} type="button" className={d === p.doctrine ? "on" : ""} onClick={() => p.onDoctrine(d)}>
-              {doctrines[d].name}
-            </button>
-          ))}
+          {strategyIds
+            .filter((d) => p.hired || d !== "protect-temporary")
+            .map((d) => (
+              <button key={d} type="button" className={d === p.doctrine ? "on" : ""} onClick={() => p.onDoctrine(d)}>
+                {doctrines[d].name}
+              </button>
+            ))}
         </div>
       )}
       <div className="fb-deploy-row">
@@ -956,10 +975,8 @@ interface OrdersProps {
   aim: SpellId | null;
   /** The spell a lesson is about. */
   guide: SpellId | null;
-  condition: SquadCondition["when"] | null;
   onGroup: () => void;
   onAim: (spell: SpellId) => void;
-  onCondition: (c: SquadCondition["when"]) => void;
   onOrder: (order: FieldOrder) => boolean;
   onClose: () => void;
 }
@@ -974,7 +991,7 @@ const moreOrders = {
   },
 };
 
-function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: OrdersProps) {
+function Orders({ squads, view, roster, group, aim, guide, ...on }: OrdersProps) {
   const { rules, troops } = roster.context;
   const first = squads[0] as Squad;
   const ids = squads.map((s) => s.id);
@@ -996,8 +1013,6 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
         : "Торкнись поля: іти. Торкнись ворога: бити";
   // The common hint is for the first orders; later it only takes up the screen.
   const taught = own.spent > 4 && !aim && !fleeing;
-  /** Conditions are for those who know the plain orders: they open by their own button. */
-  const [terms, setTerms] = useState(false);
   /** Touching the field and the enemy is enough for most battles; the rest opens for those who want it. */
   const [more, setMore] = useState(moreOrders.get);
   const open = more || group || many;
@@ -1015,24 +1030,6 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
         <p className="fb-tells" role="status">
           <b>{rules.spells[aim]?.name}.</b> {rules.spells[aim]?.about.replace("{t}", span(lasts))}
         </p>
-      )}
-      {open && terms && !fleeing && (
-        <div className="fb-conditions">
-          <button
-            type="button"
-            className={condition === "enemy-near" ? "on" : ""}
-            onClick={() => on.onCondition("enemy-near")}
-          >
-            Ворог ближче 50 м: бий <em>+1</em>
-          </button>
-          <button
-            type="button"
-            className={condition === "morale-low" ? "on" : ""}
-            onClick={() => on.onCondition("morale-low")}
-          >
-            Дух нижче 30: відійди <em>+1</em>
-          </button>
-        </div>
       )}
       {first.hero && !many && (
         <div className="fb-spells">
@@ -1075,12 +1072,14 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
           />
         ) : (
           <>
-            <Order
-              icon="hold"
-              name="Стояти"
-              cost={many ? costs.group : costs.hold}
-              onTap={() => on.onOrder({ type: "hold", squads: ids })}
-            />
+            {squads.some((s) => s.moving) && (
+              <Order
+                icon="hold"
+                name="Стій"
+                cost={many ? costs.group : costs.hold}
+                onTap={() => on.onOrder({ type: "hold", squads: ids })}
+              />
+            )}
             {next.map((s) => (
               <Order
                 key={s}
@@ -1094,9 +1093,6 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
           </>
         )}
         <Order icon="group" name="Разом" on={group} onTap={on.onGroup} />
-        {!fleeing && (
-          <Order icon="condition" name="Умова" on={terms || condition !== null} onTap={() => setTerms((t) => !t)} />
-        )}
         {!fleeing && !group && <Order icon="close" name="Сховати" onTap={() => setMore(moreOrders.turn(false))} />}
       </div>
     </div>

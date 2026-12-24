@@ -15,6 +15,7 @@ const squadsWord = (n: number): string => {
   if (one === 1 && ten !== 11) return "загін";
   return one >= 2 && one <= 4 && (ten < 12 || ten > 14) ? "загони" : "загонів";
 };
+const ranWord = (n: number): string => ({ загін: "утік", загони: "утекли" })[squadsWord(n)] ?? "утекло";
 const names = (squads: readonly Squad[]): string =>
   [...new Set(squads.map((s) => s.hero?.name ?? s.name))].slice(0, 2).join(" і ");
 
@@ -52,4 +53,20 @@ export function whyLost(
     ];
   }
   return [what, "Спробуй зустріти їх разом: два загони проти одного, стрільці позаду, вершники збоку."];
+}
+
+/** Why the field is ours, in one line: how the enemy went, and whose work it was. */
+export function whyWon(view: FieldView, side: FieldSide, rules: Pick<FieldRules, "defeatPercent" | "formats">): string {
+  const foes = view.squads.filter((s) => s.side !== side);
+  const dead = foes.filter((s) => s.status === "dead").length;
+  const fled = foes.filter((s) => s.status === "fleeing" || s.status === "gone").length;
+  const late = view.tick >= (rules.formats[view.format]?.maxTicks ?? Number.POSITIVE_INFINITY);
+  const how =
+    late && leftToBreak(view, side === "attacker" ? "defender" : "attacker", rules) > 0
+      ? "Військо вистояло до кінця."
+      : fled > dead
+        ? `Ворог зламався: ${ranWord(fled)} ${fled} ${squadsWord(fled)}.`
+        : `Ворог поліг: розбито ${dead} ${squadsWord(dead)} з ${foes.length}.`;
+  const best = view.squads.filter((s) => s.side === side && s.kills > 0).sort((a, b) => b.kills - a.kills)[0];
+  return best ? `${how} Відзнака бою: ${best.hero?.name ?? best.name}.` : how;
 }
