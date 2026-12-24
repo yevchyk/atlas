@@ -49,6 +49,8 @@ export interface LairPreview {
   squads: OwnSquads;
   worth: number;
   loot: Partial<Record<ResourceId, number>>;
+  /** Whoever comes with an army no stronger than this carries so much more away. */
+  bold: { worth: number; loot: Partial<Record<ResourceId, number>> };
   problem: string | null;
 }
 
@@ -181,6 +183,8 @@ export interface FieldResult {
   loot: Partial<Record<ResourceId, number>>;
   /** Kinds of beasts beaten for the first time ever; the prize for them is in the loot. */
   firsts?: string[];
+  /** What a small army against a lair has earned on top; it is in the loot too. */
+  bold?: Partial<Record<ResourceId, number>>;
   /** A practice battle beyond the paid ones of the day: it only teaches. */
   unpaid?: boolean;
   /** A hidden building whose card was found. */

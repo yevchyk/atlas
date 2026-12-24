@@ -67,6 +67,11 @@
   "lair": {
     "note": "Lairs on the map, by level. All of them are quick: somebody on a walk has minutes, not hours. `xp` is what a victory teaches, `worth` is the strength of the beasts (a starting army is about 1500), give or take `spread` percent. The last level is the beast of the day.",
     "spread": 10,
+    "bold": {
+      "note": "Whoever comes with at most `share` percent of the strength of the beasts carries `more` percent of the treasure on top.",
+      "share": 110,
+      "more": 50
+    },
     "kinds": [
       {
         "id": "pack",

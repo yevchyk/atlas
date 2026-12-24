@@ -2,6 +2,7 @@ import type { FieldBattleReply, FieldStageReply, LairPreview } from "@atlas/batt
 import {
   type ArmyView,
   beastLevel,
+  boldLoot,
   cellOf,
   fieldMapSchema,
   type LatLng,
@@ -200,6 +201,10 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     const kinds = new Set(over.state.squads.filter((s) => s.side === "defender").map((s) => s.troop));
     expect(new Set(over.result?.firsts)).toEqual(kinds);
     loot.gold = (loot.gold ?? 0) + kinds.size * (campaign.firstWin.gold ?? 0);
+    // Three squads against a big lair are a small army, and that is paid too.
+    const more = boldLoot(lairLoot({ id: lair, level: 3 }, campaign.lair), campaign.lair);
+    expect(over.result?.bold).toEqual(more);
+    for (const [id, n] of Object.entries(more) as Array<[keyof typeof loot, number]>) loot[id] = (loot[id] ?? 0) + n;
     const { bestiary } = await getArmy(db.pool, id);
     for (const kind of kinds) {
       expect(bestiary[kind]?.won).toBe(1);

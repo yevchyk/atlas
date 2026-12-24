@@ -136,10 +136,14 @@ function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster
   // The loot was promised at the door; what new beasts add is told apart, or the sums would not meet.
   const bonus: FieldResult["loot"] = firstPay(spoils.firsts?.length ?? 0);
   const loot: FieldResult["loot"] = Object.fromEntries(
-    Object.entries(spoils.loot).map(([id, n]) => [id, (n ?? 0) - (bonus[id as ResourceId] ?? 0)]),
+    Object.entries(spoils.loot).map(([id, n]) => [
+      id,
+      (n ?? 0) - (bonus[id as ResourceId] ?? 0) - (spoils.bold?.[id as ResourceId] ?? 0),
+    ]),
   );
   const brought: Array<[string, ReactNode]> = [
     ["Здобич", price(loot)],
+    ["За сміливість", spoils.bold && price(spoils.bold)],
     ["Пристали до тебе", army(spoils.joined)],
     [
       "Уперше здолано",

@@ -34,6 +34,8 @@ import {
   addToArmy,
   afterBattle,
   beastLevel,
+  boldLoot,
+  boldWorth,
   comeHome,
   createRng,
   lairLevel,
@@ -41,6 +43,7 @@ import {
   nextBattle,
   type PlayerNation,
   seedFromString,
+  squadsWorth,
   takeFromArmy,
   type WalletChanges,
 } from "@atlas/shared";
@@ -522,7 +525,16 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     const beasts = await wildKinds(client);
     const first = firsts.filter((troop) => beasts.has(troop));
     if (first.length > 0) row.result.firsts = first;
-    const loot = first.reduce((sum) => addUp(sum, campaign.firstWin), prize.loot);
+    const scenario = scenarioOf(row);
+    if (
+      row.kind === "lair" &&
+      squadsWorth(scenario[row.side].squads, context.troops) <=
+        boldWorth(squadsWorth(scenario[otherSide(row.side)].squads, context.troops), campaign.lair)
+    ) {
+      row.result.bold = boldLoot(prize.loot, campaign.lair);
+    }
+    const treasure = addUp(prize.loot, row.result.bold ?? {});
+    const loot = first.reduce((sum) => addUp(sum, campaign.firstWin), treasure);
     if (Object.values(loot).some((n) => (n ?? 0) > 0)) {
       await changeWalletInTransaction(client, row.player_id, loot, {
         reason: "battle_loot",

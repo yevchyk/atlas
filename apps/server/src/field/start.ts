@@ -16,6 +16,8 @@ import {
 } from "@atlas/battle/field";
 import {
   type Army,
+  boldLoot,
+  boldWorth,
   cellCenter,
   createRng,
   enemyOfWorth,
@@ -311,6 +313,7 @@ export async function previewLair(pool: Pool, playerId: string, lairId: string, 
     squads: army.squads.map(({ troop, count }) => ({ troop, count: count ?? troops[troop]?.count ?? 1 })),
     worth: army.worth,
     loot: lairLoot(lair, rules),
+    bold: { worth: boldWorth(army.worth, rules), loot: boldLoot(lairLoot(lair, rules), rules) },
     problem: (await lairProblem(pool, playerId, lair))?.message ?? null,
   };
 }

@@ -26,6 +26,19 @@ export function filled(band: BandView, left: Army, troops: Record<string, Troop>
   return { troop: band.troop, band: band.id, count: band.count + Math.min(room, left[band.troop] ?? 0) };
 }
 
+/** The strongest part of an army that is still no stronger than `worth`, in the same order. */
+export function within(squads: readonly OwnSquad[], troops: Record<string, Troop>, worth: number): OwnSquad[] {
+  let left = worth;
+  const chosen = squads.filter((s) => {
+    const troop = troops[s.troop];
+    const cost = troop ? troopWorth(troop, s.count) : Number.POSITIVE_INFINITY;
+    if (cost > left) return false;
+    left -= cost;
+    return true;
+  });
+  return chosen;
+}
+
 /**
  * The strongest army that can be sent: full squads first, small remainders only while there is room. Squads with
  * a name take recruits before anybody else and are worth more than their number.

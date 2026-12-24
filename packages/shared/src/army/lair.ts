@@ -35,7 +35,10 @@ interface Lair {
   terrain: Terrain;
 }
 
-const worthOf = (squads: Squads, troops: Record<string, Troop>): number =>
+export const squadsWorth = (
+  squads: ReadonlyArray<{ troop: string; count?: number }>,
+  troops: Record<string, Troop>,
+): number =>
   Math.round(
     squads.reduce((sum, s) => {
       const troop = troops[s.troop];
@@ -80,7 +83,7 @@ export function lairArmy(
       return any || classes.includes(t.class) || traits.some((trait) => t.traits.includes(trait));
     });
     const squads = own.length > 0 ? enemyOfWorth(own, troops, worth) : [];
-    const enough = squads.length >= (kind.flanks ? 3 : 2) && worthOf(squads, troops) >= level.worth * NEAR_ENOUGH;
+    const enough = squads.length >= (kind.flanks ? 3 : 2) && squadsWorth(squads, troops) >= level.worth * NEAR_ENOUGH;
     return enough ? [{ kind, squads }] : [];
   });
   // Where no kind is at home, whoever is there simply stands together.
@@ -109,7 +112,7 @@ export function lairArmy(
     doctrine: kind.doctrine,
     flanks: kind.flanks,
     squads,
-    worth: worthOf(squads, troops),
+    worth: squadsWorth(squads, troops),
     face: squads[0]?.troop ?? "",
     beast: null,
   };
@@ -142,7 +145,7 @@ function beastArmy(
     doctrine: beast.doctrine,
     flanks: false,
     squads,
-    worth: worthOf(squads, troops),
+    worth: squadsWorth(squads, troops),
     face: troop.id,
     beast: { troop: troop.id, joins: chosen.joins },
   };
@@ -158,3 +161,14 @@ export function lairLoot(lair: Pick<Lair, "id" | "level">, rules: Campaign["lair
   }
   return loot;
 }
+
+/** The strongest army that still counts as a bold one against beasts of this worth. */
+export const boldWorth = (foe: number, rules: Campaign["lair"]): number => Math.floor((foe * rules.bold.share) / 100);
+
+/** What boldness adds to the treasure of a lair. */
+export const boldLoot = (loot: LairLevel["loot"], rules: Campaign["lair"]): LairLevel["loot"] =>
+  Object.fromEntries(
+    Object.entries(loot)
+      .map(([id, n]) => [id, Math.floor(((n ?? 0) * rules.bold.more) / 100)] as const)
+      .filter(([, n]) => n > 0),
+  );

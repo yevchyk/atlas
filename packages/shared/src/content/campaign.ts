@@ -66,6 +66,10 @@ export const campaignSchema = z
         note: z.string().optional(),
         /** How far from the worth of its level a lair may be. */
         spread: percent,
+        /** A small army against a lair: how strong it may be at most, and what the victory adds to the treasure. */
+        bold: z
+          .object({ note: z.string().optional(), share: z.number().int().min(1), more: z.number().int().min(1) })
+          .strict(),
         /** What a lair is like: who lives there and how they fight. Drawn by weight from those its terrain can fill. */
         kinds: z
           .array(

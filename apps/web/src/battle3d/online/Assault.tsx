@@ -1,11 +1,12 @@
-import type { FieldBattleReply, LairAttack } from "@atlas/battle/field";
+import type { FieldBattleReply, FieldResult, LairAttack } from "@atlas/battle/field";
 import type { ArmyView, BattleFormatId, NextBattle } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Alarm } from "../../ui/Alarm";
+import { Price } from "../../ui/Resource";
 import { troubleText } from "../../ui/trouble";
 import { type Roster, rules } from "../data";
 import { worthOf } from "../SquadPicker";
-import { type OwnSquad, strongest } from "../squads";
+import { type OwnSquad, strongest, within } from "../squads";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
 import "../battle3d.css";
@@ -47,6 +48,8 @@ export interface Target {
   worth: number;
   format: BattleFormatId;
   problem: string | null;
+  /** An army no stronger than this carries more away. */
+  bold?: { worth: number; loot: FieldResult["loot"] };
   /** Who and what is there, and what the battle costs and brings. */
   about: ReactNode;
 }
@@ -96,6 +99,13 @@ export function Assault(p: {
     );
   }
 
+  const { bold } = target;
+  const all = strongest(army.army, known.troops, army.bands);
+  const few = bold ? within(all, known.troops, bold.worth) : [];
+  const isBold = bold !== undefined && squads.length > 0 && worthOf(squads, known) <= bold.worth;
+  // Nothing to choose when the whole army is small enough, or no squad is.
+  const offers = bold && few.length > 0 && few.length < all.length;
+
   const go = async () => {
     setBusy(true);
     setSaid(null);
@@ -140,6 +150,22 @@ export function Assault(p: {
                 leader={leader}
                 onLeader={setLeader}
               />
+              {offers && (
+                <button
+                  type="button"
+                  className="fb-bold"
+                  aria-pressed={isBold}
+                  onClick={() => setChosen(isBold ? null : few)}
+                >
+                  <span>
+                    <b>Малим загоном</b>
+                    <small>сила до {bold.worth}, більше залежить від наказів</small>
+                  </span>
+                  <span className="fb-bold-more">
+                    + <Price of={bold.loot} />
+                  </span>
+                </button>
+              )}
             </div>
           )}
           <footer>
