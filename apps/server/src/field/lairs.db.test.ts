@@ -16,11 +16,11 @@ import { chooseNation, getArmy } from "../army/service";
 import { createSession, SESSION_COOKIE } from "../auth/sessions";
 import { grantCard } from "../cards/service";
 import { loadConfig } from "../config";
-import { getBalances } from "../economy/wallet";
 import { loadHeroConfig } from "../heroes/config";
 import { promoteHero } from "../heroes/service";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
+import { goldBesideLevels } from "../test/gold";
 import { drawnTiles, drawTown } from "../test/tiles";
 import { getLair } from "../world/lairs";
 import { loadFieldContent } from "./content";
@@ -190,7 +190,7 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
       { hero: { id: CAPTAIN, name: "Ярема Сивий" } },
     ]);
     expect((await listLeaders(db.pool, id))[0]).toMatchObject({ id: CAPTAIN, battleId: battle.id });
-    const gold = (await getBalances(db.pool, id)).gold ?? 0;
+    const gold = await goldBesideLevels(db.pool, id);
 
     const over = await end(id, battle.id, "attacker");
     const { campaign } = loadFieldContent();
@@ -207,7 +207,7 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     }
     expect(over).toMatchObject({ status: "finished", winner: "attacker", result: { loot } });
     expect(over.result?.leader).toEqual({ name: "Ярема Сивий", xp, out: false });
-    expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));
+    expect(await goldBesideLevels(db.pool, id)).toBe(gold + (loot.gold ?? 0));
     expect((await getLair(db.pool, lair))?.cleared).toBe(true);
     const next = await player(at);
     expect((await next.call("POST", `/field/lairs/${lair}`, { squads: small })).body.error).toBe("already_cleared");
@@ -216,7 +216,7 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     expect(captain).toMatchObject({ battleId: null, outUntil: null });
     // Looking again pays nothing more.
     await lookAtFieldBattle(db.pool, id, battle.id);
-    expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));
+    expect(await goldBesideLevels(db.pool, id)).toBe(gold + (loot.gold ?? 0));
   });
 
   it("lets the beast of the day follow whoever beats it for the first time", async () => {

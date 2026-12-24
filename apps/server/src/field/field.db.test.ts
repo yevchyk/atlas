@@ -7,8 +7,8 @@ import { chooseNation, getArmy } from "../army/service";
 import { createSession, SESSION_COOKIE } from "../auth/sessions";
 import { loadConfig } from "../config";
 import type { Pool } from "../db/pool";
-import { getBalances } from "../economy/wallet";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
+import { goldBesideLevels } from "../test/gold";
 import { loadFieldContent } from "./content";
 import {
   beginFieldBattle,
@@ -131,12 +131,12 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     const { army: after, bands } = await getArmy(db.pool, id);
     const named = bands.reduce((n, b) => n + b.count, 0);
     expect(sum(after) + named).toBe(sum(before) - sum(result.lost) + sum(result.joined));
-    const gold = (await getBalances(db.pool, id)).gold;
+    const gold = await goldBesideLevels(db.pool, id);
     expect(gold).toBe(done.winner === done.side ? loadFieldContent().campaign.rewards.medium.gold : 0);
     // Nothing is paid twice.
     await refreshFieldBattle(db.pool, battle.id, now + 500 * MINUTE);
     expect((await getArmy(db.pool, id)).army).toEqual(after);
-    expect((await getBalances(db.pool, id)).gold).toBe(gold);
+    expect(await goldBesideLevels(db.pool, id)).toBe(gold);
   });
 
   it("brings loot, new fighters and sometimes a card for a victory", async () => {
@@ -153,9 +153,9 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       const now = Date.now();
       const battle = await startFieldBattle(db.pool, id, own, now);
       await setFieldAuto(db.pool, id, battle.id, true, now);
-      const gold = (await getBalances(db.pool, id)).gold;
+      const gold = await goldBesideLevels(db.pool, id);
       const done = await refreshFieldBattle(db.pool, battle.id, now + 250 * MINUTE);
-      const earned = (await getBalances(db.pool, id)).gold - gold;
+      const earned = (await goldBesideLevels(db.pool, id)) - gold;
       const army = await getArmy(db.pool, id);
       if (done.winner === done.side) {
         wins += 1;
@@ -201,7 +201,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       if (done.winner === done.side) won = done;
     }
     expect(won?.result).toMatchObject({ unpaid: true, joined: {}, loot: {}, card: null });
-    expect((await getBalances(db.pool, id)).gold).toBe(0);
+    expect(await goldBesideLevels(db.pool, id)).toBe(0);
   });
 
   it("lets a player lead four battles, even when five start at once", async () => {
