@@ -260,7 +260,7 @@ export function Forge({ onTry, store = onDevice }: { onTry: (fighter: OwnFighter
             <>
               {saved.length > 0 && (
                 <Part name="Твої бійці">
-                  <div className="fb-pool">
+                  <div className="fb-beasts">
                     {saved.map((f) => (
                       <div key={f.recipe.id} className="fg-own">
                         <Card name={f.recipe.name} url={f.portrait ?? null} onTap={() => change(() => f)} />
@@ -279,7 +279,7 @@ export function Forge({ onTry, store = onDevice }: { onTry: (fighter: OwnFighter
               )}
               {nationIds.map((n) => (
                 <Part key={n} name={nations[n]}>
-                  <div className="fb-pool">
+                  <div className="fb-beasts">
                     {recipeList
                       .filter((r) => r.nation === n)
                       .map((r) => (
