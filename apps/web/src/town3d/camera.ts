@@ -183,7 +183,9 @@ export class TownCamera {
   private move(e: PointerEvent): void {
     const old = this.fingers.get(e.pointerId);
     if (!old) return;
-    this.touched = performance.now();
+    const at = performance.now();
+    const past = Math.max(8, at - this.touched) / 1000;
+    this.touched = at;
     const [dx, dy] = [e.clientX - old.x, e.clientY - old.y];
     if (Math.hypot(e.clientX - this.start.x, e.clientY - this.start.y) > (e.pointerType === "touch" ? 10 : 5)) {
       this.start.moved = true;
@@ -194,8 +196,10 @@ export class TownCamera {
         const k = 3.6 / Math.min(this.size.w, this.size.h);
         this.goal.turn -= dx * k;
         this.goal.lean += dy * k * 0.7;
-        this.spin.turn = this.spin.turn * 0.5 - dx * k * 0.5 * 60;
-        this.spin.lean = this.spin.lean * 0.5 + dy * k * 0.35 * 60;
+        // The town goes on turning for a moment at the speed of the finger, but never like a top.
+        const swing = (old: number, step: number) => MathUtils.clamp((old + step / past) / 2, -2.4, 2.4);
+        this.spin.turn = swing(this.spin.turn, -dx * k);
+        this.spin.lean = swing(this.spin.lean, dy * k * 0.7);
         this.limit();
       }
     } else if (this.fingers.size === 2) {
@@ -216,6 +220,8 @@ export class TownCamera {
   }
 
   private up(e: PointerEvent, cancelled = false): void {
+    // A finger that has stopped before it left throws nothing.
+    if (performance.now() - this.touched > 90) this.spin.turn = this.spin.lean = 0;
     this.touched = performance.now();
     if (!this.fingers.delete(e.pointerId) || this.fingers.size > 0) return;
     if (!this.start.moved && !cancelled && this.start.button === 0) this.onTap?.(e.clientX, e.clientY);

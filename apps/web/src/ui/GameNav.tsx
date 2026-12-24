@@ -51,6 +51,6 @@ export const hrefOf: Record<Place, string> = {
   map: "#/",
   battles: "#/battles",
   army: "#/battles/army",
-  castle: "#/battles/fort",
+  castle: "#/castle",
   forge: "#/battles/forge",
 };

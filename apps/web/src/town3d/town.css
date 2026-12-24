@@ -1,7 +1,12 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
 /* The town fills the page from edge to edge; the purse and the menu lie over it. */
 .fb-hall > .town {
-  grid-row: 1 / 6;
+  /* The menu under the thumb lies over the town too; its height keeps the buttons above it. */
+  --menu: calc(74px + env(safe-area-inset-bottom));
+  grid-row: 1 / 7;
+  grid-column: 1;
+}
+.fb-hall:has(> .town) > * {
   grid-column: 1;
 }
 .fb-hall:has(> .town) > header {
@@ -139,7 +144,7 @@
   left: 2px;
 }
 .town-label.off,
-.town.flying .town-label,
+.town:is(.flying, .asked) .town-label,
 .town.loading .town-label {
   opacity: 0;
   pointer-events: none;
@@ -149,7 +154,7 @@
   position: absolute;
   z-index: 2;
   right: max(8px, env(safe-area-inset-right));
-  bottom: 14px;
+  bottom: calc(var(--menu, 0px) + 12px);
   display: grid;
   gap: 8px;
   transition: opacity 0.4s;
@@ -169,7 +174,7 @@
   position: absolute;
   z-index: 2;
   left: 12px;
-  bottom: 16px;
+  bottom: calc(var(--menu, 0px) + 14px);
   transition: opacity 0.4s;
 }
 .fb .town-quick .fb-main {
@@ -187,7 +192,7 @@
 .fb .town-hint {
   position: absolute;
   z-index: 2;
-  bottom: 20px;
+  bottom: calc(var(--menu, 0px) + 18px);
   left: 0;
   right: 0;
   text-align: center;

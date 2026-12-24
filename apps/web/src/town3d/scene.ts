@@ -128,7 +128,7 @@ export class TownScene {
   readonly camera: TownCamera;
   readonly land: Land;
   /** The player touched a building, an empty place or the walls. */
-  onPick: ((id: string | "walls" | null) => void) | null = null;
+  onPick: ((id: string | null) => void) | null = null;
   onTags: ((tags: TagPlace[]) => void) | null = null;
   /** A house has just come out of the ground. */
   onBorn: ((id: string) => void) | null = null;
@@ -334,7 +334,7 @@ export class TownScene {
       const stuff = new Stuff();
       const share = this.shareOf(state.works);
       const high = coming ? this.grownTo(house) : Math.max(2, tallOf(plot, state.level) * (0.15 + 0.35 * share));
-      scaffold(stuff, place, Math.min(high, coming ? 17 : 8), style);
+      scaffold(stuff, place, coming ? Math.min(11, high * 0.72) : Math.min(6.5, high * 0.5), style);
       house.around = stand(stuff, this.paints);
       mergeExtras(extras, stuff.extras);
     } else if (state.level === 0) {
@@ -423,7 +423,7 @@ export class TownScene {
   /** The whole town on this screen: on a tall one from farther away and from higher up. */
   private get whole(): Look {
     const tall = this.size.w < this.size.h * 0.8;
-    return tall ? { ...overview, far: 186, lean: 0.46 } : overview;
+    return tall ? { ...overview, far: 180, lean: 0.6 } : overview;
   }
 
   private end(): Frame {
@@ -481,7 +481,7 @@ export class TownScene {
   }
 
   /** What is under a finger: a building, its place, or the walls. */
-  private pick(x: number, y: number): string | "walls" | null {
+  private pick(x: number, y: number): string | null {
     const ray = this.camera.rayAt(x, y);
     let [best, near] = [null as string | null, Number.POSITIVE_INFINITY];
     for (const [id, h] of this.houses) {
@@ -490,10 +490,9 @@ export class TownScene {
         if (hit && hit.distance < near) [best, near] = [id, hit.distance];
       }
     }
-    for (const g of [this.rest.homes, this.rest.walls]) {
-      const hit = g && ray.intersectObject(g, true)[0];
-      if (hit && hit.distance < near) [best, near] = [g === this.rest.walls ? "walls" : null, hit.distance];
-    }
+    // Walls hide nobody from a finger: what stands behind them can still be touched.
+    const home = this.rest.homes && ray.intersectObject(this.rest.homes, true)[0];
+    if (home && home.distance < near) [best, near] = [null, home.distance];
     // Down along the ray to the ground: a place is chosen by its soil too, and a finger is thick.
     const { origin, direction } = ray.ray;
     for (let d = 4; d < Math.min(near, 420); d += 1.2) {

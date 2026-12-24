@@ -27,6 +27,9 @@ export interface TownHouse extends HouseState {
 const weak = () => Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+/** The menu under the thumb hides this much of the picture, pixels; the middle of the view is above it. */
+const menu = 74;
+
 const levelsKey = (name: string) => `atlas.town.${name}`;
 /** What the player saw here the last time: whatever has grown since then grows once more before their eyes. */
 function seenLevels(name: string): Record<string, number> {
@@ -134,10 +137,7 @@ export function TownView(p: {
       const old = seen[h.id];
       return old !== undefined && old < h.level ? { ...h, level: old, works: null } : h;
     });
-    s.onPick = (id) => {
-      if (id === "walls") live.current.onWalls?.();
-      else live.current.onChoose(id);
-    };
+    s.onPick = (id) => live.current.onChoose(id);
     s.onTags = (list) => place(list, box.clientWidth, live.current.chosen);
     s.onBorn = (id) => {
       const h = live.current.houses.find((x) => x.id === id);
@@ -202,7 +202,10 @@ export function TownView(p: {
     if (!s || share !== null) return;
     if (!p.chosen) {
       s.release();
-      s.camera.covered = s.camera.aside = 0;
+      const tall = (root.current?.clientHeight ?? 0) > (root.current?.clientWidth ?? 0) * 1.25;
+      s.camera.aside = 0;
+      // On a phone the buttons take the corner too.
+      s.camera.covered = menu + (tall ? 40 : 0);
       return;
     }
     s.focus(p.chosen);
@@ -212,7 +215,7 @@ export function TownView(p: {
       const box = sheet?.getBoundingClientRect();
       const wide = (root.current?.clientWidth ?? 0) > 860;
       s.camera.aside = wide ? (box?.width ?? 0) : 0;
-      s.camera.covered = wide ? 0 : (box?.height ?? 0);
+      s.camera.covered = wide ? menu : (box?.height ?? 0);
     };
     panel();
     if (!sheet) return;

@@ -48,7 +48,7 @@ describe("what is around the player", () => {
     const list = around(here, null, [], [castle("x", 90_000), castle("y", 10), castle("z", 5000, true)]);
     expect(list.map((a) => [a.title, a.open, a.href])).toEqual([
       ["Петро", true, "#/battles/castle/y"],
-      ["Твій замок", true, "#/battles/fort"],
+      ["Твій замок", true, "#/castle"],
       ["Петро", false, "#/battles/castle/x"],
     ]);
   });

@@ -87,7 +87,7 @@ export function around(
     mark: "",
     open: c.mine || c.distance <= castleRules.siege.radiusMeters,
     mine: c.mine,
-    href: c.mine ? "#/battles/fort" : `#/battles/castle/${c.id}`,
+    href: c.mine ? "#/castle" : `#/battles/castle/${c.id}`,
     band: null,
   }));
   return [...bands, ...lairs, ...keeps].sort((a, b) => Number(b.open) - Number(a.open) || a.metres - b.metres);

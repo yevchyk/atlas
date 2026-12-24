@@ -65,10 +65,10 @@ export function emptyPlot(s: Stuff, plot: Plot, style: Style): void {
  */
 export function scaffold(s: Stuff, plot: Plot, high: number, style: Style): void {
   const [a, b] = [plot.reach * 0.72, plot.reach * 0.62];
-  const storey = 2.3;
+  const storey = 2.6;
   const floors = Math.max(1, Math.ceil((high + 0.4) / storey));
   const top = floors * storey + 1.1;
-  const [nx, nz] = [Math.max(3, Math.round((a * 2) / 3.1)), Math.max(3, Math.round((b * 2) / 3.1))];
+  const [nx, nz] = [Math.max(3, Math.round((a * 2) / 3.9)), Math.max(3, Math.round((b * 2) / 3.9))];
   const sides: ReadonlyArray<{ n: number; at: (t: number, out: number) => readonly [number, number]; yaw: number }> = [
     { n: nx, at: (t, o) => [-a + 2 * a * t, b + o], yaw: 0 },
     { n: nz, at: (t, o) => [a + o, b - 2 * b * t], yaw: Math.PI / 2 },
@@ -90,8 +90,8 @@ export function scaffold(s: Stuff, plot: Plot, high: number, style: Style): void
       const y = f * storey;
       for (const out of [0, 1]) {
         const [p, q] = [side.at(0, out), side.at(1, out)];
-        s.logs.dye(pole, 0.9).rod([p[0], y, p[1]], [q[0], y, q[1]], 0.055, 0.055, 5);
-        if (out) s.logs.rod([p[0], y + 1, p[1]], [q[0], y + 1, q[1]], 0.04, 0.04, 4);
+        s.logs.dye(pole, 0.9).rod([p[0], y, p[1]], [q[0], y, q[1]], 0.045, 0.045, 5);
+        if (out && f % 2) s.logs.rod([p[0], y + 1, p[1]], [q[0], y + 1, q[1]], 0.032, 0.032, 4);
       }
       // Planks: some are missing, that is how work looks.
       for (let k = 0; k < side.n; k++) {
