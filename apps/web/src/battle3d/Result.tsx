@@ -14,6 +14,7 @@ import { Ring } from "../ui/Ring";
 import { BandNewsList } from "./Bands";
 import { dwellings, firstPay, type Roster, rules } from "./data";
 import { Icon } from "./icons";
+import { NamedMoment } from "./NamedMoment";
 import { time } from "./time";
 import { fortDid, whyLost, whyWon } from "./why";
 import "./battle3d.css";
@@ -57,6 +58,7 @@ export function Result(p: {
         </section>
         <Fort did={fortDid(view, side, tickSeconds)} />
         {spoils?.bands && <BandNewsList news={spoils.bands} known={roster} />}
+        {spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />}
       </div>
       <div className="fb-result-buttons">
         <button type="button" className={p.onAgain ? "fb-quiet" : "fb-main"} onClick={p.onLeave}>
