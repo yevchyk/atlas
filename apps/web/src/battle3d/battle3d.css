@@ -195,6 +195,46 @@
 .fb-hit.hard {
   font-size: 27px;
 }
+/* Where the blow has come from, under the label. */
+.fb-blow {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  padding: 2px 8px 4px;
+  border-radius: 4px;
+  background: #7c2417e6;
+  color: #ffe9d8;
+  font: 800 15px / 1 var(--serif);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fb-blow 2.4s ease-out forwards;
+}
+.fb-tag.foe .fb-blow {
+  background: #c8923ae6;
+  color: #24170a;
+}
+@keyframes fb-blow {
+  from {
+    opacity: 0;
+    translate: -50% -6px;
+    scale: 0.7;
+  }
+  10% {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1.1;
+  }
+  16%,
+  80% {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    translate: -50% 0;
+  }
+}
 @keyframes fb-hit {
   from {
     opacity: 0;

@@ -305,6 +305,14 @@
   gap: 8px;
   padding: 0;
 }
+/* The way in is always at hand, however long the page is. */
+.fb-assault footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -8px -8px;
+  padding: 10px 8px 8px;
+  background: linear-gradient(transparent, #1f1a16 16px);
+}
 .fb .fb-assault footer > p {
   margin: 0;
   text-align: center;

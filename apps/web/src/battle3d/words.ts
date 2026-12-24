@@ -109,7 +109,8 @@ export function newsOf(
       if (event.side === "front") return null;
       const s = of(event.b);
       const where = event.side === "rear" ? "у спину" : "у бік";
-      return s ? { text: `${s.name}: удар ${where}`, tone: s.side === side ? "bad" : "good", squad: s.id } : null;
+      // Blows into enemies are named over them on the field; only what hurts is news.
+      return s?.side === side ? { text: `${s.name}: удар ${where}`, tone: "bad", squad: s.id } : null;
     }
     case "breach":
       return {

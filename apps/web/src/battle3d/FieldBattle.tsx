@@ -433,6 +433,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       // The past is still being shown; it ends with whatever is true by then.
       if (stopReplay.current) return;
       scene.current?.sync(now, seconds, events);
+      tags.current?.tell(events);
       setView(now);
       setMissed(game.missed);
       setAuto(game.auto);

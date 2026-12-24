@@ -1,4 +1,4 @@
-import type { FieldView, Squad } from "@atlas/battle/field";
+import type { FieldEvent, FieldView, Squad } from "@atlas/battle/field";
 import type { FarPlace, TagPlace } from "./view";
 
 export interface TagInfo {
@@ -131,9 +131,26 @@ export class Tags {
     const hit = document.createElement("span");
     hit.className = share >= HARD ? "fb-hit hard" : "fb-hit";
     hit.textContent = `−${tag.fallen}`;
-    hit.addEventListener("animationend", () => hit.remove());
+    // By the clock: with less motion there is no end of an animation to wait for.
+    setTimeout(() => hit.remove(), 1100);
     tag.root.append(hit);
     tag.fallen = 0;
+  }
+
+  /** What the last tick has brought to those who have labels. */
+  tell(events: readonly FieldEvent[]): void {
+    for (const e of events) if (e.type === "clash" && e.side !== "front") this.blow(e.b, e.side);
+  }
+
+  /** A blow into a side or a back is worth more than any number: it is named over the squad that takes it. */
+  private blow(id: string, side: "flank" | "rear"): void {
+    const tag = this.tags.get(id);
+    if (!tag || tag.root.querySelector(".fb-blow")) return;
+    const word = document.createElement("span");
+    word.className = "fb-blow";
+    word.textContent = side === "rear" ? "у спину!" : "збоку!";
+    setTimeout(() => word.remove(), 2400);
+    tag.root.append(word);
   }
 
   /** Puts the labels on their places; those that would cover each other step up. */
