@@ -13,12 +13,18 @@ export default defineConfig(({ mode }) => ({
   build: {
     // Plain names: a new build replaces the files of the old one.
     rollupOptions: {
-      output: { entryFileNames: "[name].js", chunkFileNames: "[name].js", assetFileNames: "assets/[name][extname]" },
+      output: {
+        entryFileNames: "[name].js",
+        chunkFileNames: "[name].js",
+        assetFileNames: "assets/[name][extname]",
+        // The town is small enough to be one file: easier to hand over.
+        inlineDynamicImports: mode === "town",
+      },
     },
     outDir: mode === "town" ? "../dist-demo-town" : "../dist-demo",
     emptyOutDir: true,
     // The page is shown where its files count as foreign: WebGL takes only pictures that are inside the code.
-    assetsInlineLimit: (file) => file.includes("/textures/") || file.includes("/cards-large/"),
+    assetsInlineLimit: (file) => mode === "town" || file.includes("/textures/") || file.includes("/cards-large/"),
     chunkSizeWarningLimit: 2000,
   },
 }));
