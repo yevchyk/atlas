@@ -153,6 +153,22 @@
   display: grid;
   gap: 8px;
 }
+.gh-level {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+.gh-level b {
+  font: 700 19px / 1.1 var(--serif);
+}
+.gh-level small {
+  color: var(--dim);
+}
+.gh-level .fb-bar {
+  grid-column: 1 / -1;
+  width: 100%;
+}
 
 .gh-fronts {
   position: absolute;
@@ -189,6 +205,8 @@
 
 .gh-bottom {
   position: absolute;
+  /* Over the portrait that marks the player on the map. */
+  z-index: 2;
   inset: auto 0 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -232,7 +250,8 @@
   grid-template-columns: 88px minmax(0, 1fr);
   text-align: center;
 }
-.gh-card img {
+.gh-card img,
+.gh-sign {
   width: 80px;
   height: 88px;
   margin: 8px 0 8px 8px;
@@ -247,13 +266,13 @@
   left: 6px;
   bottom: 6px;
 }
-.gh-card span {
+.gh-card .gh-title {
   display: grid;
   align-content: center;
   gap: 6px;
   padding: 4px 8px;
 }
-.gh-around li.open:has(.fb-main) .gh-card span {
+.gh-around li.open:has(.fb-main) .gh-card .gh-title {
   align-content: start;
   padding-top: 8px;
 }

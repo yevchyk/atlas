@@ -20,7 +20,9 @@ import {
   type WildView,
   wildBandAt,
 } from "@atlas/shared";
+import { loadCastleRules } from "../castle/config";
 import { gameNow } from "../clock";
+import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction, InsufficientResourcesError } from "../economy/wallet";
 import { loadFieldContent } from "../field/content";
@@ -39,11 +41,16 @@ export interface ArmyRow {
   cards: string[];
   wild_cell: string | null;
   wild_at: Date | null;
+  wild_turn: number;
+  wild_count: number;
+  drill_day: number;
+  drill_count: number;
 }
 
 async function findArmy(db: Pool | PoolClient, playerId: string, lock: boolean): Promise<ArmyRow | null> {
   const { rows } = await db.query<ArmyRow>(
-    `SELECT player_id, nation, army, cards, wild_cell, wild_at FROM army_players
+    `SELECT player_id, nation, army, cards, wild_cell, wild_at, wild_turn, wild_count, drill_day, drill_count
+     FROM army_players
      WHERE player_id = $1${lock ? " FOR UPDATE" : ""}`,
     [playerId],
   );
@@ -130,7 +137,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
   return {
     now: at,
     nation: row.nation,
-    canChange: built.size === 0,
+    canChange: built.size === 0 && untouched(row) && (await castleFree(pool, playerId)),
     army: row.army,
     away,
     dwellings: dwellings.filter((d) => d.nation === row.nation).map((d) => dwellingView(d, row, built.get(d.id), now)),
@@ -149,21 +156,60 @@ export async function breakUpBand(pool: Pool, playerId: string, id: string): Pro
   return getArmy(pool, playerId);
 }
 
-/** The first choice brings the starting army. The nation can be changed until something is built. */
+const starterOf = (nation: PlayerNation): Army => loadFieldContent().campaign.starter[nation] ?? {};
+
+/** The starting army as it came: nobody has fallen, joined or gone to a battle. */
+function untouched({ army, nation }: ArmyRow): boolean {
+  const starter = starterOf(nation);
+  const all = new Set([...Object.keys(starter), ...Object.keys(army)]);
+  return [...all].every((troop) => (army[troop] ?? 0) === (starter[troop] ?? 0));
+}
+
+/** The castle has nothing in it that only one nation can have. */
+async function castleFree(db: Pool | PoolClient, playerId: string): Promise<boolean> {
+  const own = loadContent()
+    .buildings.filter((b) => b.faction)
+    .map((b) => b.id);
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM castles c JOIN castle_buildings b ON b.castle_id = c.id
+     WHERE c.owner_id = $1 AND b.building = ANY($2::text[])
+     UNION ALL
+     SELECT 1 FROM castles c JOIN castle_construction q ON q.castle_id = c.id
+     WHERE c.owner_id = $1 AND q.building = ANY($2::text[]) LIMIT 1`,
+    [playerId, own],
+  );
+  return (rowCount ?? 0) === 0;
+}
+
+/**
+ * The first choice brings the starting army. A change of mind swaps it for the other one, as long as the army
+ * has not fought yet and nothing is built.
+ */
 export async function chooseNation(pool: Pool, playerId: string, nation: PlayerNation): Promise<ArmyView> {
   await withTransaction(pool, async (client) => {
-    const starter = loadFieldContent().campaign.starter[nation] ?? {};
+    const starter = JSON.stringify(starterOf(nation));
     const made = await client.query(
       "INSERT INTO army_players (player_id, nation, army) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-      [playerId, nation, JSON.stringify(starter)],
+      [playerId, nation, starter],
     );
     if (made.rowCount === 1) return;
     const row = await lockArmy(client, playerId);
     if (row.nation === nation) return;
-    if ((await readDwellings(client, playerId)).size > 0) {
+    if ((await readDwellings(client, playerId)).size > 0 || !(await castleFree(client, playerId))) {
       throw new ArmyError("nation_settled", "Ти вже збудувався тут: фракцію не змінити.");
     }
-    await client.query("UPDATE army_players SET nation = $2 WHERE player_id = $1", [playerId, nation]);
+    if (!untouched(row)) {
+      throw new ArmyError("nation_settled", "Твоє військо вже має свою історію: фракцію не змінити.");
+    }
+    await client.query("UPDATE army_players SET nation = $2, army = $3 WHERE player_id = $1", [
+      playerId,
+      nation,
+      starter,
+    ]);
+    await client.query("UPDATE castles SET faction = $2 WHERE owner_id = $1", [
+      playerId,
+      loadCastleRules().nations[nation],
+    ]);
   });
   return getArmy(pool, playerId);
 }
@@ -270,6 +316,12 @@ async function bandIn(
   return points[0] ? { ...band, at: points[0], name: troops[band.troop]?.name ?? band.troop } : null;
 }
 
+const wildTurn = (now: number): number => Math.floor(now / (loadFieldContent().campaign.wild.periodHours * 3_600_000));
+
+/** Everybody the player could call in this period has come already. */
+const metEnough = (row: ArmyRow | null, now: number): boolean =>
+  row !== null && row.wild_turn === wildTurn(now) && row.wild_count >= loadFieldContent().campaign.wild.perPeriod;
+
 const restEnds = (row: ArmyRow | null): number =>
   row?.wild_at ? row.wild_at.getTime() + loadFieldContent().campaign.wild.restMinutes * 60_000 : 0;
 
@@ -282,7 +334,8 @@ const alreadyMet = (row: ArmyRow | null, band: WildBand): boolean =>
 export async function wildAround(pool: Pool, playerId: string, now = gameNow()): Promise<WildView> {
   const { wild } = loadFieldContent().campaign;
   const [here, row] = await Promise.all([freshCell(pool, playerId), findArmy(pool, playerId, false)]);
-  const rest = restEnds(row);
+  const turnEnds = (wildTurn(now) + 1) * wild.periodHours * 3_600_000;
+  const rest = metEnough(row, now) ? turnEnds : restEnds(row);
   const view = { restUntil: rest > now ? new Date(rest).toISOString() : null, takeSteps: wild.takeSteps };
   if (!here) return { ...view, bands: null };
   const found = await Promise.all(
@@ -326,13 +379,18 @@ export async function meetWild(
         until: new Date(rest).toISOString(),
       });
     }
+    if (metEnough(row, now)) {
+      throw new ArmyError("rest", "На сьогодні досить: годувати ще більше людей нема чим.", {
+        until: new Date(band.until).toISOString(),
+      });
+    }
     const joined = { [band.troop]: band.count };
+    const met = row.wild_turn === wildTurn(now) ? row.wild_count : 0;
     await saveArmy(client, playerId, addToArmy(row.army, joined));
-    await client.query("UPDATE army_players SET wild_cell = $2, wild_at = $3 WHERE player_id = $1", [
-      playerId,
-      cell,
-      new Date(now),
-    ]);
+    await client.query(
+      "UPDATE army_players SET wild_cell = $2, wild_at = $3, wild_turn = $4, wild_count = $5 WHERE player_id = $1",
+      [playerId, cell, new Date(now), wildTurn(now), met + 1],
+    );
     return joined;
   });
   return { taken, army: await getArmy(pool, playerId, now) };

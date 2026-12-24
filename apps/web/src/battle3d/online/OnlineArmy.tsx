@@ -1,9 +1,10 @@
 import type { ArmyView, TroopSources } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../../api";
+import { troubleText } from "../../ui/trouble";
 import { BarracksView } from "../Barracks";
 import type { Roster } from "../data";
 import { server } from "./api";
+import { Leaders } from "./Leaders";
 import { WildNearby } from "./WildNearby";
 
 /** The army as the server knows it. What has gathered in the buildings is counted by the server, not here. */
@@ -17,7 +18,7 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
     setSaid(null);
     work
       .then(setView)
-      .catch((error: unknown) => setSaid(error instanceof ApiError ? error.message : "Немає зв'язку з сервером."))
+      .catch((error: unknown) => setSaid(troubleText(error)))
       .finally(() => setBusy(false));
   }, []);
   useEffect(() => {
@@ -45,7 +46,14 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
         bands={view.bands}
         fallen={view.fallen}
         busy={busy}
-        nearby={view.nation && <WildNearby onJoined={setView} />}
+        nearby={
+          view.nation && (
+            <>
+              <Leaders leaders={view.leaders} onChange={setView} />
+              <WildNearby onJoined={setView} />
+            </>
+          )
+        }
         onBreakUp={(id) => act(server.breakUp(id))}
         onNation={(nation) => act(server.chooseNation(nation))}
         onRaise={(id, level) => act(server.raise(id, level))}

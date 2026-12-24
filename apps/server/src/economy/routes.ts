@@ -3,8 +3,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Config } from "../config";
 import type { Pool } from "../db/pool";
+import { numeric } from "../util/numeric";
 import { changeWallet, getBalances, getLedger, InsufficientResourcesError } from "./wallet";
 
+const ledgerQuery = z.object({ limit: numeric(z.number().int().min(1).max(500).default(50)) });
 const grantSchema = z.object({ changes: walletChangesSchema, idempotencyKey: z.string().min(1).max(100).optional() });
 
 /**
@@ -20,8 +22,9 @@ export function registerWalletRoutes(app: FastifyInstance, config: Config, pool:
 
   app.get("/wallet/ledger", async (request, reply) => {
     if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
-    const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(500).default(50) }).parse(request.query);
-    return { entries: await getLedger(pool, request.player.id, limit) };
+    const parsed = ledgerQuery.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "limit: від 1 до 500." });
+    return { entries: await getLedger(pool, request.player.id, parsed.data.limit) };
   });
 
   app.post("/dev/wallet/grant", async (request, reply) => {

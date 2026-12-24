@@ -28,13 +28,6 @@ const speed = 60;
 /** Even a great work takes no longer than this, minutes of the game. */
 const longest = 40;
 
-/** Card dwellings still belong to the old factions; every nation shows one of them. */
-const factionOf: Record<PlayerNation, string> = {
-  volnytsia: "grove-wardens",
-  kniazivstvo: "iron-guild",
-  zona: "iron-guild",
-};
-
 const starts = {
   hamlet: { "town-hall": 1 },
   town: { "town-hall": 2, storage: 1, market: 1, infirmary: 1 },
@@ -129,12 +122,16 @@ export function SampleTown({
     const castle: CastleBuildingsView = {
       now: new Date(now).toISOString(),
       levels: state.levels,
-      buildings: buildingStatuses(factionOf[nation], all, state.levels, state.queue, rulesJson.construction).map(
-        (b) => ({
-          ...b,
-          next: b.next && { ...b.next, minutes: Math.min(longest, Math.max(15, b.next.minutes)) },
-        }),
-      ),
+      buildings: buildingStatuses(
+        rulesJson.nations[nation],
+        all,
+        state.levels,
+        state.queue,
+        rulesJson.construction,
+      ).map((b) => ({
+        ...b,
+        next: b.next && { ...b.next, minutes: Math.min(longest, Math.max(15, b.next.minutes)) },
+      })),
       income: {
         stored: { gold: stored },
         ready: { gold: Math.floor(stored) },

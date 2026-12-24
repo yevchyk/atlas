@@ -65,26 +65,31 @@ export async function offerTrade(
   if (offer.to === fromPlayer) throw new TradeError("unknown_player", "Не можна торгувати з собою.");
   const target = await pool.query("SELECT 1 FROM players WHERE id = $1", [offer.to]);
   if (target.rowCount === 0) throw new TradeError("unknown_player", "Такого гравця немає.");
-  const pending = await pool.query<{ n: number }>(
-    "SELECT count(*)::int AS n FROM trades WHERE from_player = $1 AND status = 'pending' AND expires_at > $2",
-    [fromPlayer, new Date(now)],
-  );
-  if ((pending.rows[0]?.n ?? 0) >= MAX_PENDING_OFFERS) {
-    throw new TradeError("too_many_offers", `Не більше ${MAX_PENDING_OFFERS} відкритих пропозицій.`);
-  }
-  const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO trades (from_player, to_player, give, want, created_at, expires_at)
+  const id = await withTransaction(pool, async (client) => {
+    // One player's offers go one after another, or several sent together would all see a free place.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`trades:${fromPlayer}`]);
+    const pending = await client.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM trades WHERE from_player = $1 AND status = 'pending' AND expires_at > $2",
+      [fromPlayer, new Date(now)],
+    );
+    if ((pending.rows[0]?.n ?? 0) >= MAX_PENDING_OFFERS) {
+      throw new TradeError("too_many_offers", `Не більше ${MAX_PENDING_OFFERS} відкритих пропозицій.`);
+    }
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO trades (from_player, to_player, give, want, created_at, expires_at)
      VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-    [
-      fromPlayer,
-      offer.to,
-      JSON.stringify(offer.give),
-      JSON.stringify(offer.want),
-      new Date(now),
-      new Date(now + TRADE_TTL_HOURS * 3_600_000),
-    ],
-  );
-  return getTrade(pool, rows[0]?.id ?? "", now);
+      [
+        fromPlayer,
+        offer.to,
+        JSON.stringify(offer.give),
+        JSON.stringify(offer.want),
+        new Date(now),
+        new Date(now + TRADE_TTL_HOURS * 3_600_000),
+      ],
+    );
+    return rows[0]?.id ?? "";
+  });
+  return getTrade(pool, id, now);
 }
 
 export async function getTrade(pool: Pool | PoolClient, id: string, now = Date.now()): Promise<TradeView> {

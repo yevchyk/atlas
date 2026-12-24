@@ -1,0 +1,283 @@
+import { type ArmyView, cellCenter, cellOf, chestLoot, type OutpostSite, type StepsView } from "@atlas/shared";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../app";
+import { chooseNation, getArmy, meetWild, raiseOwnDwelling, wildAround } from "../army/service";
+import { setRoleByEmail } from "../auth/roles";
+import { createSession, SESSION_COOKIE } from "../auth/sessions";
+import { loadConfig } from "../config";
+import { withTransaction } from "../db/pool";
+import { changeWallet, getBalances } from "../economy/wallet";
+import { loadFieldContent } from "../field/content";
+import { savePlayerCell } from "../location/store";
+import { loadOutpostConfig } from "../outposts/config";
+import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
+import { loadChestRules } from "../world/chests";
+import { currentPeriod } from "../world/generation";
+import { loadPlayerConfig } from "./config";
+import { addPlayerXp } from "./levels";
+
+const DAY = 86_400_000;
+const place = { lat: 50.62, lng: 26.25 };
+
+describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
+  let db: TestDatabase;
+  let app: FastifyInstance;
+  let count = 0;
+
+  beforeAll(async () => {
+    db = await createTestDatabase();
+    app = buildApp({ config: loadConfig({}), pool: db.pool });
+    await app.ready();
+  });
+  afterAll(async () => {
+    await app?.close();
+    await db?.drop();
+  });
+
+  const player = async () => {
+    count += 1;
+    const email = `beta${count}@example.com`;
+    const { rows } = await db.pool.query<{ id: string }>(
+      "INSERT INTO players (name, email) VALUES ($1, $2) RETURNING id",
+      [`Гравець ${count}`, email],
+    );
+    const id = rows[0]?.id as string;
+    const cookies = { [SESSION_COOKIE]: await createSession(db.pool, id) };
+    const call = async <T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: object) => {
+      const reply = await app.inject({ method, url, cookies, ...(payload ? { payload } : {}) });
+      return { code: reply.statusCode, body: reply.json() as T & { error?: string } };
+    };
+    return { id, email, call };
+  };
+
+  describe("first steps", () => {
+    it("sees what is done and pays for it once", async () => {
+      const { id, call } = await player();
+      const before = (await call<StepsView>("GET", "/steps")).body;
+      expect(before.steps.every((s) => !s.done && !s.claimed)).toBe(true);
+      expect(before.progress).toMatchObject({ level: 1, xp: 0 });
+      expect((await call("POST", "/steps/nation/claim")).body.error).toBe("not_done");
+      expect((await getBalances(db.pool, id)).gold).toBe(0);
+
+      await chooseNation(db.pool, id, "volnytsia");
+      const step = before.steps[0] as StepsView["steps"][number];
+      const taps = await Promise.all([1, 2, 3].map(() => call<StepsView>("POST", "/steps/nation/claim")));
+      expect(taps.every((t) => t.code === 200)).toBe(true);
+      expect((await getBalances(db.pool, id)).gold).toBe(step.reward.gold);
+      const after = (await call<StepsView>("GET", "/steps")).body;
+      expect(after.steps[0]).toMatchObject({ id: "nation", done: true, claimed: true });
+      expect(after.progress.xp).toBe(step.xp);
+      expect((await call("POST", "/steps/nothing/claim")).code).toBe(404);
+      expect((await app.inject({ method: "GET", url: "/steps" })).statusCode).toBe(401);
+    });
+
+    it("pays for the first building of every nation before that step", () => {
+      const { steps } = loadPlayerConfig();
+      const before = steps.slice(
+        0,
+        steps.findIndex((s) => s.check === "dwelling"),
+      );
+      const { campaign, dwellings } = loadFieldContent();
+      const purse: Record<string, number> = { ...campaign.lair.levels[0]?.loot };
+      for (const { reward } of before) {
+        for (const [r, n] of Object.entries(reward)) purse[r] = (purse[r] ?? 0) + (n ?? 0);
+      }
+      for (const nation of ["volnytsia", "kniazivstvo", "zona"]) {
+        const cheap = dwellings.some(
+          (d) =>
+            d.nation === nation &&
+            !d.needsCard &&
+            Object.entries(d.cost[0] ?? {}).every(([r, n]) => (purse[r] ?? 0) >= (n ?? 0)),
+        );
+        expect(cheap, nation).toBe(true);
+      }
+    });
+  });
+
+  describe("levels", () => {
+    it("grow from experience and make room for outposts", async () => {
+      const { id, call } = await player();
+      const { rules } = loadPlayerConfig();
+      const site = async () =>
+        (await call<{ site: OutpostSite }>("GET", `/outposts/site?lat=${place.lat}&lng=${place.lng}`)).body.site;
+      expect((await site()).limit).toBe(loadOutpostConfig().maxPerPlayer);
+      const third = rules.levels[2]?.xp as number;
+      await withTransaction(db.pool, (client) => addPlayerXp(client, id, third));
+      expect((await call<StepsView>("GET", "/steps")).body.progress).toMatchObject({
+        level: 3,
+        xp: third,
+        from: third,
+      });
+      const { rows } = await db.pool.query("SELECT level FROM players WHERE id = $1", [id]);
+      expect(rows[0].level).toBe(3);
+      expect((await site()).limit).toBe(loadOutpostConfig().maxPerPlayer + (rules.levels[2]?.extraOutposts as number));
+    });
+  });
+
+  describe("outposts on the map", () => {
+    it("tell what they would bring, stand, and come down", async () => {
+      const { id, call } = await player();
+      const at = { lat: 50.7, lng: 26.3 };
+      const url = `/outposts/site?lat=${at.lat}&lng=${at.lng}`;
+      expect((await call<{ site: OutpostSite }>("GET", url)).body.site.problem).toContain("місцезнаходження");
+      await savePlayerCell(db.pool, id, at, "gps");
+      const { site } = (await call<{ site: OutpostSite }>("GET", url)).body;
+      expect(site).toMatchObject({ problem: null, cost: null, count: 0 });
+      const made = (await call<{ outpost: { id: string; rates: object } }>("POST", "/outposts", at)).body.outpost;
+      expect(made.rates).toEqual(site.rates);
+
+      const next = (await call<{ site: OutpostSite }>("GET", url)).body.site;
+      expect(next.problem).toContain("твій аванпост");
+      expect(next.cost).toEqual(loadOutpostConfig().cost);
+      const neighbour = await player();
+      await savePlayerCell(db.pool, neighbour.id, at, "gps");
+      expect((await neighbour.call<{ site: OutpostSite }>("GET", url)).body.site.problem).toContain("хтось інший");
+
+      expect((await neighbour.call("DELETE", `/outposts/${made.id}`)).code).toBe(404);
+      expect((await call("DELETE", `/outposts/${made.id}`)).code).toBe(200);
+      expect((await call("DELETE", "/outposts/nothing")).code).toBe(404);
+      // The first one was free; the next one is not, even in the same place.
+      expect((await call("POST", "/outposts", at)).body.error).toBe("insufficient_resources");
+    });
+  });
+
+  describe("chests", () => {
+    const chestAt = async (cell: string, period = currentPeriod()) => {
+      count += 1;
+      const id = `chest-${count}`;
+      const at = cellCenter(cell);
+      await db.pool.query(
+        `INSERT INTO world_cell_generations (cell, period, terrain, allowed_share, rules_hash)
+         VALUES ($1, $2, 'residential', 1, 'test') ON CONFLICT DO NOTHING`,
+        [cell, period],
+      );
+      await db.pool.query(
+        `INSERT INTO world_objects (id, cell, period, kind, level, location)
+         VALUES ($1, $2, $3, 'chest', 2, ST_SetSRID(ST_MakePoint($5, $4), 4326))`,
+        [id, cell, period, at.lat, at.lng],
+      );
+      return id;
+    };
+
+    it("go to the first who comes, and only from near by", async () => {
+      const cell = cellOf({ lat: 50.5, lng: 26.1 });
+      const id = await chestAt(cell);
+      const [first, second] = [await player(), await player()];
+      const open = (who: typeof first) => who.call<{ loot: object }>("POST", `/world/chests/${id}/open`);
+      expect((await open(first)).body.error).toBe("location_required");
+      await savePlayerCell(db.pool, first.id, { lat: 50.6, lng: 26.1 }, "gps");
+      expect((await open(first)).body.error).toBe("too_far");
+      for (const who of [first, second]) await savePlayerCell(db.pool, who.id, cellCenter(cell), "gps");
+      const tries = await Promise.all([open(first), open(second), open(first), open(second)]);
+      expect(tries.map((t) => t.code).sort()).toEqual([200, 409, 409, 409]);
+      const loot = chestLoot(id, 2, loadChestRules());
+      expect(tries.find((t) => t.code === 200)?.body.loot).toEqual(loot);
+      const gold = await Promise.all([first, second].map(async (p) => (await getBalances(db.pool, p.id)).gold));
+      expect(gold.sort((a, b) => a - b)).toEqual([0, loot.gold]);
+    });
+
+    it("are gone with their period, and nothing else opens", async () => {
+      const cell = cellOf({ lat: 50.51, lng: 26.12 });
+      const who = await player();
+      await savePlayerCell(db.pool, who.id, cellCenter(cell), "gps");
+      const old = await chestAt(cell, currentPeriod() - 1);
+      expect((await who.call("POST", `/world/chests/${old}/open`)).code).toBe(404);
+      expect((await who.call("POST", "/world/chests/nothing/open")).code).toBe(404);
+    });
+  });
+
+  describe("a nation and its castle", () => {
+    const put = (id: string, faction: string, cell: string) =>
+      db.pool.query<{ id: string }>(
+        `INSERT INTO castles (id, owner_id, faction, cell, cell_center, public_location, placed_at, accrued_at)
+         SELECT gen_random_uuid(), $1, $2, $3, p, p, now(), now()
+         FROM (SELECT ST_SetSRID(ST_MakePoint(26, 50), 4326) AS p) q RETURNING id`,
+        [id, faction, cell],
+      );
+    const factionOf = async (id: string) =>
+      (await db.pool.query("SELECT faction FROM castles WHERE owner_id = $1", [id])).rows[0]?.faction;
+
+    it("the castle takes the nation of its owner and follows a change of mind", async () => {
+      const { id, call } = await player();
+      const at = { lat: 50.9, lng: 26.6 };
+      await savePlayerCell(db.pool, id, at, "gps");
+      expect((await call("POST", "/castle", at)).body.error).toBe("no_nation");
+      await chooseNation(db.pool, id, "zona");
+      expect((await call("POST", "/castle", at)).code).toBe(201);
+      expect(await factionOf(id)).toBe("iron-guild");
+      await chooseNation(db.pool, id, "kniazivstvo");
+      expect(await factionOf(id)).toBe("grove-wardens");
+    });
+
+    it("is settled once a building of one nation stands", async () => {
+      const { id } = await player();
+      await chooseNation(db.pool, id, "zona");
+      const { rows } = await put(id, "iron-guild", "test-cell-1");
+      expect((await getArmy(db.pool, id)).canChange).toBe(true);
+      await db.pool.query(
+        "INSERT INTO castle_buildings (castle_id, building, level) VALUES ($1, 'iron-workshop-1', 1)",
+        [rows[0]?.id],
+      );
+      expect((await getArmy(db.pool, id)).canChange).toBe(false);
+      await expect(chooseNation(db.pool, id, "volnytsia")).rejects.toMatchObject({ code: "nation_settled" });
+    });
+  });
+
+  it("meets only so many bands in a day, however far the player walks", async () => {
+    const { id } = await player();
+    await chooseNation(db.pool, id, "volnytsia");
+    const { perPeriod, restMinutes, periodHours } = loadFieldContent().campaign.wild;
+    const start = Math.ceil(Date.now() / (periodHours * 3_600_000)) * periodHours * 3_600_000;
+    let now = start;
+    let met = 0;
+    // Back and forth between two bands: the oldest trick there is.
+    await savePlayerCell(db.pool, id, place, "gps");
+    const two = (await wildAround(db.pool, id, now)).bands?.slice(0, 2).map((b) => b.cell) ?? [];
+    expect(two).toHaveLength(2);
+    for (let i = 0; i < perPeriod + 2; i++) {
+      const cell = two[i % 2] as string;
+      await savePlayerCell(db.pool, id, cellCenter(cell), "gps");
+      try {
+        await meetWild(db.pool, id, cell, now);
+        met += 1;
+      } catch (error) {
+        expect(["rest", "nobody_here"]).toContain((error as { code: string }).code);
+      }
+      now += restMinutes * 60_000;
+    }
+    expect(met).toBe(perPeriod);
+    const view = await wildAround(db.pool, id, now);
+    expect(Date.parse(view.restUntil as string)).toBe(start + periodHours * 3_600_000);
+    // The next day everything starts over.
+    const tomorrow = await wildAround(db.pool, id, start + DAY);
+    expect(tomorrow.restUntil).toBeNull();
+  });
+
+  it("does not let an army with a history change its flag", async () => {
+    const { id, call } = await player();
+    await chooseNation(db.pool, id, "volnytsia");
+    await changeWallet(db.pool, id, { gold: 5000, wood: 50 }, { reason: "dev_grant" });
+    await db.pool.query(`UPDATE army_players SET army = army || '{"kozak": 81}' WHERE player_id = $1`, [id]);
+    expect((await call<ArmyView>("GET", "/army")).body.canChange).toBe(false);
+    expect((await call("PUT", "/army/nation", { nation: "zona" })).body.error).toBe("nation_settled");
+    await raiseOwnDwelling(db.pool, id, "kurin", 1);
+    expect((await call<StepsView>("GET", "/steps")).body.steps.find((s) => s.id === "dwelling")?.done).toBe(true);
+  });
+
+  it("keeps what players write about problems, for admins only", async () => {
+    const { call, email } = await player();
+    const report = { text: "Кнопка не натискається", screen: "#/castle", device: "Chrome 390x844" };
+    expect((await call("POST", "/reports", { ...report, text: " " })).code).toBe(400);
+    expect((await call("POST", "/reports", { ...report, lat: 50 })).code).toBe(400);
+    expect((await call("POST", "/reports", report)).code).toBe(201);
+    expect((await call("GET", "/admin/reports")).code).toBe(403);
+    await setRoleByEmail(db.pool, email, "admin");
+    const { reports } = (await call<{ reports: Array<{ id: number; done: boolean }> }>("GET", "/admin/reports")).body;
+    expect(reports[0]).toMatchObject({ ...report, done: false });
+    expect((await call("PUT", `/admin/reports/${reports[0]?.id}`, { done: true })).code).toBe(200);
+    expect((await call("PUT", "/admin/reports/999999", { done: true })).code).toBe(404);
+    for (let i = 0; i < 19; i++) await call("POST", "/reports", report);
+    expect((await call("POST", "/reports", report)).code).toBe(429);
+  });
+});

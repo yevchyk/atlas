@@ -5,6 +5,7 @@ import {
   cellCenter,
   cellOf,
   type LatLng,
+  type PlayerNation,
   type PublicCastleView,
   parentCell,
   relocateAfter,
@@ -89,22 +90,35 @@ async function requireRoom(client: PoolClient, cell: CellId, ownId: string | nul
     [center.lng, center.lat, rules.minDistanceMeters, ownId],
   );
   if ((rows[0]?.n ?? 0) > 0) {
-    throw new CastleError("too_close", `Інший замок ближче ніж ${rules.minDistanceMeters} м.`);
+    throw new CastleError(
+      "too_close",
+      `Інший замок ближче ніж ${rules.minDistanceMeters} м. Відійди трохи далі й спробуй знову.`,
+    );
   }
 }
 
 /** Castles are placed rarely: one lock for all of them keeps the distance rule race-free. */
 const lockCastles = (client: PoolClient) => client.query("SELECT pg_advisory_xact_lock(hashtext('castles'))");
 
-/** Places the player's castle where they stand, with the faction they chose. */
+/** The castle belongs to the nation of its owner. */
+async function factionOf(pool: Pool, playerId: string): Promise<string> {
+  const { rows } = await pool.query<{ nation: PlayerNation }>("SELECT nation FROM army_players WHERE player_id = $1", [
+    playerId,
+  ]);
+  if (!rows[0]) throw new CastleError("no_nation", "Спершу обери фракцію.");
+  return loadCastleRules().nations[rows[0].nation];
+}
+
+/** Places the player's castle where they stand, in the faction of their nation unless another one is named. */
 export async function placeCastle(
   pool: Pool,
   playerId: string,
   point: LatLng,
-  faction: string,
+  wanted?: string,
   now = gameNow(),
 ): Promise<CastleView> {
   const rules = loadCastleRules();
+  const faction = wanted ?? (await factionOf(pool, playerId));
   if (!rules.factions.includes(faction)) {
     throw new CastleError("unknown_faction", "Такої фракції немає.", { factions: rules.factions });
   }

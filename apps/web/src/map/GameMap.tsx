@@ -61,8 +61,9 @@ export function GameMap(p: GameMapProps) {
       });
       imagesOnDemand(instance);
       instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      // Not "load": that one waits for the tiles, and without them the game around the player would never appear.
+      instance.once("style.load", () => onReady?.(instance));
       instance.on("load", () => {
-        onReady?.(instance);
         if (pitch > 0) {
           // The first street names and marks stay above the roofs.
           void import("./city/layer").then(

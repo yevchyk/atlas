@@ -1,17 +1,38 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import { placeOf } from "../ui/art";
 import type { Around } from "./around";
 import { type Mark, markName } from "./marks";
 
-/** Those around who can be called, fought or besieged, over the houses of the map. */
+/** All that is around the player, over the houses of the map. */
 const SOURCE = "around";
-export const markSize = ["interpolate", ["linear"], ["zoom"], 12, 0.4, 14.5, 0.62, 15.6, 0.8, 18, 1.3] as const;
+const sizes = [12, 0.4, 14.5, 0.62, 15.6, 0.8, 18, 1.3] as const;
+export const markSize = ["interpolate", ["linear"], ["zoom"], ...sizes] as const;
+/** The same, times the size of a thing of its own. */
+const ownSize = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  ...sizes.map((n, i) => (i % 2 === 0 ? n : ["*", n, ["get", "size"]])),
+];
 
+/** Until a den or a castle is painted, the one who lives there looks out of the ring. */
 function markOfAround(a: Around): Mark {
-  if (a.kind === "castle") return { place: a.mine ? "castle" : "castle-foe", tone: a.mine ? "own" : "calm" };
+  if (a.kind === "castle") {
+    const place = a.mine ? "castle" : "castle-foe";
+    const stand = "building" in a.picture ? a.picture.building : place;
+    return { place: placeOf(place) ? place : stand, tone: a.mine ? "own" : "calm" };
+  }
+  if (a.spot) {
+    const tone = a.kind === "outpost" ? "own" : a.open ? "calm" : "far";
+    return { place: a.spot.object, seal: a.spot.level > 1 ? a.mark : undefined, tone };
+  }
   const face = "card" in a.picture ? a.picture.card : undefined;
-  if (a.kind === "lair") return { place: "lair", seal: a.mark, tone: "foe" };
+  if (a.kind === "lair") return { place: "lair", face: placeOf("lair") ? undefined : face, seal: a.mark, tone: "foe" };
   return { place: "camp", face, seal: a.mark, tone: a.open ? "calm" : "far" };
 }
+
+/** Mines and mills are the background of the walk: smaller than what can be acted upon. */
+const sizeOf = (a: Around): number => (a.kind === "place" ? 0.72 : a.kind === "chest" ? 0.86 : 1);
 
 export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): void {
   map.addSource(SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -23,7 +44,7 @@ export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): 
       "icon-image": ["get", "icon"],
       "icon-allow-overlap": true,
       "icon-anchor": "bottom",
-      "icon-size": markSize as never,
+      "icon-size": ownSize as never,
       "symbol-sort-key": ["get", "order"],
     },
   });
@@ -38,7 +59,12 @@ export function setMedallions(map: MapLibreMap, list: readonly Around[]): void {
     type: "FeatureCollection",
     features: list.map((a, i) => ({
       type: "Feature",
-      properties: { key: a.key, icon: markName(markOfAround(a)), order: -i },
+      properties: {
+        key: a.key,
+        icon: markName(markOfAround(a)),
+        size: sizeOf(a),
+        order: a.kind === "place" ? -1000 - i : -i,
+      },
       geometry: { type: "Point", coordinates: [a.at.lng, a.at.lat] },
     })),
   });

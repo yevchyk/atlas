@@ -142,7 +142,9 @@ export function CastleScreen(props: CastleScreenProps) {
       <section>
         <h2>Герої</h2>
         {heroes.length === 0 ? (
-          <p className="fb-hint">Героїв немає. Будь-яка постійна картка може стати героєм.</p>
+          <p className="fb-hint">
+            Героїв немає. Призначити героєм найняту картку можна у <a href="#/battles/army">«Війську»</a>.
+          </p>
         ) : (
           <ul className="hs-rows">
             {heroes.map((hero) => (

@@ -1,6 +1,7 @@
 import { lazy, type ReactNode, Suspense } from "react";
 import { BattleModule } from "./BattleModule";
 import { BattleScreenModule } from "./BattleScreenModule";
+import { BetaModule } from "./BetaModule";
 import { CardsModule } from "./CardsModule";
 import { CastleModule } from "./CastleModule";
 import { CastleScreenModule } from "./CastleScreenModule";
@@ -137,6 +138,13 @@ export const labModules: LabModule[] = [
     description: "Поставити аванпост, ліниве накопичення зі стелею, збір у гаманець, перемотка часу.",
     status: "ready",
     render: () => <OutpostModule />,
+  },
+  {
+    id: "first-steps",
+    name: "Перші кроки, місця й герої",
+    description: "Що робити далі, панелі аванпосту, скрині й копалень на мапі, хто веде битви. На вигаданих даних.",
+    status: "ready",
+    render: () => <BetaModule />,
   },
   {
     id: "cards",

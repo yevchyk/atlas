@@ -36,6 +36,8 @@ export const campaignSchema = z
     rewards: z.object(
       Object.fromEntries(battleFormatIds.map((id) => [id, amounts])) as Record<BattleFormat, typeof amounts>,
     ),
+    /** Practice battles (scenarios with the own army) that pay in one day; further ones only teach. */
+    paidDrillsPerDay: z.number().int().min(0),
     leaders: z
       .object({
         note: z.string().optional(),
@@ -82,6 +84,8 @@ export const campaignSchema = z
         periodHours: z.number().int().min(1),
         /** Rest between two meetings of one player. */
         restMinutes: z.number().int().min(0),
+        /** Meetings of one player in one period. */
+        perPeriod: z.number().int().min(1),
         /** How far around the player the map shows them, in cells, and from how far they can be called. */
         showSteps: z.number().int().min(0).max(4),
         takeSteps: z.number().int().min(0).max(4),

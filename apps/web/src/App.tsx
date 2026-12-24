@@ -3,12 +3,16 @@ import { useSession } from "./auth/session";
 import { Welcome } from "./auth/Welcome";
 import { CastlePage } from "./castle/CastlePage";
 import { CreditsPage } from "./credits/CreditsPage";
-import { LabPage } from "./lab/LabPage";
+import { startReports } from "./location/report";
 import { HomeMap } from "./map/HomeMap";
+import { ReportsPage } from "./ui/ReportsPage";
 import { Splash } from "./ui/Splash";
 
 /** The big battles bring a 3D engine with them: loaded only when somebody goes there. */
 const OnlineHall = lazy(() => import("./battle3d/online/OnlineHall").then((m) => ({ default: m.OnlineHall })));
+
+/** The Lab is not a part of the game that players get: it stays out of their download. */
+const LabPage = import.meta.env.DEV ? lazy(() => import("./lab/LabPage").then((m) => ({ default: m.LabPage }))) : null;
 
 /** Pages of the hall and the paths they live at; the rest of the paths are battles. */
 const halls: Partial<Record<string, "battles" | "army" | "castle" | "forge">> = {
@@ -34,10 +38,18 @@ function useHashPath(): string {
 export function App() {
   const path = useHashPath();
   const session = useSession();
+  const signedIn = session.state.status === "player";
+  const inLab = path.startsWith("/lab");
+  // The Lab has its own ways to move the player about.
+  useEffect(() => (signedIn && !inLab ? startReports() : undefined), [signedIn, inLab]);
 
   if (path === "/credits") return <CreditsPage />;
   if (path === "/castle" && session.state.status === "player") {
     return <CastlePage admin={session.state.player.role === "admin"} />;
+  }
+
+  if (path === "/reports" && session.state.status === "player" && session.state.player.role === "admin") {
+    return <ReportsPage />;
   }
 
   if (path.startsWith("/battles") && session.state.status === "player") {
@@ -61,12 +73,21 @@ export function App() {
   }
 
   if (path.startsWith("/lab")) {
-    if (!import.meta.env.DEV) return <p className="page">Лабораторія доступна лише в режимі розробки.</p>;
+    if (!LabPage) return <p className="page">Лабораторія доступна лише в режимі розробки.</p>;
     const moduleId = path.split("/")[2];
-    return <LabPage moduleId={moduleId} />;
+    return (
+      <Suspense fallback={<Splash text="Лабораторія" />}>
+        <LabPage moduleId={moduleId} />
+      </Suspense>
+    );
   }
 
   if (session.state.status === "loading") return <Splash text="Атлас" />;
+  if (session.state.status === "offline") {
+    return (
+      <Splash text="Немає зв'язку з сервером" about="Перевір інтернет. Гра відкриється сама, щойно він з'явиться." />
+    );
+  }
   if (session.state.status === "guest") return <Welcome onEnter={session.setState} />;
   return <HomeMap player={session.state.player} onLeave={() => session.setState({ status: "guest" })} />;
 }

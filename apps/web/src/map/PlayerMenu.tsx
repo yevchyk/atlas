@@ -1,15 +1,27 @@
+import type { PlayerProgress } from "@atlas/shared";
 import { useState } from "react";
 import { api } from "../api";
 import type { Player } from "../auth/session";
 import { SoundSwitch } from "../sound/SoundSwitch";
+import { Report } from "../ui/Report";
 import { Sheet } from "../ui/Sheet";
 
 const roles = { player: "", moderator: "модератор", admin: "адмін" } as const;
 
+const share = ({ xp, from, next }: PlayerProgress) => (next === null ? 100 : ((xp - from) / (next - from)) * 100);
+
 /** Who plays, and the few things one needs rarely. */
-export function PlayerMenu(p: { player: Player; face: string | null; onLeave: () => void }) {
-  const { player, face, onLeave } = p;
+interface Props {
+  player: Player;
+  face: string | null;
+  /** Null while the server has not told yet. */
+  progress: PlayerProgress | null;
+  onLeave: () => void;
+}
+
+export function PlayerMenu({ player, face, progress, onLeave }: Props) {
   const [open, setOpen] = useState(false);
+  const [report, setReport] = useState(false);
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     onLeave();
@@ -34,11 +46,35 @@ export function PlayerMenu(p: { player: Player; face: string | null; onLeave: ()
           aside={roles[player.role] && <span className="ui-plate">{roles[player.role]}</span>}
           onClose={() => setOpen(false)}
         >
+          {progress && (
+            <p className="gh-level">
+              <b>Рівень {progress.level}</b>
+              <small>{progress.next === null ? "найвищий" : `${progress.xp} з ${progress.next} досвіду`}</small>
+              <span className="fb-bar">
+                <i style={{ width: `${share(progress)}%` }} />
+              </span>
+            </p>
+          )}
           <nav className="gh-menu" aria-label="Меню гравця">
             <SoundSwitch className="ui-row" text />
             <a className="ui-row" href="#/battles/first">
               Перший бій: навчання
             </a>
+            <button
+              type="button"
+              className="ui-row"
+              onClick={() => {
+                setOpen(false);
+                setReport(true);
+              }}
+            >
+              Повідомити про проблему
+            </button>
+            {player.role === "admin" && (
+              <a className="ui-row" href="#/reports">
+                Повідомлення гравців
+              </a>
+            )}
             <a className="ui-row" href="#/credits">
               Автори
             </a>
@@ -53,6 +89,7 @@ export function PlayerMenu(p: { player: Player; face: string | null; onLeave: ()
           </nav>
         </Sheet>
       )}
+      {report && <Report onClose={() => setReport(false)} />}
     </>
   );
 }

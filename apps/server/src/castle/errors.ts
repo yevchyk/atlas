@@ -9,6 +9,7 @@ export class CastleError extends Error {
       | "castle_exists"
       | "no_castle"
       | "relocate_cooldown"
+      | "no_nation"
       | "unknown_faction",
     message: string,
     public readonly details?: unknown,

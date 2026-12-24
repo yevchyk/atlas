@@ -52,10 +52,10 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     const first = await chooseNation(db.pool, id, "zona");
     expect(first.army).toEqual(loadFieldContent().campaign.starter.zona);
     expect(first.dwellings.map((d) => d.id)).toEqual(["stalker-den", "dog-yard"]);
-    // A change of mind is allowed until something is built, but brings no second army.
+    // A change of mind swaps the untouched army for the other one: there is never a second army.
     const second = await chooseNation(db.pool, id, "volnytsia");
     expect(second.nation).toBe("volnytsia");
-    expect(second.army).toEqual(first.army);
+    expect(second.army).toEqual(loadFieldContent().campaign.starter.volnytsia);
   });
 
   it("builds for resources, charges a double tap once, and keeps the nation from then on", async () => {

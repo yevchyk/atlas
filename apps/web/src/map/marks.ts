@@ -1,5 +1,6 @@
 import { anyPortraitOf, buildingOf } from "../battle3d/portraits";
 import { frameOf, placeOf } from "../ui/art";
+import { placeColor, placeSign } from "./places";
 
 /** Signs on the map: a little painted building, a face of those who wait there, a number on a seal. */
 export interface Mark {
@@ -57,9 +58,20 @@ export async function markOf(name: string): Promise<ImageData | null> {
     c.shadowOffsetY = 4;
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
-    c.fillStyle = "#1c1a18";
+    c.fillStyle = portrait ? "#1c1a18" : placeColor(place);
     c.fill();
     c.restore();
+    if (!portrait) {
+      // Not painted yet: a line drawing on the colour of the place.
+      c.save();
+      c.translate(x - 42, y - 44);
+      c.scale(3.5, 3.5);
+      c.strokeStyle = "#f7ecd6";
+      c.lineWidth = 1.6;
+      c.lineCap = c.lineJoin = "round";
+      c.stroke(new Path2D(placeSign(place)));
+      c.restore();
+    }
     if (portrait) {
       c.save();
       c.beginPath();

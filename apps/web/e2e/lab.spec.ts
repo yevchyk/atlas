@@ -13,6 +13,8 @@ test("every ready Lab module renders without errors", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
 
   await page.goto("/#/lab");
+  // The Lab comes as a piece of its own, after the page.
+  await expect(page.locator("ul.modules a").first()).toBeVisible();
   const hrefs = await page
     .locator("ul.modules a")
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
