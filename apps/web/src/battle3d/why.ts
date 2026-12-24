@@ -1,5 +1,6 @@
-import { type FieldSide, type FieldView, inLine, type Squad } from "@atlas/battle/field";
+import { type FieldSide, type FieldStructure, type FieldView, inLine, type Squad } from "@atlas/battle/field";
 import type { FieldRules } from "@atlas/shared";
+import { time } from "./time";
 
 /**
  * How many squads a side can still lose before its army leaves the field; 1 is the last warning. The bars of
@@ -53,6 +54,32 @@ export function whyLost(
     ];
   }
   return [what, "Спробуй зустріти їх разом: два загони проти одного, стрільці позаду, вершники збоку."];
+}
+
+const works: Array<
+  [name: string, kinds: readonly FieldStructure["kind"][], tell: (n: number, clock: string) => string]
+> = [
+  ["Стіни", ["fence", "gate"], (_, clock) => `стримували ${clock}`],
+  ["Вежі", ["archer-tower"], (n) => `вбили ${n}`],
+  ["Гармати", ["cannon"], (n) => `вбили ${n}`],
+  ["Рів", ["moat"], (_, clock) => `ворог грузнув ${clock}`],
+  ["Пастки", ["trap"], (n) => `забрали ${n}`],
+];
+
+/** What each kind of the player's fortifications has done in the battle; `null` stands for "nothing". */
+export function fortDid(
+  view: Pick<FieldView, "structures">,
+  side: FieldSide,
+  tickSeconds: number,
+): Array<[name: string, did: string | null]> {
+  return works.flatMap(([name, kinds, tell]): Array<[string, string | null]> => {
+    const own = view.structures.filter((t) => t.side === side && kinds.includes(t.kind));
+    if (own.length === 0) return [];
+    const work = own.reduce((sum, t) => sum + (t.work ?? 0), 0);
+    const felled = Math.round(work / 100);
+    const kills = kinds.some((k) => k === "archer-tower" || k === "cannon" || k === "trap");
+    return [[name, (kills ? felled : work) > 0 ? tell(felled, time(work * tickSeconds)) : null]];
+  });
 }
 
 /** Why the field is ours, in one line: how the enemy went, and whose work it was. */

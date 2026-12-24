@@ -1,7 +1,7 @@
-import type { FieldView, Squad } from "@atlas/battle/field";
+import type { FieldStructure, FieldView, Squad } from "@atlas/battle/field";
 import type { FieldRules } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
-import { leftToBreak, whyLost, whyWon } from "./why";
+import { fortDid, leftToBreak, whyLost, whyWon } from "./why";
 
 const formats = { quick: { maxTicks: 240 } } as FieldRules["formats"];
 const rules = { defeatPercent: 30, formats };
@@ -63,5 +63,32 @@ describe("whyWon", () => {
     expect(whyWon(ran, "attacker", rules)).toBe("Ворог зламався: утекли 2 загони. Відзнака бою: Козаки.");
     const fell = field([...own, foe("Вовки", "dead"), foe("Круки", "dead")], 0, 90);
     expect(whyWon(fell, "attacker", rules)).toContain("розбито 2 загони з 2");
+  });
+});
+
+describe("fortDid", () => {
+  const piece = (kind: FieldStructure["kind"], work?: number, side: FieldStructure["side"] = "defender") =>
+    ({ kind, side, ...(work === undefined ? {} : { work }) }) as FieldStructure;
+
+  it("tells what each kind has done, and which stood idle", () => {
+    const structures = [
+      piece("fence", 10),
+      piece("gate", 14),
+      piece("archer-tower", 1240),
+      piece("archer-tower", 60),
+      piece("moat"),
+      piece("trap", 900),
+      piece("cannon", 5000, "attacker"),
+    ];
+    expect(fortDid({ structures }, "defender", 2)).toEqual([
+      ["Стіни", "стримували 0:48"],
+      ["Вежі", "вбили 13"],
+      ["Рів", null],
+      ["Пастки", "забрали 9"],
+    ]);
+  });
+
+  it("is silent where there are no walls", () => {
+    expect(fortDid({ structures: [] }, "attacker", 2)).toEqual([]);
   });
 });

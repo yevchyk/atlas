@@ -112,6 +112,11 @@ export interface FieldStructure {
   /** A trap that has gone off, a tower that aims at someone. */
   spent: boolean;
   target: string | null;
+  /**
+   * What it has done so far, for the story after the battle. Towers, cannons and traps: hundredths of fighters
+   * felled. Walls and gates: ticks somebody spent on breaking them. A moat: ticks enemies spent in it, squad by squad.
+   */
+  work?: number;
 }
 
 export interface FieldZone {

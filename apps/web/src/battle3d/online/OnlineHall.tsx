@@ -203,6 +203,8 @@ export function OnlineHall({
         admin={admin}
         heading="h1"
         title={place ? null : undefined}
+        // The plan of the castle needs the whole height; its tabs say where one is.
+        quiet={page === "castle"}
         noMenu={place}
         wallet={<Wallet balances={balances} />}
         onPage={(to) => {

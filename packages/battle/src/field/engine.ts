@@ -48,6 +48,7 @@ function closestOn(s: { a: Point; b: Point }, p: Point): Point {
 class Snapshot {
   readonly blocks: Uint8Array;
   readonly moat: Uint8Array;
+  private readonly moatAt = new Map<number, number>();
   /** For every square with a wall on it, the wall's number in the list. */
   readonly wallAt = new Map<number, number>();
   /** Squares near enemies, by the side that should keep away from them. */
@@ -69,6 +70,7 @@ class Snapshot {
       if (s.kind === "moat") {
         alongLine(n, [s.a.x, s.a.y, s.b.x, s.b.y], 260, (c) => {
           this.moat[c] = 1;
+          this.moatAt.set(c, i);
         });
       }
       if (!isWall(s)) return;
@@ -129,6 +131,12 @@ class Snapshot {
     if (!hostile) return null;
     const wall = this.battle.structures[this.wallAt.get(cell) as number];
     return wall && standing(wall) ? wall : null;
+  }
+
+  /** The moat of the enemy a squad wades through. */
+  enemyMoat(s: Squad): FieldStructure | null {
+    const moat = this.battle.structures[this.moatAt.get(cellAt(this.grid, s)) ?? -1];
+    return moat && moat.side !== s.side ? moat : null;
   }
 
   walkable(cell: number, s: Squad): boolean {
@@ -271,6 +279,12 @@ export function stepField(battle: FieldBattle, grid: FieldGrid, context: FieldCo
   // 4. Movement, in four small steps so that nobody runs through anybody.
   const wasFighting = new Map(battle.squads.map((s) => [s, s.fighting]));
   march(battle, view, goals, hurt, events);
+  const busy = new Set(battle.squads.flatMap((s) => (s.breaking ? [s.breaking] : [])));
+  for (const t of battle.structures) if (busy.has(t.id)) worked(t, 1);
+  for (const s of battle.squads) {
+    const moat = onField(s) && !view.troop(s).traits.includes("flies") ? view.enemyMoat(s) : null;
+    if (moat) worked(moat, 1);
+  }
 
   // 5. Blows and shots, all counted before anyone falls.
   const shock = new Map<Squad, number>();
@@ -815,6 +829,10 @@ function blockedBy(s: Squad, p: Point, battle: FieldBattle, view: Snapshot): "wa
   return crowd ? "crowd" : null;
 }
 
+const worked = (t: FieldStructure, by: number) => {
+  t.work = (t.work ?? 0) + by;
+};
+
 function springTraps(
   battle: FieldBattle,
   s: Squad,
@@ -828,6 +846,7 @@ function springTraps(
     t.spent = true;
     hurt(s, rule.power * 100);
     const troop = view.troop(s);
+    worked(t, Math.min(fightersOf(s, troop) * 100, div(rule.power * 100, troop.hp)));
     events.push({
       type: "hit",
       from: t.id,
@@ -1088,6 +1107,7 @@ function towers(
       const troop = view.troop(s);
       const amount = pct(rule.power * 100, 100 + rng.int(-damage.spread, damage.spread));
       hurt(s, amount);
+      worked(t, Math.min(fightersOf(s, troop) * 100, div(amount, troop.hp)));
       events.push({
         type: "hit",
         from: t.id,

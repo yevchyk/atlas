@@ -1,12 +1,12 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
-/* The plan of the castle: the drawing first, tools under the thumb below it. */
+/* The plan of the castle: what to put on it, then the drawing. */
 .fc {
   display: grid;
   gap: 10px;
 }
 .fc-plan .ui-framed {
   /* The tools must fit on the same screen as the drawing. */
-  width: min(100%, 100dvh - 526px);
+  width: min(100%, 100dvh - 512px);
   min-width: 260px;
   box-sizing: border-box;
   margin: 0 auto;
@@ -24,59 +24,58 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  min-height: 50px;
-  margin-top: 8px;
+  gap: 12px;
+  min-height: 64px;
+  margin: 6px 0 8px;
+}
+.fc-under p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 10px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.fc-under p.bad {
+  color: var(--foe);
+}
+.fc-under b {
+  font: 700 18px / 1.1 var(--serif);
 }
 .fc-under small {
+  flex-basis: 100%;
   color: var(--dim);
   font-size: 14px;
-  line-height: 1.25;
-}
-.fc-under small.bad {
-  color: var(--foe);
+  line-height: 1.2;
 }
 .fb .fc-under button {
   flex: none;
 }
+/* One row, whatever there is: the name and the price of the chosen one stand below. */
 .fc-tools {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
 }
 .fb .fc-tools button {
   display: grid;
-  align-content: start;
+  align-content: center;
   justify-items: center;
-  gap: 1px;
-  min-height: 98px;
-  padding: 9px 4px 8px;
-  text-align: center;
+  gap: 2px;
+  min-height: 62px;
+  padding: 5px 0;
 }
-.fb .fc-tools button:disabled {
+.fb .fc-tools button.later {
   opacity: 0.45;
 }
 .fb .fc-tools button.on svg {
   color: var(--gold);
 }
-.fc-tools b {
-  margin-top: 3px;
-  font: 700 15px / 1.05 var(--serif);
-}
-.fc-tools .ui-price {
-  justify-content: center;
-  gap: 1px 7px;
-  margin-top: 3px;
-  font-size: 14px;
-}
-.fc-tools .ui-price svg,
-.fc-tools .ui-price img {
-  width: 17px;
-  height: 17px;
-}
 .fc-tools small {
   color: var(--dim);
-  font: 700 14px / 1.1 var(--serif);
+  font: 700 13px / 1 var(--serif);
 }
 .fc-broken {
   display: flex;

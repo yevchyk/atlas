@@ -198,5 +198,9 @@ describe("a drill at one's own walls", () => {
     expect(battle.siege).toBe(true);
     playField(battle, ground, context, 400, ["attacker", "defender"]);
     expect(battle.phase).toBe("over");
+    // What the fort has done is written down, piece by piece.
+    const work = battle.structures.reduce((sum, t) => sum + (t.work ?? 0), 0);
+    expect(work).toBeGreaterThan(0);
+    expect(battle.structures.every((t) => Number.isInteger(t.work ?? 0) && (t.work ?? 0) >= 0)).toBe(true);
   });
 });

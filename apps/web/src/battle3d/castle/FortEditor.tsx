@@ -48,6 +48,9 @@ const tools: ReadonlyArray<{ id: StructureKind; name: string; about: string }> =
   { id: "trap", name: "Пастка", about: "Ворог бачить її лише тоді, коли вона спрацює." },
 ];
 
+/** The level of the town hall that lets the first piece of a kind be put up. */
+const opensAt = (kind: StructureKind) => rules.limits.findIndex((l) => l[kind] > 0) + 1;
+
 /** What goes out of the purse (`sign` −1) or comes back into it. */
 const part = (bill: Partial<Record<ResourceId, number>>, sign: 1 | -1): Partial<Record<ResourceId, number>> =>
   Object.fromEntries(
@@ -115,6 +118,64 @@ export function FortEditor(p: {
         {p.top}
         <div className="fc">
           <div className="fc-plan">
+            <div className="fc-tools" role="radiogroup" aria-label="Що ставити">
+              {tools.map((t) => (
+                // biome-ignore lint/a11y/useSemanticElements: a palette of tools with pictures, not dots
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={tool === t.id}
+                  aria-label={t.name}
+                  className={`${tool === t.id ? "on" : ""} ${limits[t.id] === 0 ? "later" : ""}`}
+                  onClick={() => {
+                    setTool(t.id);
+                    setTold(null);
+                  }}
+                >
+                  <Icon name={t.id} size={30} />
+                  {limits[t.id] > 0 && (
+                    <small>
+                      {pieces.filter((x) => x.kind === t.id).length}/{limits[t.id]}
+                    </small>
+                  )}
+                </button>
+              ))}
+              {/* biome-ignore lint/a11y/useSemanticElements: one of the tools above */}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={tool === "erase"}
+                aria-label="Прибрати"
+                className={tool === "erase" ? "on" : ""}
+                onClick={() => {
+                  setTool("erase");
+                  setTold(null);
+                }}
+              >
+                <Icon name="trash" size={30} />
+              </button>
+            </div>
+            <div className="fc-under">
+              <p role="status" className={told ? "bad" : ""}>
+                {told ? (
+                  told
+                ) : (
+                  <>
+                    <b>{about?.name ?? "Прибрати"}</b>
+                    {about && p.money && <Price of={rules.cost[about.id]} purse={p.purse} />}
+                    <small>
+                      {about && limits[about.id] === 0 && `З ратушею рівня ${opensAt(about.id)}. `}
+                      {about?.about ??
+                        `Торкнись того, що треба прибрати.${p.money ? ` Вертається ${rules.refundShare}% ціни.` : ""}`}
+                    </small>
+                  </>
+                )}
+              </p>
+              <button type="button" className="fb-quiet" disabled={locked} onClick={buildReady}>
+                Розставити
+              </button>
+            </div>
             <div className="ui-framed">
               <Plan
                 fort={fort}
@@ -133,58 +194,8 @@ export function FortEditor(p: {
                 onProblem={setTold}
               />
             </div>
-            <div className="fc-under">
-              <small role="status" className={told ? "bad" : ""}>
-                {told ??
-                  (about
-                    ? about.about
-                    : `Торкнись того, що треба прибрати.${p.money ? ` Вертається ${rules.refundShare}% ціни.` : ""}`)}
-              </small>
-              <button type="button" className="fb-quiet" disabled={locked} onClick={buildReady}>
-                Розставити
-              </button>
-            </div>
           </div>
           <div className="fc-side">
-            <div className="fc-tools" role="radiogroup" aria-label="Що ставити">
-              {tools.map((t) => {
-                const used = pieces.filter((x) => x.kind === t.id).length;
-                return (
-                  // biome-ignore lint/a11y/useSemanticElements: a palette of tools with pictures, not dots
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={tool === t.id}
-                    className={tool === t.id ? "on" : ""}
-                    disabled={limits[t.id] === 0}
-                    onClick={() => {
-                      setTool(t.id);
-                      setTold(null);
-                    }}
-                  >
-                    <Icon name={t.id} size={26} />
-                    <b>{t.name}</b>
-                    <small>{limits[t.id] === 0 ? "згодом" : `${used}/${limits[t.id]}`}</small>
-                    {p.money && limits[t.id] > 0 && <Price of={rules.cost[t.id]} />}
-                  </button>
-                );
-              })}
-              {/* biome-ignore lint/a11y/useSemanticElements: one of the tools above */}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={tool === "erase"}
-                className={tool === "erase" ? "on" : ""}
-                onClick={() => {
-                  setTool("erase");
-                  setTold(null);
-                }}
-              >
-                <Icon name="trash" size={26} />
-                <b>Прибрати</b>
-              </button>
-            </div>
             {broken > 0 && (
               <div className="fc-broken">
                 <p>

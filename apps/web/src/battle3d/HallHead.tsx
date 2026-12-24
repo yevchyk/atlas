@@ -16,6 +16,8 @@ export function HallHead(p: {
   wallet?: ReactNode;
   /** Another name and another place behind it. Null: the page under the menu puts up its own. */
   title?: string | null;
+  /** The page needs the height: the title is only read aloud. */
+  quiet?: boolean;
   scene?: string;
   /** A place on the map has one way out: back to the map. */
   noMenu?: boolean;
@@ -38,7 +40,9 @@ export function HallHead(p: {
         )}
         {p.wallet}
       </header>
-      {p.title !== null && <Title className="fb-hall-title">{p.title ?? pages[p.page]}</Title>}
+      {p.title !== null && (
+        <Title className={p.quiet ? "ui-unseen" : "fb-hall-title"}>{p.title ?? pages[p.page]}</Title>
+      )}
       {!p.noMenu && (
         <GameNav
           at={p.page}

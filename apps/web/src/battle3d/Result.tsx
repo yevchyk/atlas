@@ -14,7 +14,7 @@ import { BandNewsList } from "./Bands";
 import { dwellings, type Roster, rules } from "./data";
 import { Icon } from "./icons";
 import { time } from "./time";
-import { whyLost, whyWon } from "./why";
+import { fortDid, whyLost, whyWon } from "./why";
 import "./battle3d.css";
 import "./result.css";
 
@@ -54,6 +54,7 @@ export function Result(p: {
           </ul>
           {spoils && <Spoils spoils={spoils} roster={roster} />}
         </section>
+        <Fort did={fortDid(view, side, tickSeconds)} />
         {spoils?.bands && <BandNewsList news={spoils.bands} known={roster} />}
       </div>
       <div className="fb-result-buttons">
@@ -67,6 +68,23 @@ export function Result(p: {
         )}
       </div>
     </div>
+  );
+}
+
+/** What the own walls were worth: the next plan is drawn by this. */
+function Fort({ did }: { did: ReturnType<typeof fortDid> }) {
+  if (did.length === 0) return null;
+  return (
+    <section className="ui-panel fb-prize">
+      <dl className="fb-spoils">
+        {did.map(([name, what]) => (
+          <div key={name} className={what ? undefined : "idle"}>
+            <dt>{name}</dt>
+            <dd>{what ?? "без діла"}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

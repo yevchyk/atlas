@@ -405,3 +405,8 @@
 .fb-spoils.big dd {
   font: 800 24px / 1 var(--serif);
 }
+/* A piece of the fort nobody came to. */
+.fb-spoils .idle dd {
+  color: var(--dim);
+  font-weight: 400;
+}
