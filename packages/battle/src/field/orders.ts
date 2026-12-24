@@ -1,4 +1,5 @@
-import type { FieldRules } from "@atlas/shared";
+import type { FieldRules, SpellId } from "@atlas/shared";
+import { knowsSpell, manaOf } from "./gifts";
 import { distance } from "./math";
 import type { FieldBattle, FieldContext, FieldOrder, FieldSide, OpenBattle, Squad } from "./types";
 
@@ -16,12 +17,23 @@ export type OrderProblem =
   | "too-long"
   | "no-target"
   | "no-hero"
+  | "unknown-spell"
   | "not-fleeing"
   | "bad-aim";
 
 export const squadOf = (battle: Pick<FieldBattle, "squads">, id: string): Squad | undefined =>
   battle.squads.find((s) => s.id === id);
 export const inLine = (s: Squad): boolean => s.status === "line";
+
+/** Heroes in line who can cast this. */
+const casters = (battle: OpenBattle, side: FieldSide, spell: SpellId): Squad[] =>
+  battle.squads.filter((s) => s.side === side && s.hero && inLine(s) && knowsSpell(s.hero, spell));
+
+/** Mana a spell takes from this side now: a hero with a gift for it needs less. */
+export function spellCost(battle: OpenBattle, side: FieldSide, spell: SpellId, rules: FieldRules): number {
+  const heroes = casters(battle, side, spell);
+  return heroes.reduce((least, s) => Math.min(least, manaOf(s.hero, spell, rules)), manaOf(null, spell, rules));
+}
 
 /** Command points an order costs. */
 export function orderCost(order: FieldOrder, rules: FieldRules): number {
@@ -46,14 +58,15 @@ export function orderProblem(
   if (order.type === "cast") {
     const spell = rules.spells[order.spell];
     if (!spell) return "bad-aim";
-    if (own.mana < spell.mana) return "no-mana";
+    if (own.mana < spellCost(battle, side, order.spell, rules)) return "no-mana";
     if (spell.aim === "place" && !order.at) return "bad-aim";
     if (spell.aim === "own-squad") {
       const squad = order.squad ? squadOf(battle, order.squad) : undefined;
       if (!squad || squad.side !== side || squad.status === "dead" || squad.status === "gone") return "bad-aim";
     }
-    const heroes = battle.squads.filter((s) => s.side === side && s.hero && inLine(s));
-    if (heroes.length === 0) return "no-hero";
+    if (!battle.squads.some((s) => s.side === side && s.hero && inLine(s))) return "no-hero";
+    const heroes = casters(battle, side, order.spell);
+    if (heroes.length === 0) return "unknown-spell";
     const at = order.at ?? (order.squad ? squadOf(battle, order.squad) : undefined);
     return !at || heroes.some((h) => distance(h, at) <= rules.mana.reach) ? null : "too-far";
   }
@@ -105,7 +118,7 @@ export function giveOrder(
   const cost = orderCost(order, context.rules);
   own.points -= cost;
   own.spent += cost;
-  if (order.type === "cast") own.mana -= context.rules.spells[order.spell]?.mana ?? 0;
+  if (order.type === "cast") own.mana -= spellCost(battle, side, order.spell, context.rules);
   battle.waiting.push({ side, order });
   return null;
 }

@@ -1,5 +1,12 @@
-import type { SquadHero } from "@atlas/battle/field";
-import { heroLevelFromXp, type LeaderView, type PlayerNation } from "@atlas/shared";
+import type { LeaderGrowth, SquadHero } from "@atlas/battle/field";
+import {
+  heroLevelFromXp,
+  type LeaderView,
+  type PlayerNation,
+  type SpellId,
+  spellIds,
+  spellsKnown,
+} from "@atlas/shared";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import type { Pool, PoolClient } from "../db/pool";
@@ -9,6 +16,15 @@ import { addHeroXp, listHeroes } from "../heroes/service";
 
 /** The captain comes with the nation; all other leaders are the player's hero cards. */
 export const CAPTAIN = "captain";
+
+/** What a leader of this level can do. */
+export function skillsAt(
+  of: { gift?: string | undefined; spells?: SpellId[] | undefined },
+  level: number,
+): Pick<LeaderView, "gift" | "spells" | "nextSpell"> {
+  const { spells, next } = spellsKnown(of.spells ?? spellIds, level, loadFieldContent().campaign.leaders.spellsByLevel);
+  return { gift: of.gift ?? null, spells, nextSpell: next };
+}
 
 interface CaptainRow {
   nation: PlayerNation;
@@ -25,23 +41,27 @@ export async function listLeaders(db: Pool | PoolClient, playerId: string, now =
   );
   const row = rows[0];
   if (!row) return [];
-  const { captains, models } = loadFieldContent().campaign.leaders;
+  const { captains, cards } = loadFieldContent().campaign.leaders;
   const captain = captains[row.nation];
   if (!captain) return [];
   const out = row.captain_out_until;
+  const level = heroLevelFromXp(row.captain_xp, loadHeroConfig());
   return [
     {
       id: CAPTAIN,
-      ...captain,
-      level: heroLevelFromXp(row.captain_xp, loadHeroConfig()),
+      name: captain.name,
+      model: captain.model,
+      level,
+      ...skillsAt(captain, level),
       battleId: row.captain_battle,
       outUntil: out && out.getTime() > now ? out.toISOString() : null,
     },
     ...(await listHeroes(db, playerId, now)).map((h) => ({
       id: h.cardId,
       name: loadContent().creatureById.get(h.creatureId)?.name ?? "Герой",
-      model: models[h.creatureId] ?? captain.model,
+      model: (cards[h.creatureId] ?? captain).model,
       level: h.level,
+      ...skillsAt(cards[h.creatureId] ?? captain, h.level),
       battleId: h.battleId,
       outUntil: h.outUntil,
     })),
@@ -75,18 +95,43 @@ export async function takeLeader(
           );
     if (rowCount !== 1) continue;
     const mana = (leader.level - 1) * loadFieldContent().campaign.leaders.manaPerLevel;
-    return { id: leader.id, name: leader.name, model: leader.model, ...(mana > 0 ? { mana } : {}) };
+    return {
+      id: leader.id,
+      name: leader.name,
+      model: leader.model,
+      level: leader.level,
+      spells: leader.spells,
+      ...(leader.gift ? { gift: leader.gift } : {}),
+      ...(mana > 0 ? { mana } : {}),
+    };
   }
   return null;
 }
 
-/** The battle is over: the leader has learned something, and rests for a while when their squad was routed. */
+/**
+ * The battle is over: the leader has learned something, and rests for a while when their squad was routed.
+ * Answers with the new level when this battle has brought one.
+ */
 export async function releaseLeader(
   client: PoolClient,
   playerId: string,
   leader: string,
   { routed, xp }: { routed: boolean; xp: number },
   now = gameNow(),
+): Promise<LeaderGrowth | null> {
+  const before = (await listLeaders(client, playerId, now)).find((l) => l.id === leader);
+  await teachLeader(client, playerId, leader, { routed, xp }, now);
+  const after = (await listLeaders(client, playerId, now)).find((l) => l.id === leader);
+  if (!before || !after || after.level <= before.level) return null;
+  return { level: after.level, learned: after.spells.find((s) => !before.spells.includes(s)) ?? null };
+}
+
+async function teachLeader(
+  client: PoolClient,
+  playerId: string,
+  leader: string,
+  { routed, xp }: { routed: boolean; xp: number },
+  now: number,
 ): Promise<void> {
   const outUntil = routed ? new Date(now + loadHeroConfig().defeat.outHours * 3_600_000) : null;
   if (leader === CAPTAIN) {

@@ -18,7 +18,9 @@
         "hero": {
           "id": "olha",
           "name": "Воєводиня Ольга",
-          "model": "voievodynia"
+          "model": "voievodynia",
+          "gift": "princely-banner",
+          "spells": ["rally-call", "stone-skin", "fire-rain"]
         }
       },
       {
@@ -57,7 +59,9 @@
         "hero": {
           "id": "lys",
           "name": "Провідник Лис",
-          "model": "stalker"
+          "model": "stalker",
+          "gift": "fox-trails",
+          "spells": ["fog", "thorn-wall", "fire-rain"]
         }
       },
       {

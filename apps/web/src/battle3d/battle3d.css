@@ -396,6 +396,10 @@
   background: rgb(14 12 10 / 76%);
   color: var(--ink);
 }
+.fb-card-class.gifted {
+  color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
 .fb-card-hero {
   left: auto;
   right: 6px;
@@ -584,6 +588,21 @@
   text-shadow:
     0 0 3px #000,
     0 0 3px #000;
+}
+/* The hero's own gift stands apart from the spells: it costs nothing and works by itself. */
+.fb .fb-gift {
+  color: var(--gold);
+}
+/* What the chosen spell or the gift does. */
+.fb .fb-tells {
+  margin: 0;
+  padding: 5px 12px 6px;
+  border-radius: 2px;
+  background: rgb(18 16 14 / 78%);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
 }
 .fb-orders > .fb-hint {
   padding: 3px 12px 5px;

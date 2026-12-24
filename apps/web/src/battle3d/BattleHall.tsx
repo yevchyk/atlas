@@ -189,7 +189,7 @@ function Planned(p: {
           <section key={side} className="fb-army">
             <div className="fb-army-head">
               <h2>
-                {i === 0 ? "Твоє військо" : "Ворог"}: {scenario[side].name}
+                {i === 0 ? "Твої" : "Ворог"}: {scenario[side].name}
               </h2>
               <span>сила {list.reduce((sum, id) => sum + worth(known, id), 0)}</span>
               <button type="button" onClick={() => setEditing(editing === side ? null : side)}>

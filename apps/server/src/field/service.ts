@@ -354,8 +354,13 @@ async function dismissLeader(client: PoolClient, row: FieldBattleRow, result: Fi
   if (!row.leader) return;
   const led = row.state.squads.find((s) => s.side === row.side && s.hero?.id === row.leader);
   const lesson = { routed: led?.status !== "line", xp };
-  await releaseLeader(client, row.player_id, row.leader, lesson);
-  result.leader = { name: led?.hero?.name ?? "Герой", xp: lesson.xp, out: lesson.routed };
+  const grown = await releaseLeader(client, row.player_id, row.leader, lesson);
+  result.leader = {
+    name: led?.hero?.name ?? "Герой",
+    xp: lesson.xp,
+    out: lesson.routed,
+    ...(grown ? { grown } : {}),
+  };
 }
 
 /**

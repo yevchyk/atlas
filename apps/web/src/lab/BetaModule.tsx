@@ -55,8 +55,28 @@ const items = [
   item("place", "ore-mine"),
 ];
 const leaders: LeaderView[] = [
-  { id: "captain", name: "Ярема Сивий", model: "kharakternyk", level: 3, battleId: "b", outUntil: null },
-  { id: "h", name: "Моховий вартовий", model: "moss-sentinel", level: 1, battleId: null, outUntil: null },
+  {
+    id: "captain",
+    name: "Ярема Сивий",
+    model: "kharakternyk",
+    level: 3,
+    gift: "char-fire",
+    spells: ["fire-rain", "fog", "regrowth", "rally-call"],
+    nextSpell: null,
+    battleId: "b",
+    outUntil: null,
+  },
+  {
+    id: "h",
+    name: "Моховий вартовий",
+    model: "moss-sentinel",
+    level: 1,
+    gift: "moss-wall",
+    spells: ["stone-skin", "thorn-wall", "rally-call"],
+    nextSpell: { spell: "regrowth", level: 3 },
+    battleId: null,
+    outUntil: null,
+  },
 ];
 const card: PlayerCard = {
   id: "c",

@@ -16,7 +16,14 @@
     "squads": [
       {
         "troop": "kozak",
-        "hero": { "id": "yarema", "name": "Ярема Сивий", "model": "kharakternyk", "mana": 30 }
+        "hero": {
+          "id": "yarema",
+          "name": "Ярема Сивий",
+          "model": "kharakternyk",
+          "mana": 30,
+          "gift": "char-fire",
+          "spells": ["fire-rain", "fog", "regrowth"]
+        }
       },
       { "troop": "strilets" },
       { "troop": "vershnyk" }

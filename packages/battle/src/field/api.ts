@@ -1,4 +1,13 @@
-import type { Army, BattleFormatId, FieldMap, FieldScenario, FortPiece, PlayerNation, ResourceId } from "@atlas/shared";
+import type {
+  Army,
+  BattleFormatId,
+  FieldMap,
+  FieldScenario,
+  FortPiece,
+  PlayerNation,
+  ResourceId,
+  SpellId,
+} from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import type { FieldFrame } from "./film";
 import type { FieldStage } from "./scenario";
@@ -106,6 +115,12 @@ export interface BandNews {
   scar?: boolean;
 }
 
+/** A leader has reached a new level: what it has brought. */
+export interface LeaderGrowth {
+  level: number;
+  learned: SpellId | null;
+}
+
 export interface FieldResult {
   /** Own fighters by troop: who came home (with those who were healed) and who did not. */
   home: Army;
@@ -118,7 +133,7 @@ export interface FieldResult {
   /** A hidden building whose card was found. */
   card: string | null;
   /** What the leader has learned, and whether they are out for a while. */
-  leader?: { name: string; xp: number; out: boolean };
+  leader?: { name: string; xp: number; out: boolean; grown?: LeaderGrowth };
   bands?: BandNews[];
   /** For the owner of a castle that was taken: what was carried away, and how many pieces of the fort lie broken. */
   taken?: Partial<Record<ResourceId, number>>;

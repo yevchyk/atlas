@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { playerNationSchema } from "./campaign";
-import { battleFormatIds, structureKinds } from "./field";
+import { battleFormatIds, leaderSkills, structureKinds } from "./field";
 import { idSchema, resourceIdSchema } from "./schemas";
 
 const whole = z.number().int().min(0);
@@ -40,7 +40,10 @@ export const fortRulesSchema = z
         /** How full their squads are. */
         militiaShare: percent.min(1),
         /** Who leads the defence: the player's own heroes stay free for other battles. */
-        castellans: z.record(playerNationSchema, z.object({ name: z.string().min(1), model: idSchema }).strict()),
+        castellans: z.record(
+          playerNationSchema,
+          z.object({ name: z.string().min(1), model: idSchema, ...leaderSkills }).strict(),
+        ),
       })
       .strict(),
     siege: z

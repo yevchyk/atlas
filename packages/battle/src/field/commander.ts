@@ -1,6 +1,6 @@
 import type { FieldGrid } from "./grid";
 import { distance, div, type Point } from "./math";
-import { inLine, orderCost, orderProblem } from "./orders";
+import { inLine, orderCost, orderProblem, spellCost } from "./orders";
 import type { FieldBattle, FieldContext, FieldOrder, FieldSide, Squad } from "./types";
 
 /**
@@ -32,7 +32,7 @@ export function commandSide(
 
   if (hero && own.points >= 1) {
     const burn = rules.spells["fire-rain"];
-    if (burn && own.mana >= burn.mana) {
+    if (burn && own.mana >= spellCost(battle, side, "fire-rain", rules)) {
       // Fire where enemies crowd and friends do not stand.
       let best: Point | null = null;
       let most = 1;
@@ -55,6 +55,24 @@ export function commandSide(
       const order =
         allowed({ type: "cast", spell: "regrowth", squad: weak.id }) ??
         allowed({ type: "cast", spell: "stone-skin", squad: weak.id });
+      if (order) return order;
+    }
+    // A battle cry when most of those who hear it are already at it.
+    const cry = rules.spells["rally-call"];
+    if (cry) {
+      const near = line.filter((s) => distance(s, hero) <= cry.size);
+      const busy = near.filter((s) => s.fighting || s.shooting);
+      if (busy.length >= 3 && busy.length * 2 > near.length && near.every((s) => s.effects.length === 0)) {
+        const order = allowed({ type: "cast", spell: "rally-call" });
+        if (order) return order;
+      }
+    }
+    // Fog over the shooters who hit from afar, while the own ones are fewer.
+    const archers = foes.filter((s) => s.shooting && distance(s, hero) <= rules.mana.reach);
+    const bows = line.filter((s) => s.shooting).length;
+    const thick = archers[0];
+    if (thick && archers.length >= 2 && bows < archers.length && !battle.zones.some((z) => z.kind === "fog")) {
+      const order = allowed({ type: "cast", spell: "fog", at: { x: thick.x, y: thick.y } });
       if (order) return order;
     }
   }

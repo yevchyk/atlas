@@ -45,7 +45,9 @@
         "hero": {
           "id": "lys",
           "name": "Чорний Провідник",
-          "model": "stalker"
+          "model": "stalker",
+          "gift": "fox-trails",
+          "spells": ["fog", "thorn-wall", "fire-rain"]
         }
       },
       {
@@ -99,7 +101,9 @@
         "hero": {
           "id": "yarema",
           "name": "Ярема Сивий",
-          "model": "kharakternyk"
+          "model": "kharakternyk",
+          "gift": "char-fire",
+          "spells": ["fire-rain", "fog", "regrowth"]
         },
         "count": 20
       },

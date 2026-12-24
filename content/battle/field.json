@@ -82,7 +82,7 @@
       "aim": "place",
       "size": 2000,
       "power": 3,
-      "about": "Коло 20 м горить 3 тіки. Палить і своїх."
+      "about": "Коло 20 м горить {t}. Палить і своїх."
     },
     "thorn-wall": {
       "name": "Стіна терну",
@@ -91,7 +91,7 @@
       "aim": "place",
       "size": 2000,
       "power": 0,
-      "about": "Смуга 40 м перекриває вулицю на 10 тіків."
+      "about": "Смуга 40 м перекриває вулицю на {t}."
     },
     "fog": {
       "name": "Туман",
@@ -100,7 +100,7 @@
       "aim": "place",
       "size": 4000,
       "power": 0,
-      "about": "Стрільці не бачать крізь нього 10 тіків."
+      "about": "Стрільці не бачать крізь нього {t}."
     },
     "regrowth": {
       "name": "Відростання",
@@ -109,7 +109,7 @@
       "aim": "own-squad",
       "size": 0,
       "power": 4,
-      "about": "Лікує загін 5 тіків."
+      "about": "Лікує загін {t}."
     },
     "rally-call": {
       "name": "Заклик",
@@ -118,7 +118,7 @@
       "aim": "hero",
       "size": 4000,
       "power": 30,
-      "about": "Свої біля героя б'ють на 30% сильніше."
+      "about": "Свої біля героя {t} б'ють на 30% сильніше."
     },
     "stone-skin": {
       "name": "Кам'яна шкіра",
@@ -127,7 +127,76 @@
       "aim": "own-squad",
       "size": 0,
       "power": 50,
-      "about": "Захист загону +50% на 5 тіків."
+      "about": "Захист загону +50% на {t}."
+    }
+  },
+  "gifts": {
+    "char-fire": {
+      "name": "Характерницький вогонь",
+      "about": "«Вогняний дощ» дешевший на {n}%.",
+      "kind": "thrift",
+      "spell": "fire-rain",
+      "power": 20,
+      "perLevel": 3
+    },
+    "princely-banner": {
+      "name": "Княжий стяг",
+      "about": "Піхота й щитоносці поруч дістають на {n}% менше шкоди.",
+      "kind": "tougher",
+      "classes": ["infantry", "spears"],
+      "power": 12,
+      "perLevel": 2,
+      "reach": 4000
+    },
+    "fox-trails": {
+      "name": "Лисячі стежки",
+      "about": "Свої поруч ходять на {n}% швидше.",
+      "kind": "faster",
+      "power": 15,
+      "perLevel": 3,
+      "reach": 4000
+    },
+    "moss-wall": {
+      "name": "Мохова стіна",
+      "about": "Усі свої поруч дістають на {n}% менше шкоди.",
+      "kind": "tougher",
+      "power": 10,
+      "perLevel": 2,
+      "reach": 3500
+    },
+    "willow-dew": {
+      "name": "Вербова роса",
+      "about": "Загони поруч, що не в рукопашній, гоять рани. Сила {n}.",
+      "kind": "mending",
+      "power": 5,
+      "perLevel": 1,
+      "reach": 4000
+    },
+    "true-sight": {
+      "name": "Точний приціл",
+      "about": "Стрільці поруч б'ють на {n}% сильніше.",
+      "kind": "harder",
+      "classes": ["ranged"],
+      "power": 15,
+      "perLevel": 3,
+      "reach": 4000
+    },
+    "pack-howl": {
+      "name": "Поклик зграї",
+      "about": "Зграї й чудовиська поруч б'ють на {n}% сильніше.",
+      "kind": "harder",
+      "classes": ["swarm", "monster"],
+      "power": 15,
+      "perLevel": 3,
+      "reach": 4000
+    },
+    "stone-heart": {
+      "name": "Кам'яне серце",
+      "about": "Свої поруч лякаються на {n}% менше.",
+      "kind": "steady",
+      "power": 40,
+      "perLevel": 3,
+      "reach": 4500
     }
   },
   "conditions": { "enemyNear": 5000, "moraleLow": 30 },

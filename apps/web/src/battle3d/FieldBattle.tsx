@@ -5,15 +5,19 @@ import {
   type FieldStage,
   type FieldView,
   fightersOf,
+  formatOf,
+  giftOf,
+  isGifted,
   otherSide,
   type Squad,
   type SquadCondition,
   type Stance,
   type StrategyId,
+  spellCost,
   strategyIds,
   strengthLeft,
 } from "@atlas/battle/field";
-import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
+import { type FieldMap, giftText, type SpellId, type Troop, troopClassIds } from "@atlas/shared";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
@@ -30,7 +34,7 @@ import { Strength } from "./Scale";
 import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
 import { Teacher } from "./school/Teacher";
 import { Tags } from "./tags";
-import { time } from "./time";
+import { span, time } from "./time";
 import { FieldScene, sideColors } from "./view";
 import { doctrines, doing, type News, newsOf, problems, stances } from "./words";
 import "./battle3d.css";
@@ -159,6 +163,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         const rule = rules.spells[spell];
         if (rule?.aim === "own-squad") {
           if (give({ type: "cast", spell, squad: id })) setAim(null);
+        } else if (rule?.aim === "hero") {
+          if (give({ type: "cast", spell })) setAim(null);
         } else if (give({ type: "cast", spell, at: { x: squad.x, y: squad.y } })) setAim(null);
         return;
       }
@@ -180,6 +186,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       if (spell) {
         const rule = rules.spells[spell];
         if (rule?.aim === "own-squad") say("Вибери свій загін", true);
+        else if (rule?.aim === "hero" && give({ type: "cast", spell })) setAim(null);
         else if (give({ type: "cast", spell, at })) setAim(null);
         return;
       }
@@ -480,8 +487,13 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         lines.push({ points: [m(s), ...path.map(m)], color: sideColors.chosen, dashed: true, arrow: true });
       }
     }
+    // Where the gift of the chosen hero works.
+    const lead = view.squads.find((s) => s.id === chosen[0] && s.side === side && s.status === "line");
+    const reach = giftOf(lead?.hero ?? null, rules)?.reach ?? 0;
+    if (lead && reach > 0)
+      lines.push({ points: circle(m(lead), reach / 100), color: giftColor, dashed: true, arrow: false });
     made.lines = lines;
-  }, [view, chosen, peek, progress, troops, side, map, game, pointed]);
+  }, [view, chosen, peek, progress, troops, rules, side, map, game, pointed]);
 
   // The eye goes to whoever the lesson is about.
   useEffect(() => {
@@ -662,7 +674,11 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                 guide={hint && "spell" in hint ? hint.spell : null}
                 condition={condition}
                 onGroup={() => setGroup((g) => !g)}
-                onAim={(s) => setAim((now) => (now === s ? null : s))}
+                onAim={(s) => {
+                  // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.
+                  if (aim === s && rules.spells[s]?.aim === "hero") give({ type: "cast", spell: s });
+                  setAim((now) => (now === s ? null : s));
+                }}
                 onCondition={(c) => setCondition((now) => (now === c ? null : c))}
                 onOrder={give}
                 onClose={() => {
@@ -681,6 +697,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                   <SquadCard
                     key={s.id}
                     squad={s}
+                    gifted={mine.some((h) => h !== s && isGifted(h, s, troops[s.troop] as Troop, rules))}
                     roster={roster}
                     chosen={chosen.includes(s.id)}
                     guide={pointed === s.id}
@@ -861,6 +878,20 @@ function Deploy(p: { doctrine: StrategyId; onDoctrine: (d: StrategyId) => void; 
   );
 }
 
+const aimHints = {
+  place: "Торкнись місця на полі",
+  "own-squad": "Торкнись свого загону",
+  hero: "Торкнись знаку ще раз, щоб гукнути",
+};
+
+/** A ring on the ground, metres. */
+const circle = ([x, z]: readonly [number, number], r: number): Way["points"] =>
+  Array.from({ length: 49 }, (_, i) => {
+    const a = (i * Math.PI) / 24;
+    return [x + Math.cos(a) * r, z + Math.sin(a) * r] as const;
+  });
+const giftColor = "#e8c46a";
+
 interface OrdersProps {
   squads: Squad[];
   view: FieldView;
@@ -888,10 +919,11 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
   const foe = target ? (view.squads.find((s) => s.id === target)?.name ?? null) : null;
   const fleeing = squads.every((s) => s.status === "fleeing");
   const shoots = squads.some((s) => troops[s.troop]?.attack === "ranged" || troops[s.troop]?.attack === "magic-area");
+  const spells = first.hero ? (first.hero.spells ?? (Object.keys(rules.spells) as SpellId[])) : [];
+  const gift = giftOf(first.hero, rules);
+  const lasts = aim ? (rules.spells[aim]?.ticks ?? 0) * formatOf(rules, view.format).tickSeconds : 0;
   const hint = aim
-    ? rules.spells[aim]?.aim === "own-squad"
-      ? "Торкнись свого загону"
-      : "Торкнись місця на полі"
+    ? aimHints[rules.spells[aim]?.aim ?? "place"]
     : fleeing
       ? "Поклич назад, поки герой поруч"
       : squads.some((s) => s.fighting)
@@ -901,6 +933,7 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
   const taught = own.spent > 4 && !aim && !fleeing;
   /** Conditions are for those who know the plain orders: they open by their own button. */
   const [terms, setTerms] = useState(false);
+  const [gifted, setGifted] = useState(false);
   const next: Stance[] = shoots ? ["attack", "defend", "hold-fire"] : ["attack", "defend"];
   return (
     <div className="fb-orders">
@@ -915,23 +948,42 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
             <span className="ui-unseen">Мана </span>
             {own.mana}
           </span>
-          {(Object.entries(rules.spells) as Array<[SpellId, { name: string; mana: number; aim: string }]>).map(
-            ([id, s]) => (
+          {spells.map((id) => {
+            const mana = spellCost(view, first.side, id, rules);
+            const name = rules.spells[id]?.name ?? id;
+            return (
               <button
                 key={id}
                 type="button"
                 className={`fb-spell ${aim === id ? "on" : ""} ${guide === id ? "guide" : ""}`}
-                disabled={own.mana < s.mana}
-                onClick={() => (s.aim === "hero" ? on.onOrder({ type: "cast", spell: id }) : on.onAim(id))}
-                aria-label={`${s.name}, ${s.mana} мани`}
-                title={s.name}
+                disabled={own.mana < mana}
+                onClick={() => on.onAim(id)}
+                aria-label={`${name}, ${mana} мани`}
+                title={name}
               >
                 <Icon name={id} size={32} />
-                <em>{s.mana}</em>
+                <em>{mana}</em>
               </button>
-            ),
+            );
+          })}
+          {gift && (
+            <button
+              type="button"
+              className={`fb-spell fb-gift ${gifted && !aim ? "on" : ""}`}
+              aria-pressed={gifted}
+              aria-label={`Дар героя: ${gift.name}`}
+              onClick={() => setGifted((g) => !g)}
+            >
+              <Icon name="star" size={24} />
+            </button>
           )}
         </div>
+      )}
+      {first.hero && !many && (aim || (gift && gifted)) && (
+        <p className="fb-tells" role="status">
+          <b>{aim ? rules.spells[aim]?.name : gift?.name}.</b>{" "}
+          {aim ? rules.spells[aim]?.about.replace("{t}", span(lasts)) : gift && giftText(gift, first.hero.level ?? 1)}
+        </p>
       )}
       {terms && !fleeing && (
         <div className="fb-conditions">
@@ -1005,6 +1057,8 @@ function Order(p: { icon: string; name: string; cost?: number; on?: boolean; onT
 function SquadCard(p: {
   squad: Squad;
   roster: Roster;
+  /** The gift of a hero nearby works for this squad. */
+  gifted: boolean;
   chosen: boolean;
   guide: boolean;
   onTap: () => void;
@@ -1037,7 +1091,7 @@ function SquadCard(p: {
       {picture ? <img src={picture} alt="" draggable={false} /> : <span className="fb-card-blank">{squad.name}</span>}
       {squad.band && <Scars of={squad.band} />}
       {squad.band && <Stripes rank={squad.band.rank} />}
-      <span className="fb-card-class">
+      <span className={`fb-card-class ${p.gifted && !lost ? "gifted" : ""}`}>
         <Icon name={troop?.class ?? "infantry"} size={14} />
       </span>
       {squad.hero && (

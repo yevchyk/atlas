@@ -20,11 +20,43 @@
   "leaders": {
     "note": "Who leads a battle. The captain comes with the nation; heroes made of cards lead further battles at the same time. A leader whose squad flees or falls is out for the hours set in content/heroes.json.",
     "captains": {
-      "volnytsia": { "name": "Ярема Сивий", "model": "kharakternyk" },
-      "kniazivstvo": { "name": "Воєводиня Ольга", "model": "voievodynia" },
-      "zona": { "name": "Провідник Лис", "model": "stalker" }
+      "volnytsia": {
+        "name": "Ярема Сивий",
+        "model": "kharakternyk",
+        "gift": "char-fire",
+        "spells": ["fire-rain", "fog", "regrowth", "rally-call"]
+      },
+      "kniazivstvo": {
+        "name": "Воєводиня Ольга",
+        "model": "voievodynia",
+        "gift": "princely-banner",
+        "spells": ["rally-call", "stone-skin", "fire-rain", "thorn-wall"]
+      },
+      "zona": {
+        "name": "Провідник Лис",
+        "model": "stalker",
+        "gift": "fox-trails",
+        "spells": ["fog", "thorn-wall", "fire-rain", "stone-skin"]
+      }
     },
-    "models": { "moss-sentinel": "moss-sentinel", "willow-healer": "mavka", "cog-gunner": "strilets" },
+    "cards": {
+      "moss-sentinel": {
+        "model": "moss-sentinel",
+        "gift": "moss-wall",
+        "spells": ["stone-skin", "thorn-wall", "rally-call", "regrowth"]
+      },
+      "willow-healer": {
+        "model": "mavka",
+        "gift": "willow-dew",
+        "spells": ["regrowth", "fog", "stone-skin", "rally-call"]
+      },
+      "cog-gunner": {
+        "model": "strilets",
+        "gift": "true-sight",
+        "spells": ["fire-rain", "fog", "rally-call", "thorn-wall"]
+      }
+    },
+    "spellsByLevel": [3, 3, 4],
     "manaPerLevel": 1,
     "xp": { "quick": 40, "medium": 100, "long": 240 },
     "xpLost": 25
@@ -44,13 +76,28 @@
       }
     ],
     "bosses": {
-      "forest": { "name": "Лісовий Дід", "model": "moss-sentinel" },
-      "water": { "name": "Русальна Мати", "model": "mavka" },
-      "meadow": { "name": "Вовчий Пастир", "model": "chort" },
-      "mountains": { "name": "Кам'яна Баба", "model": "vidma" },
-      "residential": { "name": "Щуролов", "model": "stalker" },
-      "industrial": { "name": "Чорний Провідник", "model": "stalker" },
-      "center": { "name": "Підземний Пан", "model": "chort" }
+      "forest": {
+        "name": "Лісовий Дід",
+        "model": "moss-sentinel",
+        "gift": "moss-wall",
+        "spells": ["regrowth", "stone-skin"]
+      },
+      "water": { "name": "Русальна Мати", "model": "mavka", "gift": "willow-dew", "spells": ["regrowth", "fog"] },
+      "meadow": { "name": "Вовчий Пастир", "model": "chort", "gift": "pack-howl", "spells": ["rally-call"] },
+      "mountains": { "name": "Кам'яна Баба", "model": "vidma", "gift": "stone-heart", "spells": ["stone-skin"] },
+      "residential": { "name": "Щуролов", "model": "stalker", "gift": "pack-howl", "spells": ["fog", "rally-call"] },
+      "industrial": {
+        "name": "Чорний Провідник",
+        "model": "stalker",
+        "gift": "fox-trails",
+        "spells": ["fog", "fire-rain"]
+      },
+      "center": {
+        "name": "Підземний Пан",
+        "model": "chort",
+        "gift": "stone-heart",
+        "spells": ["fire-rain", "rally-call"]
+      }
     },
     "spareFields": {
       "forest": "basiv-kut",

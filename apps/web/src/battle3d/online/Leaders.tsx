@@ -9,10 +9,11 @@ import { troubleText } from "../../ui/trouble";
 import { clock } from "../../ui/words";
 import { portraitOf } from "../portraits";
 import { server } from "./api";
+import { giftBy, Skills } from "./Skills";
 import "../battle3d.css";
 import "./leaders.css";
 
-const models: Partial<Record<string, string>> = campaignJson.leaders.models;
+const cardsOf: Partial<Record<string, { model: string; gift: string; spells: string[] }>> = campaignJson.leaders.cards;
 const doing = (l: LeaderView): string =>
   l.battleId ? "веде битву" : l.outUntil ? `оговтається о ${clock(l.outUntil)}` : "вільний";
 
@@ -38,7 +39,8 @@ export function LeadersView(p: {
     <section className="ld">
       <h2>Хто веде</h2>
       <p className="fb-hint">
-        Кожен веде одну битву, тож із героями можна вести кілька водночас. Герой росте з кожною битвою.
+        Кожен веде одну битву, тож із героями можна вести кілька водночас. З кожною битвою герой росте: сильнішає його
+        дар, більшає мани, відкриваються нові чари.
       </p>
       <ul>
         {p.leaders.map((l) => (
@@ -55,6 +57,7 @@ export function LeadersView(p: {
                 Відпустити
               </button>
             )}
+            <Skills of={l} level={l.level} />
           </li>
         ))}
       </ul>
@@ -65,10 +68,13 @@ export function LeadersView(p: {
             <ul>
               {[...best.values()].map((c) => (
                 <li key={c.id} className="ui-slot">
-                  <Face model={models[c.creatureId]} />
+                  <Face model={cardsOf[c.creatureId]?.model} />
                   <div>
                     <b>{creatureName(c.creatureId)}</b>
                     <small>картка, рівень {c.level}</small>
+                    {giftBy(cardsOf[c.creatureId]?.gift) && (
+                      <small>дар: {giftBy(cardsOf[c.creatureId]?.gift)?.name}</small>
+                    )}
                   </div>
                   <button
                     type="button"

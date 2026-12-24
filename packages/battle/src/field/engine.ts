@@ -1,4 +1,5 @@
-import { type BattleFormatId, createRng, type FieldRules, type Rng, type Troop } from "@atlas/shared";
+import { type BattleFormatId, createRng, type FieldRules, type GiftKind, type Rng, type Troop } from "@atlas/shared";
+import { feltGift, type GiftedLeaders, giftedLeaders, knowsSpell } from "./gifts";
 import {
   alongLine,
   barrier,
@@ -52,6 +53,7 @@ class Snapshot {
   /** Squares near enemies, by the side that should keep away from them. */
   private danger: Record<FieldSide, Uint8Array>;
   private touching = new Map<string, boolean>();
+  private leaders: GiftedLeaders;
 
   constructor(
     readonly battle: FieldBattle,
@@ -59,6 +61,7 @@ class Snapshot {
     readonly context: FieldContext,
   ) {
     const { n } = grid;
+    this.leaders = giftedLeaders(battle, context.rules);
     this.blocks = new Uint8Array(n * n);
     this.moat = new Uint8Array(n * n);
     battle.structures.forEach((s, i) => {
@@ -101,6 +104,11 @@ class Snapshot {
 
   troop(s: Squad): Troop {
     return this.context.troops[s.troop] as Troop;
+  }
+
+  /** What the gifts of heroes nearby give this squad, 0 for nothing. */
+  gift(s: Squad, kind: GiftKind): number {
+    return feltGift(this.leaders, s, kind, this.context);
   }
 
   /** Whether a wall on this square stops this side for good (its own fence, thorns). */
@@ -306,7 +314,9 @@ function castSpell(
     s.effects.push({ kind, until, power: spell.power });
   };
   if (order.spell === "rally-call") {
-    const heroes = battle.squads.filter((s) => s.side === side && s.hero && inLine(s));
+    const heroes = battle.squads.filter(
+      (s) => s.side === side && s.hero && inLine(s) && knowsSpell(s.hero, "rally-call"),
+    );
     for (const s of battle.squads) {
       if (s.side === side && inLine(s) && heroes.some((h) => distance(h, s) <= spell.size)) add(s, "rally-call");
     }
@@ -320,6 +330,12 @@ function castSpell(
   events.push({ type: "cast", side, spell: order.spell, at: { x: squad.x, y: squad.y }, squad: squad.id });
 }
 
+/** Healing closes wounds and brings back the fallen of this battle, never more than half of the losses at once. */
+function heal(s: Squad, troop: Troop, amount: number): void {
+  const ceiling = s.hp + div(s.maxHp - s.hp, 2);
+  s.hp = Math.min(ceiling, s.hp + amount, troop.count * troop.hp * 100);
+}
+
 function lasting(
   battle: FieldBattle,
   grid: FieldGrid,
@@ -328,17 +344,11 @@ function lasting(
   hurt: (s: Squad, amount: number) => void,
 ): void {
   void grid;
-  const heal = (s: Squad, percent: number) => {
-    const troop = troops[s.troop] as Troop;
-    // Healing closes wounds and brings back the fallen of this battle, never above half of the losses.
-    const ceiling = s.hp + div(s.maxHp - s.hp, 2);
-    s.hp = Math.min(ceiling, s.hp + pct(s.maxHp, percent), troop.count * troop.hp * 100);
-  };
   for (const s of battle.squads) {
     if (!onField(s)) continue;
     s.effects = s.effects.filter((e) => e.until >= battle.tick);
     const mend = effectOf(s, "regrowth");
-    if (mend) heal(s, mend.power);
+    if (mend) heal(s, troops[s.troop] as Troop, pct(s.maxHp, mend.power));
   }
   for (const z of battle.zones) {
     if (z.kind !== "fire-rain" || z.until < battle.tick) continue;
@@ -370,7 +380,7 @@ function lasting(
         worst = s;
       }
     }
-    if (worst) heal(worst, 1);
+    if (worst) heal(worst, troops[worst.troop] as Troop, pct(worst.maxHp, 1));
   }
 }
 
@@ -675,6 +685,7 @@ function march(
     let pace = rules.move.base + (troop.speed + (s.band?.drill.speed ?? 0)) * 100;
     if (s.status === "fleeing") pace = pct(pace, rules.move.fleeing);
     else if (goal.early) pace = pct(pace, rules.move.early.pace);
+    if (s.status === "line") pace = pct(pace, 100 + view.gift(s, "faster"));
     speed.set(s, pace);
     if (goal.to) route(s, goal, troop, view);
     else s.way = [];
@@ -916,6 +927,7 @@ function fight(
     if (from.band?.drill.power) amount = pct(amount, 100 + from.band.drill.power);
     if (call) amount = pct(amount, 100 + call.power);
     if (skin) amount = div(amount * 100, 100 + skin.power);
+    amount = pct(pct(amount, 100 + view.gift(from, "harder")), 100 - view.gift(to, "tougher"));
     return pct(amount, roll());
   };
   const kills = (to: Squad, amount: number) =>
@@ -1123,7 +1135,8 @@ function spirit(
       continue;
     }
     const fright = div(div(wound * 10000, s.maxHp) * m.perLoss, 100) + (shock.get(s) ?? 0);
-    s.morale -= pct(fright, 100 - (s.band?.drill.steady ?? 0));
+    s.morale -= pct(pct(fright, 100 - (s.band?.drill.steady ?? 0)), 100 - view.gift(s, "steady"));
+    if (!s.fighting) heal(s, troop, div(s.maxHp * view.gift(s, "mending"), 1000));
     const led = battle.squads.some((h) => h.side === s.side && h.hero && inLine(h) && distance(h, s) <= m.heroReach);
     if (!s.fighting && wound === 0) s.morale += led ? m.heroRest : m.rest;
     else if (led) s.morale += div(m.heroRest, 5);

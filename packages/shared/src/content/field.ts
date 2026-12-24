@@ -86,9 +86,62 @@ const spellSchema = z
     size: whole.min(0),
     /** Damage per fighter per tick, healing in percent, or a bonus in percent. */
     power: whole.min(0),
+    /** `{t}` stands for how long it works: a tick is not the same time in every battle. */
     about: z.string().default(""),
   })
   .strict();
+
+export const giftKinds = [
+  /** Strikes and shoots harder, percent. */
+  "harder",
+  /** Takes so much less damage, percent. */
+  "tougher",
+  /** Marches faster, percent. */
+  "faster",
+  /** Loses so much less heart, percent. */
+  "steady",
+  /** Out of the hand-to-hand, mends so many thousandths of itself every tick. */
+  "mending",
+  /** One spell costs so much less mana, percent. */
+  "thrift",
+] as const;
+export type GiftKind = (typeof giftKinds)[number];
+
+/** What only this hero can do. It works by itself, for the squads that stay near the hero. */
+const giftSchema = z
+  .object({
+    name: z.string().min(1),
+    /** `{n}` stands for the strength at the hero's level. */
+    about: z.string().min(1),
+    kind: z.enum(giftKinds),
+    power: percent.min(1),
+    /** Every level after the first adds so much. */
+    perLevel: whole.min(0),
+    /** Centimetres around the hero. */
+    reach: whole.min(0).default(0),
+    /** Only troops of these classes; everybody when missing. */
+    classes: z.array(z.enum(troopClassIds)).min(1).optional(),
+    /** The spell a thrifty hero knows best. */
+    spell: z.enum(spellIds).optional(),
+  })
+  .strict()
+  .refine((g) => (g.kind === "thrift" ? g.spell !== undefined : g.reach > 0), "a thrift needs a spell, others a reach")
+  .refine(
+    (g) => !["tougher", "steady", "thrift"].includes(g.kind) || g.power + g.perLevel * 9 < 80,
+    "too strong a gift",
+  );
+export type Gift = z.infer<typeof giftSchema>;
+
+/** Percent (or thousandths) a gift gives a hero of this level. */
+export const giftPower = (gift: Gift, level: number): number => gift.power + gift.perLevel * (Math.max(1, level) - 1);
+export const giftText = (gift: Gift, level: number): string =>
+  gift.about.replace("{n}", String(giftPower(gift, level)));
+
+/** What a leader brings besides mana. A leader without a list of spells knows them all. */
+export const leaderSkills = {
+  gift: idSchema.optional(),
+  spells: z.array(z.enum(spellIds)).min(1).optional(),
+};
 
 export const structureKinds = ["fence", "gate", "archer-tower", "cannon", "moat", "trap"] as const;
 export type StructureKind = (typeof structureKinds)[number];
@@ -200,6 +253,7 @@ export const fieldRulesSchema = z
     /** `reach`: how far from the hero a spell can be thrown. */
     mana: z.object({ start: whole, cap: whole, ticksPerPoint: whole.min(1), reach: whole }).strict(),
     spells: z.record(z.enum(spellIds), spellSchema),
+    gifts: z.record(idSchema, giftSchema),
     conditions: z.object({ enemyNear: whole, moraleLow: whole }).strict(),
     structures: z
       .object({
@@ -305,7 +359,14 @@ const armySchema = z
             temporary: z.boolean().optional(),
             band: squadBandSchema.optional(),
             hero: z
-              .object({ id: idSchema, name: z.string().min(1), model: idSchema, mana: whole.min(0).optional() })
+              .object({
+                id: idSchema,
+                name: z.string().min(1),
+                model: idSchema,
+                mana: whole.min(0).optional(),
+                level: whole.min(1).max(50).optional(),
+                ...leaderSkills,
+              })
               .strict()
               .optional(),
             at: z

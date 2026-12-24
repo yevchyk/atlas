@@ -1,10 +1,17 @@
-import { type FieldResult, type FieldSide, type FieldView, fightersOf, type Squad } from "@atlas/battle/field";
+import {
+  type FieldResult,
+  type FieldSide,
+  type FieldView,
+  fightersOf,
+  type LeaderGrowth,
+  type Squad,
+} from "@atlas/battle/field";
 import type { ReactNode } from "react";
 import { sceneOf } from "../ui/art";
 import { Price } from "../ui/Resource";
 import { Ring } from "../ui/Ring";
 import { BandNewsList } from "./Bands";
-import { dwellings, type Roster } from "./data";
+import { dwellings, type Roster, rules } from "./data";
 import { Icon } from "./icons";
 import { time } from "./time";
 import "./battle3d.css";
@@ -84,6 +91,9 @@ function Line({ squad: s, roster, most }: { squad: Squad; roster: Roster; most: 
   );
 }
 
+const growth = ({ level, learned }: LeaderGrowth) =>
+  learned ? `${level}, вивчено «${rules.spells[learned]?.name}»` : `${level}, дар і мана зросли`;
+
 /** What the battle has cost and brought. */
 function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
   const army = (list: Record<string, number>) => {
@@ -112,6 +122,7 @@ function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
         spoils.leader?.name ?? "",
         spoils.leader && `+${spoils.leader.xp} досвіду${spoils.leader.out ? ", лікує рани 6 годин" : ""}`,
       ],
+      ["Новий рівень", spoils.leader?.grown && growth(spoils.leader.grown)],
     ] satisfies Array<[string, ReactNode]>
   ).filter(([, what]) => what);
   if (rows.length === 0) return null;

@@ -18,7 +18,9 @@
         "hero": {
           "id": "yarema",
           "name": "Ярема Сивий",
-          "model": "kharakternyk"
+          "model": "kharakternyk",
+          "gift": "char-fire",
+          "spells": ["fire-rain", "fog", "regrowth"]
         }
       },
       {
@@ -63,7 +65,9 @@
         "hero": {
           "id": "olha",
           "name": "Воєводиня Ольга",
-          "model": "voievodynia"
+          "model": "voievodynia",
+          "gift": "princely-banner",
+          "spells": ["rally-call", "stone-skin", "fire-rain"]
         }
       },
       {

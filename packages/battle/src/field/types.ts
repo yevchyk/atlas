@@ -33,6 +33,12 @@ export interface SquadHero {
   model: string;
   /** Mana brought to the start of the battle on top of the usual. */
   mana?: number;
+  /** 1 when missing. A gift grows with it. */
+  level?: number;
+  /** What only this hero can do: an id in `rules.gifts`. */
+  gift?: string;
+  /** Spells this hero knows; all of them when missing. */
+  spells?: SpellId[];
 }
 
 /** What a squad has done in this battle: afterwards it may earn a name or a trait (content/battle/veterans.json). */

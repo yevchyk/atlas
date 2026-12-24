@@ -74,18 +74,23 @@ export function loadFieldContent(): FieldContent {
       f.replace(/\.json$/, ""),
     ),
   );
-  const { captains, models: heroModels } = campaign.leaders;
+  const { captains, cards } = campaign.leaders;
   const { castellans, militia } = fort.garrison;
-  const figures = [captains, campaign.lair.bosses, castellans].flatMap((f) => Object.values(f)).map((f) => f.model);
+  const figures = [captains, campaign.lair.bosses, castellans, cards].flatMap((f) => Object.values(f));
+  const fighting = [...scenarios.values()].flatMap((s) =>
+    [...s.attacker.squads, ...s.defender.squads].flatMap((q) => (q.hero ? [q.hero] : [])),
+  );
   for (const id of Object.values(militia).flat()) if (!troops[id]) throw new Error(`fort.json: no troop "${id}"`);
-  for (const id of [...figures, ...Object.values(heroModels)]) {
-    if (!models.has(id)) throw new Error(`campaign.json: no 3D figure "${id}"`);
+  const rules = fieldRulesSchema.parse(read("field.json"));
+  for (const { model, gift } of [...figures, ...fighting]) {
+    if (!models.has(model)) throw new Error(`leaders: no 3D figure "${model}"`);
+    if (gift !== undefined && !rules.gifts[gift]) throw new Error(`leaders: no gift "${gift}"`);
   }
   for (const id of Object.values(campaign.lair.spareFields)) {
     if (!maps.has(id)) throw new Error(`campaign.json: no field "${id}"`);
   }
   cached = {
-    rules: fieldRulesSchema.parse(read("field.json")),
+    rules,
     troops,
     dwellings,
     wilds,

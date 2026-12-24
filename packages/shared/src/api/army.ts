@@ -2,6 +2,7 @@ import type { Army } from "../army/army";
 import type { Band } from "../army/veterans";
 import type { DwellingStock } from "../castle/dwellings";
 import type { PlayerNation } from "../content/campaign";
+import type { SpellId } from "../content/field";
 import type { WalletChanges } from "../economy/wallet";
 import type { LatLng } from "../geo/geo";
 
@@ -25,6 +26,11 @@ export interface LeaderView {
   /** Recipe in content/models. */
   model: string;
   level: number;
+  /** What only they can do: a gift from content/battle/field.json. */
+  gift: string | null;
+  /** The spells they know now, and the next one with the level that teaches it. */
+  spells: SpellId[];
+  nextSpell: { spell: SpellId; level: number } | null;
   /** The battle they lead now. */
   battleId: string | null;
   /** After a rout they are out until this moment. */

@@ -2,6 +2,7 @@ import type { Army, BandView, LeaderView } from "@atlas/shared";
 import type { Roster } from "../data";
 import { SquadPicker } from "../SquadPicker";
 import type { OwnSquad } from "../squads";
+import { Skills } from "./Skills";
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
 const isFree = (l: LeaderView) => l.battleId === null && l.outUntil === null;
@@ -68,6 +69,7 @@ export function OwnArmy(p: {
           })}
         </div>
       )}
+      {leads && <Skills of={leads} level={leads.level} />}
       {!leads && squads.length > 0 && (
         <p className="fb-hint">Вільного героя немає. Загони битимуться без нього: менше наказів і жодних чарів.</p>
       )}

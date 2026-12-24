@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { TroopDwelling, TroopWilds } from "./dwellings";
-import { battleFormatIds, type Troop } from "./field";
+import { battleFormatIds, leaderSkills, type SpellId, type Troop } from "./field";
 import { modelRecipeSchema, nationSchema } from "./models";
 import { idSchema, resourceIdSchema, terrainSchema } from "./schemas";
 
@@ -8,8 +8,8 @@ const percent = z.number().int().min(0).max(100);
 const amounts = z.record(resourceIdSchema, z.number().int().min(0));
 const army = z.record(idSchema, z.number().int().min(1));
 const count = z.number().int().min(0);
-/** A name and a recipe in content/models. */
-const figure = z.object({ name: z.string().min(1), model: idSchema }).strict();
+/** A name, a recipe in content/models, and what this leader can do. */
+const figure = z.object({ name: z.string().min(1), model: idSchema, ...leaderSkills }).strict();
 
 /** Nations a player can belong to; the wild ones belong to nobody. */
 export const playerNationSchema = nationSchema.exclude(["wild"]);
@@ -43,8 +43,10 @@ export const campaignSchema = z
         note: z.string().optional(),
         /** Everybody has one from the start; heroes made of cards come on top. */
         captains: z.record(playerNationSchema, figure),
-        /** Which 3D figure a hero card takes, by creature; the captain's one for all others. */
-        models: z.record(idSchema, idSchema),
+        /** The 3D figure and the skills of a hero card, by creature; all others take after the captain. */
+        cards: z.record(idSchema, z.object({ model: idSchema, ...leaderSkills }).strict()),
+        /** How many spells of their own list a leader knows, by level; higher levels know as many as the last one. */
+        spellsByLevel: z.array(z.number().int().min(1)).min(1),
         /** Every level after the first brings so much more mana to the start of a battle. */
         manaPerLevel: z.number().int().min(0).max(10),
         /** What a leader learns from a victory; from anything else only `xpLost` percent of it. */
@@ -104,6 +106,19 @@ export const campaignSchema = z
   .strict();
 type BattleFormat = (typeof battleFormatIds)[number];
 export type Campaign = z.infer<typeof campaignSchema>;
+
+/** The spells a leader knows at this level, and the next one with the level that teaches it. */
+export function spellsKnown(
+  list: readonly SpellId[],
+  level: number,
+  byLevel: readonly number[],
+): { spells: SpellId[]; next: { spell: SpellId; level: number } | null } {
+  const at = (l: number) => byLevel[Math.min(byLevel.length, Math.max(1, l)) - 1] ?? list.length;
+  const known = at(level);
+  const step = byLevel.findIndex((n, i) => i + 1 > level && n > known);
+  const spell = list[known];
+  return { spells: list.slice(0, known), next: spell && step >= 0 ? { spell, level: step + 1 } : null };
+}
 
 const picture = z.string().regex(/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/, "a picture as a data url");
 

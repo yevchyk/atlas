@@ -17,6 +17,7 @@ export const problems: Record<OrderProblem, string> = {
   "too-long": "Задовгий шлях",
   "no-target": "Цього ворога вже немає",
   "no-hero": "Поруч немає героя",
+  "unknown-spell": "Герой не знає цих чарів",
   "not-fleeing": "Загін і так тримається",
   "bad-aim": "Сюди не можна",
 };

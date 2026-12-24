@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { modelRecipeSchema, terrainIds } from "..";
-import { playerNationSchema } from "./campaign";
+import { playerNationSchema, spellsKnown } from "./campaign";
 import { type TroopDwelling, troopDwellingListSchema, troopWildsSchema } from "./dwellings";
 import { fieldMapSchema, fieldRulesSchema, fieldScenarioSchema, troopListSchema } from "./field";
 import { fortRulesSchema } from "./fort";
@@ -91,5 +91,18 @@ describe("content of the big battles", () => {
       ],
     };
     expect(troopDwellingListSchema.safeParse([broken]).success).toBe(false);
+  });
+});
+
+describe("spells of a leader", () => {
+  it("open one after another with the level", () => {
+    const list = ["fire-rain", "fog", "regrowth", "rally-call"] as const;
+    const byLevel = [2, 2, 3];
+    expect(spellsKnown(list, 1, byLevel)).toEqual({
+      spells: ["fire-rain", "fog"],
+      next: { spell: "regrowth", level: 3 },
+    });
+    expect(spellsKnown(list, 3, byLevel)).toEqual({ spells: ["fire-rain", "fog", "regrowth"], next: null });
+    expect(spellsKnown(list.slice(0, 1), 9, byLevel)).toEqual({ spells: ["fire-rain"], next: null });
   });
 });

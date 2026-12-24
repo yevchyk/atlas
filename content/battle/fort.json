@@ -28,9 +28,24 @@
     "militiaSquads": [2, 3, 4],
     "militiaShare": 75,
     "castellans": {
-      "volnytsia": { "name": "Сотник Гордій", "model": "kozak" },
-      "kniazivstvo": { "name": "Воєвода Мстислав", "model": "druzhynnyk" },
-      "zona": { "name": "Стара Сова", "model": "shukachka" }
+      "volnytsia": {
+        "name": "Сотник Гордій",
+        "model": "kozak",
+        "gift": "true-sight",
+        "spells": ["fire-rain", "regrowth"]
+      },
+      "kniazivstvo": {
+        "name": "Воєвода Мстислав",
+        "model": "druzhynnyk",
+        "gift": "princely-banner",
+        "spells": ["stone-skin", "rally-call"]
+      },
+      "zona": {
+        "name": "Стара Сова",
+        "model": "shukachka",
+        "gift": "stone-heart",
+        "spells": ["fire-rain", "stone-skin"]
+      }
     }
   },
   "siege": {

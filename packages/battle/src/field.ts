@@ -5,6 +5,7 @@ export * from "./field/deeds";
 export * from "./field/engine";
 export * from "./field/film";
 export * from "./field/fort";
+export * from "./field/gifts";
 export * from "./field/grid";
 export * from "./field/ground";
 export * from "./field/math";
