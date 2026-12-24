@@ -28,19 +28,35 @@ interface Props {
 
 const kinds = new Map(objectsJson.objects.map((o) => [o.id, o]));
 const roman = (level: number) => "I".repeat(Math.min(3, level));
-const perHour = (rates: OutpostSite["rates"]) =>
-  Object.fromEntries(Object.entries(rates).map(([id, n]) => [id, Math.round((n ?? 0) * 10) / 10]));
+/** By the day: half a crystal an hour says nothing, twelve a day do. */
+const perDay = (rates: OutpostSite["rates"]) =>
+  Object.fromEntries(Object.entries(rates).map(([id, n]) => [id, Math.round((n ?? 0) * 24)]));
 
-/** Who feeds an outpost: "Лісопилка II, Рудня I × 2". */
+/** Who feeds an outpost, by their pictures. */
 function Sources({ of }: { of: OutpostSite["objects"] }) {
   const giving = of.filter((o) => kinds.get(o.kind)?.resource);
   if (giving.length === 0) return <p>Поруч нічого, що дає ресурси.</p>;
-  const alike = new Map<string, number>();
-  for (const o of giving) {
-    const name = `${placeName(o.kind)} ${roman(o.level)}`;
-    alike.set(name, (alike.get(name) ?? 0) + 1);
+  const alike = new Map<string, { kind: string; name: string; n: number }>();
+  for (const { kind, level } of giving) {
+    const name = `${placeName(kind)} ${roman(level)}`;
+    alike.set(name, { kind, name, n: (alike.get(name)?.n ?? 0) + 1 });
   }
-  return <p>Збирає з: {[...alike].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name)).join(", ")}.</p>;
+  return (
+    <ul className="sp-from" aria-label="Звідки збирає">
+      {[...alike.values()].map(({ kind, name, n }) => {
+        const picture = placeOf(kind);
+        return (
+          <li key={name}>
+            {picture ? <img src={picture} alt="" /> : <PlaceSign kind={kind} />}
+            <small>
+              {name}
+              {n > 1 && ` × ${n}`}
+            </small>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 /** The panel of a place on the map: what it gives and what can be done here. */
@@ -111,7 +127,7 @@ function Place({ item }: { item: Around }) {
     <>
       {kind && resource && (
         <p className="sp-rate">
-          За годину: <Price of={{ [resource]: kind.ratePerHour * (item.spot?.level ?? 1) }} />
+          За добу: <Price of={perDay({ [resource]: kind.ratePerHour * (item.spot?.level ?? 1) })} />
         </p>
       )}
       <p>
@@ -126,7 +142,7 @@ function NewOutpost({ site, busy, onPlace }: { site: OutpostSite; busy: boolean;
   return (
     <>
       <p className="sp-rate">
-        За годину: <Price of={perHour(site.rates)} />
+        За добу: <Price of={perDay(site.rates)} />
       </p>
       <Sources of={site.objects} />
       <p>
@@ -156,7 +172,7 @@ function Outpost(p: Props & { own: OutpostView }) {
         {Object.keys(own.rates).length > 0 && (
           <span>
             {" "}
-            За годину: <Price of={perHour(own.rates)} />
+            За добу: <Price of={perDay(own.rates)} />
           </span>
         )}
       </p>

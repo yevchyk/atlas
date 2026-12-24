@@ -99,3 +99,28 @@
     bottom: auto;
   }
 }
+/* Whom an outpost collects from. */
+.sp-from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 2px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.sp-from li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sp-from img,
+.sp-from svg {
+  width: 40px;
+  height: 40px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.sp-from small {
+  color: var(--ink);
+  font-size: 14px;
+}
