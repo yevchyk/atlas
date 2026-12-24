@@ -120,7 +120,10 @@ export function CastleScreen(props: CastleScreenProps) {
       <section>
         <h2>Найм</h2>
         {view.recruits.length === 0 ? (
-          <p className="fb-hint">Збудуй житло своєї фракції, і до замку прийдуть ті, кого можна найняти.</p>
+          <p className="fb-hint">
+            Тут наймають істот для карток, коли стоїть їхнє житло з «Будівель» вище. Бійців для великих битв дають
+            будинки у <a href="#/battles/army">«Війську»</a>.
+          </p>
         ) : (
           <Recruits offers={view.recruits} busy={props.busy} onRecruit={props.onRecruit} />
         )}

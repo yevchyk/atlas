@@ -32,3 +32,13 @@
   margin-top: 16px;
   font-size: 17px;
 }
+/* What came of a touch is seen where the thumb is, not at the end of a long list. */
+.fb .ld .ld-said {
+  position: sticky;
+  z-index: 3;
+  bottom: 8px;
+  justify-self: center;
+  margin: 0;
+  padding: 12px 20px 13px;
+  text-align: center;
+}

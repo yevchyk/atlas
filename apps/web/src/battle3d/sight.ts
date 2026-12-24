@@ -3,6 +3,8 @@ import { type IUniform, Vector4 } from "three";
 /** Squads that must stay in sight: whatever hides them from the camera turns into a thin mesh. */
 export const seeThrough = {
   spots: { value: Array.from({ length: 14 }, () => new Vector4(0, 0, 0, 0)) },
+  /** Samples of every pixel; without them glass is made of holes alone. */
+  samples: { value: 0 },
 };
 
 interface Shader {
@@ -29,29 +31,35 @@ float openAt(vec3 place) {
   return open;
 }`;
 
-// An ordered pattern of holes: no sorting, no blending, cheap on a phone.
+// No sorting and no blending, cheap on a phone: every pixel covers a part of its samples, and a fine grain hides
+// the steps between the parts. The material needs `alphaToCoverage`.
 const holes = (open: string) => /* glsl */ `
-#include <clipping_planes_fragment>
 {
-  vec2 g = mod(floor(gl_FragCoord.xy), 4.0);
-  float grain = mod(g.x * 5.0 + g.y * 3.0 + mod(g.x * g.y, 3.0) * 2.0, 16.0) / 16.0;
-  if (${open} * 0.86 > grain) discard;
+  float keep = 1.0 - ${open} * 0.84;
+  float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+  if (uSamples > 1.0) {
+    float part = floor(keep * uSamples + grain) / uSamples;
+    if (part <= 0.0) discard;
+    diffuseColor.a *= min(part, 1.0);
+  } else if (keep < grain) discard;
 }`;
 
 /** For walls and roofs: their faces are large, so every pixel is asked. */
 export function openWalls(shader: Shader): void {
   shader.uniforms.uSpots = seeThrough.spots;
+  shader.uniforms.uSamples = seeThrough.samples;
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xyz;");
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\nvarying vec3 vPlace;${openness}`)
-    .replace("#include <clipping_planes_fragment>", holes("openAt(vPlace)"));
+    .replace("#include <common>", `#include <common>\nuniform float uSamples;\nvarying vec3 vPlace;${openness}`)
+    .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${holes("openAt(vPlace)")}`);
 }
 
 /** For crowns of trees: leaves are small and lie in many layers, so only their corners are asked. */
 export function openLeaves(shader: Shader): void {
   shader.uniforms.uSpots = seeThrough.spots;
+  shader.uniforms.uSamples = seeThrough.samples;
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", `#include <common>\nvarying float vOpen;${openness}`)
     .replace(
@@ -59,6 +67,10 @@ export function openLeaves(shader: Shader): void {
       "#include <begin_vertex>\nvOpen = openAt((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz);",
     );
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", "#include <common>\nvarying float vOpen;")
-    .replace("#include <clipping_planes_fragment>", holes("vOpen"));
+    .replace("#include <common>", "#include <common>\nuniform float uSamples;\nvarying float vOpen;")
+    // The edge of a leaf stays sharp: only then the leaf as a whole grows thin.
+    .replace(
+      "#include <alphatest_fragment>",
+      `if (diffuseColor.a < alphaTest) discard;\ndiffuseColor.a = 1.0;${holes("vOpen")}`,
+    );
 }

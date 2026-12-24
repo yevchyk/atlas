@@ -299,6 +299,7 @@ export async function createTrees(places: readonly Place[]): Promise<Trees> {
           transformed.z += sin(uTime * 1.7 + gust * 1.3 + position.x) * 0.018 * position.y * 0.6;`,
         );
     };
+    leaf.alphaToCoverage = true;
     leaf.onBeforeCompile = (shader) => {
       sway(shader);
       openLeaves(shader);

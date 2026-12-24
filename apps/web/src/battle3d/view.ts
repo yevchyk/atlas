@@ -109,6 +109,8 @@ export class FieldScene {
     this.half = o.map.size / 200;
     const renderer = new WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer = renderer;
+    const gl = renderer.getContext();
+    seeThrough.samples.value = gl.getParameter(gl.SAMPLES) as number;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true;
@@ -444,8 +446,11 @@ export class FieldScene {
     }
     if (!best) return null;
     const { roof, covered } = this.camera;
-    const box = { left: 46, right: this.width - 46, top: roof + 34, bottom: this.height - Math.max(covered, 60) - 30 };
-    return { id: best.id, metres: Math.round(least / 10) * 10, ...edgeOf(from, best, this.camera.turn, box) };
+    const box = { left: 62, right: this.width - 104, top: roof + 40, bottom: this.height - Math.max(covered, 60) - 30 };
+    const sign = edgeOf(from, best, this.camera.turn, box);
+    // The small map lies in the upper right corner.
+    if (sign.y < roof + 130) sign.x = Math.min(sign.x, this.width - 172);
+    return { id: best.id, metres: Math.round(least / 10) * 10, ...sign };
   }
 
   /** Too few frames for a while: draw fewer pixels, then plainer figures. The battle stays smooth. */

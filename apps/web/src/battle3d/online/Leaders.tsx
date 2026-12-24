@@ -90,7 +90,11 @@ export function LeadersView(p: {
           )}
         </>
       )}
-      {p.said && <p role="status">{p.said}</p>}
+      {p.said && (
+        <p className="ld-said ui-panel" role="status">
+          {p.said}
+        </p>
+      )}
     </section>
   );
 }

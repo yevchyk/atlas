@@ -71,11 +71,12 @@ async function checkNomad(client: PoolClient, playerId: string, now: number): Pr
   );
   const row = rows[0];
   if (!row || row.has_castle || !row.hero_changed_at) return;
-  const after = row.hero_changed_at.getTime() + loadHeroConfig().nomadChangeAfterHours * HOUR;
+  const pause = loadHeroConfig().nomadChangeAfterHours;
+  const after = row.hero_changed_at.getTime() + pause * HOUR;
   if (now < after) {
-    throw new HeroError("nomad_cooldown", "Без замку героїв міняють рідко. Ще не час.", {
-      after: new Date(after).toISOString(),
-    });
+    const left = Math.ceil((after - now) / HOUR);
+    const message = `Без замку героя призначають раз на ${pause} год. Наступного можна за ${left} год, а із замком одразу.`;
+    throw new HeroError("nomad_cooldown", message, { after: new Date(after).toISOString() });
   }
 }
 

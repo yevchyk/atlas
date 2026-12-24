@@ -16,7 +16,7 @@ nav.fb-segment {
 .hs h2 {
   font-size: 18px;
 }
-.hs-said {
+.hs .hs-said {
   position: sticky;
   z-index: 3;
   top: 0;

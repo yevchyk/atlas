@@ -1009,6 +1009,7 @@ export async function finish(stock: Stock): Promise<Town> {
       material.roughness = 0.42;
     }
     material.onBeforeCompile = openWalls;
+    material.alphaToCoverage = true;
     const mesh = new Mesh(geometry, material);
     mesh.castShadow = part !== "window";
     mesh.receiveShadow = true;
