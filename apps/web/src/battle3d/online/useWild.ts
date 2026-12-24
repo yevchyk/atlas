@@ -1,6 +1,8 @@
 import type { ArmyView, WildView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
+import { tellWhere } from "../../location/report";
+import { getPosition } from "../../location/store";
 import { sound } from "../../sound/player";
 import { server } from "./api";
 
@@ -26,7 +28,9 @@ export function useWild(moved = 0, onJoined?: (army: ArmyView) => void) {
   const call = async (band: { cell: string; name: string; troop: string }) => {
     setBusy(true);
     try {
-      const { army, taken } = await server.meet(band.cell);
+      await tellWhere();
+      const at = getPosition();
+      const { army, taken } = await server.meet(band.cell, at ? { lat: at.lat, lng: at.lng } : undefined);
       setSaid({ text: `${band.name}: +${Object.values(taken)[0] ?? 0} до твого війська`, troop: band.troop });
       sound.play("horn", { rate: 1.2, volume: 0.6 });
       sound.shake([20, 40, 60]);

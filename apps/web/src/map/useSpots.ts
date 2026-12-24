@@ -1,8 +1,17 @@
-import type { CollectResult, LatLng, OutpostSite, OutpostView, WalletChanges } from "@atlas/shared";
+import {
+  type CollectResult,
+  distanceMeters,
+  type LatLng,
+  type OutpostSite,
+  type OutpostView,
+  type WalletChanges,
+} from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api";
 import { refreshWallet } from "../economy/wallet";
+import { tellWhere } from "../location/report";
 import { sound } from "../sound/player";
+import { far } from "../ui/words";
 
 /** What came of the last action at a place: words, and the resources that came with it. */
 export interface SpotNews {
@@ -42,6 +51,7 @@ export function useSpots(position: LatLng | null, moved: number) {
   const act = async (work: () => Promise<SpotNews>): Promise<boolean> => {
     setBusy(true);
     try {
+      await tellWhere();
       setNews(await work());
       return true;
     } catch (error) {
@@ -64,9 +74,18 @@ export function useSpots(position: LatLng | null, moved: number) {
     forget: () => setNews(null),
     place: () =>
       act(async () => {
-        await api("/outposts", { method: "POST", body: { lat: here.current?.lat, lng: here.current?.lng } });
+        const at = here.current;
+        const { outpost } = await api<{ outpost: OutpostView }>("/outposts", {
+          method: "POST",
+          body: { lat: at?.lat, lng: at?.lng },
+        });
         sound.play("horn", { rate: 1.1, volume: 0.5 });
-        return { text: "Аванпост стоїть. Повертайся по ресурси." };
+        const away = at ? distanceMeters(at, outpost) : 0;
+        // It never stands where its owner stood: others see it on the map.
+        return {
+          text:
+            away > 25 ? `Аванпост стоїть за ${far(away)} звідси, щоб ніхто не бачив, де ти був.` : "Аванпост стоїть.",
+        };
       }),
     collect: (id: string) =>
       act(async () => {

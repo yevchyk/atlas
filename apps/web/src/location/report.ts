@@ -1,4 +1,4 @@
-import type { LocationAccepted } from "@atlas/shared";
+import { cellOf, type LocationAccepted } from "@atlas/shared";
 import { useSyncExternalStore } from "react";
 import { ApiError, api } from "../api";
 import { refreshGps, startGps } from "./gps";
@@ -30,9 +30,9 @@ function set(next: Reports): void {
   for (const listener of listeners) listener();
 }
 
-async function report(position: PlayerPosition): Promise<void> {
+async function report(position: PlayerPosition, now = false): Promise<void> {
   const fix = { lat: position.lat, lng: position.lng, at: Date.now() };
-  if (!shouldReport(last, fix)) return;
+  if (!now && !shouldReport(last, fix)) return;
   last = fix;
   try {
     await api<LocationAccepted>("/location", {
@@ -46,6 +46,15 @@ async function report(position: PlayerPosition): Promise<void> {
     if (error instanceof ApiError && error.code === "impossible_movement") set({ ...state, refused: error.message });
     else console.warn("location report failed", error);
   }
+}
+
+/**
+ * Before something that is done on the spot: the server must know the cell the player has just walked into. Reports
+ * are sparse, and a button that says «come closer» to somebody who has come is a lie.
+ */
+export async function tellWhere(): Promise<void> {
+  const position = getPosition();
+  if (position && (!last || cellOf(last) !== cellOf(position))) await report(position, true);
 }
 
 /** Asks for a fresh position when the last report has grown old and somebody looks at the game. */

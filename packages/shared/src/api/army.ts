@@ -92,6 +92,8 @@ export interface WildView {
   restUntil: string | null;
   /** From how many cells away a band can be called. */
   takeSteps: number;
+  /** Or from how many metres, whatever the cell. */
+  takeMeters: number;
 }
 
 /** GET /notes */

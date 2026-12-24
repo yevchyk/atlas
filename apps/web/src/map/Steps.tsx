@@ -5,6 +5,8 @@ import { refreshWallet } from "../economy/wallet";
 import { sound } from "../sound/player";
 import { Price } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
+import { far } from "../ui/words";
+import type { Around } from "./around";
 import "../battle3d/battle3d.css";
 import "./steps.css";
 
@@ -52,6 +54,9 @@ export function Steps(p: {
   busy: boolean;
   said: string | null;
   onClaim: (id: string) => void;
+  /** Where the step is done, if that is a place on the map around the player. */
+  goalOf: (step: string) => Around | null;
+  onShow: (goal: Around) => void;
 }) {
   const [open, setOpen] = useState(false);
   const steps = p.view?.steps ?? [];
@@ -59,6 +64,7 @@ export function Steps(p: {
   if (!next) return null;
   const ready = next.done && !next.claimed;
   const href = hrefs[next.go];
+  const goal = ready || href ? null : p.goalOf(next.id);
   return (
     <section className={`fb-panel st ${open ? "open" : ""}`} aria-label="Перші кроки">
       <div className="st-next">
@@ -67,7 +73,12 @@ export function Steps(p: {
             {ready ? "Зроблено" : "Далі"} · {steps.filter((s) => s.claimed).length} з {steps.length}
           </small>
           <b>{next.name}</b>
-          {!open && <span>{ready ? <Price of={next.reward} /> : next.about}</span>}
+          {!open && goal && (
+            <em>
+              {goal.title}: {goal.open ? "просто тут" : `${far(goal.metres)} звідси`}
+            </em>
+          )}
+          {!open && !goal && <span>{ready ? <Price of={next.reward} /> : next.about}</span>}
         </button>
         {ready ? (
           <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onClaim(next.id)}>
@@ -79,6 +90,18 @@ export function Steps(p: {
               Іти
             </a>
           )
+        )}
+        {goal && (
+          <button
+            type="button"
+            className="fb-main"
+            onClick={() => {
+              setOpen(false);
+              p.onShow(goal);
+            }}
+          >
+            Показати
+          </button>
         )}
       </div>
       {p.said && <p role="alert">{p.said}</p>}

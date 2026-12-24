@@ -286,6 +286,11 @@
   color: var(--dim);
   font: 700 17px / 1 var(--serif);
 }
+.gh-around li[data-kind="band"] .gh-card small {
+  font-size: 14.5px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
 .fb .gh-around .fb-main {
   position: absolute;
   right: 8px;

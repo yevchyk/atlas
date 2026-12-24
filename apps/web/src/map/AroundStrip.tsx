@@ -90,15 +90,20 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
               <span className="gh-title">
                 <b>{a.title}</b>
                 {a.open && tired ? (
-                  <small>о {restUntil && clock(restUntil)}</small>
+                  <small className="why">Новачки звикають. Клич о {restUntil && clock(restUntil)}</small>
                 ) : (
-                  (!a.open || a.mine) && <small>{far(a.metres)}</small>
+                  !a.open && (
+                    <small>
+                      {a.kind === "band" && "підуть з тобою, "}
+                      {far(a.metres)}
+                    </small>
+                  )
                 )}
               </span>
             </button>
             {a.open && a.href && (
               <a className="fb-main" href={a.href}>
-                {a.mine ? "Укріпити" : a.kind !== "place" && verbs[a.kind]}
+                {a.mine ? "Зайти" : a.kind !== "place" && verbs[a.kind]}
               </a>
             )}
             {a.open && a.spot && a.kind !== "place" && (

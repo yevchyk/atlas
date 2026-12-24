@@ -11,7 +11,7 @@ import type {
   LairAttack,
   LairPreview,
 } from "@atlas/battle/field";
-import type { Army, ArmyView, FieldMap, NoteView, PlayerNation, WildView } from "@atlas/shared";
+import type { Army, ArmyView, FieldMap, LatLng, NoteView, PlayerNation, WildView } from "@atlas/shared";
 import { api } from "../../api";
 import type { OwnFighter } from "../data";
 
@@ -28,7 +28,7 @@ export const server = {
   take: (id: string) => post<Taken>(`/army/dwellings/${id}/take`),
   breakUp: (id: string) => api<ArmyView>(`/army/bands/${id}`, { method: "DELETE" }),
   wild: () => api<WildView>("/army/wild"),
-  meet: (cell: string) => post<Taken>("/army/wild", { cell }),
+  meet: (cell: string, at?: LatLng) => post<Taken>("/army/wild", { cell, at }),
 
   fighters: async () => (await api<Stored>("/fighters")).fighters,
   saveFighter: async (fighter: OwnFighter) =>

@@ -48,6 +48,7 @@ export interface Spotted {
 }
 const nothing: Spotted = { outposts: [], site: null, opened: new Set() };
 
+const stepKinds: Record<string, Around["kind"]> = { lair: "lair", outpost: "site", chest: "chest", wild: "band" };
 const lairNames = ["Мале лігво", "Лігво", "Велике лігво"];
 /** What the picture of a lair promises: the stronger, the larger the beast. */
 const lairFaces = ["wolf", "bear", "moss-sentinel"];
@@ -59,6 +60,25 @@ export function besideCell(from: LatLng, to: LatLng, steps = timing.startMaxCell
     // Too far even to measure in cells.
     return false;
   }
+}
+
+function insideCell(from: LatLng, cell: string, steps: number): boolean {
+  try {
+    return cellSteps(cellOf(from), cell) <= steps;
+  } catch {
+    return false;
+  }
+}
+
+/** What a step of the first steps is about, when it is done on the map: the closest one. */
+export function goalOf(step: string, list: readonly Around[]): Around | null {
+  const kind = stepKinds[step];
+  const closest = (kind: Around["kind"] | undefined) =>
+    list.filter((a) => a.kind === kind).sort((a, b) => a.metres - b.metres);
+  const all = closest(kind);
+  // The first lair should be one that can be beaten; an outpost is worth something next to what gives resources.
+  if (kind === "lair") return all.find((a) => a.mark === "I") ?? all[0] ?? null;
+  return all[0] ?? (kind === "site" ? closest("place")[0] : null) ?? null;
 }
 
 /** Everything around in one row: first what can be done right here, then the rest by the way to it. The server checks every distance again. */
@@ -77,7 +97,9 @@ export function around(
     at: b.at,
     metres: distanceMeters(position, b.at),
     mark: `+${b.count}`,
-    open: b.steps <= (wild?.takeSteps ?? 0),
+    // From where the player stands now, not from where the server has seen them last.
+    open:
+      distanceMeters(position, b.at) <= (wild?.takeMeters ?? 0) || insideCell(position, b.cell, wild?.takeSteps ?? 0),
     mine: false,
     href: null,
     band: { cell: b.cell, name: b.name, troop: b.troop },
@@ -154,7 +176,7 @@ export function around(
           {
             key: "site",
             kind: "site",
-            title: "Аванпост тут",
+            title: "Місце для аванпосту",
             picture: { place: "outpost" },
             at: position,
             metres: 0,

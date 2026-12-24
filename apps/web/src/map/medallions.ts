@@ -1,3 +1,4 @@
+import type { LatLng } from "@atlas/shared";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { placeOf } from "../ui/art";
 import type { Around } from "./around";
@@ -34,7 +35,33 @@ function markOfAround(a: Around): Mark {
 /** Mines and mills are the background of the walk: smaller than what can be acted upon. */
 const sizeOf = (a: Around): number => (a.kind === "place" ? 0.72 : a.kind === "chest" ? 0.86 : 1);
 
+const WAY = "around-way";
+const nowhere = { type: "FeatureCollection" as const, features: [] };
+
+/** Draws the way from the player to the chosen place; no place, no way. */
+export function setWay(map: MapLibreMap, from: LatLng | null, to: LatLng | null): void {
+  const line = from && to && [from, to].map((p) => [p.lng, p.lat]);
+  (map.getSource(WAY) as GeoJSONSource | undefined)?.setData(
+    line ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } } : nowhere,
+  );
+}
+
+/** Both ends of the way on the free part of the screen. */
+export function showBoth(map: MapLibreMap, a: LatLng, b: LatLng): void {
+  const [west, east] = [Math.min(a.lng, b.lng), Math.max(a.lng, b.lng)];
+  const [south, north] = [Math.min(a.lat, b.lat), Math.max(a.lat, b.lat)];
+  map.fitBounds([west, south, east, north], { padding: 56, maxZoom: 16.4, pitch: map.getPitch(), duration: 900 });
+}
+
 export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): void {
+  map.addSource(WAY, { type: "geojson", data: nowhere });
+  map.addLayer({
+    id: WAY,
+    type: "line",
+    source: WAY,
+    layout: { "line-cap": "round" },
+    paint: { "line-color": "#ffd98a", "line-width": 5, "line-dasharray": [0.1, 2.2], "line-opacity": 0.95 },
+  });
   map.addSource(SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({
     id: SOURCE,

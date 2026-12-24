@@ -1,6 +1,6 @@
 import type { NearbyObjectView, PublicCastleView, WildView } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
-import { around } from "./around";
+import { around, goalOf } from "./around";
 
 const here = { lat: 50.62, lng: 26.25 };
 const lair = (id: string, dLat: number, level = 1): NearbyObjectView => ({
@@ -26,6 +26,7 @@ const wild = {
   ],
   restUntil: null,
   takeSteps: 0,
+  takeMeters: 120,
 } as unknown as WildView;
 
 describe("what is around the player", () => {
@@ -51,5 +52,31 @@ describe("what is around the player", () => {
       ["Твій замок", true, "#/castle"],
       ["Петро", false, "#/battles/castle/x"],
     ]);
+  });
+
+  it("lets fighters be called from close by, whatever cell the player was last seen in", () => {
+    const band = {
+      ...wild.bands?.[0],
+      cell: "891f8d7a49bffff",
+      steps: 1,
+      at: { lat: here.lat + 0.0005, lng: here.lng },
+    };
+    const view = { ...wild, bands: [band] } as WildView;
+    expect(around(here, view, [], [])[0]?.open).toBe(true);
+    expect(around({ lat: here.lat - 0.003, lng: here.lng }, view, [], [])[0]?.open).toBe(false);
+  });
+
+  it("knows where a first step is done: the closest small lair, not the closest one", () => {
+    const list = around(
+      here,
+      wild,
+      [lair("big", 0.004, 3), lair("small", 0.008), { ...lair("c", 0.002), kind: "chest" }],
+      [],
+    );
+    expect(goalOf("lair", list)?.key).toBe("lair:small");
+    expect(goalOf("chest", list)?.key).toBe("chest:c");
+    expect(goalOf("wild", list)?.kind).toBe("band");
+    expect(goalOf("castle", list)).toBeNull();
+    expect(goalOf("outpost", list)).toBeNull();
   });
 });

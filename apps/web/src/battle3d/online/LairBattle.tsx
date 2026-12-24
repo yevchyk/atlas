@@ -1,5 +1,6 @@
 import type { FieldBattleReply } from "@atlas/battle/field";
 import { useCallback } from "react";
+import { tellWhere } from "../../location/report";
 import { sceneOf } from "../../ui/art";
 import { Price } from "../../ui/Resource";
 import type { Roster } from "../data";
@@ -39,7 +40,10 @@ export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: Fi
     <Assault
       known={known}
       look={look}
-      attack={(attack) => server.attackLair(id, attack)}
+      attack={async (attack) => {
+        await tellWhere();
+        return server.attackLair(id, attack);
+      }}
       verb="Напасти"
       onStarted={p.onStarted}
     />

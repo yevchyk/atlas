@@ -117,6 +117,7 @@
     "perPeriod": 8,
     "showSteps": 2,
     "takeSteps": 0,
+    "takeMeters": 120,
     "maxLocationAgeMinutes": 5
   },
   "notify": { "quietSeconds": 90, "gapMinutes": 20 }

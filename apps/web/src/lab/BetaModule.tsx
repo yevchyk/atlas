@@ -105,7 +105,14 @@ export function BetaModule() {
     <>
       <p>Перші кроки з нагородами, панелі місць на мапі й герої. Дані вигадані, кнопки нічого не змінюють.</p>
       <div className="fb lab-parts">
-        <Steps view={view} busy={false} said={null} onClaim={(id) => setClaimed(new Set(claimed).add(id))} />
+        <Steps
+          view={view}
+          busy={false}
+          said={null}
+          onClaim={(id) => setClaimed(new Set(claimed).add(id))}
+          goalOf={() => null}
+          onShow={() => undefined}
+        />
         {items.map((a) => (
           <Spot
             key={a.key}

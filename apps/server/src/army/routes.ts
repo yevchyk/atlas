@@ -11,7 +11,10 @@ const params = z.object({ id: idSchema });
 const bandParams = z.object({ id: z.string().uuid() });
 const nationBody = z.object({ nation: playerNationSchema });
 const raiseBody = z.object({ level: z.number().int().min(1).max(10) });
-const wildBody = z.object({ cell: z.string().refine((c) => isCell(c), "not a cell") });
+const wildBody = z.object({
+  cell: z.string().refine((c) => isCell(c), "not a cell"),
+  at: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
+});
 
 /** A figure with a painted texture is heavier than everything else the game receives. */
 const FIGHTER_BYTES = 2_000_000;
@@ -94,7 +97,7 @@ export function registerArmyRoutes(app: FastifyInstance, pool: Pool): void {
     const body = wildBody.safeParse(request.body);
     if (!body.success) return reply.code(400).send(invalid("Потрібна клітинка мапи."));
     try {
-      return await meetWild(pool, request.player.id, body.data.cell);
+      return await meetWild(pool, request.player.id, body.data.cell, undefined, body.data.at);
     } catch (error) {
       return sendArmyError(reply, error);
     }

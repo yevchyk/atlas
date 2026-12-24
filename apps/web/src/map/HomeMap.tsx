@@ -22,11 +22,11 @@ import { GameNav, hrefOf } from "../ui/GameNav";
 import { Price, Wallet } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
 import { AroundStrip } from "./AroundStrip";
-import { around } from "./around";
+import { around, goalOf } from "./around";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
-import { addMedallions, setMedallions } from "./medallions";
+import { addMedallions, setMedallions, setWay, showBoth } from "./medallions";
 import { PlayerMenu } from "./PlayerMenu";
 import { Spot } from "./Spot";
 import { Steps, useSteps } from "./Steps";
@@ -35,6 +35,8 @@ import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./home.css";
 
+/** So long a line about what has just happened stays over the map. */
+const READ_MS = 7_000;
 const kyiv: LatLng = { lat: 50.4501, lng: 30.5234 };
 
 /** The game itself: the city on the whole screen, what is around under the thumb. */
@@ -125,6 +127,25 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
       );
   }, [map, list]);
 
+  // The way to what is chosen, straight as the crow flies: streets are the walker's own business.
+  const aim = list.find((a) => a.key === picked && !a.open);
+  useEffect(() => {
+    if (map) setWay(map, position, aim?.at ?? null);
+  }, [map, position, aim]);
+
+  // Good news has been read after a few seconds; it does not wait for a tap.
+  const { said, forget: forgetSaid } = wild;
+  const { news, forget: forgetNews } = spots;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the words are the reason, the ways to forget them never change
+  useEffect(() => {
+    if (!said && !news) return;
+    const timer = setTimeout(() => {
+      forgetSaid();
+      forgetNews();
+    }, READ_MS);
+    return () => clearTimeout(timer);
+  }, [said, news]);
+
   // Whatever lies at the bottom, the map's own signs stand above it.
   const screen = useRef<HTMLElement>(null);
   const low = useRef<HTMLDivElement>(null);
@@ -184,7 +205,18 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
           />
         )}
         {!lost && !opened && (
-          <Steps view={steps.view} busy={steps.busy} said={steps.said} onClaim={(id) => void steps.claim(id)} />
+          <Steps
+            view={steps.view}
+            busy={steps.busy}
+            said={steps.said}
+            onClaim={(id) => void steps.claim(id)}
+            goalOf={(step) => goalOf(step, list)}
+            onShow={(goal) => {
+              setPicked(goal.key);
+              if (goal.open && goal.spot) setSheet(goal.key);
+              else if (map && position) showBoth(map, position, goal.at);
+            }}
+          />
         )}
         {opened && position && (
           <Spot

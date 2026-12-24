@@ -1,4 +1,4 @@
-import { cellCenter, cellOf, type LatLng, nearbyCells } from "@atlas/shared";
+import { cellCenter, cellOf, type LatLng, nearbyCells, offsetMeters } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -119,6 +119,23 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     // Only the last meeting is remembered, not a list of places.
     const { rows } = await db.pool.query("SELECT * FROM army_players WHERE player_id = $1", [id]);
     expect(JSON.stringify(rows[0]).match(/89[0-9a-f]{13}/g)).toEqual([far?.cell]);
+  });
+
+  it("lets a player call fighters who stand close by, over the border of a cell", async () => {
+    const { id } = await player();
+    await chooseNation(db.pool, id, "volnytsia");
+    await savePlayerCell(db.pool, id, place, "gps");
+    const now = Date.now();
+    const { bands, takeMeters } = await wildAround(db.pool, id, now);
+    const [next, further] = [bands?.find((b) => b.steps === 1), bands?.find((b) => b.steps === 2)];
+    const call = (band: typeof next, at: LatLng) => meetWild(db.pool, id, band?.cell as string, now, at);
+    if (further) {
+      // The word of the phone counts only next to the cell the player was seen in.
+      await expect(call(further, further.at)).rejects.toMatchObject({ code: "too_far" });
+    }
+    if (!next) throw new Error("nobody in the next cell");
+    await expect(call(next, offsetMeters(next.at, takeMeters + 20, 0))).rejects.toMatchObject({ code: "too_far" });
+    expect((await call(next, next.at)).taken).toEqual({ [next.troop]: next.count });
   });
 
   it("forgets where a player was after a few minutes", async () => {
