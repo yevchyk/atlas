@@ -1037,4 +1037,4 @@ export function createTown(map: FieldMap): Promise<Town> {
   return finish(stock);
 }
 
-export { type Box, band, Stock, turret };
+export { type Box, band, chimney, cornersOf, dome, dormer, inset, ridgeRoof, Stock, turret, type WallStyle, walls };

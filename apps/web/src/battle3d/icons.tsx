@@ -112,6 +112,14 @@ const paths: Record<string, ReactNode> = {
   ),
   pause: <path d="M8 5v14M16 5v14" />,
   play: <path d="M7 4l12 8-12 8z" />,
+  bird: <path d="M2 9c5-3 8-1 10 4 2-5 5-7 10-4-4 0-7 2-8 7l-2 2-2-2C9 11 6 9 2 9z" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+    </>
+  ),
+  moon: <path d="M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z" />,
   bell: (
     <>
       <path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4z" />

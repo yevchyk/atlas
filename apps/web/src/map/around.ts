@@ -109,7 +109,7 @@ export function around(
     mark: "",
     open: c.mine || c.distance <= castleRules.siege.radiusMeters,
     mine: c.mine,
-    href: c.mine ? "#/battles/fort" : `#/battles/castle/${c.id}`,
+    href: c.mine ? "#/castle" : `#/battles/castle/${c.id}`,
     band: null,
     spot: null,
   }));

@@ -88,3 +88,19 @@ test("castle screen shows the treasury, buildings with a timer, recruiting and h
   await expect(page.getByText("(фікстура) Забрати дохід")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("the town in 3D opens a building and starts to build it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  await page.goto("/#/lab/town");
+  await expect(page.locator(".town:not(.loading)")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: /^Лазарет/ }).dispatchEvent("click");
+  await expect(page.getByRole("heading", { name: "Лазарет" })).toBeVisible();
+  await page.getByRole("button", { name: "Покращити" }).dispatchEvent("click");
+  await expect(page.getByRole("button", { name: "Скасувати будівництво" })).toBeVisible();
+  await page.screenshot({ path: `${screenshotDir}/town-works.png` });
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,277 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
+/* The town fills the page from edge to edge; the purse and the menu lie over it. */
+.fb-hall > .town {
+  /* The menu under the thumb lies over the town too; its height keeps the buttons above it. */
+  --menu: calc(74px + env(safe-area-inset-bottom));
+  grid-row: 1 / 7;
+  grid-column: 1;
+}
+.fb-hall:has(> .town) > * {
+  grid-column: 1;
+}
+.fb-hall:has(> .town) > header {
+  z-index: 3;
+  pointer-events: none;
+}
+.fb-hall:has(> .town) > header > * {
+  pointer-events: auto;
+}
+.fb-hall:has(> .town) > .ui-nav {
+  z-index: 3;
+}
+.town {
+  min-height: 0;
+  overflow: hidden;
+  background: #1c1a18;
+}
+.town-scene,
+.town-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.town-scene canvas {
+  cursor: grab;
+}
+.town-scene canvas:active {
+  cursor: grabbing;
+}
+.town-labels {
+  pointer-events: none;
+}
+/* A name on its plate at the foot of a building. */
+.fb .town-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: auto;
+  transition: opacity 0.25s;
+}
+.town-label-full {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 13px 6px;
+  color: var(--ink);
+  font-size: 15px;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 50%));
+  transition:
+    opacity 0.2s,
+    scale 0.2s;
+  transform-origin: 50% 0;
+}
+.town-label b {
+  font-weight: 700;
+}
+.town-label-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 10px;
+}
+.town-label .fb-levels {
+  gap: 4px;
+}
+.town-label .fb-levels i {
+  width: 6px;
+  height: 6px;
+}
+.town-label small {
+  font: 700 13px / 1 var(--sans);
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.town-label .fb-bar {
+  width: 100%;
+  min-width: 70px;
+}
+.town-label.bad small {
+  color: var(--foe);
+}
+.town-label.empty b {
+  color: var(--dim);
+}
+.town-can {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background:
+    linear-gradient(#211d19, #211d19) center / 7px 2px no-repeat,
+    linear-gradient(#211d19, #211d19) center / 2px 7px no-repeat,
+    var(--gold);
+}
+.town-label > .ui-seal {
+  position: absolute;
+  top: -15px;
+  left: calc(var(--half, 40px) - 14px);
+}
+/* No room for words: a stud of brass stays, and it can still be touched. */
+.town-label-mini {
+  position: absolute;
+  top: -14px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  display: none;
+}
+.town-label-mini::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  rotate: 45deg;
+  border: 1.5px solid var(--gold);
+  border-radius: 2px;
+  background: #211d19;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
+}
+.town-label.mini .town-label-mini {
+  display: block;
+}
+.town-label.mini .town-label-full {
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+}
+.town-label.mini > .ui-seal {
+  top: -18px;
+  left: 2px;
+}
+.town-label.off,
+.town:is(.flying, .asked) .town-label,
+.town.loading .town-label {
+  opacity: 0;
+  pointer-events: none;
+}
+/* What can be done with the view itself. */
+.town-tools {
+  position: absolute;
+  z-index: 2;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(var(--menu, 0px) + 12px);
+  display: grid;
+  gap: 8px;
+  transition: opacity 0.4s;
+}
+.fb .town-tools button {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: 58px;
+  color: var(--ink);
+  font: 700 13px / 1.05 var(--sans);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 6px rgb(0 0 0 / 80%);
+}
+.town-quick {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  bottom: calc(var(--menu, 0px) + 14px);
+  transition: opacity 0.4s;
+}
+.fb .town-quick .fb-main {
+  padding-inline: 14px 18px;
+}
+.town-quick .fb-main svg,
+.town-quick .fb-main img {
+  width: 30px;
+  height: 30px;
+}
+.town:is(.flying, .asked) :is(.town-tools, .town-quick) {
+  opacity: 0;
+  pointer-events: none;
+}
+.fb .town-hint {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--menu, 0px) + 18px);
+  left: 0;
+  right: 0;
+  text-align: center;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 80%);
+  pointer-events: none;
+  animation: town-in 0.8s 1.2s both;
+}
+.fb :is(.town-news, .town-said) {
+  position: fixed;
+  z-index: 60;
+  top: 88px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 12px 26px 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.fb .town-news {
+  font: 800 25px / 1.1 var(--serif);
+  color: var(--gold);
+  animation: town-in 0.5s both;
+}
+@keyframes town-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.town-wait {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: radial-gradient(circle at 50% 40%, #3a342c, #1c1a18 70%);
+}
+.town-wait p {
+  font: 800 26px / 1.2 var(--serif);
+}
+/* Over the town a panel needs no painting: the building itself stands above it. */
+.town .ui-sheet::backdrop {
+  background: none;
+}
+.town .ui-sheet-art {
+  display: none;
+}
+.town .ui-sheet-art + header {
+  margin-top: 0;
+}
+.town .ui-sheet-box {
+  max-height: min(56dvh, 560px);
+}
+@media (min-width: 861px) {
+  .town .ui-sheet[open] {
+    align-items: center;
+    justify-items: end;
+  }
+  .town .ui-sheet-box {
+    width: 420px;
+    max-height: calc(100dvh - 190px);
+    margin-right: 16px;
+  }
+  .town-tools {
+    left: 16px;
+    right: auto;
+  }
+  .town-quick {
+    left: 50%;
+    translate: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb .town-news,
+  .fb .town-hint {
+    animation: none;
+  }
+}

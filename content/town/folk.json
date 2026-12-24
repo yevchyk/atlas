@@ -1,0 +1,37 @@
+[
+  {
+    "id": "townsman",
+    "name": "Містянин",
+    "nation": "volnytsia",
+    "kind": "infantry",
+    "human": {
+      "build": { "sex": "male", "height": 1.76 },
+      "parts": {
+        "hair": ["short", "short", "oseledets", "short"],
+        "beard": ["moustache", "beard", "long-moustache", "long-beard"],
+        "hat": ["sash-hat", "wide-hat", "none", "papakha"],
+        "torso": ["zhupan", "shirt", "shirt", "robe"],
+        "legs": ["sharovary", "trousers", "sharovary", "trousers"],
+        "feet": "boots"
+      }
+    },
+    "palette": { "cloth": "#6b5a45", "cloth2": "#cfc3a4" }
+  },
+  {
+    "id": "townswoman",
+    "name": "Містянка",
+    "nation": "volnytsia",
+    "kind": "infantry",
+    "human": {
+      "build": { "sex": "female", "height": 1.66, "bulk": 0.94 },
+      "parts": {
+        "hair": ["braid", "long", "bun"],
+        "hat": ["scarf", "wreath", "none"],
+        "torso": "dress",
+        "legs": "skirt",
+        "feet": "boots"
+      }
+    },
+    "palette": { "cloth": "#8a4a3c", "cloth2": "#e6dcc4" }
+  }
+]

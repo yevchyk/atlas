@@ -1,24 +1,17 @@
-import type { Balances, CastleBuildingsView, CastleView, HeroView, Rarity, ResourceId } from "@atlas/shared";
+import type { Balances, CastleBuildingsView, CastleView, HeroView, ResourceId } from "@atlas/shared";
 import { useEffect, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
 import { HouseTile } from "../ui/HouseTile";
-import { Price, ResourceIcon } from "../ui/Resource";
 import { BuildingSheet, duration, emblems, shareDone } from "./BuildingSheet";
 import { Market, type Trade } from "./Market";
+import { Recruits, Treasury } from "./parts";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./household.css";
 
-const rarityNames: Record<Rarity, string> = {
-  common: "звичайна",
-  rare: "рідкісна",
-  epic: "епічна",
-  legendary: "легендарна",
-};
-
 /** Ticks every `ms` so countdowns move without asking the server. */
-function useNow(ms = 1000): number {
+export function useNow(ms = 1000): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), ms);
@@ -55,9 +48,6 @@ export function CastleScreen(props: CastleScreenProps) {
   const { castle, view, heroes } = props;
   const clock = useNow();
   const gameNow = Date.parse(view.now) + (clock - props.receivedAt);
-  const gold = view.income.ready.gold ?? 0;
-  const goldCap = view.income.caps.gold ?? 0;
-  const goldStored = view.income.stored.gold ?? 0;
   const [open, setOpen] = useState<string | null>(null);
   const shown = view.buildings.find((b) => b.id === open);
   const nameOf = (id: string) => view.buildings.find((b) => b.id === id)?.name ?? id;
@@ -70,25 +60,7 @@ export function CastleScreen(props: CastleScreenProps) {
         </p>
       )}
 
-      <section className="hs-gold" aria-label="Скарбниця">
-        <ResourceIcon id="gold" />
-        <div>
-          <b>{gold} золота</b>
-          <span className="fb-bar">
-            <i style={{ width: `${goldCap ? Math.min(100, (goldStored / goldCap) * 100) : 0}%` }} />
-          </span>
-          <small>
-            {view.income.fullAt && Date.parse(view.income.fullAt) > gameNow
-              ? `${(view.income.perDay.gold ?? 0).toLocaleString("uk-UA")} на добу, повна за ${duration(Date.parse(view.income.fullAt) - gameNow)}`
-              : goldCap > 0 && (view.income.fullAt || goldStored >= goldCap)
-                ? "Скарбниця повна"
-                : "Ратуша ще нічого не дає"}
-          </small>
-        </div>
-        <button type="button" className="fb-main" disabled={props.busy || gold < 1} onClick={props.onCollect}>
-          Забрати
-        </button>
-      </section>
+      <Treasury income={view.income} now={gameNow} busy={props.busy} onCollect={props.onCollect} />
       {view.siege.debuffUntil && (
         <p className="hs-siege bad">
           <Icon name="condition" size={18} />
@@ -149,31 +121,7 @@ export function CastleScreen(props: CastleScreenProps) {
         {view.recruits.length === 0 ? (
           <p className="fb-hint">Збудуй житло своєї фракції, і до замку прийдуть ті, кого можна найняти.</p>
         ) : (
-          <ul className="hs-rows">
-            {view.recruits.map((offer) => (
-              <li key={offer.creature}>
-                <span className="hs-emblem">
-                  <Icon name="monster" size={22} />
-                </span>
-                <div>
-                  <b>{offer.name}</b>
-                  <small>
-                    {rarityNames[offer.rarity as Rarity] ?? offer.rarity}, {offer.perWeek} на тиждень
-                  </small>
-                  <Price of={offer.cost} />
-                </div>
-                <button
-                  type="button"
-                  className="fb-main"
-                  disabled={props.busy || offer.available < 1}
-                  onClick={() => props.onRecruit(offer.creature)}
-                  aria-label="Найняти"
-                >
-                  {offer.available < 1 ? "Ще немає" : `Найняти · ${offer.available}`}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <Recruits offers={view.recruits} busy={props.busy} onRecruit={props.onRecruit} />
         )}
       </section>
 
