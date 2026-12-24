@@ -2,6 +2,7 @@ export * from "./api/army";
 export * from "./api/location";
 export * from "./api/outposts";
 export * from "./army/army";
+export * from "./army/bestiary";
 export * from "./army/lair";
 export * from "./army/veterans";
 export * from "./army/wilds";

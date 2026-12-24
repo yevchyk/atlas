@@ -100,14 +100,14 @@ const growth = ({ level, learned }: LeaderGrowth) =>
 
 /** What the battle has brought (`prize`), on a plate of its own, or what it has cost and taught. */
 function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster: Roster; prize?: boolean }) {
-  const army = (list: Record<string, number>) => {
+  const army = (list: Record<string, number>, counted = true) => {
     const some = Object.entries(list).filter(([, n]) => n > 0);
     return some.length === 0 ? null : (
       <span className="fb-faces">
         {some.map(([id, n]) => (
           <span key={id} title={roster.troops[id]?.name ?? id}>
             {roster.portraits[id] && <img src={roster.portraits[id]} alt={roster.troops[id]?.name ?? id} />}
-            {n}
+            {counted && n}
           </span>
         ))}
       </span>
@@ -117,6 +117,7 @@ function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster
   const brought: Array<[string, ReactNode]> = [
     ["Здобич", price(spoils.loot)],
     ["Пристали до тебе", army(spoils.joined)],
+    ["Уперше здолано", spoils.firsts && army(Object.fromEntries(spoils.firsts.map((id) => [id, 1])), false)],
     ["Відкрито будівлю", spoils.card && (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card)],
     ["Новий рівень", spoils.leader?.grown && growth(spoils.leader.grown)],
   ];

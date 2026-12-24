@@ -2,6 +2,7 @@ import {
   type Army,
   type ArmyView,
   addToArmy,
+  type Bestiary,
   type CellId,
   cellOf,
   cellSteps,
@@ -15,6 +16,7 @@ import {
   type PlayerNation,
   raiseDwelling,
   seedFromString,
+  seenBeast,
   type Terrain,
   type TroopDwelling,
   takeFromDwelling,
@@ -48,11 +50,12 @@ export interface ArmyRow {
   wild_count: number;
   drill_day: number;
   drill_count: number;
+  bestiary: Bestiary;
 }
 
 async function findArmy(db: Pool | PoolClient, playerId: string, lock: boolean): Promise<ArmyRow | null> {
   const { rows } = await db.query<ArmyRow>(
-    `SELECT player_id, nation, army, cards, wild_cell, wild_at, wild_turn, wild_count, drill_day, drill_count
+    `SELECT player_id, nation, army, cards, wild_cell, wild_at, wild_turn, wild_count, drill_day, drill_count, bestiary
      FROM army_players
      WHERE player_id = $1${lock ? " FOR UPDATE" : ""}`,
     [playerId],
@@ -130,6 +133,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
       leaders: [],
       bands: [],
       fallen: [],
+      bestiary: {},
       next: nextBattle(campaign, 0),
     };
   }
@@ -159,6 +163,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
     leaders,
     bands,
     fallen,
+    bestiary: row.bestiary,
     next: nextBattle(campaign, fought),
   };
 }
@@ -417,8 +422,9 @@ export async function meetWild(
     const met = row.wild_turn === wildTurn(now) ? row.wild_count : 0;
     await saveArmy(client, playerId, addToArmy(row.army, joined));
     await client.query(
-      "UPDATE army_players SET wild_cell = $2, wild_at = $3, wild_turn = $4, wild_count = $5 WHERE player_id = $1",
-      [playerId, cell, new Date(now), wildTurn(now), met + 1],
+      `UPDATE army_players SET wild_cell = $2, wild_at = $3, wild_turn = $4, wild_count = $5, bestiary = $6
+       WHERE player_id = $1`,
+      [playerId, cell, new Date(now), wildTurn(now), met + 1, JSON.stringify(seenBeast(row.bestiary, band.troop))],
     );
     return joined;
   });

@@ -36,6 +36,8 @@ export const campaignSchema = z
     novice: z.object({ battles: count, returnShare: percent, foeShare: percent }).strict(),
     /** Of one beaten enemy squad, how many join the winner. */
     joinShare: percent,
+    /** For the first victory over every kind of beasts that lives on the map. */
+    firstWin: amounts,
     /** How often a victory brings a card that opens a hidden building of the own nation. */
     cardChance: percent,
     rewards: z.object(

@@ -32,6 +32,7 @@ import {
 import {
   type Army,
   addToArmy,
+  afterBattle,
   beastLevel,
   comeHome,
   createRng,
@@ -438,6 +439,34 @@ function ownerNote(row: FieldBattleRow): NoteText | null {
   return { title: "Замок вистояв", text: `Облогу відбито.${mend}` };
 }
 
+/** Writes down whom the player has met on the field and felled. Returns those beaten for the first time. */
+async function noteFoes(
+  client: PoolClient,
+  row: FieldBattleRow,
+  player: ArmyRow,
+  context: FieldContext,
+  won: boolean,
+): Promise<string[]> {
+  const felled: Army = {};
+  for (const s of row.state.squads) {
+    const troop = context.troops[s.troop];
+    if (s.side === row.side || !troop) continue;
+    const came = Math.ceil(s.maxHp / (troop.hp * 100));
+    const left = s.status === "dead" ? 0 : fightersOf(s, troop);
+    felled[s.troop] = (felled[s.troop] ?? 0) + Math.max(0, came - left);
+  }
+  const { bestiary, firsts } = afterBattle(player.bestiary, felled, won);
+  await client.query("UPDATE army_players SET bestiary = $2 WHERE player_id = $1", [
+    row.player_id,
+    JSON.stringify(bestiary),
+  ]);
+  return firsts;
+}
+
+/** Everybody who lives on the map: the kinds a bestiary is about. */
+const wildKinds = async (client: PoolClient): Promise<Set<string>> =>
+  new Set(Object.values((await gameSources(client)).wilds.byTerrain).flatMap((list) => list.map((w) => w.troop)));
+
 /** Fighters come home; a victory brings loot, beaten enemies who join, and now and then a card. */
 async function finish(client: PoolClient, row: FieldBattleRow, context: FieldContext, now = gameNow()): Promise<void> {
   row.status = "finished";
@@ -467,6 +496,8 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     context.troops,
   );
   if (news.length > 0) row.result.bands = news;
+  // A practice battle is made up; only those who really live on the map are written down.
+  const firsts = row.kind === "lair" ? await noteFoes(client, row, player, context, won) : [];
   let back = takeFromArmy(home, inBands) ?? {};
   if (won && paid) {
     const rng = createRng(seedFromString(`spoils:${row.id}`));
@@ -483,7 +514,10 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     back = addToArmy(back, row.result.joined);
 
     if (row.kind === "lair" && row.target) await clearObject(client, row.target, row.player_id);
-    const { loot } = prize;
+    const beasts = await wildKinds(client);
+    const first = firsts.filter((troop) => beasts.has(troop));
+    if (first.length > 0) row.result.firsts = first;
+    const loot = first.reduce((sum) => addUp(sum, campaign.firstWin), prize.loot);
     if (Object.values(loot).some((n) => (n ?? 0) > 0)) {
       await changeWalletInTransaction(client, row.player_id, loot, {
         reason: "battle_loot",

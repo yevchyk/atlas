@@ -1,0 +1,52 @@
+.fb-bestiary header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 12px;
+}
+.fb-bestiary header b {
+  font: 700 20px / 1 var(--serif);
+  white-space: nowrap;
+}
+.fb-bestiary header .fb-bar {
+  flex: 1;
+}
+.fb-bestiary ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fb-bestiary li {
+  display: grid;
+}
+.fb .fb-bestiary .fb-card {
+  width: auto;
+  height: 148px;
+}
+.fb-bestiary .fb-card-foot b {
+  font: 700 15px / 1.05 var(--serif);
+}
+.fb-bestiary .fb-card-foot small {
+  font-size: 12px;
+  line-height: 1.15;
+}
+/* A shape in the fog: enough to guess, not enough to know. */
+.fb-bestiary .unmet {
+  overflow: hidden;
+  border: 1px solid rgb(214 196 160 / 22%);
+  background: #14110e;
+}
+.fb-bestiary .unmet img {
+  filter: grayscale(1) contrast(1.4) brightness(0.62) blur(3px);
+}
+.fb-bestiary .unmet strong {
+  position: absolute;
+  inset: 34px 0 auto;
+  z-index: 3;
+  color: rgb(234 193 127 / 70%);
+  font: 700 44px / 1 var(--serif);
+  text-align: center;
+}

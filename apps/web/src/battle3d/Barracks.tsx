@@ -3,6 +3,7 @@ import {
   addToArmy,
   type Balances,
   type BandView,
+  type Bestiary as Beasts,
   type DwellingState,
   type DwellingView,
   dwellingStock,
@@ -11,12 +12,12 @@ import {
   raiseDwelling,
   type TroopSources,
   takeFromDwelling,
-  terrainIds,
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { HouseTile } from "../ui/HouseTile";
 import { Tabs } from "../ui/Tabs";
 import { Bands } from "./Bands";
+import { Bestiary } from "./Bestiary";
 import { BigCard } from "./BigCard";
 import { DwellingSheet, readyIn } from "./DwellingSheet";
 import { loadFighters, type Roster, sources } from "./data";
@@ -24,7 +25,7 @@ import { Icon } from "./icons";
 import { Nations } from "./Nations";
 import { buildingOf } from "./portraits";
 import { sampleBands, sampleFallen } from "./sample";
-import { nations, terrains } from "./words";
+import { nations } from "./words";
 
 const storageKey = "atlas.barracks";
 const hour = 3_600_000;
@@ -61,6 +62,8 @@ interface BarracksProps {
   /** Squads with a name, and those that are no more. */
   bands: readonly BandView[];
   fallen: readonly FallenBand[];
+  /** Whom the player has met; everybody is known where it is not said. */
+  met?: Beasts;
   onBreakUp?: (id: string) => void;
   /** A request is on its way. */
   busy?: boolean;
@@ -194,26 +197,7 @@ export function BarracksView(p: BarracksProps) {
       )}
 
       {page === "beasts" && (
-        <section>
-          <div className="fb-wilds">
-            {terrainIds.map((t) => (
-              <div key={t}>
-                <h3>{terrains[t].replace(/^./, (c) => c.toUpperCase())}</h3>
-                <div className="fb-beasts">
-                  {(from.wilds.byTerrain[t] ?? []).map((w) => (
-                    <Fighter
-                      key={w.troop}
-                      id={w.troop}
-                      known={known}
-                      foot={w.joins[0] === w.joins[1] ? `+${w.joins[0]}` : `${w.joins[0]}–${w.joins[1]}`}
-                      onOpen={look((from.wilds.byTerrain[t] ?? []).map((x) => x.troop))}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <Bestiary known={known} wilds={from.wilds} met={p.met} onOpen={(id, among) => setOpen({ id, among })} />
       )}
       {open && (
         <BigCard {...open} known={known} onTurn={(id) => setOpen({ ...open, id })} onClose={() => setOpen(null)} />

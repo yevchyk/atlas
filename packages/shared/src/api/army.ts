@@ -1,4 +1,5 @@
 import type { Army, NextBattle } from "../army/army";
+import type { Bestiary } from "../army/bestiary";
 import type { Band } from "../army/veterans";
 import type { DwellingStock } from "../castle/dwellings";
 import type { PlayerNation } from "../content/campaign";
@@ -72,6 +73,8 @@ export interface ArmyView {
   leaders: LeaderView[];
   bands: BandView[];
   fallen: FallenBand[];
+  /** Whom the player has met, by troop. */
+  bestiary: Bestiary;
   /** What the next battle is like for this player. */
   next: NextBattle;
 }

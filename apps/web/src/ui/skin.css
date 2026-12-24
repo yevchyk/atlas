@@ -263,8 +263,7 @@
 }
 .fb-hall-body section > h2,
 .fb-hall-body > h2,
-.fb .fb-army-head h2,
-.fb .fb-wilds h3 {
+.fb .fb-army-head h2 {
   display: table;
   margin-inline: auto;
   padding: 7px 26px 9px;

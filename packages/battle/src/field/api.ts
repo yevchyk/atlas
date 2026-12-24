@@ -179,6 +179,8 @@ export interface FieldResult {
   /** Beaten enemies who joined. */
   joined: Army;
   loot: Partial<Record<ResourceId, number>>;
+  /** Kinds of beasts beaten for the first time ever; the prize for them is in the loot. */
+  firsts?: string[];
   /** A practice battle beyond the paid ones of the day: it only teaches. */
   unpaid?: boolean;
   /** A hidden building whose card was found. */

@@ -195,7 +195,16 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     const over = await end(id, battle.id, "attacker");
     const { campaign } = loadFieldContent();
     const { xp } = campaign.lair.levels[2] as (typeof campaign.lair.levels)[number];
-    const loot = lairLoot({ id: lair, level: 3 }, campaign.lair);
+    const loot = { ...lairLoot({ id: lair, level: 3 }, campaign.lair) };
+    // Every kind of beasts beaten for the first time adds a little, and is remembered.
+    const kinds = new Set(over.state.squads.filter((s) => s.side === "defender").map((s) => s.troop));
+    expect(new Set(over.result?.firsts)).toEqual(kinds);
+    loot.gold = (loot.gold ?? 0) + kinds.size * (campaign.firstWin.gold ?? 0);
+    const { bestiary } = await getArmy(db.pool, id);
+    for (const kind of kinds) {
+      expect(bestiary[kind]?.won).toBe(1);
+      expect(bestiary[kind]?.felled).toBeGreaterThan(0);
+    }
     expect(over).toMatchObject({ status: "finished", winner: "attacker", result: { loot } });
     expect(over.result?.leader).toEqual({ name: "Ярема Сивий", xp, out: false });
     expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));

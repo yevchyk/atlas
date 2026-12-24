@@ -50,6 +50,7 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
         dwellings={view.dwellings}
         bands={view.bands}
         fallen={view.fallen}
+        met={view.bestiary}
         busy={busy}
         purse={purse}
         nearby={
