@@ -2,7 +2,7 @@ import type { StyleSpecification } from "maplibre-gl";
 import plain from "../../../../assets/map/style.json";
 
 /** Colours of the city as the game shows it: an hour after the rain, streets still pale and wet. */
-const tones = {
+export const tones = {
   ground: "#8b8769",
   town: "#94896d",
   works: "#857d69",
@@ -47,24 +47,35 @@ const major = kinds("primary", "secondary", "trunk", "motorway");
  */
 export function dressed(): StyleSpecification {
   const t = tones;
-  const land = (id: string, layer: string, filter: unknown, color: string, opacity = 1) => ({
+  const land = (id: string, layer: string, filter: unknown, color: string, opacity = 1, pattern?: string) => ({
     id,
     type: "fill",
     source: "openmaptiles",
     "source-layer": layer,
     ...(filter ? { filter } : {}),
-    paint: { "fill-color": color, "fill-opacity": opacity, "fill-antialias": false },
+    paint: {
+      "fill-color": color,
+      "fill-opacity": opacity,
+      "fill-antialias": false,
+      ...(pattern ? { "fill-pattern": pattern } : {}),
+    },
   });
+  /** The plain colour first, the painted land over it as soon as it is ready. */
+  const painted = (id: string, layer: string, filter: unknown, color: string, opacity: number, pattern: string) => [
+    land(id, layer, filter, color, opacity),
+    land(`${id}-painted`, layer, filter, color, opacity, pattern),
+  ];
   return {
     ...(plain as unknown as StyleSpecification),
     layers: [
       { id: "background", type: "background", paint: { "background-color": t.ground } },
-      land("town", "landuse", kinds("residential", "commercial", "retail"), t.town, 0.8),
+      { id: "background-painted", type: "background", paint: { "background-pattern": "land-ground" } },
+      ...painted("town", "landuse", kinds("residential", "commercial", "retail"), t.town, 0.8, "land-town"),
       land("landuse-industrial", "landuse", kinds("industrial", "railway"), t.works, 0.9),
-      land("landcover-grass", "landcover", kinds("grass", "farmland"), t.grass, 0.9),
-      land("park", "park", null, t.park, 0.8),
-      land("landcover-wood", "landcover", ["==", ["get", "class"], "wood"], t.wood, 0.95),
-      land("water", "water", null, t.water),
+      ...painted("landcover-grass", "landcover", kinds("grass", "farmland"), t.grass, 0.9, "land-grass"),
+      ...painted("park", "park", null, t.park, 0.8, "land-park"),
+      ...painted("landcover-wood", "landcover", ["==", ["get", "class"], "wood"], t.wood, 0.95, "land-wood"),
+      ...painted("water", "water", null, t.water, 1, "land-water"),
       {
         id: "shore",
         type: "line",

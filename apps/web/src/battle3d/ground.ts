@@ -12,7 +12,8 @@ import {
   RepeatWrapping,
   RGBAFormat,
 } from "three";
-import { noiseField, surface } from "./tiles";
+import { noiseField } from "./grain";
+import { surface } from "./tiles";
 
 /** Metres of the plane under the field: the edge of it is lost in the haze. */
 const plane = 900;
