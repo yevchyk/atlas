@@ -336,3 +336,14 @@ button.primary:disabled {
   border-radius: 14px;
   transform: translateZ(0);
 }
+/* Parts of the game on a page of the Lab: one under another, at the width of a phone. */
+.fb.lab-parts {
+  position: static;
+  max-width: 480px;
+  padding: 14px 0;
+  display: grid;
+  gap: 10px;
+}
+.lab-parts > .ld {
+  padding: 0 14px;
+}

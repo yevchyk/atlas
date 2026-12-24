@@ -102,6 +102,8 @@
 .ui-splash {
   display: grid;
   place-content: center;
+  padding: 24px;
+  text-align: center;
   font: 700 26px / 1.2 var(--serif);
 }
 .fb-dwellings footer .ui-price {

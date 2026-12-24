@@ -31,8 +31,8 @@ const wild = {
 describe("what is around the player", () => {
   it("puts first what can be done on the spot, then the nearest", () => {
     const list = around(here, wild, [lair("a", 0.02, 3), lair("b", 0), { ...lair("c", 0), kind: "sawmill" }], []);
-    expect(list.map((a) => a.key)).toEqual(["band:near", "lair:b", "band:far", "lair:a"]);
-    expect(list.map((a) => a.open)).toEqual([true, true, false, false]);
+    expect(list.map((a) => a.key)).toEqual(["band:near", "lair:b", "place:c", "band:far", "lair:a"]);
+    expect(list.map((a) => a.open)).toEqual([true, true, false, false, false]);
     expect(list.at(-1)).toMatchObject({ title: "Велике лігво", mark: "III", href: "#/battles/lair/a" });
   });
 

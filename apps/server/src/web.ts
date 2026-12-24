@@ -24,7 +24,9 @@ export function registerWeb(app: FastifyInstance, webDir: string): void {
   }
   app.register(fastifyStatic, {
     root,
-    wildcard: false,
+    // Looked up on every request, not once at the start: a new build under a running server must not leave
+    // players with a page whose files "do not exist".
+    wildcard: true,
     // Compressed once at build time: apps/web/scripts/compress.mjs.
     preCompressed: true,
     cacheControl: false,

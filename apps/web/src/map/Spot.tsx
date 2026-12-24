@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import chestRules from "../../../../content/world/chests.json";
 import objectsJson from "../../../../content/world/objects.json";
 import outpostRules from "../../../../content/world/outposts.json";
+import { plural } from "../battle3d/band";
 import { Icon } from "../battle3d/icons";
 import { Price } from "../ui/Resource";
 import { clock, far } from "../ui/words";
@@ -175,7 +176,7 @@ function Outpost(p: Props & { own: OutpostView }) {
 
 function whenIs(iso: string): string {
   const days = Math.floor((Date.parse(iso) - Date.now()) / 86_400_000);
-  if (days >= 1) return `за ${days} дн.`;
+  if (days >= 1) return `за ${days} ${plural(days, "день", "дні", "днів")}`;
   const today = new Date(iso).getDate() === new Date().getDate();
   return `${today ? "" : "завтра "}о ${clock(iso)}`;
 }

@@ -17,8 +17,8 @@ export interface Reports {
 }
 
 /** Older than this, the position is asked for again: a watch says nothing while nobody moves. */
-const STALE_MS = 110_000;
-const LOOK_MS = 30_000;
+const STALE_MS = 120_000;
+const LOOK_MS = 15_000;
 
 let state: Reports = { count: 0, refused: null };
 let last: ReportedFix | null = null;

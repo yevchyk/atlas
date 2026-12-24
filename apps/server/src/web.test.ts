@@ -35,6 +35,12 @@ describe("one process for the pages and the data", () => {
     expect(file.body).toBe("packed");
   });
 
+  it("knows the files of a build that came after the start", async () => {
+    writeFileSync(join(dir, "assets/main-def456.js"), "console.log(2)");
+    expect((await app.inject({ url: "/assets/main-def456.js" })).statusCode).toBe(200);
+    expect((await app.inject({ url: "/assets/main-gone.js" })).statusCode).toBe(404);
+  });
+
   it("answers the calls of the web app under /api", async () => {
     expect((await app.inject({ url: "/api/health" })).json()).toMatchObject({ status: "ok", devMode: false });
     const refused = await app.inject({
