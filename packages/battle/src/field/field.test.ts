@@ -111,15 +111,21 @@ describe("field battle", () => {
   it("does not favour a side when the armies are the same", () => {
     const wins = { attacker: 0, defender: 0, draw: 0 };
     const army: Line = [{ troop: "kozak" }, { troop: "strilets" }, { troop: "vershnyk" }, { troop: "kozak" }];
-    for (let seed = 1; seed <= 24; seed++) {
-      const { battle, grid } = battleOf(army, army, meadow, seed * 101);
-      battle.sides.defender.doctrine = "aggressive";
-      for (const s of battle.squads) s.stance = "attack";
-      playField(battle, grid, context, 240, both);
-      if (battle.winner) wins[battle.winner]++;
+    // The same few steps decide such a battle again and again, so an end of the field may win more often than the
+    // other one. Whoever attacks must not: every battle is played from both ends.
+    const { attacker, defender } = meadow.zones;
+    const ends = [meadow, { ...meadow, zones: { attacker: defender, defender: attacker } }];
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const map of ends) {
+        const { battle, grid } = battleOf(army, army, map, seed * 101);
+        battle.sides.defender.doctrine = "aggressive";
+        for (const s of battle.squads) s.stance = "attack";
+        playField(battle, grid, context, 240, both);
+        if (battle.winner) wins[battle.winner]++;
+      }
     }
-    expect(wins.attacker + wins.draw / 2).toBeGreaterThan(5);
-    expect(wins.defender + wins.draw / 2).toBeGreaterThan(5);
+    expect(wins.attacker + wins.draw / 2).toBeGreaterThan(7);
+    expect(wins.defender + wins.draw / 2).toBeGreaterThan(7);
   });
 
   it("holds a careful army in its place until the wait is over, then leads it on", () => {

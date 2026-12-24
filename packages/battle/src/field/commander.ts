@@ -1,7 +1,14 @@
-import type { FieldGrid } from "./grid";
-import { distance, div, type Point } from "./math";
+import { type FieldGrid, nearestFree, solid } from "./grid";
+import { distance, div, type Point, towards } from "./math";
 import { inLine, orderCost, orderProblem, spellCost } from "./orders";
 import type { FieldBattle, FieldContext, FieldOrder, FieldSide, Squad } from "./types";
+
+/** A hero whose squad is down to this share of itself is worth more alive than in the front row. */
+const HERO_WORN = 60;
+/** How far a worn squad steps back. */
+const STEP_BACK = 7000;
+/** A squad with nobody in front of it helps a friend this near. */
+const HELP_REACH = 9000;
 
 /**
  * A commander for armies without a player: lairs, monsters, castles whose owner is away. It pays the same
@@ -13,7 +20,6 @@ export function commandSide(
   grid: FieldGrid,
   context: FieldContext,
 ): FieldOrder | null {
-  void grid;
   const { rules, troops } = context;
   const own = battle.sides[side];
   const mine = battle.squads.filter((s) => s.side === side);
@@ -22,12 +28,39 @@ export function commandSide(
   if (battle.phase !== "fight" || line.length === 0 || foes.length === 0) return null;
   const allowed = (order: FieldOrder) => (orderProblem(battle, side, order, context) === null ? order : null);
   const hero = line.find((s) => s.hero);
+  const soft = (s: Squad) => troops[s.troop]?.class === "ranged" || troops[s.troop]?.class === "support";
 
   // Bring back those who run past the hero.
   for (const s of mine) {
     if (s.status !== "fleeing" || s.hp * 4 < s.maxHp) continue;
     const order = allowed({ type: "rally", squads: [s.id] });
     if (order) return order;
+  }
+
+  // The hero leaves the front row before the squad around them is gone, and stays behind it.
+  if (hero && line.length > 1 && hero.hp * 100 < hero.maxHp * HERO_WORN) {
+    if (hero.fighting) {
+      const back = behind(hero, line, foes, grid);
+      const order = back && allowed({ type: "disengage", squads: [hero.id], path: [back] });
+      if (order) return order;
+    }
+    // Whoever runs after them meets the nearest squad with free hands.
+    const hunter = foes
+      .filter((e) => distance(e, hero) <= 3000)
+      .sort((a, b) => distance(a, hero) - distance(b, hero) || (a.id < b.id ? -1 : 1))[0];
+    const guard =
+      hunter &&
+      line
+        .filter((s) => !s.hero && !s.fighting && !soft(s) && distance(s, hunter) <= HELP_REACH)
+        .sort((a, b) => distance(a, hunter) - distance(b, hunter) || (a.id < b.id ? -1 : 1))[0];
+    if (guard && !(guard.order.kind === "attack" && guard.order.target === hunter.id)) {
+      const order = allowed({ type: "attack", squads: [guard.id], target: hunter.id });
+      if (order) return order;
+    }
+    if (!hero.fighting && (hero.order.kind === "none" || hero.order.kind === "attack")) {
+      const order = allowed({ type: "hold", squads: [hero.id] });
+      if (order) return order;
+    }
   }
 
   if (hero && own.points >= 1) {
@@ -85,7 +118,6 @@ export function commandSide(
     const t = troops[s.troop];
     return t?.class === "cavalry" || t?.class === "flyer" || t?.attack === "assassin";
   };
-  const soft = (s: Squad) => troops[s.troop]?.class === "ranged" || troops[s.troop]?.class === "support";
   // Riders go for archers nobody guards, or for the back of a squad that is already busy.
   for (const s of line) {
     if (!quick(s) || s.fighting || s.order.kind !== "none") continue;
@@ -112,5 +144,40 @@ export function commandSide(
       if (own.points - orderCost(order, rules) >= 2) return allowed(order);
     }
   }
+  // Points that would only lie there: a squad without an enemy of its own strikes one a friend already holds.
+  if (own.points * 10 >= own.cap * 6) {
+    for (const s of line) {
+      if (s.fighting || s.order.kind !== "none" || soft(s) || s.hero) continue;
+      const near = foes.reduce((least, e) => Math.min(least, distance(s, e)), Number.MAX_SAFE_INTEGER);
+      const held = foes
+        .filter((e) => e.fighting && distance(s, e) <= Math.min(HELP_REACH, near + 2500))
+        .sort((a, b) => a.hp - b.hp || (a.id < b.id ? -1 : 1))[0];
+      const order = held && allowed({ type: "attack", squads: [s.id], target: held.id });
+      if (order) return order;
+    }
+  }
   return null;
+}
+
+/** A free place behind the own line: away from the enemies who press on the squad. */
+function behind(s: Squad, line: readonly Squad[], foes: readonly Squad[], grid: FieldGrid): Point | null {
+  const press = foes.filter((e) => distance(s, e) <= 4000);
+  const from = press.length > 0 ? press : foes;
+  const heart = {
+    x: div(
+      from.reduce((sum, e) => sum + e.x, 0),
+      from.length,
+    ),
+    y: div(
+      from.reduce((sum, e) => sum + e.y, 0),
+      from.length,
+    ),
+  };
+  const gap = distance(heart, s);
+  const friend = line
+    .filter((f) => f.id !== s.id && distance(f, heart) > gap)
+    .sort((a, b) => distance(a, s) - distance(b, s) || (a.id < b.id ? -1 : 1))[0];
+  const away = gap > 0 ? towards(s, { x: s.x * 2 - heart.x, y: s.y * 2 - heart.y }, STEP_BACK) : null;
+  const goal = away ?? friend;
+  return goal ? nearestFree(grid, { x: goal.x, y: goal.y }, (cell) => !solid(grid, cell)) : null;
 }
