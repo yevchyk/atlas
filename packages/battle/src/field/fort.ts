@@ -338,6 +338,21 @@ export function castleScenario(
   };
 }
 
+/** The night horde at the walls. The owner sleeps, so both sides are led by their doctrine. */
+export function nightScenario(
+  hold: Stronghold,
+  horde: FieldScenario["attacker"] & { name: string },
+  format: BattleFormatId,
+  rules: FortRules,
+): FieldScenario {
+  return castleScenario(
+    hold,
+    { id: "night", name: horde.name, about: "Орда прийшла вночі. Замок тримається сам.", format, player: "defender" },
+    horde,
+    rules,
+  );
+}
+
 /** The horde tries the player's own walls, before they are paid for. Nobody loses anything. */
 export function drillScenario(
   hold: Stronghold,

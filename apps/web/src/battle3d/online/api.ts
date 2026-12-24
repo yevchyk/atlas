@@ -10,6 +10,9 @@ import type {
   FortView,
   LairAttack,
   LairPreview,
+  NightPlan,
+  NightReplay,
+  NightView,
 } from "@atlas/battle/field";
 import type { Army, ArmyView, FieldMap, LatLng, NoteView, PlayerNation, WildView } from "@atlas/shared";
 import { api } from "../../api";
@@ -49,6 +52,10 @@ export const server = {
   saveFort: async (plan: FortPlan) =>
     (await api<{ fort: FortView }>("/field/fort", { method: "PUT", body: plan })).fort,
   repairFort: async () => (await post<{ fort: FortView }>("/field/fort/repair")).fort,
+  night: async () => (await api<{ night: NightView }>("/field/night")).night,
+  nightPlan: async () => (await api<{ plan: NightPlan }>("/field/night/plan")).plan,
+  nightReplay: () => api<NightReplay>("/field/night/replay"),
+  claimNight: async () => (await post<{ night: NightView }>("/field/night/claim")).night,
   begin: async (id: string, begin: FieldBegin) => (await post<Battle>(`/field/battles/${id}/begin`, begin)).battle,
   order: async (id: string, order: FieldOrder, since: number) =>
     (await post<Battle>(`/field/battles/${id}/orders?since=${since}`, { order })).battle,

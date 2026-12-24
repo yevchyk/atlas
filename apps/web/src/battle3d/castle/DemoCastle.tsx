@@ -4,6 +4,8 @@ import {
   type FortPlan,
   type FortView,
   militiaOf,
+  type NightPlan,
+  nightScenario,
   prepareField,
   readyFort,
   scenarioMap,
@@ -36,14 +38,19 @@ const horde = (): FieldScenario["attacker"] => {
 };
 
 export function drillOf(fort: FortView, plan: FortPlan, known: Roster): FieldScenario {
-  return drillScenario(
-    { ...fort, ...plan, mapId: fort.map.id, zones: fort.map.zones },
-    fort.townHall,
-    horde(),
-    rules,
-    known.troops,
-  );
+  return drillScenario(holdOf(fort, plan), fort.townHall, horde(), rules, known.troops);
 }
+
+const holdOf = (fort: FortView, plan: FortPlan) => ({
+  ...fort,
+  ...plan,
+  mapId: fort.map.id,
+  zones: fort.map.zones,
+});
+
+/** The walls as they are drawn now against those who come tonight. */
+export const rehearsalOf = (fort: FortView, plan: FortPlan, { horde, format }: NightPlan): FieldScenario =>
+  nightScenario(holdOf(fort, plan), horde, format, rules);
 
 /** A castle on a field of the game's content, kept on this device: for the Lab and the demo. */
 export function DemoCastle({

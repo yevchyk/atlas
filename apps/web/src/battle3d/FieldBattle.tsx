@@ -363,7 +363,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         const flies = first.phase === "deploy" && theirs && !matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (flies) made.camera.fly({ x: theirs.x, z: theirs.y, far: 40, turn: turn + 0.7 }, 3.4);
         // Nobody has to choose a doctrine and places in the first battle of their life.
-        if (school) setTimeout(() => !gone && game.phase === "deploy" && game.start(), flies ? 3300 : 300);
+        // Nobody is there to say when: a lesson and a night begin by themselves.
+        if (school || (game.watching && !game.online))
+          setTimeout(() => !gone && game.phase === "deploy" && game.start(), flies ? 3300 : 300);
         play();
         last = performance.now();
         frame = requestAnimationFrame(loop);

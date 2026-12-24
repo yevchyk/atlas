@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Pool } from "../db/pool";
 import { FieldError, fieldStatusOf } from "./errors";
 import { getFort, repairFort, saveFort } from "./fort";
+import { claimNight, getNight, planNight, replayNight } from "./night";
 import { listNotes, readNotes } from "./notes";
 import {
   beginFieldBattle,
@@ -117,6 +118,8 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /field/lairs/:id {squads, leader?} — a battle on the real streets around it; I must stand near.
  * GET /field/fort — my castle's ground, walls and garrison; PUT the same with a new plan (paid for).
  * POST /field/fort/repair — mend what a siege has broken.
+ * GET /field/night — how the last night went for my castle; POST /field/night/claim takes what it brought.
+ * GET /field/night/plan — who comes tonight; GET /field/night/replay — the last night to watch again.
  * GET /field/castles/:id — somebody's castle as a scout sees it, and the price of a siege.
  * POST /field/castles/:id {squads, leader?} — besiege it on its real streets; I must stand near.
  * GET /field/battles/:id/stage — the ground of a battle that is not in the game's content.
@@ -204,6 +207,44 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     try {
       await settleSieges(pool, { owner: request.player.id });
       return { fort: await repairFort(pool, tiles, request.player.id) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/night", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    try {
+      await settleSieges(pool, { owner: request.player.id });
+      return { night: await getNight(pool, tiles, request.player.id, { log }) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/night/plan", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    try {
+      await settleSieges(pool, { owner: request.player.id });
+      return { plan: await planNight(pool, tiles, request.player.id, { log }) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/night/replay", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    try {
+      return await replayNight(pool, request.player.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/night/claim", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    try {
+      return { night: await claimNight(pool, request.player.id) };
     } catch (error) {
       return sendError(reply, error);
     }

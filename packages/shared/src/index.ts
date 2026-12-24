@@ -19,6 +19,7 @@ export * from "./content/dwellings";
 export * from "./content/field";
 export * from "./content/fort";
 export * from "./content/models";
+export * from "./content/night";
 export * from "./content/schemas";
 export * from "./content/validate";
 export * from "./content/veterans";

@@ -27,6 +27,7 @@ export const walletReasons = [
   "recruit",
   "craft",
   "step",
+  "night",
 ] as const;
 export const walletReasonSchema = z.enum(walletReasons);
 export type WalletReason = z.infer<typeof walletReasonSchema>;

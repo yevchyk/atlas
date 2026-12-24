@@ -5,8 +5,10 @@ import { loadConfig } from "./config";
 import { loadContent } from "./content";
 import { createPool } from "./db/pool";
 import { loadFieldContent } from "./field/content";
+import { startNightWatch } from "./field/night";
 import { setNoteCarrier } from "./field/notes";
 import { startFieldTimers } from "./field/queue";
+import { httpTiles } from "./field/tiles";
 import { loadHeroConfig } from "./heroes/config";
 import { loadPlayerConfig } from "./player/config";
 import { pushCarrier } from "./push/service";
@@ -21,7 +23,8 @@ loadFieldContent();
 loadPlayerConfig();
 loadChestRules();
 const pool = createPool(config.databaseUrl);
-const app = buildApp({ config, pool, logger: true });
+const tiles = httpTiles(config.tilesUrl);
+const app = buildApp({ config, pool, tiles, logger: true });
 setNoteCarrier(pushCarrier(pool, config.pushContact, (msg) => app.log.warn(msg)));
 
 const stopTimers: Array<() => Promise<void>> = [];
@@ -32,6 +35,8 @@ try {
   // Battles still progress: missed deadlines are applied whenever a battle is read.
   app.log.warn(`battle timers are off (Redis at ${config.redisUrl}?): ${(error as Error).message}`);
 }
+
+stopTimers.push(startNightWatch(pool, tiles, (msg) => app.log.warn(msg)));
 
 app.addHook("onClose", async () => {
   for (const stop of stopTimers) await stop();

@@ -61,6 +61,8 @@ export function FortEditor(p: {
   onSave: (plan: FortPlan) => void;
   onRepair: () => void;
   onDrill: (plan: FortPlan) => void;
+  /** Whom the walls are tried against. */
+  drill?: string | undefined;
 }) {
   const { fort, known, busy } = p;
   const [pieces, setPieces] = useState(fort.pieces);
@@ -169,7 +171,7 @@ export function FortEditor(p: {
             {broken > 0 && (
               <div className="fc-broken">
                 <p>
-                  Після облоги зламано: {broken}. Ремонт: <Price of={repairPrice(fort.pieces, rules)} />
+                  Зламано укріплень: {broken}. Ремонт: <Price of={repairPrice(fort.pieces, rules)} />
                 </p>
                 <button type="button" className="fb-quiet" disabled={locked} onClick={p.onRepair}>
                   Полагодити
@@ -227,7 +229,7 @@ export function FortEditor(p: {
           </small>
         )}
         <button type="button" className="fb-quiet" disabled={busy} onClick={() => p.onDrill(plan)}>
-          Випробувати
+          {p.drill ?? "Випробувати"}
         </button>
         <button
           type="button"

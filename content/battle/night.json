@@ -1,0 +1,49 @@
+{
+  "note": "The night horde: while the owner sleeps it comes to their castle, and in the morning they see whether the walls held. Everybody meets the same horde on one night; its strength grows with every night held in a row (`worth`) and falls back after a defeat. Nobody dies and nothing is carried away: what the horde breaks stays broken. Set `enabled` to false and the nights are quiet.",
+  "enabled": true,
+  "timeZone": "Europe/Kyiv",
+  "strikesAt": 3,
+  "tellsAt": 8,
+  "awakeDays": 3,
+  "format": "quick",
+  "worth": { "first": 350, "step": 80, "most": 2600 },
+  "keepShare": 50,
+  "loot": { "gold": 100, "wood": 1, "ore": 1 },
+  "lootStep": { "gold": 15 },
+  "lootMost": 600,
+  "joins": { "every": 3, "share": 20 },
+  "hordes": [
+    {
+      "id": "wolves",
+      "name": "Вовча ніч",
+      "about": "Швидкі й голодні. Оббігають стіну там, де вона кінчається.",
+      "advice": "Замкни паркан без щілин.",
+      "doctrine": "aggressive",
+      "troops": ["wolf", "pes", "rats"]
+    },
+    {
+      "id": "witches",
+      "name": "Відьмин шабаш",
+      "about": "Летять понад стінами просто в двір.",
+      "advice": "Паркан не допоможе. Став вежі та стрільців.",
+      "doctrine": "aggressive",
+      "troops": ["kruky", "netopyry", "vidma", "litavytsia"]
+    },
+    {
+      "id": "breakers",
+      "name": "Важка хода",
+      "about": "Повільні, зате ламають усе, що стоїть.",
+      "advice": "Гармати, рови й друга лінія паркану виграють час.",
+      "doctrine": "aggressive",
+      "troops": ["vepr", "bear", "chort", "moss-sentinel", "stone-giant"]
+    },
+    {
+      "id": "flood",
+      "name": "Чортів потоп",
+      "about": "Їх забагато, щоб рахувати. Дух у них слабкий.",
+      "advice": "Пастки й рови ламають перший натиск.",
+      "doctrine": "aggressive",
+      "troops": ["rats", "chort", "rats", "netopyry"]
+    }
+  ]
+}

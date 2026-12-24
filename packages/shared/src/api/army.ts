@@ -99,8 +99,8 @@ export interface WildView {
 /** GET /notes */
 export interface NoteView {
   id: number;
-  kind: "battle";
-  /** What it is about: a battle id. */
+  kind: "battle" | "night";
+  /** What it is about: a battle id, or "night". */
   ref: string;
   title: string;
   text: string;

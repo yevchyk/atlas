@@ -1,4 +1,4 @@
-import type { FortPlan, FortView } from "@atlas/battle/field";
+import type { FortPlan, FortView, NightPlan } from "@atlas/battle/field";
 import type { Army } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
@@ -10,12 +10,20 @@ import { troubleText } from "../../ui/trouble";
 import { FortEditor } from "../castle/FortEditor";
 import type { Roster } from "../data";
 import { server } from "./api";
+import { TonightSign } from "./Night";
 
 /** The player's own castle: the plan of its walls lives on the server, a drill runs right here. */
-export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort: FortView, plan: FortPlan) => void }) {
+export function OnlineCastle({
+  known,
+  onDrill,
+}: {
+  known: Roster;
+  onDrill: (fort: FortView, plan: FortPlan, night: NightPlan | null) => void;
+}) {
   const [fort, setFort] = useState<FortView | null>(null);
   const [home, setHome] = useState<Army>({});
   const [none, setNone] = useState(false);
+  const [night, setNight] = useState<NightPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const purse = useWallet();
@@ -35,6 +43,10 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
       });
   }, []);
   useEffect(load, [load]);
+  // The walls and those on them have changed: so has the balance of the night. Without an answer the page works.
+  useEffect(() => {
+    if (fort) server.nightPlan().then(setNight, () => setNight(null));
+  }, [fort]);
 
   const change = async (request: () => Promise<FortView>) => {
     setBusy(true);
@@ -65,7 +77,13 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
   return (
     <FortEditor
       fort={fort}
-      top={<CastleTabs at="fort" />}
+      top={
+        <>
+          <CastleTabs at="fort" />
+          {night && <TonightSign plan={night} />}
+        </>
+      }
+      drill={night ? "Проба ночі" : undefined}
       known={known}
       home={home}
       busy={busy}
@@ -74,7 +92,7 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
       purse={purse}
       onSave={(plan) => change(() => server.saveFort(plan))}
       onRepair={() => change(server.repairFort)}
-      onDrill={(plan) => onDrill(fort, plan)}
+      onDrill={(plan) => onDrill(fort, plan, night)}
     />
   );
 }

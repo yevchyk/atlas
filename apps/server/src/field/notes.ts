@@ -55,9 +55,16 @@ export function carryNote(playerId: string, note: NoteText & { ref: string }): v
     .catch(() => undefined);
 }
 
-export async function saveNote(client: PoolClient, playerId: string, ref: string, note: NoteText): Promise<void> {
-  await client.query("INSERT INTO notes (player_id, kind, ref, title, body) VALUES ($1, 'battle', $2, $3, $4)", [
+export async function saveNote(
+  client: PoolClient,
+  playerId: string,
+  ref: string,
+  note: NoteText,
+  kind: NoteView["kind"] = "battle",
+): Promise<void> {
+  await client.query("INSERT INTO notes (player_id, kind, ref, title, body) VALUES ($1, $2, $3, $4, $5)", [
     playerId,
+    kind,
     ref,
     note.title,
     note.text,
@@ -67,7 +74,7 @@ export async function saveNote(client: PoolClient, playerId: string, ref: string
 export async function listNotes(pool: Pool, playerId: string, limit = 30): Promise<NoteView[]> {
   const { rows } = await pool.query<{
     id: string;
-    kind: "battle";
+    kind: NoteView["kind"];
     ref: string;
     title: string;
     body: string;

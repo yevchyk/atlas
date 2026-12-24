@@ -26,6 +26,7 @@ import { around, goalOf } from "./around";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
+import { Morning, useMorning } from "./Morning";
 import { addMedallions, setMedallions, setWay, showBoth } from "./medallions";
 import { PlayerMenu } from "./PlayerMenu";
 import { Spot } from "./Spot";
@@ -59,6 +60,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const steps = useSteps(`${reports} ${wild.said?.text} ${spots.news?.text}`);
   const [sheet, setSheet] = useState<string | null>(null);
   const fronts = useFronts();
+  const morning = useMorning();
   const balances = useWallet();
   const face = useFace();
 
@@ -196,7 +198,8 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
           </button>
         )}
         {!streets && <p className="gh-say">Вулиці не вантажаться. Перевір інтернет, решта гри працює.</p>}
-        {!lost && !opened && (
+        {!opened && morning && <Morning last={morning} />}
+        {!lost && !opened && !morning && (
           <FirstCard
             home
             onStart={() => {
@@ -204,7 +207,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             }}
           />
         )}
-        {!lost && !opened && (
+        {!lost && !opened && !morning && (
           <Steps
             view={steps.view}
             busy={steps.busy}

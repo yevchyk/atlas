@@ -7,16 +7,17 @@ import { hrefOf } from "../../ui/GameNav";
 import { Wallet } from "../../ui/Resource";
 import { Told, troubleText } from "../../ui/trouble";
 import { tryOutScenario } from "../BattleHall";
-import { drillOf } from "../castle/DemoCastle";
+import { drillOf, rehearsalOf } from "../castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
 import { FieldBattle } from "../FieldBattle";
 import { Forge, type ForgeStore } from "../forge/Forge";
-import { type FieldGame, LocalFieldGame } from "../game";
+import { type FieldGame, LocalFieldGame, WatchedFieldGame } from "../game";
 import { HallHead, type Page } from "../HallHead";
 import { FirstBattle } from "../school/FirstBattle";
 import { server } from "./api";
 import { CastleSiege } from "./CastleSiege";
 import { LairBattle } from "./LairBattle";
+import { NightPage } from "./Night";
 import { OnlineArmy } from "./OnlineArmy";
 import { OnlineBattles } from "./OnlineBattles";
 import { OnlineCastle } from "./OnlineCastle";
@@ -52,6 +53,7 @@ export function OnlineHall({
   lair,
   castle,
   first = false,
+  night = false,
   page = "battles",
 }: {
   admin: boolean;
@@ -63,6 +65,8 @@ export function OnlineHall({
   castle?: string;
   /** The first battle, with the captain at the player's side. */
   first?: boolean;
+  /** The player's own castle at night. */
+  night?: boolean;
   page?: Page;
 }) {
   const [forged, setForged] = useState<Stored | null>(null);
@@ -172,6 +176,7 @@ export function OnlineHall({
       <FieldBattle
         key={running.game.id}
         {...running}
+        next={night || page === "castle" ? "До замку" : undefined}
         onLeave={() => {
           setRunning(null);
           if (open || lair || castle) window.location.hash = "#/battles";
@@ -180,14 +185,16 @@ export function OnlineHall({
     );
   }
 
+  /** A place of its own: the way out leads back, not to the menu. */
+  const place = Boolean(lair || castle || night);
   return (
     <div className="fb fb-hall">
       <HallHead
         page={page}
         admin={admin}
         heading="h1"
-        title={lair || castle ? null : undefined}
-        noMenu={Boolean(lair || castle)}
+        title={place ? null : undefined}
+        noMenu={place}
         wallet={<Wallet balances={balances} />}
         onPage={(to) => {
           window.location.hash = hrefOf[to];
@@ -197,9 +204,9 @@ export function OnlineHall({
         }}
         // Whoever came here from a place on the map goes back to it.
         onLeave={
-          lair || castle
+          place
             ? () => {
-                window.location.hash = hrefOf.map;
+                window.location.hash = night ? "#/battles/fort" : hrefOf.map;
               }
             : undefined
         }
@@ -209,16 +216,24 @@ export function OnlineHall({
       {forged && page === "castle" && (
         <OnlineCastle
           known={known}
-          onDrill={(plan, wish) => {
-            const drill = drillOf(plan, wish, known);
-            const game = new LocalFieldGame(plan.map, drill, known.context, Math.floor(Math.random() * 1e9));
+          onDrill={(plan, wish, tonight) => {
+            const drill = tonight ? rehearsalOf(plan, wish, tonight) : drillOf(plan, wish, known);
+            const Game = tonight ? WatchedFieldGame : LocalFieldGame;
+            const game = new Game(plan.map, drill, known.context, Math.floor(Math.random() * 1e9));
             setRunning({ map: plan.map, scenario: drill, roster: known, game });
           }}
         />
       )}
-      {forged && page === "battles" && !lair && !castle && (
-        <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />
+      {forged && night && (
+        <NightPage
+          known={known}
+          onReplay={({ map, scenario, seed }) => {
+            const game = new WatchedFieldGame(map, scenario, known.context, seed);
+            setRunning({ map, scenario, roster: known, game });
+          }}
+        />
       )}
+      {forged && page === "battles" && !place && <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />}
       {forged && page === "battles" && lair && <LairBattle id={lair} known={known} onStarted={enter} />}
       {forged && page === "army" && (
         <div className="fb-hall-body">

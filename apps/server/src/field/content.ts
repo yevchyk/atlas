@@ -11,6 +11,8 @@ import {
   fieldRulesSchema,
   fieldScenarioSchema,
   fortRulesSchema,
+  type NightRules,
+  nightRulesSchema,
   type Troop,
   type TroopDwelling,
   type TroopSources,
@@ -34,6 +36,7 @@ export interface FieldContent extends TroopSources {
   campaign: Campaign;
   veterans: VeteranRules;
   fort: FortRules;
+  night: NightRules;
   scenarios: Map<string, FieldScenario>;
   maps: Map<string, FieldMap>;
 }
@@ -50,6 +53,10 @@ export function loadFieldContent(): FieldContent {
   const wilds: TroopWilds = troopWildsSchema.parse(read("wilds.json"));
   const campaign = campaignSchema.parse(read("campaign.json"));
   const fort = fortRulesSchema.parse(read("fort.json"));
+  const night = nightRulesSchema.parse(read("night.json"));
+  for (const { id, troops: crowd } of night.hordes) {
+    for (const troop of crowd) if (!troops[troop]) throw new Error(`night.json: ${id}: no troop "${troop}"`);
+  }
   const veterans = veteranRulesSchema.parse(read("veterans.json"));
   const scenarios = new Map(
     names("scenarios").map((f) => {
@@ -97,6 +104,7 @@ export function loadFieldContent(): FieldContent {
     campaign,
     veterans,
     fort,
+    night,
     scenarios,
     maps,
   };

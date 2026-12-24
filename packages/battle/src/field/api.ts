@@ -78,6 +78,55 @@ export interface FortPlan {
   doctrine: StrategyId;
 }
 
+/** GET /field/night: how the last night went for the player's castle. */
+export interface NightView {
+  last: {
+    /** Of the morning: 2026-12-25. */
+    date: string;
+    horde: string;
+    /** What helps against such a horde. */
+    advice: string;
+    won: boolean;
+    /** Nights in a row, this one included; 0 after a defeat. */
+    held: number;
+    best: number;
+    worth: number;
+    /** What was left of the defenders and of the horde, in percent. */
+    own: number;
+    foe: number;
+    /** Pieces of the fort that fell. */
+    broken: number;
+    loot: Partial<Record<ResourceId, number>>;
+    /** Those of the horde who stay with the castle. */
+    joined: Army;
+    /** The owner has taken what the night brought. */
+    seen: boolean;
+    replay: boolean;
+  } | null;
+}
+
+/** GET /field/night/plan: who comes tonight. */
+export interface NightPlan {
+  strikesAt: string;
+  horde: { name: string; about: string; advice: string; doctrine: StrategyId; squads: OwnSquads };
+  format: BattleFormatId;
+  worth: number;
+  /** The garrison that is at home now, with the townsfolk. */
+  own: number;
+  /** Nights held in a row before this one. */
+  held: number;
+  loot: Partial<Record<ResourceId, number>>;
+  /** Held so many nights more, a part of the horde stays with the castle. */
+  staysIn: number;
+}
+
+/** GET /field/night/replay: the same rules and the same seed give the same night. */
+export interface NightReplay {
+  map: FieldMap;
+  scenario: FieldScenario;
+  seed: number;
+}
+
 /** GET /field/castles/:id: somebody's castle as a scout sees it. Traps and the garrison's squads stay hidden. */
 export interface CastlePreview {
   id: string;

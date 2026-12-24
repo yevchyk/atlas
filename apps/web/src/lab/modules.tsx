@@ -14,6 +14,7 @@ import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
 import { MovementModule } from "./MovementModule";
 import { NearbyModule } from "./NearbyModule";
+import { NightModule } from "./NightModule";
 import { OutpostModule } from "./OutpostModule";
 import { RngModule } from "./RngModule";
 import { ServerBattleModule } from "./ServerBattleModule";
@@ -208,6 +209,13 @@ export const labModules: LabModule[] = [
     description: "Екран замку гравця на фікстурі: скарбниця, будівлі з таймером, найм, ринок, герої.",
     status: "ready",
     render: () => <CastleScreenModule />,
+  },
+  {
+    id: "night",
+    name: "Нічна орда",
+    description: "Ранок після ночі й вечір перед нею на вигаданих даних: вистояв, прорвались, хто прийде сьогодні.",
+    status: "ready",
+    render: () => <NightModule />,
   },
   {
     id: "field-battle",

@@ -81,7 +81,7 @@ export interface FieldGame {
  */
 export class LocalFieldGame implements FieldGame {
   readonly online = false;
-  readonly watching = false;
+  readonly watching: boolean = false;
   readonly missed = [];
   readonly replay = [];
   readonly result = null;
@@ -183,4 +183,10 @@ export class LocalFieldGame implements FieldGame {
     setDoctrine(this.battle, this.side, doctrine);
     this.refresh();
   }
+}
+
+/** The castle fights by itself, as it does at night: the owner only looks on. */
+export class WatchedFieldGame extends LocalFieldGame {
+  override readonly watching = true;
+  override auto = true;
 }
