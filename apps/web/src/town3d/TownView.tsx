@@ -252,6 +252,9 @@ export function TownView(p: {
       return (t.id === chosen ? 1e6 : 0) + (h?.works ? 4e4 : 0) + (h?.ready ? 3e4 : 0) + (h?.hurt ? 2e4 : 0) - t.away;
     };
     const taken: Array<readonly [number, number, number, number]> = [];
+    // The buttons of the view stand in a corner: labels step aside.
+    const tools = root.current?.querySelector<HTMLElement>(".town-tools");
+    const right = (tools?.offsetLeft ?? 0) > wide / 2;
     for (const t of [...list].sort((a, b) => weight(b) - weight(a))) {
       const el = labels.current.get(t.id);
       const size = sizes.current.get(t.id);
@@ -259,7 +262,10 @@ export function TownView(p: {
       const shown = t.shown && (!chosen || chosen === t.id);
       el.classList.toggle("off", !shown);
       if (!shown) continue;
-      const x = Math.min(wide - size.w / 2 - 6, Math.max(size.w / 2 + 6, t.x));
+      const beside = tools && t.y + size.h > tools.offsetTop && t.y < tools.offsetTop + tools.offsetHeight;
+      const from = beside && !right ? tools.offsetLeft + tools.offsetWidth : 0;
+      const to = beside && right ? tools.offsetLeft : wide;
+      const x = Math.min(to - size.w / 2 - 6, Math.max(from + size.w / 2 + 6, t.x));
       // A label that has just shrunk wants more room before it opens again: nothing blinks.
       const gap = size.mini ? 9 : 1;
       const [l, r, up, low] = [x - size.w / 2 - gap, x + size.w / 2 + gap, t.y - gap, t.y + size.h + gap];

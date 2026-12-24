@@ -1,0 +1,25 @@
+/* Which town to show: in the place of the game's menu. */
+.fb-hall.demo-town > .town {
+  --menu: calc(112px + env(safe-area-inset-bottom));
+}
+.fb-hall.demo-town > footer {
+  z-index: 3;
+  grid-row: 6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(100%, 620px);
+  margin: 0 auto;
+  padding: 0 6px max(6px, env(safe-area-inset-bottom));
+}
+@media (min-width: 861px) {
+  .fb-hall.demo-town > .town {
+    --menu: calc(60px + env(safe-area-inset-bottom));
+  }
+  .fb-hall.demo-town > footer {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    width: min(100%, 860px);
+  }
+}

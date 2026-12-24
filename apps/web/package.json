@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
     "demo": "vite build --config vite.demo.config.ts",
+    "demo:town": "vite build --config vite.demo.config.ts --mode town",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "e2e": "playwright test"

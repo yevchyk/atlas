@@ -15,7 +15,7 @@ import {
   settleConstruction,
   takeFromDwelling,
 } from "@atlas/shared";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import buildingsJson from "../../../../content/buildings.json";
 import rulesJson from "../../../../content/castle/rules.json";
 import { roster, sources } from "../battle3d/data";
@@ -61,7 +61,16 @@ interface State {
  * A town to play with on this device: the real buildings and prices, no server, and a clock that runs sixty
  * times faster. The Lab and the demo page show it.
  */
-export function SampleTown({ nation, start }: { nation: PlayerNation; start: SampleStart }) {
+export function SampleTown({
+  nation,
+  start,
+  top,
+}: {
+  nation: PlayerNation;
+  start: SampleStart;
+  /** What the page shows above the town: usually the purse. */
+  top?: (balances: Balances) => ReactNode;
+}) {
   const known = useMemo(() => roster([], []), []);
   const from = useMemo(() => sources([]), []);
   const mine = useMemo(() => from.dwellings.filter((d) => d.nation === nation), [from, nation]);
@@ -190,37 +199,40 @@ export function SampleTown({ nation, start }: { nation: PlayerNation; start: Sam
   };
 
   return (
-    <CastleTown
-      name={`sample.${nation}.${start}`}
-      nation={nation}
-      view={view}
-      receivedAt={receivedAt}
-      dwellings={dwellings}
-      from={from}
-      known={known}
-      balances={state.balances}
-      message={message}
-      every={500}
-      speed={speed}
-      onBuild={build}
-      onCancel={cancel}
-      onRepair={() => undefined}
-      onRaise={raise}
-      onTake={take}
-      onRecruit={() => undefined}
-      onCollect={() => {
-        const gold = view.income.ready.gold ?? 0;
-        const taken = game();
-        setMessage(`Забрано ${gold} золота`);
-        setState((s) => ({ ...s, taken, balances: { ...s.balances, gold: s.balances.gold + gold } }));
-      }}
-      onTrade={({ give, amount, take: want }) => {
-        const got = marketQuote(view.market.values, view.market.rate, give, amount, want);
-        const balances = pay(state.balances, { [give]: amount }, -1);
-        if (!balances || got < 1) return;
-        setMessage("Обміняно.");
-        setState((s) => ({ ...s, balances: { ...balances, [want]: balances[want] + got } }));
-      }}
-    />
+    <>
+      {top?.(state.balances)}
+      <CastleTown
+        name={`sample.${nation}.${start}`}
+        nation={nation}
+        view={view}
+        receivedAt={receivedAt}
+        dwellings={dwellings}
+        from={from}
+        known={known}
+        balances={state.balances}
+        message={message}
+        every={500}
+        speed={speed}
+        onBuild={build}
+        onCancel={cancel}
+        onRepair={() => undefined}
+        onRaise={raise}
+        onTake={take}
+        onRecruit={() => undefined}
+        onCollect={() => {
+          const gold = view.income.ready.gold ?? 0;
+          const taken = game();
+          setMessage(`Забрано ${gold} золота`);
+          setState((s) => ({ ...s, taken, balances: { ...s.balances, gold: s.balances.gold + gold } }));
+        }}
+        onTrade={({ give, amount, take: want }) => {
+          const got = marketQuote(view.market.values, view.market.rate, give, amount, want);
+          const balances = pay(state.balances, { [give]: amount }, -1);
+          if (!balances || got < 1) return;
+          setMessage("Обміняно.");
+          setState((s) => ({ ...s, balances: { ...balances, [want]: balances[want] + got } }));
+        }}
+      />
+    </>
   );
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { HallHead } from "../battle3d/HallHead";
 import { nations } from "../battle3d/words";
 import { type SampleStart, SampleTown, startNames } from "../castle/SampleTown";
+import { Wallet } from "../ui/Resource";
 import { InFrame } from "./InFrame";
 
 const mine = ["volnytsia", "kniazivstvo", "zona"] as const satisfies readonly PlayerNation[];
@@ -31,8 +32,20 @@ export function TownModule() {
       </p>
       <InFrame>
         <div className="fb fb-hall">
-          <HallHead page="castle" admin={false} title={null} heading="h2" onPage={() => undefined} />
-          <SampleTown key={`${nation}.${start}`} nation={nation} start={start} />
+          <SampleTown
+            key={`${nation}.${start}`}
+            nation={nation}
+            start={start}
+            top={(balances) => (
+              <HallHead
+                page="castle"
+                admin={false}
+                title={null}
+                wallet={<Wallet balances={balances} />}
+                onPage={() => undefined}
+              />
+            )}
+          />
         </div>
       </InFrame>
     </div>

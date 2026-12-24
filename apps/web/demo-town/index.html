@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <title>Атлас: місто в 3D</title>
+    <meta
+      name="claude:search"
+      content="Грабельне 3D-місто з гри «Атлас». Камера прилітає через міст і браму, її можна крутити, наближати й відправити в обліт. Дотик до будівлі відкриває будівництво, найм і ринок; нові будівлі ростуть у риштуваннях, доки йде час. Три нації, чотири пори дня, розмір від селища до міста. Темні панелі з латунними кутами, осінній ліс, річка. Будівництво міста, city builder, castle town screen, 3D."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #1c1a18;
+        color: #f1ead9;
+        font: 16px/1.5 system-ui, sans-serif;
+        overscroll-behavior: none;
+      }
+      #wait {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        font: 600 22px/1.3 Georgia, serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"><div id="wait">Заходимо у місто…</div></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

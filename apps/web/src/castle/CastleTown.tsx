@@ -22,7 +22,11 @@ import { Recruits, Treasury } from "./parts";
 /** Gold calls for its owner when this much of the treasury is full. */
 const callsAt = 0.25;
 
-const houseOf = (b: BuildingStatus, now: number): TownHouse => {
+/** The purse holds this much now. While it is not known yet, nothing is promised. */
+const affords = (purse: Balances | null, cost: Partial<Record<ResourceId, number>> | null | undefined): boolean =>
+  !!purse && !!cost && Object.entries(cost).every(([id, n]) => (purse[id as ResourceId] ?? 0) >= (n ?? 0));
+
+const houseOf = (b: BuildingStatus, now: number, purse: Balances | null): TownHouse => {
   const c = b.construction;
   return {
     id: b.id,
@@ -33,7 +37,7 @@ const houseOf = (b: BuildingStatus, now: number): TownHouse => {
     hurt: b.damaged ?? false,
     note: b.damaged ? "пошкоджена" : c ? duration(Date.parse(c.finishesAt) - now) : null,
     part: c ? shareDone(c, now) : null,
-    can: b.next !== null && b.problem === null,
+    can: b.problem === null && affords(purse, b.next?.cost),
   };
 };
 
@@ -70,7 +74,7 @@ export interface CastleTownProps {
 
 /** The household of a castle as a town in 3D: a touch on a building opens what it can do. Pure view; actions go up. */
 export function CastleTown(p: CastleTownProps) {
-  const { view, dwellings, from, known, speed = 1 } = p;
+  const { view, dwellings, from, known, balances, speed = 1 } = p;
   const clock = useNow(p.every ?? 1000);
   const start = Date.parse(view.now);
   const now = start + (clock - p.receivedAt) * speed;
@@ -79,7 +83,7 @@ export function CastleTown(p: CastleTownProps) {
 
   const houses = useMemo((): TownHouse[] => {
     const own = view.buildings.map((b): TownHouse => {
-      const house = houseOf(b, now);
+      const house = houseOf(b, now, balances);
       const waiting = plotOf[b.id] === "guest" ? view.recruits.reduce((sum, r) => sum + r.available, 0) : 0;
       return waiting > 0 ? { ...house, ready: waiting } : house;
     });
@@ -96,13 +100,13 @@ export function CastleTown(p: CastleTownProps) {
           works: null,
           hurt: false,
           note: d.open ? null : "потрібна картка",
-          can: d.open && d.level === 0,
+          can: d.open && affords(balances, d.cost),
           ready,
         },
       ];
     });
     return [...own, ...nation];
-  }, [view, dwellings, from, now]);
+  }, [view, dwellings, from, now, balances]);
 
   const building = view.buildings.find((b) => b.id === chosen);
   const about = from.dwellings.find((d) => d.id === chosen);

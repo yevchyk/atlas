@@ -1,9 +1,12 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-/** A page with only the big battles, to show and try them anywhere. Not a part of the game's own build. */
-export default defineConfig({
-  root: "demo",
+/**
+ * Pages to show and try one part of the game anywhere, without the server: the big battles, and with
+ * `--mode town` the town in 3D. Not a part of the game's own build.
+ */
+export default defineConfig(({ mode }) => ({
+  root: mode === "town" ? "demo-town" : "demo",
   base: "./",
   publicDir: false,
   plugins: [react()],
@@ -12,10 +15,10 @@ export default defineConfig({
     rollupOptions: {
       output: { entryFileNames: "[name].js", chunkFileNames: "[name].js", assetFileNames: "assets/[name][extname]" },
     },
-    outDir: "../dist-demo",
+    outDir: mode === "town" ? "../dist-demo-town" : "../dist-demo",
     emptyOutDir: true,
     // The page is shown where its files count as foreign: WebGL takes only pictures that are inside the code.
     assetsInlineLimit: (file) => file.includes("/textures/") || file.includes("/cards-large/"),
     chunkSizeWarningLimit: 2000,
   },
-});
+}));
