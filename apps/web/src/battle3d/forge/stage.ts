@@ -193,7 +193,7 @@ export class Stage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.scene.background = dusk;
-    this.draw(this.since + 0.3, 0.56);
+    this.draw(this.since + 0.3, 0.66);
     const url = this.canvas.toDataURL("image/webp", 0.86);
     this.scene.background = null;
     Object.assign(this, before);

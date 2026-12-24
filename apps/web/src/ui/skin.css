@@ -142,6 +142,7 @@
 .fb .fg-chips button,
 .fb .fg-clips button,
 .fb .fb-doctrines button,
+.fb .fb-army-head button,
 .fb .fb-big-traits button {
   border: 0 solid transparent;
   border-image: var(--f-tab) 56 40 fill / 17px 12px stretch;

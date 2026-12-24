@@ -1,4 +1,4 @@
-import cover from "../battle3d/art/cards/kharakternyk.webp?url";
+import { sceneOf } from "./art";
 import "../battle3d/battle3d.css";
 import "./ui.css";
 
@@ -6,7 +6,7 @@ import "./ui.css";
 export function Splash({ text, about }: { text: string; about?: string }) {
   return (
     <main className="fb ui-splash" aria-busy="true">
-      <img src={cover} alt="" />
+      <img src={sceneOf("welcome") ?? ""} alt="" />
       <p>{text}</p>
       {about && <small>{about}</small>}
       <span className="fb-bar wait">
