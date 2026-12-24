@@ -10,6 +10,7 @@ import {
   fortRulesSchema,
   type ModelRecipe,
   modelRecipeSchema,
+  type ResourceId,
   type Troop,
   type TroopDwelling,
   type TroopSources,
@@ -45,6 +46,10 @@ export const rules = fieldRulesSchema.parse(rulesJson);
 export const fortRules = fortRulesSchema.parse(fortJson);
 /** Who leads whom, and what they can do. */
 export const leaderRules = campaignSchema.shape.leaders.parse(campaignJson.leaders);
+/** What the first victory over each kind of beast brings on top of the loot. */
+const firstWin = campaignSchema.shape.firstWin.parse(campaignJson.firstWin);
+export const firstPay = (kinds: number): Partial<Record<ResourceId, number>> =>
+  Object.fromEntries(Object.entries(firstWin).map(([id, n]) => [id, (n ?? 0) * kinds]));
 export const veterans = veteranRulesSchema.parse(veteransJson);
 export const troopList: Troop[] = troopListSchema.parse(troopsJson);
 export const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(dwellingsJson);

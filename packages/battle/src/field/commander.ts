@@ -10,6 +10,11 @@ const STEP_BACK = 7000;
 /** A squad with nobody in front of it helps a friend this near. */
 const HELP_REACH = 9000;
 
+const nearest = (s: Squad, foes: readonly Squad[]): Squad =>
+  foes.reduce((a, b) =>
+    distance(s, b) < distance(s, a) || (distance(s, b) === distance(s, a) && b.id < a.id) ? b : a,
+  );
+
 /**
  * A commander for armies without a player: lairs, monsters, castles whose owner is away. It pays the same
  * command points as people do and sees only what is on the field. Answers with one order, or none.
@@ -112,6 +117,22 @@ export function commandSide(
 
   // Behind walls the army keeps its place: a sally costs more than it brings.
   if (battle.siege && side === "defender") return null;
+  // Two careful armies would look at each other until the evening: with nothing left to save up, this one goes first.
+  const idle = (s: Squad) => !s.fighting && !s.shooting && !s.moving && s.order.kind === "none";
+  if (own.points >= own.cap && line.every(idle) && foes.every((s) => !s.fighting && !s.shooting && !s.moving)) {
+    const pairs = line
+      .filter((s) => !soft(s) && !s.hero)
+      .map((s) => ({ s, foe: nearest(s, foes) }))
+      .sort((a, b) => distance(a.s, a.foe) - distance(b.s, b.foe) || (a.s.id < b.s.id ? -1 : 1));
+    const first = pairs[0];
+    if (first) {
+      const group = [first.s, ...pairs.slice(1).map((p) => p.s)]
+        .filter((s) => distance(s, first.s) <= rules.command.groupReach)
+        .slice(0, rules.command.groupMax);
+      const order = allowed({ type: "attack", squads: group.map((s) => s.id), target: first.foe.id });
+      if (order) return order;
+    }
+  }
   // Keep a reserve: points are worth more when something goes wrong.
   if (own.points < 4) return null;
   const quick = (s: Squad) => {

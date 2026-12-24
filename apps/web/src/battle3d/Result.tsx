@@ -6,12 +6,13 @@ import {
   type LeaderGrowth,
   type Squad,
 } from "@atlas/battle/field";
+import type { ResourceId } from "@atlas/shared";
 import type { ReactNode } from "react";
 import { sceneOf } from "../ui/art";
 import { Price } from "../ui/Resource";
 import { Ring } from "../ui/Ring";
 import { BandNewsList } from "./Bands";
-import { dwellings, type Roster, rules } from "./data";
+import { dwellings, firstPay, type Roster, rules } from "./data";
 import { Icon } from "./icons";
 import { time } from "./time";
 import { fortDid, whyLost, whyWon } from "./why";
@@ -132,10 +133,22 @@ function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster
     );
   };
   const price = (of: FieldResult["loot"]) => (Object.values(of).some((n) => n > 0) ? <Price of={of} /> : null);
+  // The loot was promised at the door; what new beasts add is told apart, or the sums would not meet.
+  const bonus: FieldResult["loot"] = firstPay(spoils.firsts?.length ?? 0);
+  const loot: FieldResult["loot"] = Object.fromEntries(
+    Object.entries(spoils.loot).map(([id, n]) => [id, (n ?? 0) - (bonus[id as ResourceId] ?? 0)]),
+  );
   const brought: Array<[string, ReactNode]> = [
-    ["Здобич", price(spoils.loot)],
+    ["Здобич", price(loot)],
     ["Пристали до тебе", army(spoils.joined)],
-    ["Уперше здолано", spoils.firsts && army(Object.fromEntries(spoils.firsts.map((id) => [id, 1])), false)],
+    [
+      "Уперше здолано",
+      spoils.firsts && (
+        <>
+          {army(Object.fromEntries(spoils.firsts.map((id) => [id, 1])), false)} {price(bonus)}
+        </>
+      ),
+    ],
     ["Відкрито будівлю", spoils.card && (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card)],
     ["Новий рівень", spoils.leader?.grown && growth(spoils.leader.grown)],
   ];

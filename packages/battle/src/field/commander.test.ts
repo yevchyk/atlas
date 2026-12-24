@@ -10,6 +10,7 @@ import {
   giveOrder,
   prepareField,
   type SquadSetup,
+  type StrategyId,
   stepField,
 } from "../field";
 import { commandSide } from "./commander";
@@ -40,14 +41,14 @@ const meadow: FieldMap = {
 };
 const grid = prepareField(meadow);
 
-function battleOf(attacker: SquadSetup[], defender: SquadSetup[]): FieldBattle {
+function battleOf(attacker: SquadSetup[], defender: SquadSetup[], doctrine: StrategyId = "aggressive"): FieldBattle {
   const battle = createFieldBattle(
     {
       id: "test",
       seed: 7,
       format: "quick",
-      attacker: { doctrine: "aggressive", squads: attacker },
-      defender: { doctrine: "aggressive", squads: defender },
+      attacker: { doctrine, squads: attacker },
+      defender: { doctrine, squads: defender },
     },
     grid,
     context,
@@ -58,6 +59,18 @@ function battleOf(attacker: SquadSetup[], defender: SquadSetup[]): FieldBattle {
 const hero = { id: "h", name: "Герой", model: "kharakternyk" };
 
 describe("the commander", () => {
+  it("goes first when two careful armies only look at each other", () => {
+    const battle = battleOf([{ troop: "druzhynnyk" }], [{ troop: "druzhynnyk" }, { troop: "druzhynnyk" }], "defensive");
+    const met = () => battle.squads.some((s) => s.fighting);
+    let ticks = 0;
+    for (; ticks < 200 && !met(); ticks++) {
+      const order = commandSide(battle, "defender", grid, context);
+      if (order) giveOrder(battle, "defender", order, context);
+      stepField(battle, grid, context);
+    }
+    expect(met()).toBe(true);
+  });
+
   it("takes a worn hero out of the front row, and somebody meets the pursuer", () => {
     const battle = battleOf(
       [
