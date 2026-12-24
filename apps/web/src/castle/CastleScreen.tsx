@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
 import { HouseTile } from "../ui/HouseTile";
+import { lacking } from "../ui/Resource";
 import { BuildingSheet, duration, emblems, shareDone } from "./BuildingSheet";
 import { Market, type Trade } from "./Market";
 import { Recruits, Treasury } from "./parts";
@@ -91,7 +92,7 @@ export function CastleScreen(props: CastleScreenProps) {
                   ? `Будується рівень ${b.construction.level}: ${duration(Date.parse(b.construction.finishesAt) - gameNow)}`
                   : b.damaged
                     ? "Пошкоджена"
-                    : b.next && b.problem === null
+                    : b.next && b.problem === null && lacking(props.balances, b.next.cost).length === 0
                       ? b.level === 0
                         ? "Можна збудувати"
                         : "Можна покращити"

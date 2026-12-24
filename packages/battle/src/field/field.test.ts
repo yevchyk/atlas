@@ -122,6 +122,17 @@ describe("field battle", () => {
     expect(wins.defender + wins.draw / 2).toBeGreaterThan(5);
   });
 
+  it("holds a careful army in its place until the wait is over, then leads it on", () => {
+    const { battle, grid } = battleOf([{ troop: "kozak" }], [{ troop: "druzhynnyk" }]);
+    for (const s of battle.squads) s.stance = "defend";
+    const { x, y } = squad(battle, "a1");
+    const { wait } = context.rules.move;
+    playField(battle, grid, context, wait, []);
+    expect(squad(battle, "a1")).toMatchObject({ x, y });
+    playField(battle, grid, context, 5, []);
+    expect(squad(battle, "a1").x).toBeGreaterThan(x);
+  });
+
   it("tells the front from the flank and the rear", () => {
     const { battle } = battleOf([{ troop: "kozak" }], [{ troop: "kozak", at: { x: 16000, y: 16000, dir: 4 } }]);
     const target = squad(battle, "d1");

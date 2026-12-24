@@ -24,7 +24,10 @@ export const problems: Record<OrderProblem, string> = {
 
 export const doctrines: Record<StrategyId, { name: string; about: string }> = {
   aggressive: { name: "Натиск", about: "Загони самі шукають бою." },
-  defensive: { name: "Обережно", about: "Тримають місце, б'ють тих, хто підійшов." },
+  defensive: {
+    name: "Обережно",
+    about: "Чекають на ворога на місці, б'ють тих, хто підійшов. Не прийде ніхто, рушать самі.",
+  },
   "focus-strongest": { name: "Бий сильного", about: "Усі йдуть на найнебезпечнішого." },
   "protect-temporary": { name: "Бережи найманців", about: "Тимчасові загони лишаються позаду." },
 };

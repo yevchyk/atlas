@@ -1,11 +1,18 @@
 import type { FieldBattleReply } from "@atlas/battle/field";
+import type { WalletChanges } from "@atlas/shared";
 import { useCallback } from "react";
+import { useWallet } from "../../economy/wallet";
 import { sceneOf } from "../../ui/art";
 import { Price } from "../../ui/Resource";
 import type { Roster } from "../data";
 import { Icon } from "../icons";
 import { Assault, type Target } from "./Assault";
 import { server } from "./api";
+
+/** The price of a siege; what the player has too little of is marked. */
+function Toll({ of }: { of: WalletChanges }) {
+  return <Price of={of} purse={useWallet()} />;
+}
 
 /** Somebody's castle as a scout sees it, and the army that goes to its walls. */
 export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: FieldBattleReply) => Promise<void> }) {
@@ -37,7 +44,7 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
             <div>
               <dt>Ціна облоги</dt>
               <dd>
-                <Price of={cost} />
+                <Toll of={cost} />
               </dd>
             </div>
           </dl>
