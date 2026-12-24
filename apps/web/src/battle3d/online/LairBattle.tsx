@@ -15,7 +15,7 @@ export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: Fi
     const lair = await server.lair(id);
     return {
       ...lair,
-      art: <Painting id={lair.squads.findLast((s) => portraitOf(s.troop))?.troop ?? "wolf"} />,
+      art: <Painting id={[...lair.squads].reverse().find((s) => portraitOf(s.troop))?.troop ?? "wolf"} />,
       about: (
         <>
           <div className="fb-cards">
