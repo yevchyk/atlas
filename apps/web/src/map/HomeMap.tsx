@@ -26,11 +26,13 @@ import { type Around, around, cardsOf, goalOf } from "./around";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
+import { LevelUp } from "./LevelUp";
 import { Morning, useMorning } from "./Morning";
 import { addMedallions, setMedallions, setWay, showBoth } from "./medallions";
 import { PlayerMenu } from "./PlayerMenu";
 import { Spot } from "./Spot";
 import { Steps, useSteps } from "./Steps";
+import { Treasure } from "./Treasure";
 import { useSpots } from "./useSpots";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
@@ -57,7 +59,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const [picked, setPicked] = useState<string | null>(null);
   const wild = useWild(reports);
   const spots = useSpots(position, reports);
-  const steps = useSteps(`${reports} ${wild.said?.text} ${spots.news?.text}`);
+  const steps = useSteps(`${reports} ${wild.said?.text} ${spots.news?.text} ${spots.opened.size}`);
   const [sheet, setSheet] = useState<string | null>(null);
   const fronts = useFronts();
   const morning = useMorning();
@@ -191,6 +193,11 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         <Wallet balances={balances} />
       </header>
       <Fronts battles={fronts} />
+      {spots.trove ? (
+        <Treasure trove={spots.trove} onClose={spots.closeTrove} />
+      ) : (
+        <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
+      )}
       <div className="gh-bottom" ref={low}>
         {refused && (
           <p className="gh-say" role="alert">
@@ -252,6 +259,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             picked={picked}
             busy={wild.busy || spots.busy}
             restUntil={wild.restUntil}
+            enough={wild.view?.enough ?? false}
             asked={reports > 0}
             onSpot={atSpot}
             onCall={(band) => void wild.call(band)}

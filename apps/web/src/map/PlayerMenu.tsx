@@ -6,6 +6,7 @@ import { Icon } from "../battle3d/icons";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { Report } from "../ui/Report";
 import { Sheet } from "../ui/Sheet";
+import { Diary } from "./Diary";
 
 const roles = { player: "", moderator: "модератор", admin: "адмін" } as const;
 
@@ -23,6 +24,7 @@ interface Props {
 export function PlayerMenu({ player, face, progress, onLeave }: Props) {
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState(false);
+  const [diary, setDiary] = useState(false);
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     onLeave();
@@ -57,6 +59,17 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
             </p>
           )}
           <nav className="gh-menu" aria-label="Меню гравця">
+            <button
+              type="button"
+              className="ui-row"
+              onClick={() => {
+                setOpen(false);
+                setDiary(true);
+              }}
+            >
+              <Icon name="chest" />
+              Щоденник мандрівника
+            </button>
             <SoundSwitch className="ui-row" text />
             <a className="ui-row" href="#/battles/first">
               <Icon name="attack" />
@@ -96,6 +109,7 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
           </nav>
         </Sheet>
       )}
+      {diary && <Diary onClose={() => setDiary(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
     </>
   );

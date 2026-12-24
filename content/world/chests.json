@@ -1,9 +1,9 @@
 {
-  "note": "What lies in a chest, by its level. A chest goes to the first who comes; new ones appear with the next period of objects. `also` adds one more resource, chosen by weight.",
+  "note": "What lies in a chest, by its level. A chest goes to the first who comes; new ones appear with the next period of objects. `also` adds one more resource, chosen by chance. Old things that lie beside the money are in finds.json.",
   "presence": { "maxLocationAgeMinutes": 5, "maxCellSteps": 1 },
   "levels": [
-    { "gold": [120, 260], "also": [["wood", 3, 6], ["ore", 3, 6]] },
-    { "gold": [300, 520], "also": [["wood", 6, 10], ["ore", 6, 10], ["crystal", 1, 2], ["mercury", 1, 2]] },
-    { "gold": [600, 1000], "also": [["crystal", 2, 4], ["mercury", 2, 4], ["sulfur", 2, 4], ["gems", 2, 4]] }
+    { "gold": [120, 260], "xp": 10, "also": [["wood", 3, 6], ["ore", 3, 6]] },
+    { "gold": [300, 520], "xp": 15, "also": [["wood", 6, 10], ["ore", 6, 10], ["crystal", 1, 2], ["mercury", 1, 2]] },
+    { "gold": [600, 1000], "xp": 25, "also": [["crystal", 2, 4], ["mercury", 2, 4], ["sulfur", 2, 4], ["gems", 2, 4]] }
   ]
 }

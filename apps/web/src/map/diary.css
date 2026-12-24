@@ -1,0 +1,96 @@
+/* The walker's diary. */
+.dy {
+  display: grid;
+  gap: 18px;
+}
+.dy-walk {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 20px;
+}
+.dy-walk p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.dy-walk p b {
+  font: 800 28px / 1 var(--serif);
+  color: var(--gold);
+}
+.dy small {
+  color: var(--dim);
+}
+.dy-walk > small {
+  grid-column: 1 / -1;
+}
+.dy-walk ul {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dy-walk li {
+  display: grid;
+  grid-template-rows: 56px auto;
+  align-items: end;
+  justify-items: center;
+  gap: 4px;
+}
+.dy-walk li i {
+  width: 100%;
+  max-width: 30px;
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(#eac17f, #a8702c);
+}
+.dy-shelf h3 {
+  margin: 0;
+  font: 700 19px / 1.1 var(--serif);
+}
+.dy-shelf ul {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 10px 6px 8px;
+  list-style: none;
+  border-bottom: 7px solid #5a3c22;
+  background: linear-gradient(rgb(0 0 0 / 0%), rgb(0 0 0 / 34%));
+  box-shadow: 0 5px 7px rgb(0 0 0 / 45%);
+}
+.dy-shelf li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.15;
+  text-align: center;
+}
+.dy-shelf .fs {
+  width: min(58px, 100%);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 55%));
+}
+.dy-shelf .rare .fs {
+  outline: 1.5px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+.dy-shelf .fs.hidden {
+  filter: brightness(0) invert(0.34) sepia(0.4);
+}
+.dy-shelf p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+.dy-shelf.full h3 {
+  color: var(--gold);
+}

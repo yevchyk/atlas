@@ -3,9 +3,11 @@ import { useState } from "react";
 import stepsJson from "../../../../content/steps.json";
 import { LeadersView } from "../battle3d/online/Leaders";
 import type { Around } from "../map/around";
+import { DiaryPages } from "../map/Diary";
 import { placeName } from "../map/places";
 import { Spot } from "../map/Spot";
 import { Steps } from "../map/Steps";
+import { Treasure, type Trove } from "../map/Treasure";
 
 const here = { lat: 49.8419, lng: 24.0316 };
 const sources: OutpostSite["objects"] = [
@@ -91,9 +93,22 @@ const card: PlayerCard = {
   hero: false,
 };
 const none = () => undefined;
+const troves: Array<[string, Trove]> = [
+  ["Скриня", { loot: { gold: 210, wood: 4 }, find: null }],
+  ["Скриня зі знахідкою", { loot: { gold: 340, ore: 7 }, find: { id: "tile", first: true, prize: null } }],
+  ["Така вже є", { loot: { gold: 180, wood: 5 }, find: { id: "pipe", first: false, prize: null } }],
+  [
+    "Рідкісна, полиця повна",
+    { loot: { gold: 800, gems: 2 }, find: { id: "ducat", first: true, prize: { gold: 800, wood: 15 } } },
+  ],
+];
+const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString("sv-SE");
+const walked = { total: 31_400, days: { [day(0)]: 2350, [day(1)]: 5120, [day(3)]: 800, [day(4)]: 3900 } };
+const found = { pipe: 3, button: 1, tile: 1, whistle: 1, spoon: 2, ducat: 1, whorl: 1, comb: 1, eye: 1 };
 
 /** Parts of the map and the army on made-up data: first steps, panels of places, heroes. No server. */
 export function BetaModule() {
+  const [trove, setTrove] = useState<Trove | null>(null);
   const [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set(["nation"]));
   const steps = (stepsJson.steps as Array<Omit<StepView, "done" | "claimed">>).map((s, i) => ({
     ...s,
@@ -103,8 +118,20 @@ export function BetaModule() {
   const view: StepsView = { steps, progress: { level: 2, xp: 130, from: 100, next: 300 } };
   return (
     <>
-      <p>Перші кроки з нагородами, панелі місць на мапі й герої. Дані вигадані, кнопки нічого не змінюють.</p>
+      <p>
+        Перші кроки з нагородами, скрині, щоденник мандрівника, панелі місць на мапі й герої. Дані вигадані, кнопки
+        нічого не змінюють.
+      </p>
+      <p>
+        {troves.map(([name, what]) => (
+          <button key={name} type="button" onClick={() => setTrove(what)}>
+            {name}
+          </button>
+        ))}
+      </p>
       <div className="fb lab-parts">
+        {trove && <Treasure trove={trove} onClose={() => setTrove(null)} />}
+        <DiaryPages walked={walked} found={found} />
         <Steps
           view={view}
           busy={false}

@@ -1,10 +1,19 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { type ChestRules, chestLoot, chestRulesSchema, type WalletChanges } from "@atlas/shared";
+import {
+  type ChestRules,
+  chestLevel,
+  chestLoot,
+  chestRulesSchema,
+  type FindResult,
+  type WalletChanges,
+} from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { type Pool, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
+import { addPlayerXp } from "../player/levels";
+import { takeFind } from "./finds";
 import { currentPeriod } from "./generation";
 import { clearObject } from "./lairs";
 
@@ -36,7 +45,7 @@ export async function openChest(
   playerId: string,
   id: string,
   now = Date.now(),
-): Promise<{ loot: WalletChanges }> {
+): Promise<{ loot: WalletChanges; find: FindResult | null }> {
   const rules = loadChestRules();
   const { rows } = await pool.query<{ kind: string; level: number; cell: string; period: number }>(
     "SELECT kind, level, cell, period FROM world_objects WHERE id = $1",
@@ -54,15 +63,17 @@ export async function openChest(
     throw new ChestError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
   if (problem) throw new ChestError(problem, "Підійди ближче до скрині.");
   const loot = chestLoot(id, chest.level, rules);
-  await withTransaction(pool, async (client) => {
+  const find = await withTransaction(pool, async (client) => {
     if (!(await clearObject(client, id, playerId))) throw new ChestError("already_open", "Хтось відкрив її раніше.");
     await changeWalletInTransaction(client, playerId, loot, {
       reason: "chest",
       ref: `chest:${id}`,
       idempotencyKey: `chest:${id}`,
     });
+    await addPlayerXp(client, playerId, chestLevel(chest.level, rules).xp);
+    return takeFind(client, playerId, { id, level: chest.level });
   });
-  return { loot };
+  return { loot, find };
 }
 
 /** POST /world/chests/:id/open — take what lies in a chest, standing near it. */

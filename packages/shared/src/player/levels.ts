@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resourceIdSchema } from "../content/schemas";
 
 /** content/player.json */
 export const playerRulesSchema = z
@@ -13,6 +14,8 @@ export const playerRulesSchema = z
             xp: z.number().int().min(0),
             /** Outposts on top of `maxPerPlayer` in world/outposts.json. */
             extraOutposts: z.number().int().min(0).max(50),
+            /** What the level brings on the day it comes. */
+            gift: z.record(resourceIdSchema, z.number().int().positive()).default({}),
           })
           .strict(),
       )

@@ -19,6 +19,7 @@ import { registerPushRoutes } from "./push/routes";
 import { registerLocationRoutes } from "./routes/location";
 import { registerWeb, withoutApi } from "./web";
 import { registerChestRoutes } from "./world/chests";
+import { registerFindRoutes } from "./world/finds";
 import { registerLairRoutes } from "./world/lair-routes";
 import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
@@ -63,6 +64,7 @@ export function buildApp({
     registerWorldRoutes(app, config, pool);
     registerNearbyRoutes(app, pool);
     registerChestRoutes(app, pool);
+    registerFindRoutes(app, pool);
     registerPlayerRoutes(app, pool);
     registerWalletRoutes(app, config, pool);
     registerOutpostRoutes(app, config, pool);

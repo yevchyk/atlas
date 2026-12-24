@@ -345,8 +345,13 @@ const wildTurn = (now: number): number => Math.floor(now / (loadFieldContent().c
 const metEnough = (row: ArmyRow | null, now: number): boolean =>
   row !== null && row.wild_turn === wildTurn(now) && row.wild_count >= loadFieldContent().campaign.wild.perPeriod;
 
-const restEnds = (row: ArmyRow | null): number =>
-  row?.wild_at ? row.wild_at.getTime() + loadFieldContent().campaign.wild.restMinutes * 60_000 : 0;
+/** When the next band can be called. A walk is as good as a rest: some cells away from the last call nobody waits. */
+function restEnds(row: ArmyRow | null, here: CellId | null): number {
+  if (!row?.wild_at) return 0;
+  const { restMinutes, restSteps } = loadFieldContent().campaign.wild;
+  if (here && row.wild_cell && cellSteps(here, row.wild_cell) >= restSteps) return 0;
+  return row.wild_at.getTime() + restMinutes * 60_000;
+}
 
 /** The band the player has already called in this period is gone for them. */
 const alreadyMet = (row: ArmyRow | null, band: WildBand): boolean =>
@@ -358,9 +363,11 @@ export async function wildAround(pool: Pool, playerId: string, now = gameNow()):
   const { wild } = loadFieldContent().campaign;
   const [here, row] = await Promise.all([freshCell(pool, playerId), findArmy(pool, playerId, false)]);
   const turnEnds = (wildTurn(now) + 1) * wild.periodHours * 3_600_000;
-  const rest = metEnough(row, now) ? turnEnds : restEnds(row);
+  const enough = metEnough(row, now);
+  const rest = enough ? turnEnds : restEnds(row, here);
   const view = {
     restUntil: rest > now ? new Date(rest).toISOString() : null,
+    enough,
     takeSteps: wild.takeSteps,
     takeMeters: wild.takeMeters,
   };
@@ -409,9 +416,9 @@ export async function meetWild(
   const taken = await withTransaction(pool, async (client) => {
     const row = await lockArmy(client, playerId);
     if (!band || alreadyMet(row, band)) throw new ArmyError("nobody_here", "Тут уже нікого немає.");
-    const rest = restEnds(row);
+    const rest = restEnds(row, here);
     if (rest > now) {
-      throw new ArmyError("rest", "Нові люди ще звикають до твоїх. Зачекай трохи.", {
+      throw new ArmyError("rest", "Нові люди ще звикають до твоїх. Зачекай або пройдись кілька кварталів.", {
         until: new Date(rest).toISOString(),
       });
     }

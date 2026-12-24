@@ -170,6 +170,17 @@
   width: 100%;
 }
 
+.gh-new-level {
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 168px;
+  background: url("../ui/art/frames/ring.webp") center / contain no-repeat;
+  color: var(--gold);
+  font: 800 84px / 1 var(--serif);
+  text-shadow: 0 4px 10px rgb(0 0 0 / 70%);
+}
+
 .gh-fronts {
   position: absolute;
   top: max(66px, calc(env(safe-area-inset-top) + 58px));

@@ -4,6 +4,7 @@ import { Welcome } from "./auth/Welcome";
 import { CastlePage } from "./castle/CastlePage";
 import { CreditsPage } from "./credits/CreditsPage";
 import { startReports } from "./location/report";
+import { countSteps } from "./location/walked";
 import { HomeMap } from "./map/HomeMap";
 import { ReportsPage } from "./ui/ReportsPage";
 import { Splash } from "./ui/Splash";
@@ -41,7 +42,13 @@ export function App() {
   const signedIn = session.state.status === "player";
   const inLab = path.startsWith("/lab");
   // The Lab has its own ways to move the player about.
-  useEffect(() => (signedIn && !inLab ? startReports() : undefined), [signedIn, inLab]);
+  useEffect(() => {
+    if (!signedIn || inLab) return;
+    const stops = [startReports(), countSteps()];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [signedIn, inLab]);
 
   if (path === "/credits") return <CreditsPage />;
   if (path === "/castle" && session.state.status === "player") {

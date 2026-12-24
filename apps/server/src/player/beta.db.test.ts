@@ -1,4 +1,4 @@
-import { type ArmyView, cellCenter, cellOf, chestLoot, type OutpostSite, type StepsView } from "@atlas/shared";
+import { type ArmyView, cellCenter, cellOf, chestLoot, findIn, type OutpostSite, type StepsView } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -13,6 +13,7 @@ import { savePlayerCell } from "../location/store";
 import { loadOutpostConfig } from "../outposts/config";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { loadChestRules } from "../world/chests";
+import { loadFindRules, takeFind } from "../world/finds";
 import { currentPeriod } from "../world/generation";
 import { loadPlayerConfig } from "./config";
 import { addPlayerXp } from "./levels";
@@ -175,6 +176,44 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
       expect(tries.find((t) => t.code === 200)?.body.loot).toEqual(loot);
       const gold = await Promise.all([first, second].map(async (p) => (await getBalances(db.pool, p.id)).gold));
       expect(gold.sort((a, b) => a - b)).toEqual([0, loot.gold]);
+    });
+
+    it("hold old things: a new one goes to its shelf, a known one turns into money, a full shelf brings a prize", async () => {
+      const who = await player();
+      const rules = loadFindRules();
+      const shelf = rules.shelves[0];
+      if (!shelf) throw new Error("no shelves");
+      // Chests are looked for by what lies in them: the same id always holds the same.
+      const holding = (find: string) => {
+        for (let i = 0; ; i++)
+          if (findIn(`${who.id}-${i}`, 3, rules)?.id === find) return { id: `${who.id}-${i}`, level: 3 };
+      };
+      const take = (chest: { id: string; level: number }) =>
+        withTransaction(db.pool, (client) => takeFind(client, who.id, chest));
+      const goldNow = async () => (await getBalances(db.pool, who.id)).gold;
+      const [last, ...others] = shelf.finds;
+      for (const find of others) {
+        expect(await take(holding(find.id))).toEqual({ id: find.id, first: true, prize: null });
+      }
+      expect(await goldNow()).toBe(0);
+      expect(await take(holding(last?.id ?? ""))).toEqual({ id: last?.id, first: true, prize: shelf.prize });
+      expect(await goldNow()).toBe(shelf.prize.gold);
+      expect(await take({ ...holding(last?.id ?? "") })).toMatchObject({ first: false, prize: null });
+      expect(await goldNow()).toBe((shelf.prize.gold ?? 0) + (rules.again.gold ?? 0));
+      expect((await who.call<{ found: object }>("GET", "/finds")).body.found).toMatchObject({ [last?.id ?? ""]: 2 });
+    });
+
+    it("teach a little, and a new level brings its gift once", async () => {
+      const who = await player();
+      const { levels } = loadPlayerConfig().rules;
+      const need = levels[2]?.xp ?? 0;
+      const learn = (xp: number) => withTransaction(db.pool, (client) => addPlayerXp(client, who.id, xp));
+      await learn(need);
+      const gifts = (levels[1]?.gift.gold ?? 0) + (levels[2]?.gift.gold ?? 0);
+      expect(gifts).toBeGreaterThan(0);
+      expect((await getBalances(db.pool, who.id)).gold).toBe(gifts);
+      await learn(1);
+      expect((await getBalances(db.pool, who.id)).gold).toBe(gifts);
     });
 
     it("are gone with their period, and nothing else opens", async () => {

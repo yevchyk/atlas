@@ -1,15 +1,15 @@
 {
-  "note": "Levels of a player. `xp` is the total needed for the level; it comes from battles (campaign.json, leaders.xp) and from first steps (steps.json). Sieges open at the level in castle/rules.json. First numbers; tune them here.",
+  "note": "Levels of a player. `xp` is the total needed for the level; it comes from battles (campaign.json, leaders.xp), from first steps (steps.json) and from chests (world/chests.json). `gift` comes once, with the level. Sieges open at the level in castle/rules.json. First numbers; tune them here.",
   "levels": [
     { "xp": 0, "extraOutposts": 0 },
-    { "xp": 100, "extraOutposts": 0 },
-    { "xp": 300, "extraOutposts": 1 },
-    { "xp": 700, "extraOutposts": 1 },
-    { "xp": 1400, "extraOutposts": 2 },
-    { "xp": 2500, "extraOutposts": 2 },
-    { "xp": 4200, "extraOutposts": 3 },
-    { "xp": 6800, "extraOutposts": 3 },
-    { "xp": 10500, "extraOutposts": 4 },
-    { "xp": 16000, "extraOutposts": 5 }
+    { "xp": 100, "extraOutposts": 0, "gift": { "gold": 300 } },
+    { "xp": 300, "extraOutposts": 1, "gift": { "gold": 500, "wood": 6, "ore": 6 } },
+    { "xp": 700, "extraOutposts": 1, "gift": { "gold": 800, "crystal": 2 } },
+    { "xp": 1400, "extraOutposts": 2, "gift": { "gold": 1200, "wood": 12, "ore": 12 } },
+    { "xp": 2500, "extraOutposts": 2, "gift": { "gold": 1600, "mercury": 3, "sulfur": 3 } },
+    { "xp": 4200, "extraOutposts": 3, "gift": { "gold": 2200, "crystal": 5 } },
+    { "xp": 6800, "extraOutposts": 3, "gift": { "gold": 3000, "gems": 4 } },
+    { "xp": 10500, "extraOutposts": 4, "gift": { "gold": 4000, "crystal": 6, "gems": 4 } },
+    { "xp": 16000, "extraOutposts": 5, "gift": { "gold": 6000, "crystal": 10, "gems": 10 } }
   ]
 }

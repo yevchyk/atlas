@@ -13,6 +13,8 @@ interface Props {
   busy: boolean;
   /** Newcomers are resting: nobody else can be called until then. */
   restUntil: string | null;
+  /** Enough have been called today. */
+  enough: boolean;
   /** The server already knows where the player is. */
   asked: boolean;
   onPick: (item: Around) => void;
@@ -22,7 +24,7 @@ interface Props {
 }
 
 /** Cards of everything around, the nearest first: a touch shows it on the map, the button acts. */
-export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSpot, onCall }: Props) {
+export function AroundStrip({ list, picked, busy, restUntil, enough, asked, onPick, onSpot, onCall }: Props) {
   const row = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (picked)
@@ -77,7 +79,11 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
               <span className="gh-title">
                 <b>{a.title}</b>
                 {a.open && tired ? (
-                  <small className="why">Новачки звикають. Клич о {restUntil && clock(restUntil)}</small>
+                  <small className="why">
+                    {enough
+                      ? "На сьогодні людей досить"
+                      : `Новачки звикають. Клич о ${restUntil && clock(restUntil)} або за кілька кварталів`}
+                  </small>
                 ) : (
                   !a.open && (
                     <small>

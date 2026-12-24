@@ -1,0 +1,34 @@
+import { type ReactNode, useEffect, useRef } from "react";
+import "../battle3d/battle3d.css";
+import "./ui.css";
+import "./moment.css";
+
+/** A glad moment on the whole screen: a chest opens, a level comes. One picture, few words, one button. */
+export function Moment(p: {
+  title: string;
+  /** A line over the title. */
+  over?: string;
+  art: ReactNode;
+  children?: ReactNode;
+  button?: string;
+  onClose: () => void;
+}) {
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!box.current?.open) box.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={box} className="mm" aria-label={p.title} onClose={p.onClose}>
+      <div className="mm-rays" aria-hidden="true" />
+      <div className="mm-art">{p.art}</div>
+      <div className="mm-words">
+        {p.over && <small>{p.over}</small>}
+        <h2>{p.title}</h2>
+        {p.children}
+      </div>
+      <button type="button" className="fb-main" onClick={() => box.current?.close()}>
+        {p.button ?? "Гаразд"}
+      </button>
+    </dialog>
+  );
+}

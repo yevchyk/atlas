@@ -13,6 +13,7 @@ import { loadHeroConfig } from "./heroes/config";
 import { loadPlayerConfig } from "./player/config";
 import { pushCarrier } from "./push/service";
 import { loadChestRules } from "./world/chests";
+import { loadFindRules } from "./world/finds";
 import { learnGround } from "./world/ground";
 
 const config = loadConfig();
@@ -23,6 +24,7 @@ loadHeroConfig();
 loadFieldContent();
 loadPlayerConfig();
 loadChestRules();
+loadFindRules();
 const pool = createPool(config.databaseUrl);
 const tiles = httpTiles(config.tilesUrl);
 const app = buildApp({ config, pool, tiles, logger: true });

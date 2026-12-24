@@ -1,0 +1,116 @@
+{
+  "note": "Small old things that sometimes lie in a chest and fill the shelves of the walker's diary. `chance` is percent by the level of the chest; `weight` is how often a thing comes among the others. A thing the player already has turns into `again`; a full shelf brings its `prize` once. The drawings are in apps/web/src/map/FindSign.tsx, by id.",
+  "chance": [50, 65, 100],
+  "again": { "gold": 80 },
+  "shelves": [
+    {
+      "id": "cossack",
+      "name": "Козацька скриня",
+      "prize": { "gold": 800, "crystal": 2 },
+      "finds": [
+        {
+          "id": "pipe",
+          "name": "Глиняна люлька",
+          "weight": 6,
+          "story": "Коротка, обкурена. Чубук загубився ще за гетьманів."
+        },
+        {
+          "id": "powder-horn",
+          "name": "Порохівниця",
+          "weight": 5,
+          "story": "Волячий ріг із мідним носиком. Усередині досі сухо."
+        },
+        {
+          "id": "button",
+          "name": "Мідний ґудзик",
+          "weight": 6,
+          "story": "Відірвався від жупана. Хтось тут дуже поспішав."
+        },
+        {
+          "id": "signet",
+          "name": "Перстень-печатка",
+          "weight": 1,
+          "story": "Герб стерся, лишилася шабля. Цим перстнем колись скріплювали накази."
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "name": "Бабусина полиця",
+      "prize": { "gold": 800, "wood": 15 },
+      "finds": [
+        { "id": "tile", "name": "Кахля з півником", "weight": 6, "story": "Стояла в печі й бачила сто зим." },
+        {
+          "id": "whistle",
+          "name": "Глиняний свищик",
+          "weight": 6,
+          "story": "Свисне, і сусідський пес прокинеться. Перевірено."
+        },
+        { "id": "spoon", "name": "Липова ложка", "weight": 5, "story": "Надкушена з одного боку. Борщ був гарячий." },
+        {
+          "id": "ducat",
+          "name": "Дукач",
+          "weight": 1,
+          "story": "Золота монета з бантом, найдорожче в намисті. Таке переходило від матері до доньки."
+        }
+      ]
+    },
+    {
+      "id": "ground",
+      "name": "З-під землі",
+      "prize": { "gold": 800, "ore": 15 },
+      "finds": [
+        {
+          "id": "arrowhead",
+          "name": "Наконечник стріли",
+          "weight": 6,
+          "story": "Княжі часи. Стрілець схибив, а земля зберегла."
+        },
+        {
+          "id": "whorl",
+          "name": "Рожеве пряслице",
+          "weight": 5,
+          "story": "Тягарець для веретена з овруцького каменю. На боці видряпано ім'я."
+        },
+        {
+          "id": "bracelet",
+          "name": "Скляний браслет",
+          "weight": 5,
+          "story": "Синє скло, половинка. Містянки носили такі по кілька на руці."
+        },
+        {
+          "id": "hryvnia",
+          "name": "Срібна гривня",
+          "weight": 1,
+          "story": "Шестикутний злиток. За нього давали доброго коня."
+        }
+      ]
+    },
+    {
+      "id": "witch",
+      "name": "Відьомський вузлик",
+      "prize": { "gold": 800, "mercury": 2, "sulfur": 2 },
+      "finds": [
+        {
+          "id": "horseshoe",
+          "name": "Тепла підкова",
+          "weight": 6,
+          "story": "Взимку гріє руки. Коня, що її носив, ніхто не бачив."
+        },
+        {
+          "id": "comb",
+          "name": "Мавчин гребінець",
+          "weight": 5,
+          "story": "Верба, риб'яча кістка й одна зелена волосина."
+        },
+        { "id": "key", "name": "Ключ без дверей", "weight": 5, "story": "Провертається в повітрі й тихо клацає." },
+        {
+          "id": "eye",
+          "name": "Зміїне око",
+          "weight": 1,
+          "story": "Бурштин із зіницею. Коли поруч лігво, зіниця вужчає."
+        }
+      ]
+    }
+  ]
+}

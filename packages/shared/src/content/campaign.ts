@@ -140,6 +140,8 @@ export const campaignSchema = z
         periodHours: z.number().int().min(1),
         /** Rest between two meetings of one player. */
         restMinutes: z.number().int().min(0),
+        /** Newcomers get used to the rest on the march: so many cells away from the last call nobody waits. */
+        restSteps: z.number().int().positive(),
         /** Meetings of one player in one period. */
         perPeriod: z.number().int().min(1),
         /** How far around the player the map shows them, in cells, and from how far they can be called. */

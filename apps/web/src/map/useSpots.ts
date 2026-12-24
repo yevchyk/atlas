@@ -12,6 +12,7 @@ import { refreshWallet } from "../economy/wallet";
 import { tellWhere } from "../location/report";
 import { sound } from "../sound/player";
 import { far } from "../ui/words";
+import type { Trove } from "./Treasure";
 
 /** What came of the last action at a place: words, and the resources that came with it. */
 export interface SpotNews {
@@ -28,6 +29,8 @@ export function useSpots(position: LatLng | null, moved: number) {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [news, setNews] = useState<SpotNews | null>(null);
+  /** What the chest just opened had in it: shown on the whole screen. */
+  const [trove, setTrove] = useState<Trove | null>(null);
   const here = useRef(position);
   here.current = position;
 
@@ -48,7 +51,7 @@ export function useSpots(position: LatLng | null, moved: number) {
   }, [look, moved]);
 
   /** Does something at a place and tells how it went. True when it worked. */
-  const act = async (work: () => Promise<SpotNews>): Promise<boolean> => {
+  const act = async (work: () => Promise<SpotNews | null>): Promise<boolean> => {
     setBusy(true);
     try {
       await tellWhere();
@@ -72,6 +75,8 @@ export function useSpots(position: LatLng | null, moved: number) {
     busy,
     news,
     forget: () => setNews(null),
+    trove,
+    closeTrove: () => setTrove(null),
     place: () =>
       act(async () => {
         const at = here.current;
@@ -103,11 +108,8 @@ export function useSpots(position: LatLng | null, moved: number) {
     open: (id: string) =>
       act(async () => {
         try {
-          const { loot } = await api<{ loot: WalletChanges }>(`/world/chests/${encodeURIComponent(id)}/open`, {
-            method: "POST",
-          });
-          coins();
-          return { text: "У скрині:", gain: loot };
+          setTrove(await api<Trove>(`/world/chests/${encodeURIComponent(id)}/open`, { method: "POST" }));
+          return null;
         } catch (error) {
           // Somebody else has it: it leaves the map too.
           if (!(error instanceof ApiError) || (error.code !== "already_open" && error.code !== "not_found"))

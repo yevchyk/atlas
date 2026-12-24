@@ -2,6 +2,8 @@ import type { NearbyObjectView, OutpostSite, OutpostView, StepView } from "@atla
 import { describe, expect, it } from "vitest";
 import objectsJson from "../../../../content/world/objects.json";
 import { around } from "./around";
+import { drawn } from "./FindSign";
+import { findRules } from "./finds";
 import { placeColor, placeName, placeSign } from "./places";
 import { nextStep } from "./Steps";
 
@@ -29,6 +31,10 @@ const post = (id: string, ready: OutpostView["ready"], dLat = 0) =>
 const spotted = { outposts: [], site: null, opened: new Set<string>() };
 
 describe("places on the map", () => {
+  it("every old thing from a chest has its drawing", () => {
+    for (const shelf of findRules.shelves) for (const find of shelf.finds) expect(drawn(find.id), find.id).toBe(true);
+  });
+
   it("a chest opens from near by, a mill only tells about itself", () => {
     const list = around(here, null, [thing("m", "sawmill"), thing("a", "chest"), thing("b", "chest", 0.02)], []);
     expect(list.map((a) => [a.key, a.open])).toEqual([

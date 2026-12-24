@@ -20,6 +20,8 @@ export const chestRulesSchema = z
         z
           .object({
             gold: range,
+            /** What finding it teaches: a level grows from walks too. */
+            xp: z.number().int().min(0),
             /** One of these comes along: resource, from, to. */
             also: z.array(z.tuple([resourceIdSchema, z.number().int().positive(), z.number().int().positive()])).min(1),
           })
@@ -30,9 +32,12 @@ export const chestRulesSchema = z
   .strict();
 export type ChestRules = z.infer<typeof chestRulesSchema>;
 
+export const chestLevel = (level: number, rules: ChestRules): ChestRules["levels"][number] =>
+  rules.levels[Math.min(Math.max(1, level), rules.levels.length) - 1] as ChestRules["levels"][number];
+
 /** What lies in a chest. The same chest always holds the same, so opening it again changes nothing. */
 export function chestLoot(id: string, level: number, rules: ChestRules): WalletChanges {
-  const kind = rules.levels[Math.min(Math.max(1, level), rules.levels.length) - 1] as ChestRules["levels"][number];
+  const kind = chestLevel(level, rules);
   const rng = createRng(seedFromString(`chest:${id}`));
   const gold = rng.int(kind.gold[0], kind.gold[1]);
   const [resource, from, to] = kind.also[rng.int(0, kind.also.length - 1)] as [ResourceId, number, number];

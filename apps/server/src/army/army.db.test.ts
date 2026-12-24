@@ -1,4 +1,4 @@
-import { cellCenter, cellOf, type LatLng, nearbyCells, offsetMeters } from "@atlas/shared";
+import { cellCenter, cellOf, cellSteps, type LatLng, nearbyCells, offsetMeters } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -116,6 +116,10 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     const after = await wildAround(db.pool, id, now + 1000);
     expect(after.bands?.some((b) => b.cell === far?.cell)).toBe(false);
     expect(after.restUntil).not.toBeNull();
+    // A walk is as good as a rest: some cells away the next one can be called at once.
+    const away = nearbyCells(far?.cell as string, 2).find((cell) => cellSteps(cell, far?.cell as string) === 2);
+    await savePlayerCell(db.pool, id, cellCenter(away as string), "gps");
+    expect((await wildAround(db.pool, id, now + 1000)).restUntil).toBeNull();
     // Only the last meeting is remembered, not a list of places.
     const { rows } = await db.pool.query("SELECT * FROM army_players WHERE player_id = $1", [id]);
     expect(JSON.stringify(rows[0]).match(/89[0-9a-f]{13}/g)).toEqual([far?.cell]);

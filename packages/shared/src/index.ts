@@ -38,6 +38,7 @@ export * from "./player/reports";
 export * from "./player/steps";
 export * from "./random/rng";
 export * from "./world/chests";
+export * from "./world/finds";
 export * from "./world/forbidden";
 export * from "./world/lairs";
 export * from "./world/nearby";

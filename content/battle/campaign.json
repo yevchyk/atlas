@@ -179,6 +179,7 @@
     "chance": 45,
     "periodHours": 24,
     "restMinutes": 30,
+    "restSteps": 2,
     "perPeriod": 8,
     "showSteps": 2,
     "takeSteps": 0,
