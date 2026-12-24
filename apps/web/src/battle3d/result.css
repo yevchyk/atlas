@@ -112,6 +112,24 @@
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
+.fb-result .fb-prize {
+  padding: 12px 18px;
+}
+.fb-result .fb-prize .fb-spoils {
+  padding: 0;
+  border: 0;
+}
+.fb-prize dd {
+  font-size: 21px;
+}
+.fb-prize .ui-price,
+.fb-prize .fb-faces {
+  font-size: 21px;
+}
+.fb-prize .fb-faces img {
+  width: 34px;
+  height: 40px;
+}
 .fb-result-buttons {
   position: relative;
   z-index: 1;

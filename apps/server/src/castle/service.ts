@@ -57,7 +57,8 @@ async function checkSpot(pool: Pool, playerId: string, point: LatLng): Promise<C
     maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
     maxSteps: rules.presence.placeMaxCellSteps,
   });
-  if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
+  if (problem === "location_required")
+    throw new CastleError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
   if (problem === "too_far") throw new CastleError(problem, "Замок ставлять там, де стоїш.");
   const zones = await forbiddenZonesAt(pool, point);
   if (zones.length > 0) {

@@ -55,7 +55,7 @@ export function shotsOf({ film, view, events }: Pick<FieldBattleReply, "film" | 
 }
 
 /** The part of the server this game talks to, so that tests can stand in for it. */
-export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "auto">;
+export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "auto" | "hurry">;
 
 /**
  * A battle that lives on the server. The screen shows orders at once and asks for the new state after every
@@ -64,6 +64,7 @@ export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "a
 export class RemoteFieldGame implements FieldGame {
   readonly online = true;
   readonly watching: boolean;
+  readonly canHurry: boolean;
   readonly side: FieldSide;
   readonly grid: FieldGrid;
   readonly tickSeconds: number;
@@ -80,6 +81,7 @@ export class RemoteFieldGame implements FieldGame {
   onSeen: ((tick: number) => void) | null = null;
 
   private led: boolean;
+  private hurries = 1;
   private nextTickAt: number | null;
   /** How far the clock of the server is ahead of this device, milliseconds. */
   private ahead: number;
@@ -98,6 +100,7 @@ export class RemoteFieldGame implements FieldGame {
     this.id = reply.id;
     this.side = reply.side;
     this.watching = !reply.mine;
+    this.canHurry = reply.mine && reply.kind !== "siege";
     this.grid = prepareField(scenarioMap(map, scenario));
     this.tickSeconds = reply.tickSeconds;
     this.view = reply.view;
@@ -131,6 +134,23 @@ export class RemoteFieldGame implements FieldGame {
     this.send(() => this.from.auto(this.id, on, this.view.tick));
   }
 
+  get pace(): number {
+    return this.hurries;
+  }
+
+  set pace(times: number) {
+    if (times === this.hurries || !this.canHurry) return;
+    this.hurries = times;
+    this.plan();
+  }
+
+  /** At a double pace every tick is asked for in half its time; at a higher one several come together. */
+  private get stride(): { ticks: number; seconds: number } | null {
+    if (this.hurries <= 1 || this.view.phase !== "fight") return null;
+    const ticks = Math.min(3, Math.ceil(this.hurries / 2));
+    return { ticks, seconds: this.tickSeconds / 2 };
+  }
+
   open(): void {
     this.isOpen = true;
     document.addEventListener("visibilitychange", this.wake);
@@ -155,16 +175,21 @@ export class RemoteFieldGame implements FieldGame {
     return this.view.phase === "fight" || (this.watching && this.view.phase === "deploy");
   }
 
-  private plan(wait = this.view.phase === "deploy" ? LINE_UP : this.nextIn * 1000 + LATE): void {
+  private plan(wait?: number): void {
     clearTimeout(this.timer);
     if (!this.isOpen || !this.goesOn || document.hidden) return;
-    this.timer = setTimeout(() => this.ask(), Math.max(250, wait));
+    const { stride } = this;
+    const usual = stride ? stride.seconds * 1000 : this.view.phase === "deploy" ? LINE_UP : this.nextIn * 1000 + LATE;
+    this.timer = setTimeout(() => this.ask(), Math.max(250, wait ?? usual));
   }
 
   private ask(): void {
     clearTimeout(this.timer);
-    this.from
-      .battle(this.id, this.view.tick)
+    const { stride } = this;
+    const answer = stride
+      ? this.from.hurry(this.id, stride.ticks, this.view.tick)
+      : this.from.battle(this.id, this.view.tick);
+    answer
       .then((reply) => this.take(reply))
       .catch(() => {
         this.onTrouble?.("Немає зв'язку. Бій триває, пробую ще раз");
@@ -212,7 +237,7 @@ export class RemoteFieldGame implements FieldGame {
       }
       // After an absence only the last moments are shown on the field; the rest is told in words.
       const events: FieldEvent[] = reply.events.filter((e) => !long || e.tick === reply.tick).map((e) => e.event);
-      this.onTick?.(this.view, events, long ? CATCH_UP : Math.min(WALK, this.tickSeconds));
+      this.onTick?.(this.view, events, long ? CATCH_UP : (this.stride?.seconds ?? Math.min(WALK, this.tickSeconds)));
       if (this.isOpen) this.onSeen?.(reply.tick);
     } else this.onChange?.(this.view);
     this.plan();

@@ -134,7 +134,7 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     const first = await one.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: strong });
     expect(first.code).toBe(201);
     const { battle } = first.body;
-    expect(battle).toMatchObject({ kind: "lair", name: "Лігво, Головна вулиця", side: "attacker", format: "medium" });
+    expect(battle).toMatchObject({ kind: "lair", name: "Лігво, Головна вулиця", side: "attacker", format: "quick" });
     expect(tiles.asked).toBeGreaterThan(asked);
     const before = tiles.asked;
     const second = await two.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small });
@@ -185,9 +185,9 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
 
     const over = await end(id, battle.id, "attacker");
     const { campaign } = loadFieldContent();
-    const { loot } = campaign.lair.levels[2] as (typeof campaign.lair.levels)[number];
+    const { loot, xp } = campaign.lair.levels[2] as (typeof campaign.lair.levels)[number];
     expect(over).toMatchObject({ status: "finished", winner: "attacker", result: { loot } });
-    expect(over.result?.leader).toEqual({ name: "Ярема Сивий", xp: campaign.leaders.xp.medium, out: false });
+    expect(over.result?.leader).toEqual({ name: "Ярема Сивий", xp, out: false });
     expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));
     expect((await getLair(db.pool, lair))?.cleared).toBe(true);
     const next = await player(at);

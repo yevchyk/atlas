@@ -263,7 +263,8 @@ export async function startBuilding(
       maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
       maxSteps: rules.construction.presenceMaxCellSteps,
     });
-    if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
+    if (problem === "location_required")
+      throw new CastleError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
     if (problem === "too_far") throw new CastleError(problem, "Будувати можна лише біля замку.");
   }
 
@@ -354,7 +355,8 @@ export async function collectCastleIncome(
       maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
       maxSteps: rules.income.collectMaxCellSteps,
     });
-    if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
+    if (problem === "location_required")
+      throw new CastleError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
     if (problem === "too_far") throw new CastleError(problem, "Дохід забирають біля замку.");
   }
   const collected = await withTransaction(pool, async (client) => {
@@ -390,7 +392,8 @@ export async function recruitCard(
       maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
       maxSteps: rules.recruit.presenceMaxCellSteps,
     });
-    if (problem === "location_required") throw new CastleError(problem, "Спершу надішли своє місцезнаходження.");
+    if (problem === "location_required")
+      throw new CastleError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
     if (problem === "too_far") throw new CastleError(problem, "Наймати можна лише в замку.");
   }
   const card = await withTransaction(pool, async (client) => {

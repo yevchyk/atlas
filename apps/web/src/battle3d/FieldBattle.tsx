@@ -17,7 +17,7 @@ import {
   strategyIds,
   strengthLeft,
 } from "@atlas/battle/field";
-import { type FieldMap, giftText, type SpellId, type Troop, troopClassIds } from "@atlas/shared";
+import { type FieldMap, type SpellId, type Troop, troopClassIds } from "@atlas/shared";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
@@ -127,7 +127,6 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         when && order.type !== "cast" && order.type !== "rally" && order.type !== "disengage"
           ? { ...order, condition: when === "enemy-near" ? { when, act: "attack" } : { when, act: "retreat" } }
           : order;
-      const cost = game.cost(full);
       const problem = game.order(full);
       if (problem) {
         say(problems[problem], true);
@@ -136,15 +135,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       }
       sound.play("order");
       sound.shake(12);
-      const left = game.view.sides[side];
-      const soon = game.online && game.nextIn > 3 ? `рушать за ${time(game.nextIn)}` : null;
-      say(`${soon ? "Наказ віддано" : "Виконано"} −${cost} · ${soon ?? `запас ${left.points}/${left.cap}`}`);
+      // What is done at once is seen on the field; words are for an order that has to wait.
+      if (game.online && game.nextIn > 3) say(`Наказ віддано, рушать за ${time(game.nextIn)}`);
       setView(game.view);
       setCondition(null);
       if (live.current.teaching) setGiven((all) => [...all, full]);
       return true;
     },
-    [game, side, say],
+    [game, say],
   );
 
   const select = useCallback((id: string) => {
@@ -340,7 +338,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const { speed: chosenSpeed, paused: still, rush: hurry } = live.current;
-      const pace = game.phase !== "fight" || game.online ? 1 : still ? 0 : hurry ? 9 : chosenSpeed;
+      const pace = game.phase !== "fight" || !game.canHurry ? 1 : still ? 0 : hurry ? 9 : chosenSpeed;
+      game.pace = pace;
       // While a lesson waits for the player only the hour stands still, not the men and the grass.
       if (game.phase === "fight" && pace > 0 && !live.current.hold) game.advance(dt * pace);
       made.frame(dt, pace);
@@ -822,7 +821,9 @@ function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush
           <b>{scenario[side].name}</b>
           <Strength side="own" left={a} />
         </span>
-        <strong>{view.phase === "deploy" ? "стрій" : <Clock game={game} total={total} tick={view.tick} />}</strong>
+        <strong>
+          {view.phase === "deploy" ? "стрій" : teaching ? "бій" : <Clock game={game} total={total} tick={view.tick} />}
+        </strong>
         <span>
           <b>{scenario[foe].name}</b>
           <Strength side="foe" left={b} />
@@ -834,11 +835,13 @@ function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush
         </button>
       )}
       <div className="fb-time">
-        {view.phase === "fight" && !game.online && !teaching && (
+        {view.phase === "fight" && game.canHurry && !teaching && (
           <>
-            <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
-              <Icon name={paused ? "play" : "pause"} />
-            </button>
+            {!game.online && (
+              <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
+                <Icon name={paused ? "play" : "pause"} />
+              </button>
+            )}
             <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
               ×{speed}
             </button>
@@ -899,18 +902,27 @@ function Missed(p: {
   );
 }
 
+/** Before the battle: one button. How the squads behave on their own is for those who ask. */
 function Deploy(p: { doctrine: StrategyId; onDoctrine: (d: StrategyId) => void; onStart: () => void }) {
+  const [open, setOpen] = useState(false);
   return (
     <div className="fb-panel fb-deploy">
-      <div className="fb-doctrines">
-        {strategyIds.map((d) => (
-          <button key={d} type="button" className={d === p.doctrine ? "on" : ""} onClick={() => p.onDoctrine(d)}>
-            {doctrines[d].name}
-          </button>
-        ))}
-      </div>
+      {open && (
+        <div className="fb-doctrines">
+          {strategyIds.map((d) => (
+            <button key={d} type="button" className={d === p.doctrine ? "on" : ""} onClick={() => p.onDoctrine(d)}>
+              {doctrines[d].name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="fb-deploy-row">
-        <small>{doctrines[p.doctrine].about} Загони можна перетягнути в межах рамки.</small>
+        <span>
+          <small>{open ? doctrines[p.doctrine].about : "Загони можна перетягнути."}</small>
+          <button type="button" className="fb-link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            {open ? "Сховати" : "Тактика"}
+          </button>
+        </span>
         <button type="button" className="fb-main" onClick={p.onStart}>
           До бою
         </button>
@@ -949,6 +961,16 @@ interface OrdersProps {
   onClose: () => void;
 }
 
+/** Whether the player keeps the further orders open: remembered from battle to battle. */
+const moreOrders = {
+  get: () => localStorage.getItem("atlas.orders") === "all",
+  turn(on: boolean) {
+    if (on) localStorage.setItem("atlas.orders", "all");
+    else localStorage.removeItem("atlas.orders");
+    return on;
+  },
+};
+
 function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: OrdersProps) {
   const { rules, troops } = roster.context;
   const first = squads[0] as Squad;
@@ -961,7 +983,6 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
   const fleeing = squads.every((s) => s.status === "fleeing");
   const shoots = squads.some((s) => troops[s.troop]?.attack === "ranged" || troops[s.troop]?.attack === "magic-area");
   const spells = first.hero ? (first.hero.spells ?? (Object.keys(rules.spells) as SpellId[])) : [];
-  const gift = giftOf(first.hero, rules);
   const lasts = aim ? (rules.spells[aim]?.ticks ?? 0) * formatOf(rules, view.format).tickSeconds : 0;
   const hint = aim
     ? aimHints[rules.spells[aim]?.aim ?? "place"]
@@ -974,7 +995,9 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
   const taught = own.spent > 4 && !aim && !fleeing;
   /** Conditions are for those who know the plain orders: they open by their own button. */
   const [terms, setTerms] = useState(false);
-  const [gifted, setGifted] = useState(false);
+  /** Touching the field and the enemy is enough for most battles; the rest opens for those who want it. */
+  const [more, setMore] = useState(moreOrders.get);
+  const open = more || group || many;
   const next: Stance[] = shoots ? ["attack", "defend", "hold-fire"] : ["attack", "defend"];
   return (
     <div className="fb-orders">
@@ -985,13 +1008,12 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
         <small>{many ? squads.map((s) => s.name).join(", ") : doing(first, foe)}</small>
         <Icon name="close" size={12} />
       </button>
-      {first.hero && !many && (aim || (gift && gifted)) && (
+      {first.hero && !many && aim && (
         <p className="fb-tells" role="status">
-          <b>{aim ? rules.spells[aim]?.name : gift?.name}.</b>{" "}
-          {aim ? rules.spells[aim]?.about.replace("{t}", span(lasts)) : gift && giftText(gift, first.hero.level ?? 1)}
+          <b>{rules.spells[aim]?.name}.</b> {rules.spells[aim]?.about.replace("{t}", span(lasts))}
         </p>
       )}
-      {terms && !fleeing && (
+      {open && terms && !fleeing && (
         <div className="fb-conditions">
           <button
             type="button"
@@ -1033,20 +1055,14 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
               </button>
             );
           })}
-          {gift && (
-            <button
-              type="button"
-              className={`fb-spell fb-gift ${gifted && !aim ? "on" : ""}`}
-              aria-pressed={gifted}
-              aria-label={`Дар героя: ${gift.name}`}
-              onClick={() => setGifted((g) => !g)}
-            >
-              <Icon name="star" size={24} />
-            </button>
-          )}
         </div>
       )}
-      <div className="fb-buttons">
+      {!open && !fleeing && (
+        <button type="button" className="fb-link" onClick={() => setMore(moreOrders.turn(true))}>
+          Ще накази
+        </button>
+      )}
+      <div className="fb-buttons" hidden={!open && !fleeing}>
         {fleeing ? (
           <Order
             icon="rally"
@@ -1078,6 +1094,7 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
         {!fleeing && (
           <Order icon="condition" name="Умова" on={terms || condition !== null} onTap={() => setTerms((t) => !t)} />
         )}
+        {!fleeing && !group && <Order icon="close" name="Сховати" onTap={() => setMore(moreOrders.turn(false))} />}
       </div>
     </div>
   );

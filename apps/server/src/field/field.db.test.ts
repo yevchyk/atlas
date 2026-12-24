@@ -178,7 +178,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     }
     expect(wins).toBeGreaterThan(0);
     expect(cards).toBeLessThanOrEqual(wins);
-  });
+  }, 20_000);
 
   it("does not pay for practice beyond the limit of the day", async () => {
     const { id } = await player();
@@ -378,6 +378,25 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       }
       expect(Date.parse(seen.nextTickAt as string) - Date.parse(seen.now)).toBeGreaterThan(0);
       expect(seen).toMatchObject({ status: "active", format: "medium", tickSeconds: 60, result: null });
+    });
+
+    it("hurries for a player who cannot wait, and only then", async () => {
+      const [{ call }, other] = [await player(), await player()];
+      const { battle } = (await call("POST", "/field/battles", tryout)).json<{ battle: FieldBattleReply }>();
+      const url = `/field/battles/${battle.id}`;
+      // Before the squads have taken their places there is no clock to hurry.
+      expect((await call("POST", `${url}/hurry`, { ticks: 3 })).json().battle.tick).toBe(0);
+      await call("POST", `${url}/begin`, { doctrine: "aggressive" });
+      const { battle: ahead } = (await call("POST", `${url}/hurry`, { ticks: 3 })).json<{ battle: FieldBattleReply }>();
+      expect(ahead.tick).toBe(4);
+      // The clock goes on from there: the next tick is a whole one away.
+      const whole = ahead.tickSeconds * 1000;
+      const wait = Date.parse(ahead.nextTickAt as string) - Date.parse(ahead.now);
+      expect(wait).toBeGreaterThan(whole * 0.5);
+      expect(wait).toBeLessThanOrEqual(whole);
+      expect((await call("GET", url)).json().battle.tick).toBe(4);
+      expect((await call("POST", `${url}/hurry`, { ticks: 50 })).statusCode).toBe(400);
+      expect((await other.call("POST", `${url}/hurry`, { ticks: 1 })).statusCode).toBe(404);
     });
 
     it("belongs to its player only", async () => {

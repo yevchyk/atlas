@@ -68,6 +68,8 @@ export const campaignSchema = z
                 name: z.string().min(1),
                 format: z.enum(battleFormatIds),
                 worth: z.number().int().min(100),
+                /** What a victory teaches the player and the leader. */
+                xp: count,
                 boss: z.boolean().default(false),
                 loot: amounts,
               })

@@ -38,6 +38,8 @@ function box() {
   const reply = (since = 0): FieldBattleReply =>
     ({
       id: "b",
+      mine: true,
+      kind: "lair",
       side: "attacker",
       tick: state.battle.tick,
       tickSeconds: 60,
@@ -74,6 +76,11 @@ function box() {
     },
     async auto(_id, on, since) {
       state.auto = on;
+      return reply(since);
+    },
+    async hurry(_id, ticks, since) {
+      if (state.from !== null) state.from = Date.now() - (state.battle.tick + ticks) * 60_000;
+      catchUp();
       return reply(since);
     },
   };
@@ -114,6 +121,24 @@ describe("a battle on the server, seen from the phone", () => {
     game.close();
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(calls.battle).toBe(5);
+  });
+
+  it("goes faster when the player cannot wait", async () => {
+    const { game, calls } = await started();
+    const ticks: number[] = [];
+    game.onTick = (view) => ticks.push(view.tick);
+    game.pace = 2;
+    await vi.advanceTimersByTimeAsync(3 * 30_000 + 100);
+    expect(ticks).toEqual([2, 3, 4]);
+    game.pace = 4;
+    await vi.advanceTimersByTimeAsync(2 * 30_000 + 100);
+    expect(ticks).toEqual([2, 3, 4, 6, 8]);
+    // Back at its own pace it asks after whole ticks again.
+    game.pace = 1;
+    await vi.advanceTimersByTimeAsync(60_000 + 500);
+    expect(ticks.at(-1)).toBe(9);
+    expect(calls.battle).toBe(1);
+    game.close();
   });
 
   it("shows an order at once and takes it back when the server refuses", async () => {

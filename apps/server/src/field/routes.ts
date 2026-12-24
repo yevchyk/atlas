@@ -9,6 +9,7 @@ import { claimNight, getNight, planNight, replayNight } from "./night";
 import { listNotes, readNotes } from "./notes";
 import {
   beginFieldBattle,
+  hurryFieldBattle,
   leaveFieldBattle,
   listFieldBattles,
   lookAtFieldBattle,
@@ -111,6 +112,9 @@ function sendError(reply: FastifyReply, error: unknown) {
     .send({ error: error.code, message: error.message, ...(error.problem ? { problem: error.problem } : {}) });
 }
 
+/** So many ticks at once: more would look like a jump. */
+const MOST_HURRY = 3;
+
 /**
  * POST /field/battles {scenario, army, format?, squads} — call my squads to the field.
  * GET /field/first — the streets around me, for the first battle.
@@ -128,6 +132,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * GET /field/battles/:id?since= — the field as I may see it, with events after the tick `since`.
  * POST /field/battles/:id/orders {order} — an order for command points, from the next tick.
  * POST /field/battles/:id/auto {on} — let the game's commander lead my side, or take it back.
+ * POST /field/battles/:id/hurry {ticks} — the next ticks at once, where nobody else is on the field.
  * POST /field/battles/:id/leave — give up the field: a defeat, the living come home.
  * GET /notes, POST /notes/read {last} — what happened while I was not looking.
  */
@@ -347,6 +352,21 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     if (!body.success || !query.success) return reply.code(400).send(invalid("Потрібно on: true або false."));
     try {
       const row = await setFieldAuto(pool, request.player.id, id.data.id, body.data.on);
+      return { battle: replyOf(row, query.data.since) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/battles/:id/hurry", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    const body = z.object({ ticks: z.number().int().min(1).max(MOST_HURRY) }).safeParse(request.body);
+    const query = sinceQuery.safeParse(request.query);
+    if (!body.success || !query.success) return reply.code(400).send(invalid(`ticks: від 1 до ${MOST_HURRY}.`));
+    try {
+      const row = await hurryFieldBattle(pool, request.player.id, id.data.id, body.data.ticks);
       return { battle: replyOf(row, query.data.since) };
     } catch (error) {
       return sendError(reply, error);

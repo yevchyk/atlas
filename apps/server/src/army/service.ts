@@ -391,7 +391,8 @@ export async function meetWild(
 ): Promise<{ taken: Army; army: ArmyView }> {
   const { wild } = loadFieldContent().campaign;
   const here = await freshCell(pool, playerId);
-  if (!here) throw new ArmyError("location_required", "Спершу надішли своє місцезнаходження.");
+  if (!here)
+    throw new ArmyError("location_required", "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
   const band = await bandIn(pool, cell, now);
   const beside = () =>
     at && band && nearbyCells(here, 1).includes(cellOf(at)) && distanceMeters(at, band.at) <= wild.takeMeters;

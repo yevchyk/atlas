@@ -176,10 +176,11 @@ export function OnlineHall({
       <FieldBattle
         key={running.game.id}
         {...running}
-        next={night || page === "castle" ? "До замку" : undefined}
+        next={night || page === "castle" ? "До замку" : lair || castle ? "На мапу" : undefined}
         onLeave={() => {
           setRunning(null);
-          if (open || lair || castle) window.location.hash = "#/battles";
+          if (lair || castle) window.location.hash = hrefOf.map;
+          else if (open) window.location.hash = hrefOf.battles;
         }}
       />
     );

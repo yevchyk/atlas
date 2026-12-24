@@ -120,7 +120,7 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
       const { id, call } = await player();
       const at = { lat: 50.7, lng: 26.3 };
       const url = `/outposts/site?lat=${at.lat}&lng=${at.lng}`;
-      expect((await call<{ site: OutpostSite }>("GET", url)).body.site.problem).toContain("місцезнаходження");
+      expect((await call<{ site: OutpostSite }>("GET", url)).body.site.problem).toContain("шукає, де ти");
       await savePlayerCell(db.pool, id, at, "gps");
       const { site } = (await call<{ site: OutpostSite }>("GET", url)).body;
       expect(site).toMatchObject({ problem: null, cost: null, count: 0 });

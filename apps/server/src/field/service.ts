@@ -166,6 +166,8 @@ async function withBattle(
   playerId: string | null,
   now: number,
   change: (row: FieldBattleRow, context: FieldContext, grid: FieldGrid) => void = () => undefined,
+  /** So many ticks come ahead of their time, where nobody else waits for them. */
+  hurry = 0,
 ): Promise<FieldBattleRow> {
   const notes: Array<{ to: string; note: NoteText }> = [];
   let changed = false;
@@ -186,6 +188,10 @@ async function withBattle(
     // A besieger who does not begin holds the castle's owner up, so the battle begins without them.
     const begins = lineUpEnds(row);
     if (begins !== null && now >= begins) row.clock_from = new Date(begins);
+    if (hurry > 0 && row.clock_from && row.kind !== "siege") {
+      const from = now - (row.state.tick + hurry) * tickMs(row);
+      row.clock_from = new Date(Math.min(row.clock_from.getTime(), from));
+    }
     const before = JSON.stringify([row.state.tick, row.auto]);
     const due = row.clock_from ? ticksDue(row.state, row.clock_from.getTime(), now, tickMs(row) / 1000) : 0;
     let fresh: LoggedEvent[] = [];
@@ -317,12 +323,13 @@ const addUp = (a: WalletChanges, b: WalletChanges): WalletChanges => {
   return sum;
 };
 
-/** What a victory brings: a lair keeps its own treasure, a scenario pays by its length. */
-async function lootOf(client: PoolClient, row: FieldBattleRow): Promise<WalletChanges> {
+/** What a victory brings and teaches: a lair keeps its own treasure, a scenario pays by its length. */
+async function prizeOf(client: PoolClient, row: FieldBattleRow): Promise<{ loot: WalletChanges; xp: number }> {
   const { campaign } = loadFieldContent();
-  if (row.kind !== "lair") return campaign.rewards[row.state.format] ?? {};
+  const { format } = row.state;
+  if (row.kind !== "lair") return { loot: campaign.rewards[format] ?? {}, xp: campaign.leaders.xp[format] };
   const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
-  return lairLevel(campaign.lair, rows[0]?.level ?? 1).loot;
+  return lairLevel(campaign.lair, rows[0]?.level ?? 1);
 }
 
 const DAY = 24 * 3_600_000;
@@ -345,9 +352,8 @@ async function paysToday(client: PoolClient, row: FieldBattleRow, player: ArmyRo
 }
 
 /** What this battle has taught, the player and the leader alike. */
-function lessonOf(row: FieldBattleRow, paid: boolean): number {
-  const { xp, xpLost } = loadFieldContent().campaign.leaders;
-  const full = xp[row.state.format];
+function lessonOf(row: FieldBattleRow, paid: boolean, full: number): number {
+  const { xpLost } = loadFieldContent().campaign.leaders;
   return row.winner === row.side && paid ? full : Math.round((full * xpLost) / 100);
 }
 
@@ -415,7 +421,8 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   const player = await lockArmy(client, row.player_id);
   const won = row.winner === row.side;
   const paid = !won || (await paysToday(client, row, player, now));
-  const xp = lessonOf(row, paid);
+  const prize = await prizeOf(client, row);
+  const xp = lessonOf(row, paid, prize.xp);
   await dismissLeader(client, row, row.result, xp);
   await addPlayerXp(client, row.player_id, xp);
   if (!paid) row.result.unpaid = true;
@@ -440,7 +447,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     back = addToArmy(back, row.result.joined);
 
     if (row.kind === "lair" && row.target) await clearObject(client, row.target, row.player_id);
-    const loot = await lootOf(client, row);
+    const { loot } = prize;
     if (Object.values(loot).some((n) => (n ?? 0) > 0)) {
       await changeWalletInTransaction(client, row.player_id, loot, {
         reason: "battle_loot",
@@ -528,6 +535,17 @@ export async function setFieldAuto(
     if (row.status === "finished") throw over();
     row.auto = auto;
   });
+}
+
+/** The next ticks at once: only beasts and the player are on the field. A siege keeps to its hours. */
+export async function hurryFieldBattle(
+  pool: Pool,
+  playerId: string,
+  battleId: string,
+  ticks: number,
+  now = gameNow(),
+): Promise<FieldBattleRow> {
+  return withBattle(pool, battleId, playerId, now, undefined, ticks);
 }
 
 /** Gives the field up: a defeat, but those who still live come home. */

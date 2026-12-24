@@ -12,6 +12,7 @@ import { server } from "./api";
 export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: FieldBattleReply) => Promise<void> }) {
   const { id, known } = p;
   const look = useCallback(async (): Promise<Target> => {
+    await tellWhere();
     const lair = await server.lair(id);
     return {
       ...lair,

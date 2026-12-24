@@ -1,5 +1,5 @@
 import { type Army, type BandView, troopWorth } from "@atlas/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { faceOfBand } from "./band";
 import type { Roster } from "./data";
 import { Faces } from "./Faces";
@@ -22,6 +22,8 @@ export function SquadPicker(p: {
   squads: OwnSquad[];
   most?: number;
   onSquads: (squads: OwnSquad[]) => void;
+  /** What else can be changed together with the squads. */
+  more?: ReactNode;
 }) {
   const { home, known, squads, bands = [], most = mostSquads } = p;
   const [editing, setEditing] = useState(false);
@@ -90,6 +92,7 @@ export function SquadPicker(p: {
             })}
         </div>
       )}
+      {editing && p.more}
     </>
   );
 }

@@ -764,6 +764,34 @@
   color: var(--dim);
   font-size: 13px;
 }
+.fb-deploy-row > span {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+/* A way to what few people need: a word, not a button. */
+.fb .fb-link {
+  min-height: 34px;
+  padding: 2px 10px;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: 700 15px / 1 var(--serif);
+  text-decoration: underline;
+  text-decoration-color: rgb(232 196 106 / 40%);
+  text-underline-offset: 4px;
+}
+.fb-deploy .fb-link {
+  padding-left: 0;
+}
+.fb-orders .fb-link {
+  justify-self: center;
+  align-self: center;
+  text-shadow: 0 1px 4px #000;
+}
+.fb-buttons[hidden] {
+  display: none;
+}
 
 .fb .fb-peek {
   display: flex;

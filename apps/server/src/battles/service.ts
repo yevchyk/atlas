@@ -208,7 +208,7 @@ export async function startLairBattle(
   const here = await getPlayerCell(pool, playerId);
   const age = here ? (Date.now() - here.updatedAt.getTime()) / 60_000 : Number.POSITIVE_INFINITY;
   if (!here || age > timing.startLocationMaxAgeMinutes) {
-    throw new BattleError("location_required", "Спершу надішли своє місцезнаходження.");
+    throw new BattleError("location_required", "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
   }
   let steps = Number.POSITIVE_INFINITY;
   try {
@@ -452,7 +452,7 @@ export const siegeMessages: Record<SiegeProblem, string> = {
   not_found: "Такого замку немає.",
   own_castle: "Це твій замок.",
   level_too_low: `Облоги відкриваються з ${loadCastleRules().siege.minPlayerLevel} рівня.`,
-  location_required: "Спершу надішли своє місцезнаходження.",
+  location_required: "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.",
   too_far: "Облогу починають ближче до замку.",
   under_siege: "Цей замок уже в облозі.",
   shielded: "Замок під захисним щитом після недавньої облоги.",

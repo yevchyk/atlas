@@ -58,7 +58,7 @@ const selectOutpost = `SELECT id, owner_id, cell, ST_Y(location) AS lat, ST_X(lo
   FROM outposts`;
 
 const presenceMessages = {
-  location_required: "Спершу надішли своє місцезнаходження.",
+  location_required: "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.",
   too_far: "Ти задалеко від цього місця.",
 } as const;
 

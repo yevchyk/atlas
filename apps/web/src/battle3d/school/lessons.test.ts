@@ -13,8 +13,8 @@ const scenario = fieldScenarioSchema.parse(read("first.json"));
 const map = fieldMapSchema.parse(read(`fields/${scenario.map}.json`));
 
 /** A pupil who touches whatever glows, or one who never touches anything. */
-function attend(seed: number, obedient = true) {
-  const game = new LocalFieldGame(map, scenario, context, seed);
+function attend(seed: number, obedient = true, field = map, plan = scenario) {
+  const game = new LocalFieldGame(field, plan, context, seed);
   const given: FieldOrder[] = [];
   let chosen: string[] = [];
   let aim: Desk["aim"] = null;
@@ -66,6 +66,19 @@ describe("the first battle", () => {
       expect(touches).toBeLessThanOrEqual(9);
       // Three minutes, the pauses for reading included.
       expect(game.view.tick * game.tickSeconds, `seed ${seed}`).toBeLessThan(170);
+    }
+  });
+
+  it("never asks for what cannot be done on a street of any length", () => {
+    // The player's own street: the armies stand where the map lets them, often too far for the fire.
+    const { zones: _, ...rest } = scenario;
+    for (const id of ["rynok", "basiv-kut"]) {
+      const field = fieldMapSchema.parse(read(`fields/${id}.json`));
+      for (let seed = 1; seed <= 4; seed++) {
+        const { game, heard } = attend(seed, true, field, { ...rest, map: id });
+        expect(game.phase, `${id} ${seed}`).toBe("over");
+        expect(heard, `${id} ${seed}`).toContain("alone");
+      }
     }
   });
 

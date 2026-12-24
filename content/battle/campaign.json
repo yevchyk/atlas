@@ -63,15 +63,16 @@
     "xpLost": 25
   },
   "lair": {
-    "note": "Lairs on the map, by level. `worth` is the strength of the beasts (a starting army is about 1500).",
+    "note": "Lairs on the map, by level. All of them are quick: somebody on a walk has minutes, not hours. `xp` is what a victory teaches, `worth` is the strength of the beasts (a starting army is about 1500).",
     "doctrine": "aggressive",
     "levels": [
-      { "name": "Мале лігво", "format": "quick", "worth": 700, "loot": { "gold": 200, "wood": 2, "ore": 2 } },
-      { "name": "Лігво", "format": "medium", "worth": 1200, "loot": { "gold": 600, "wood": 4, "ore": 4 } },
+      { "name": "Мале лігво", "format": "quick", "worth": 700, "xp": 40, "loot": { "gold": 200, "wood": 2, "ore": 2 } },
+      { "name": "Лігво", "format": "quick", "worth": 1200, "xp": 80, "loot": { "gold": 600, "wood": 4, "ore": 4 } },
       {
         "name": "Велике лігво",
-        "format": "medium",
+        "format": "quick",
         "worth": 1800,
+        "xp": 140,
         "boss": true,
         "loot": { "gold": 1100, "wood": 6, "ore": 6, "crystal": 2 }
       }

@@ -40,10 +40,14 @@ function front(d: Desk, to: Squad | undefined): Squad | undefined {
   return to && [...foes(d)].sort((a, b) => far(a, to) - far(b, to))[0];
 }
 
-/** An enemy no friend stands next to: fire burns everybody. */
+/** An enemy the leader can reach with the fire and no friend stands next to: fire burns everybody. */
 export function lonely(d: Desk): Squad | undefined {
-  const reach = (d.rules.spells["fire-rain"]?.size ?? 2000) + 1200;
-  const safe = foes(d).filter((f) => own(d).every((s) => far(s, f) > reach));
+  const hero = leader(d);
+  if (!hero) return undefined;
+  const burns = (d.rules.spells["fire-rain"]?.size ?? 2000) + 1200;
+  // Both sides keep moving, so the very edge is no place to aim at.
+  const near = foes(d).filter((f) => far(hero, f) < d.rules.mana.reach * 0.92);
+  const safe = near.filter((f) => own(d).every((s) => far(s, f) > burns));
   // The largest crowd burns best.
   return safe.sort((a, b) => b.hp - a.hp)[0];
 }
@@ -92,6 +96,8 @@ export const lessons: readonly Lesson[] = [
   },
   {
     id: "spell",
+    // On a long street the armies walk for a while before anybody can be reached.
+    when: (d) => lonely(d) !== undefined || !leader(d) || own(d).some((s) => s.fighting),
     say: "Поки йдемо, підпалимо їх. Обери мене, торкни вогонь, тоді ворога.",
     pointless: (d) => !leader(d) || !lonely(d) || d.view.sides[d.side].mana < (d.rules.spells[fire]?.mana ?? 0),
     until: (d) => d.given.some((o) => o.type === "cast"),

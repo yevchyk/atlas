@@ -45,6 +45,7 @@ export function Result(p: {
           {time(view.tick * tickSeconds)}.
         </p>
         {why?.[1] && <p className="fb-why">{why[1]}</p>}
+        {spoils && <Spoils spoils={spoils} roster={roster} prize />}
         <section className="ui-panel fb-count">
           <ul>
             {list.map((s) => (
@@ -97,8 +98,8 @@ function Line({ squad: s, roster, most }: { squad: Squad; roster: Roster; most: 
 const growth = ({ level, learned }: LeaderGrowth) =>
   learned ? `${level}, вивчено «${rules.spells[learned]?.name}»` : `${level}, дар і мана зросли`;
 
-/** What the battle has cost and brought. */
-function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
+/** What the battle has brought (`prize`), on a plate of its own, or what it has cost and taught. */
+function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster: Roster; prize?: boolean }) {
   const army = (list: Record<string, number>) => {
     const some = Object.entries(list).filter(([, n]) => n > 0);
     return some.length === 0 ? null : (
@@ -113,23 +114,24 @@ function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
     );
   };
   const price = (of: FieldResult["loot"]) => (Object.values(of).some((n) => n > 0) ? <Price of={of} /> : null);
-  const rows = (
+  const brought: Array<[string, ReactNode]> = [
+    ["Здобич", price(spoils.loot)],
+    ["Пристали до тебе", army(spoils.joined)],
+    ["Відкрито будівлю", spoils.card && (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card)],
+    ["Новий рівень", spoils.leader?.grown && growth(spoils.leader.grown)],
+  ];
+  const cost: Array<[string, ReactNode]> = [
+    ["Винесли з замку", price(spoils.taken ?? {})],
+    ["Зламано укріплень", spoils.broken || null],
+    ["Не повернуться", army(spoils.lost)],
     [
-      ["Здобич", price(spoils.loot)],
-      ["Пристали до тебе", army(spoils.joined)],
-      ["Відкрито будівлю", spoils.card && (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card)],
-      ["Винесли з замку", price(spoils.taken ?? {})],
-      ["Зламано укріплень", spoils.broken || null],
-      ["Не повернуться", army(spoils.lost)],
-      [
-        spoils.leader?.name ?? "",
-        spoils.leader && `+${spoils.leader.xp} досвіду${spoils.leader.out ? ", лікує рани 6 годин" : ""}`,
-      ],
-      ["Новий рівень", spoils.leader?.grown && growth(spoils.leader.grown)],
-    ] satisfies Array<[string, ReactNode]>
-  ).filter(([, what]) => what);
+      spoils.leader?.name ?? "",
+      spoils.leader && `+${spoils.leader.xp} досвіду${spoils.leader.out ? ", лікує рани 6 годин" : ""}`,
+    ],
+  ];
+  const rows = (prize ? brought : cost).filter(([, what]) => what);
   if (rows.length === 0) return null;
-  return (
+  const list = (
     <dl className="fb-spoils">
       {rows.map(([name, what]) => (
         <div key={name}>
@@ -139,4 +141,5 @@ function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
       ))}
     </dl>
   );
+  return prize ? <section className="ui-panel fb-prize">{list}</section> : list;
 }

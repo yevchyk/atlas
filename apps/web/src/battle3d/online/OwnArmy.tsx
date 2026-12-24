@@ -26,17 +26,8 @@ export function OwnArmy(p: {
 }) {
   const { known, squads } = p;
   const leads = leaderFor(p.leaders, p.leader);
-  return (
+  const choice = (
     <>
-      <SquadPicker
-        title="Твоє військо"
-        home={p.home}
-        bands={p.bands}
-        known={known}
-        squads={squads}
-        onSquads={p.onSquads}
-      />
-      {squads.length === 0 && <p className="fb-hint">Удома нікого. Забери бійців із будівель у «Війську».</p>}
       {/* One free leader is no choice. */}
       {(p.leaders.length > 1 || !leads) && p.leaders.length > 0 && (
         <div className="fb-leaders" role="radiogroup" aria-label="Хто веде">
@@ -69,7 +60,26 @@ export function OwnArmy(p: {
           })}
         </div>
       )}
-      {leads && <Skills of={leads} level={leads.level} name={p.leaders.length === 1 ? leads.name : undefined} />}
+      {leads && <Skills of={leads} level={leads.level} />}
+    </>
+  );
+  return (
+    <>
+      <SquadPicker
+        title="Твоє військо"
+        home={p.home}
+        bands={p.bands}
+        known={known}
+        squads={squads}
+        onSquads={p.onSquads}
+        more={choice}
+      />
+      {squads.length === 0 && <p className="fb-hint">Удома нікого. Забери бійців із будівель у «Війську».</p>}
+      {leads && squads.length > 0 && (
+        <p className="fb-hint">
+          Веде {leads.name}, рівень {leads.level}.
+        </p>
+      )}
       {!leads && squads.length > 0 && (
         <p className="fb-hint">Вільного героя немає. Загони битимуться без нього: менше наказів і жодних чарів.</p>
       )}

@@ -27,13 +27,16 @@ function take(position: GeolocationPosition): void {
   setStatus({ kind: "active", accuracy });
 }
 
-/** Asks for the position once more: a watch is silent while the player stands still. Failures change nothing. */
-export function refreshGps(): void {
+/**
+ * Asks for the position once more: a watch is silent while the player stands still. Indoors a phone may find no
+ * new fix at all; `onSilence` is told then, and what the watch has said stays true.
+ */
+export function refreshGps(onSilence: () => void = () => undefined): void {
   if (watchId === undefined) return;
-  navigator.geolocation.getCurrentPosition(take, () => undefined, {
+  navigator.geolocation.getCurrentPosition(take, onSilence, {
     enableHighAccuracy: true,
     maximumAge: 30_000,
-    timeout: 20_000,
+    timeout: 10_000,
   });
 }
 

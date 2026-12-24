@@ -1,17 +1,9 @@
 import type { FieldBattleReply } from "@atlas/battle/field";
-import {
-  type Army,
-  type BandView,
-  type BattleFormatId,
-  battleFormatIds,
-  type FieldScenario,
-  type LeaderView,
-  type NextBattle,
-} from "@atlas/shared";
+import type { Army, BandView, BattleFormatId, FieldScenario, LeaderView, NextBattle } from "@atlas/shared";
 import { useMemo, useState } from "react";
 import { Sheet } from "../../ui/Sheet";
 import { troubleText } from "../../ui/trouble";
-import { type Roster, rules } from "../data";
+import type { Roster } from "../data";
 import { facesOf, Versus } from "../FieldPicker";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
@@ -21,13 +13,7 @@ import { leaderFor, OwnArmy } from "./OwnArmy";
 
 export const mapSource = "Карта: © OpenStreetMap contributors, Overture Maps Foundation (ODbL)";
 export const formatNames: Record<BattleFormatId, string> = { quick: "Швидка", medium: "Середня", long: "Довга" };
-/** A usual battle takes about a hundred ticks. */
-const usual = (format: BattleFormatId): string => {
-  const minutes = ((rules.formats[format]?.tickSeconds ?? 0) * 100) / 60;
-  return minutes < 60 ? `≈ ${Math.round(minutes)} хв` : `≈ ${Math.round(minutes / 30) / 2} год`.replace(".", ",");
-};
-
-/** One field chosen on the table: how long to fight on it, and with whom. */
+/** One field chosen on the table, and with whom to fight on it. */
 export function NewBattle(p: {
   scenario: FieldScenario;
   known: Roster;
@@ -42,7 +28,6 @@ export function NewBattle(p: {
   onClose: () => void;
 }) {
   const { scenario, known, home, bands, nation, leaders } = p;
-  const [format, setFormat] = useState<BattleFormatId>(scenario.format);
   const [own, setOwn] = useState(nation !== null);
   const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
   const [leader, setLeader] = useState<string | null>(null);
@@ -61,7 +46,7 @@ export function NewBattle(p: {
         await server.start({
           scenario: scenario.id,
           army: own ? "own" : "scenario",
-          format,
+          format: scenario.format,
           squads: own ? squads : [],
           ...(leads ? { leader: leads.id } : {}),
         }),
@@ -85,21 +70,6 @@ export function NewBattle(p: {
       onClose={p.onClose}
     >
       <p>{(own && scenario.ground) || scenario.about}</p>
-      <div className="fb-segment" role="radiogroup" aria-label="Скільки триває">
-        {battleFormatIds.map((f) => (
-          // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
-          <button
-            key={f}
-            type="button"
-            role="radio"
-            aria-checked={f === format}
-            className={f === format ? "on" : ""}
-            onClick={() => setFormat(f)}
-          >
-            {formatNames[f]} <small>{usual(f)}</small>
-          </button>
-        ))}
-      </div>
       <div className="fb-segment" role="radiogroup" aria-label="Чиє військо">
         {[true, false].map((yours) => (
           // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label

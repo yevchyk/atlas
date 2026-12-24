@@ -1,7 +1,7 @@
 import { cellOf, type LocationAccepted } from "@atlas/shared";
 import { useSyncExternalStore } from "react";
 import { ApiError, api } from "../api";
-import { refreshGps, startGps } from "./gps";
+import { getGpsStatus, refreshGps, startGps } from "./gps";
 import { type ReportedFix, shouldReport } from "./gps-status";
 import { getMode, getPosition, type PlayerPosition, setPosition, subscribePosition } from "./store";
 
@@ -23,6 +23,10 @@ const LOOK_MS = 15_000;
 let state: Reports = { count: 0, refused: null };
 let last: ReportedFix | null = null;
 let running: (() => void) | null = null;
+/** Since when the game has been before somebody's eyes without a break: a watch hears nothing in a pocket. */
+let awakeSince = 0;
+/** When the watch last said anything. The fix itself may be a little older. */
+let heardAt = 0;
 const listeners = new Set<() => void>();
 
 function set(next: Reports): void {
@@ -54,32 +58,48 @@ async function report(position: PlayerPosition, now = false): Promise<void> {
  */
 export async function tellWhere(): Promise<void> {
   const position = getPosition();
-  if (position && (!last || cellOf(last) !== cellOf(position))) await report(position, true);
+  if (!position) return;
+  if (!last || cellOf(last) !== cellOf(position) || (isOld(last.at) && stillThere())) {
+    await report(position, true);
+  }
 }
+
+const isOld = (at: number) => Date.now() - at >= STALE_MS;
+
+/** The watch has run all the time since its last word, so nobody has gone anywhere. */
+const stillThere = () => getGpsStatus().kind === "active" && heardAt >= awakeSince;
 
 /** Asks for a fresh position when the last report has grown old and somebody looks at the game. */
 function look(): void {
   if (document.visibilityState !== "visible") return;
-  if (last && Date.now() - last.at < STALE_MS) return;
+  if (last && !isOld(last.at)) return;
   const position = getPosition();
   if (getMode() === "simulator") {
     if (position) setPosition({ ...position, at: Date.now() });
-  } else if (position) refreshGps();
+  } else if (position) refreshGps(() => stillThere() && void report(position));
 }
 
 /** Starts the watch and the reports; returns the way to stop them. One is enough for the whole game. */
 export function startReports(): () => void {
   if (running) return running;
+  awakeSince = Date.now();
   startGps();
   const first = getPosition();
   if (first) void report(first);
-  const quiet = subscribePosition((position) => position && void report(position));
+  const quiet = subscribePosition((position) => {
+    heardAt = Date.now();
+    if (position) void report(position);
+  });
   const timer = setInterval(look, LOOK_MS);
-  document.addEventListener("visibilitychange", look);
+  const wake = () => {
+    if (document.visibilityState === "visible") awakeSince = Date.now();
+    look();
+  };
+  document.addEventListener("visibilitychange", wake);
   running = () => {
     quiet();
     clearInterval(timer);
-    document.removeEventListener("visibilitychange", look);
+    document.removeEventListener("visibilitychange", wake);
     running = null;
     last = null;
     set({ count: 0, refused: null });

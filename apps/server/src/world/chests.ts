@@ -50,7 +50,8 @@ export async function openChest(
     maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
     maxSteps: rules.presence.maxCellSteps,
   });
-  if (problem === "location_required") throw new ChestError(problem, "Спершу надішли своє місцезнаходження.");
+  if (problem === "location_required")
+    throw new ChestError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
   if (problem) throw new ChestError(problem, "Підійди ближче до скрині.");
   const loot = chestLoot(id, chest.level, rules);
   await withTransaction(pool, async (client) => {

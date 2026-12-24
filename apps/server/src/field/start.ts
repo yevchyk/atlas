@@ -254,7 +254,8 @@ export async function firstField(
   log?: (msg: string) => void,
 ): Promise<FieldMap> {
   const here = await getPlayerCell(pool, playerId);
-  if (!here) throw new FieldError("location_required", "Спершу надішли своє місцезнаходження.");
+  if (!here)
+    throw new FieldError("location_required", "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
   const place = await fieldAt(
     pool,
     tiles,
@@ -281,7 +282,7 @@ async function lairProblem(pool: Pool, playerId: string, lair: LairView): Promis
     maxSteps: timing.startMaxCellSteps,
   });
   if (problem === "too_far") return new FieldError(problem, "Підійди ближче до лігва, щоб почати бій.");
-  if (problem) return new FieldError(problem, "Спершу надішли своє місцезнаходження.");
+  if (problem) return new FieldError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
   return null;
 }
 

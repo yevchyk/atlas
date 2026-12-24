@@ -47,6 +47,10 @@ export interface FieldGame {
   readonly watching: boolean;
   readonly view: FieldView;
   readonly phase: FieldView["phase"];
+  /** Whether the battle can go faster than its clock: nobody else is on the field. */
+  readonly canHurry: boolean;
+  /** How many times faster it should go now. */
+  pace: number;
   /** The commander gives orders for the player's side too. */
   auto: boolean;
   /** What has happened while the player was away. */
@@ -82,6 +86,9 @@ export interface FieldGame {
 export class LocalFieldGame implements FieldGame {
   readonly online = false;
   readonly watching: boolean = false;
+  readonly canHurry = true;
+  /** Its time is told to it by `advance`, already at the right pace. */
+  pace = 1;
   readonly missed = [];
   readonly replay = [];
   readonly result = null;
