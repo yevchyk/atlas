@@ -142,7 +142,7 @@ export async function createForest(renderer: WebGLRenderer, places: readonly Pla
         float blur = length(fwidth(vMapUv * vec2(768.0, 200.0)));
         leaf.a *= 1.0 + clamp(blur * 0.22, 0.0, 0.8);
         // The colour of autumn lies on the leaves; the trunk under them stays wood.
-        vec3 dye = mix(vec3(1.0), vTint, smoothstep(vStem, vStem + 0.1, vMapUv.y));
+        vec3 dye = mix(vec3(0.42, 0.44, 0.46), vTint, smoothstep(vStem, vStem + 0.1, vMapUv.y));
         diffuseColor = vec4(leaf.rgb * dye, leaf.a);`,
       );
   };

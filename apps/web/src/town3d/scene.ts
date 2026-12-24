@@ -25,7 +25,19 @@ import { Life } from "./life";
 import { nationMakers } from "./nations";
 import { housePlaces, treesOf } from "./nature";
 import { type Cut, drop, Paints, Stuff } from "./paints";
-import { gate, heights, type Look, mill as millPlace, overview, type PlotName, plotOf, plots, styles } from "./plan";
+import {
+  arrival,
+  descent,
+  gate,
+  heights,
+  type Look,
+  mill as millPlace,
+  overview,
+  type PlotName,
+  plotOf,
+  plots,
+  styles,
+} from "./plan";
 import { createSky, type Hour, type Sky } from "./sky";
 import { buildBridge, buildWalls } from "./walls";
 import { emptyPlot, mill, scaffold, wreck } from "./works";
@@ -437,16 +449,11 @@ export class TownScene {
 
   /** The first look at the town: from the far bank over the river. */
   arrive(done?: () => void): void {
-    this.camera.fly(
-      [
-        { eye: [-168, 40, 176], look: [-50, 16, 50] },
-        { eye: [-104, 30, 142], look: [-20, 18, 30] },
-        { eye: [-34, 34, 146], look: [0, 16, 0] },
-        this.end(),
-      ],
-      7,
-      done,
-    );
+    this.camera.fly([...arrival, this.end()], 7, () => {
+      // Whoever stops the way in half-way is over the river behind the trees: the eye goes on to the town.
+      this.focus(null);
+      done?.();
+    });
   }
 
   /** A flight round and through the town, as a falcon sees it. */
@@ -456,8 +463,7 @@ export class TownScene {
     this.camera.fly(
       [
         this.camera.here(),
-        { eye: [60, 34, 168], look: [18, 10, 80] },
-        { eye: [19.6, 12.4, 134], look: [15, low + 3, 72] },
+        ...descent,
         { eye: [16.2, low + 3.6, 92], look: [13.6, low + 2.6, 56] },
         { eye: [14.2, low + 2.5, 70], look: [13.4, low + 3, 46] },
         { eye: [13.4, low + 3.6, 52], look: [24, low + 5, 26] },

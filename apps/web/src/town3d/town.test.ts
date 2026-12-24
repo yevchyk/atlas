@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import buildingsJson from "../../../../content/buildings.json";
 import { sources } from "../battle3d/data";
 import { commonMakers } from "./common";
-import { createLand, nearest, riverHalf, riverLine, roadLines, wallLine } from "./land";
+import { createLand, riverHalf, riverLine, roadLines, wallLine } from "./land";
 import { nationMakers } from "./nations";
-import { treesOf } from "./nature";
+import { hidesTown, treesOf } from "./nature";
 import { Stuff } from "./paints";
-import { gate, heights, type PlotName, plotOf, plots, skyWays, styles } from "./plan";
+import { arrival, gate, heights, type PlotName, plotOf, plots, styles } from "./plan";
 import { canDraw } from "./scene";
 import { hourOf } from "./sky";
 
@@ -56,13 +56,15 @@ describe("the town in 3D", () => {
     }
   });
 
-  it("lets no tree stand in the way of the eye that flies in over the far bank", () => {
-    for (const nation of playerNations) {
-      const { far } = treesOf(createLand(nation === "volnytsia"), nation, [], 1);
-      expect(far.length).toBeGreaterThan(1000);
-      const close = far.filter((t) => skyWays.some((way) => nearest(way, t.x, t.z).away < 20));
-      expect(close).toEqual([]);
-    }
+  it("leaves the forest standing where it does not hide the town from the eye that flies in", () => {
+    const land = createLand(false);
+    const [first] = arrival;
+    if (!first) throw new Error("nobody flies in");
+    const [x, z] = [(first.eye[0] * 2) / 3, (first.eye[2] * 2) / 3];
+    expect(hidesTown(x, z, land.heightAt(x, z) + 40)).toBe(true);
+    expect(hidesTown(x, z, land.heightAt(x, z))).toBe(false);
+    expect(hidesTown(0, -200, 200)).toBe(false);
+    expect(treesOf(land, "kniazivstvo", [], 1).far.length).toBeGreaterThan(2000);
   });
 
   it("keeps the places apart, inside the walls and on their terraces", () => {

@@ -2,6 +2,7 @@ import type { PlayerNation } from "@atlas/shared";
 
 /** Metres from the middle of the town: east, up, south. */
 export type Point = readonly [number, number];
+export type Spot = readonly [x: number, y: number, z: number];
 
 /** How the camera looks at a place: from how far, from which side and how steeply. */
 export interface Look {
@@ -191,17 +192,14 @@ export const styles: Record<PlayerNation, Style> = {
   },
 };
 
-/** Where the eye flies low over the far bank, x and z: no tree grows there, or it would hide the whole town. */
-export const skyWays: ReadonlyArray<readonly Point[]> = [
-  [
-    [-168, 176],
-    [-104, 142],
-    [-34, 146],
-    [0, 110],
-  ],
-  [
-    [60, 168],
-    [19.6, 134],
-    [16, 92],
-  ],
+/** The first look at the town, from the far bank over the river: where the eye is and what it looks at. */
+export const arrival: ReadonlyArray<{ eye: Spot; look: Spot }> = [
+  { eye: [-168, 40, 176], look: [-50, 16, 50] },
+  { eye: [-104, 30, 142], look: [-20, 18, 30] },
+  { eye: [-34, 34, 146], look: [0, 16, 0] },
+];
+/** From here the flight round the town goes down to the bridge. */
+export const descent: ReadonlyArray<{ eye: Spot; look: Spot }> = [
+  { eye: [60, 34, 168], look: [18, 10, 80] },
+  { eye: [19.6, 12.4, 134], look: [15, heights.low + 3, 72] },
 ];
