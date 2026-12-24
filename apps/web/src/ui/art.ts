@@ -1,5 +1,5 @@
 /** The game's interface as Astra has painted it: files in ui/art, found by name. */
-const files = import.meta.glob("./art/{frames,icons,places,scenes}/*.webp", {
+const files = import.meta.glob("./art/{fields,frames,icons,places,scenes}/*.webp", {
   eager: true,
   import: "default",
   query: "?url",
@@ -15,3 +15,5 @@ export const signOf = (name: string): string | null => byName.get(`icons/${name}
 export const placeOf = (id: string): string | null => byName.get(`places/${id}`) ?? null;
 /** The painting behind a whole page. */
 export const sceneOf = (id: string): string | null => byName.get(`scenes/${id}`) ?? null;
+/** The ground of a ready battle, for its card; names are the ids of scenarios. */
+export const fieldOf = (id: string): string | null => byName.get(`fields/${id}`) ?? null;

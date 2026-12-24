@@ -995,6 +995,19 @@
   margin-inline: auto;
 }
 /* A living painting keeps its shape on a page: it must cover the page, not fit into it. */
+/* The whole painting, so that things can be put on it by their place in it. */
+.ui-scene > .ui-place {
+  position: absolute;
+  left: 50%;
+  width: max(100%, 66.7dvh);
+  height: auto;
+  aspect-ratio: 2 / 3;
+  translate: -50% 0;
+}
+.ui-place > img {
+  width: 100%;
+  height: 100%;
+}
 .ui-scene > .fb-living {
   inset: 0 auto auto 50%;
   width: max(100%, 69dvh);
@@ -1322,32 +1335,75 @@
 .fb .fb-trouble button {
   text-decoration: underline;
 }
+/* The painted table behind the page: its map stays open, and battles are plates laid on it. */
 .fb-going {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 10px;
+  gap: 8px;
+  align-content: end;
+  min-height: 25dvh;
+  padding: 13dvh 0 16px;
+  box-sizing: border-box;
 }
 .fb-going article {
-  padding: 16px 18px;
+  position: relative;
+  width: min(100%, 400px);
+  box-sizing: border-box;
+  margin: 0 auto;
 }
-.fb-going h3 {
-  font-size: 22px;
-  line-height: 1.1;
+.fb .fb-going-open {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 58px 7px 6px;
+  text-align: left;
 }
-.fb-going article > small {
+.fb-going .ui-ring {
+  width: 74px;
+  margin: -4px 0;
+}
+.fb-going b {
   display: block;
-  margin-top: 2px;
-  color: var(--dim);
+  overflow: hidden;
+  font: 700 18px / 1.15 var(--serif);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.fb-going .fb-scale {
-  margin: 10px 0;
+.fb-going small {
+  display: block;
+  margin: 1px 0 4px;
+  color: #e0d3bc;
+  font-size: 14.5px;
+}
+.fb-going em {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  font: 700 15px / 1 var(--serif);
+  white-space: nowrap;
+}
+.fb-going .fb-bar {
+  width: 100%;
+}
+.fb .fb-going-flag {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  bottom: 0;
+  width: 48px;
+  display: grid;
+  place-items: center;
 }
 .fb-going footer {
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: flex-end;
   gap: 6px;
-  padding: 0;
+  padding: 0 12px 10px;
   border: 0;
+  font: 700 17px / 1 var(--serif);
 }
 .fb-missed {
   position: absolute;

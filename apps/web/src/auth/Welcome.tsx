@@ -45,7 +45,7 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
         <img src={sceneOf("welcome") ?? ""} alt="" />
       </div>
       <div className="wl-in">
-        <h1>Атлас</h1>
+        <h1 className="ui-cast">Атлас</h1>
         <p>Твоє місто стало полем бою. Виходь на вулицю, збирай військо й тримай свій замок.</p>
         <button type="button" className="fb-main" onClick={open("register")}>
           Почати гру

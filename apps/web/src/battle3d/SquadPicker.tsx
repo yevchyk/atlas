@@ -2,6 +2,7 @@ import { type Army, type BandView, troopWorth } from "@atlas/shared";
 import { useState } from "react";
 import { faceOfBand } from "./band";
 import type { Roster } from "./data";
+import { Faces } from "./Faces";
 import { Mini } from "./Mini";
 import { filled, leftAtHome, mostSquads, type OwnSquad } from "./squads";
 
@@ -40,19 +41,22 @@ export function SquadPicker(p: {
           {editing ? "Готово" : "Змінити"}
         </button>
       </div>
-      <div className="fb-cards">
-        {squads.map((s, k) => (
-          <Mini
-            key={s.band ?? `${s.troop}-${k}`}
-            id={s.troop}
-            known={known}
-            count={s.count}
-            band={faceOf(s.band)}
-            mark={editing ? "minus" : null}
-            onTap={() => editing && p.onSquads(squads.filter((_, j) => j !== k))}
-          />
-        ))}
-      </div>
+      {!editing && <Faces squads={squads} bands={bands} known={known} side="own" />}
+      {editing && (
+        <div className="fb-cards">
+          {squads.map((s, k) => (
+            <Mini
+              key={s.band ?? `${s.troop}-${k}`}
+              id={s.troop}
+              known={known}
+              count={s.count}
+              band={faceOf(s.band)}
+              mark="minus"
+              onTap={() => p.onSquads(squads.filter((_, j) => j !== k))}
+            />
+          ))}
+        </div>
+      )}
       {editing && (
         <div className="fb-pool">
           {waiting.map((b) => {

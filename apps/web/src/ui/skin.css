@@ -14,6 +14,9 @@
   --f-button-off: url("./art/frames/button-off.webp");
   --f-quiet: url("./art/frames/button-quiet.webp");
   --f-quiet-down: url("./art/frames/button-quiet-down.webp");
+  --f-ring-place: url("./art/frames/ring-place.webp");
+  --f-own-fill: url("./art/frames/meter-fill-own.webp");
+  --f-foe-fill: url("./art/frames/meter-fill-foe.webp");
   --f-round: url("./art/frames/button-round.webp");
   --f-round-on: url("./art/frames/button-round-on.webp");
   --f-tab: url("./art/frames/tab.webp");
@@ -317,4 +320,45 @@
   height: 8px;
   border: 0;
   background: var(--f-divider) center / 100% 100% no-repeat;
+}
+/* A face in a round frame; the window of the ring is a little narrower than the ring. */
+.ui-ring {
+  position: relative;
+  display: block;
+  width: 68px;
+  aspect-ratio: 1;
+}
+.ui-ring > img {
+  position: absolute;
+  inset: 9%;
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+.ui-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--f-ring-place) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.ui-ring.own::after {
+  background-image: var(--f-ring);
+}
+.ui-ring.foe::after {
+  background-image: var(--f-ring-foe);
+}
+/* Letters cast in bronze, for the few biggest words of the game. */
+.fb .ui-cast {
+  background: linear-gradient(#fdebc4 14%, #e0b06a 50%, #96602b 84%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 0 #20150b) drop-shadow(0 6px 14px rgb(0 0 0 / 65%));
+}
+.fb .ui-cast.steel {
+  background-image: linear-gradient(#eef1f3 14%, #a3abb0 50%, #596065 84%);
 }

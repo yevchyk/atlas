@@ -37,12 +37,15 @@ export function HallHead(p: {
         {p.wallet}
       </header>
       {p.title !== null && <Title className="fb-hall-title">{p.title ?? pages[p.page]}</Title>}
-      <GameNav
-        at={p.page}
-        admin={p.admin}
-        map={p.onMap !== undefined}
-        onGo={(place) => (place === "map" ? p.onMap?.() : p.onPage(place))}
-      />
+      {/* A place on the map has one way out: back to the map. */}
+      {p.title !== null && (
+        <GameNav
+          at={p.page}
+          admin={p.admin}
+          map={p.onMap !== undefined}
+          onGo={(place) => (place === "map" ? p.onMap?.() : p.onPage(place))}
+        />
+      )}
     </>
   );
 }

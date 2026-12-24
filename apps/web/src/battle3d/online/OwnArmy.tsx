@@ -36,7 +36,8 @@ export function OwnArmy(p: {
         onSquads={p.onSquads}
       />
       {squads.length === 0 && <p className="fb-hint">Удома нікого. Забери бійців із будівель у «Війську».</p>}
-      {p.leaders.length > 0 && (
+      {/* One free leader is no choice. */}
+      {(p.leaders.length > 1 || !leads) && p.leaders.length > 0 && (
         <div className="fb-leaders" role="radiogroup" aria-label="Хто веде">
           {p.leaders.map((l) => {
             const url = known.portraits[l.model];
