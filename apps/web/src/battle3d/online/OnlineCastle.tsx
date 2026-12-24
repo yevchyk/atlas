@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
 import { CastleTabs } from "../../castle/CastleTabs";
 import { PlaceCastle } from "../../castle/PlaceCastle";
+import { refreshWallet, useWallet } from "../../economy/wallet";
 import { troubleText } from "../../ui/trouble";
 import { FortEditor } from "../castle/FortEditor";
 import type { Roster } from "../data";
@@ -16,6 +17,7 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
   const [none, setNone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const purse = useWallet();
 
   const load = useCallback(() => {
     setNone(false);
@@ -38,6 +40,7 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
     setSaid(null);
     try {
       setFort(await request());
+      await refreshWallet();
     } catch (error) {
       setSaid(troubleText(error));
     }
@@ -72,6 +75,7 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
       busy={busy}
       said={said}
       money
+      purse={purse}
       onSave={(plan) => change(() => server.saveFort(plan))}
       onRepair={() => change(server.repairFort)}
       onDrill={(plan) => onDrill(fort, plan)}

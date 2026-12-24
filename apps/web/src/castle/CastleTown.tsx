@@ -145,6 +145,7 @@ export function CastleTown(p: CastleTownProps) {
             now={now}
             nameOf={nameOf}
             busy={p.busy}
+            purse={p.balances}
             onBuild={p.onBuild}
             onCancel={p.onCancel}
             onRepair={p.onRepair}
@@ -168,6 +169,7 @@ export function CastleTown(p: CastleTownProps) {
             state={state}
             known={known}
             busy={p.busy}
+            purse={p.balances}
             onRaise={p.onRaise}
             onTake={p.onTake}
             onFighter={(id) => setCard({ id, among: about.fighters.map((f) => f.troop) })}

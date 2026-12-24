@@ -31,11 +31,16 @@ const roman = (level: number) => "I".repeat(Math.min(3, level));
 const perHour = (rates: OutpostSite["rates"]) =>
   Object.fromEntries(Object.entries(rates).map(([id, n]) => [id, Math.round((n ?? 0) * 10) / 10]));
 
-/** Who feeds an outpost: "Лісопилка II, Рудня". */
+/** Who feeds an outpost: "Лісопилка II, Рудня I × 2". */
 function Sources({ of }: { of: OutpostSite["objects"] }) {
   const giving = of.filter((o) => kinds.get(o.kind)?.resource);
   if (giving.length === 0) return <p>Поруч нічого, що дає ресурси.</p>;
-  return <p>Збирає з: {giving.map((o) => `${placeName(o.kind)} ${roman(o.level)}`).join(", ")}.</p>;
+  const alike = new Map<string, number>();
+  for (const o of giving) {
+    const name = `${placeName(o.kind)} ${roman(o.level)}`;
+    alike.set(name, (alike.get(name) ?? 0) + 1);
+  }
+  return <p>Збирає з: {[...alike].map(([name, n]) => (n > 1 ? `${name} × ${n}` : name)).join(", ")}.</p>;
 }
 
 /** The panel of a place on the map: what it gives and what can be done here. */

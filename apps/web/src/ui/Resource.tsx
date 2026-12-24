@@ -92,14 +92,33 @@ export function Wallet({ balances }: { balances: Balances | null }) {
   );
 }
 
-/** A price or a reward: pictures with numbers, words for those who listen. */
-export function Price({ of }: { of: Partial<Record<ResourceId, number>> }) {
+/** What is not enough to pay a price. Nothing, while the purse is not known. */
+export const lacking = (purse: Balances | null | undefined, cost: Partial<Record<ResourceId, number>>): ResourceId[] =>
+  purse ? (Object.keys(drawings) as ResourceId[]).filter((id) => (cost[id] ?? 0) > purse[id]) : [];
+
+/** Where a player looks for what they lack. */
+export function Lack({ of }: { of: readonly ResourceId[] }) {
+  if (of.length === 0) return null;
+  const goods = of.some((id) => id !== "gold");
+  return (
+    <p className="fb-hint">
+      Бракує: {of.map((id) => resourceNames[id]).join(", ")}.{" "}
+      {goods
+        ? "Шукай у скринях і копальнях на мапі, став аванпости, бий лігва."
+        : "Золото дають скарбниця ратуші, скрині й перемоги."}
+    </p>
+  );
+}
+
+/** A price or a reward: pictures with numbers, words for those who listen. With a purse, what is missing is red. */
+export function Price({ of, purse }: { of: Partial<Record<ResourceId, number>>; purse?: Balances | null | undefined }) {
+  const short = lacking(purse, of);
   // Always in the same order, whatever order the server has sent.
   const list = (Object.keys(drawings) as ResourceId[]).map((id) => [id, of[id] ?? 0] as const).filter(([, n]) => n > 0);
   return (
     <span className="ui-price">
       {list.map(([id, n]) => (
-        <span key={id} title={resourceNames[id]}>
+        <span key={id} title={resourceNames[id]} className={short.includes(id) ? "lack" : undefined}>
           <ResourceIcon id={id} />
           {n.toLocaleString("uk-UA")}
         </span>

@@ -108,6 +108,7 @@ export function CastleScreen(props: CastleScreenProps) {
             now={gameNow}
             nameOf={nameOf}
             busy={props.busy}
+            purse={props.balances}
             onBuild={props.onBuild}
             onCancel={props.onCancel}
             onRepair={props.onRepair}

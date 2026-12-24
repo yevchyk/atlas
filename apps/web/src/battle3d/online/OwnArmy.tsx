@@ -69,7 +69,7 @@ export function OwnArmy(p: {
           })}
         </div>
       )}
-      {leads && <Skills of={leads} level={leads.level} />}
+      {leads && <Skills of={leads} level={leads.level} name={p.leaders.length === 1 ? leads.name : undefined} />}
       {!leads && squads.length > 0 && (
         <p className="fb-hint">Вільного героя немає. Загони битимуться без нього: менше наказів і жодних чарів.</p>
       )}

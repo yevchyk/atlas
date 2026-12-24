@@ -1,10 +1,10 @@
-import type { BuildingStatus } from "@atlas/shared";
+import type { Balances, BuildingStatus } from "@atlas/shared";
 import type { ReactNode } from "react";
 import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
 import { sceneOf } from "../ui/art";
 import { Levels } from "../ui/HouseTile";
-import { Price } from "../ui/Resource";
+import { Lack, lacking, Price } from "../ui/Resource";
 import { Sheet } from "../ui/Sheet";
 import "./household.css";
 
@@ -44,6 +44,8 @@ export function BuildingSheet(p: {
   now: number;
   nameOf: (id: string) => string;
   busy?: boolean | undefined;
+  /** What the player has: a price out of reach says so before it is tried. */
+  purse?: Balances | null | undefined;
   onBuild: (building: string) => void;
   onCancel: (building: string) => void;
   onRepair: (building: string) => void;
@@ -56,8 +58,15 @@ export function BuildingSheet(p: {
   // Inside the market one stands at the counter, not in front of the house.
   const picture = (building.level > 0 && building.id === "market" && sceneOf("market")) || buildingOf(building.id);
   const missing = Object.entries(building.missing);
+  const cost = damaged ? (building.repairCost ?? {}) : construction || building.problem ? {} : (next?.cost ?? {});
+  const short = lacking(p.purse, cost);
   const actions = damaged ? (
-    <button type="button" className="fb-main wide" disabled={busy} onClick={() => p.onRepair(building.id)}>
+    <button
+      type="button"
+      className="fb-main wide"
+      disabled={busy || short.length > 0}
+      onClick={() => p.onRepair(building.id)}
+    >
       Відремонтувати
     </button>
   ) : construction ? (
@@ -68,7 +77,7 @@ export function BuildingSheet(p: {
     <button
       type="button"
       className="fb-main wide"
-      disabled={busy || building.problem !== null}
+      disabled={busy || building.problem !== null || short.length > 0}
       onClick={() => p.onBuild(building.id)}
     >
       {building.problem ? problemText[building.problem] : building.level === 0 ? "Збудувати" : "Покращити"}
@@ -107,19 +116,20 @@ export function BuildingSheet(p: {
         </div>
       )}
       {damaged ? (
-        <Bill cost={building.repairCost ?? {}} />
+        <Bill cost={building.repairCost ?? {}} purse={p.purse} />
       ) : (
-        next && !construction && <Bill cost={next.cost} minutes={next.minutes} />
+        next && !construction && <Bill cost={next.cost} purse={p.purse} minutes={next.minutes} />
       )}
+      <Lack of={short} />
       {!next && !damaged && !construction && <p className="fb-hint">Вищого рівня немає.</p>}
     </Sheet>
   );
 }
 
-function Bill(p: { cost: Parameters<typeof Price>[0]["of"]; minutes?: number }) {
+function Bill(p: { cost: Parameters<typeof Price>[0]["of"]; purse: Balances | null | undefined; minutes?: number }) {
   return (
     <div className="ui-bill">
-      <Price of={p.cost} />
+      <Price of={p.cost} purse={p.purse} />
       {p.minutes !== undefined && (
         <span>
           <Icon name="time" size={18} />

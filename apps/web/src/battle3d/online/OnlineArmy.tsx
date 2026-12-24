@@ -1,5 +1,6 @@
 import type { ArmyView, TroopSources } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
+import { refreshWallet, useWallet } from "../../economy/wallet";
 import { troubleText } from "../../ui/trouble";
 import { BarracksView } from "../Barracks";
 import type { Roster } from "../data";
@@ -12,6 +13,7 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
   const [view, setView] = useState<ArmyView | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const purse = useWallet();
 
   const act = useCallback((work: Promise<ArmyView>) => {
     setBusy(true);
@@ -46,6 +48,7 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
         bands={view.bands}
         fallen={view.fallen}
         busy={busy}
+        purse={purse}
         nearby={
           view.nation && (
             <>
@@ -56,7 +59,7 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
         }
         onBreakUp={(id) => act(server.breakUp(id))}
         onNation={(nation) => act(server.chooseNation(nation))}
-        onRaise={(id, level) => act(server.raise(id, level))}
+        onRaise={(id, level) => act(server.raise(id, level).finally(refreshWallet))}
         onTake={(id) => act(server.take(id).then((r) => r.army))}
       />
     </>

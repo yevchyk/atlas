@@ -35,7 +35,7 @@ export function Treasury(p: {
         </span>
         <small>
           {income.fullAt && Date.parse(income.fullAt) > now
-            ? `${(income.perDay.gold ?? 0).toLocaleString("uk-UA")} на добу, повна за ${duration(Date.parse(income.fullAt) - now)}`
+            ? `${(income.perDay.gold ?? 0).toLocaleString("uk-UA")} на добу, повна через ${duration(Date.parse(income.fullAt) - now)}`
             : cap > 0 && (income.fullAt || stored >= cap)
               ? "Скарбниця повна"
               : "Ратуша ще нічого не дає"}

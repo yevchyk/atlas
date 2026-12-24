@@ -1,6 +1,6 @@
-import type { DwellingView, TroopDwelling } from "@atlas/shared";
+import type { Balances, DwellingView, TroopDwelling } from "@atlas/shared";
 import { Levels } from "../ui/HouseTile";
-import { Price } from "../ui/Resource";
+import { Lack, lacking, Price } from "../ui/Resource";
 import { Sheet } from "../ui/Sheet";
 import type { Roster } from "./data";
 import { buildingOf } from "./portraits";
@@ -23,6 +23,8 @@ export function DwellingSheet(p: {
   state: DwellingView;
   known: Roster;
   busy?: boolean | undefined;
+  /** What the player has. */
+  purse?: Balances | null | undefined;
   onRaise: (id: string, level: number) => void;
   onTake: (id: string) => void;
   /** A touch on a fighter's face. */
@@ -33,6 +35,7 @@ export function DwellingSheet(p: {
   const built = state.level > 0;
   const ready = readyIn(state);
   const picture = buildingOf(about.id);
+  const short = state.open && state.cost ? lacking(p.purse, state.cost) : [];
   return (
     <Sheet
       title={about.name}
@@ -44,7 +47,7 @@ export function DwellingSheet(p: {
             <button
               type="button"
               className="fb-main wide"
-              disabled={p.busy || !state.open}
+              disabled={p.busy || !state.open || short.length > 0}
               onClick={() => p.onRaise(state.id, 1)}
             >
               {state.open ? "Збудувати" : "Потрібна картка"}
@@ -54,7 +57,7 @@ export function DwellingSheet(p: {
             <button
               type="button"
               className="fb-quiet"
-              disabled={p.busy}
+              disabled={p.busy || short.length > 0}
               onClick={() => p.onRaise(state.id, state.level + 1)}
             >
               До {state.level + 1} рівня
@@ -105,9 +108,10 @@ export function DwellingSheet(p: {
       {!state.open && <p className="fb-hint">Відкриває картка. Її можна здобути в битві.</p>}
       {state.open && state.cost && (
         <div className="ui-bill">
-          <Price of={state.cost} />
+          <Price of={state.cost} purse={p.purse} />
         </div>
       )}
+      <Lack of={short} />
     </Sheet>
   );
 }

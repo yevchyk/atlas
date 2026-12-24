@@ -9,6 +9,7 @@ import {
 } from "@atlas/shared";
 import { useMemo, useState } from "react";
 import { Sheet } from "../../ui/Sheet";
+import { troubleText } from "../../ui/trouble";
 import { type Roster, rules } from "../data";
 import { facesOf, Versus } from "../FieldPicker";
 import { type OwnSquad, strongest } from "../squads";
@@ -59,7 +60,7 @@ export function NewBattle(p: {
         }),
       );
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
       setBusy(false);
       p.onRefused();
     }

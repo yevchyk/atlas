@@ -155,6 +155,9 @@
   font: 700 17px / 1.1 var(--serif);
   font-variant-numeric: lining-nums;
 }
+.ui-price .lack {
+  color: var(--foe);
+}
 .ui-price svg,
 .ui-price img {
   flex: none;

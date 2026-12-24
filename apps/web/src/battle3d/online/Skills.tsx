@@ -7,12 +7,22 @@ const spellName = (id: SpellId) => rules.spells[id]?.name ?? id;
 export const giftBy = (id: string | null | undefined): Gift | null => (id ? (rules.gifts[id] ?? null) : null);
 
 /** What a leader can do: the gift in words, the spells as signs. */
-export function Skills({ of, level }: { of: Pick<LeaderView, "gift" | "spells" | "nextSpell">; level: number }) {
+export function Skills({
+  of,
+  level,
+  name,
+}: {
+  of: Pick<LeaderView, "gift" | "spells" | "nextSpell">;
+  level: number;
+  /** Whose skills these are, where nothing else says it. */
+  name?: string | undefined;
+}) {
   const gift = giftBy(of.gift);
   return (
     <div className="ld-skills">
       {gift && (
         <p>
+          {name && `Веде ${name}. `}
           <b>{gift.name}.</b> {giftText(gift, level)}
         </p>
       )}

@@ -1,6 +1,7 @@
 import type { FieldBattleReply, LairAttack } from "@atlas/battle/field";
 import type { ArmyView, BattleFormatId } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { troubleText } from "../../ui/trouble";
 import { type Roster, rules } from "../data";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
@@ -68,7 +69,7 @@ export function Assault(p: {
       setTarget(there);
       setArmy(mine);
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
     }
   }, [look]);
   useEffect(() => {
@@ -87,7 +88,7 @@ export function Assault(p: {
       const leads = leaderFor(army.leaders, leader);
       await p.onStarted(await p.attack({ squads, ...(leads ? { leader: leads.id } : {}) }));
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
       setBusy(false);
       void load();
     }

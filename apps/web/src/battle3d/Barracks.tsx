@@ -1,6 +1,7 @@
 import {
   type Army,
   addToArmy,
+  type Balances,
   type BandView,
   type DwellingState,
   type DwellingView,
@@ -63,6 +64,8 @@ interface BarracksProps {
   onBreakUp?: (id: string) => void;
   /** A request is on its way. */
   busy?: boolean;
+  /** What the player has: prices out of reach are marked. */
+  purse?: Balances | null;
   /** Next to the heading of the buildings. */
   tool?: ReactNode;
   /** Who waits around the player right now. */
@@ -180,6 +183,7 @@ export function BarracksView(p: BarracksProps) {
               state={within}
               known={known}
               busy={p.busy}
+              purse={p.purse}
               onRaise={p.onRaise}
               onTake={p.onTake}
               onFighter={look(inside.fighters.map((f) => f.troop))}

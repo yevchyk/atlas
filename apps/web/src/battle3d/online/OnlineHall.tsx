@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { refreshWallet, useWallet } from "../../economy/wallet";
 import { hrefOf } from "../../ui/GameNav";
 import { Wallet } from "../../ui/Resource";
+import { troubleText } from "../../ui/trouble";
 import { tryOutScenario } from "../BattleHall";
 import { drillOf } from "../castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
@@ -106,7 +107,7 @@ export function OnlineHall({
       try {
         await enter(await server.battle(id, seenTick(id)));
       } catch (error) {
-        setTrouble((error as Error).message);
+        setTrouble(troubleText(error));
       }
     },
     [enter],

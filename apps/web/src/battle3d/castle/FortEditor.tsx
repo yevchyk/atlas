@@ -6,9 +6,16 @@ import {
   repairPrice,
   strategyIds,
 } from "@atlas/battle/field";
-import { type Army, type FortPiece, fortLimits, type ResourceId, type StructureKind } from "@atlas/shared";
+import {
+  type Army,
+  type Balances,
+  type FortPiece,
+  fortLimits,
+  type ResourceId,
+  type StructureKind,
+} from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Price } from "../../ui/Resource";
+import { lacking, Price } from "../../ui/Resource";
 import { type Roster, fortRules as rules } from "../data";
 import { Icon } from "../icons";
 import { SquadPicker } from "../SquadPicker";
@@ -29,10 +36,14 @@ const tools: ReadonlyArray<{ id: StructureKind; name: string; about: string }> =
 ];
 
 /** What goes out of the purse (`sign` −1) or comes back into it. */
-const part = (bill: Partial<Record<ResourceId, number>>, sign: 1 | -1): ReactNode => {
-  const some = Object.entries(bill).filter(([, n]) => n * sign > 0);
-  return some.length > 0 && <Price of={Object.fromEntries(some.map(([r, n]) => [r, n * sign]))} />;
-};
+const part = (bill: Partial<Record<ResourceId, number>>, sign: 1 | -1): Partial<Record<ResourceId, number>> =>
+  Object.fromEntries(
+    Object.entries(bill)
+      .filter(([, n]) => n * sign > 0)
+      .map(([r, n]) => [r, n * sign]),
+  );
+
+const some = (bill: Partial<Record<ResourceId, number>>) => Object.keys(bill).length > 0;
 
 /** The player draws the defence of their castle on the real streets around it. */
 export function FortEditor(p: {
@@ -45,6 +56,8 @@ export function FortEditor(p: {
   top?: ReactNode;
   /** Without it nothing is paid for and saved at once: the demo. */
   money: boolean;
+  /** What the player has. */
+  purse?: Balances | null | undefined;
   onSave: (plan: FortPlan) => void;
   onRepair: () => void;
   onDrill: (plan: FortPlan) => void;
@@ -67,6 +80,7 @@ export function FortEditor(p: {
   const plan: FortPlan = { pieces: pieces.map(({ broken: _, ...piece }) => piece), garrison, doctrine };
   const { pay } = useMemo(() => redrawFort(fort.pieces, pieces, rules), [fort, pieces]);
   const [cost, back] = [part(pay, -1), part(pay, 1)];
+  const short = p.money ? lacking(p.purse, cost) : [];
   const broken = fort.pieces.filter((x) => x.broken).length;
   const dirty =
     !sameFort(fort.pieces, pieces) ||
@@ -199,16 +213,29 @@ export function FortEditor(p: {
       <footer className="fc-foot">
         {p.money && dirty && (
           <small>
-            {cost && <>Коштує {cost} </>}
-            {back && <>Повернеться {back}</>}
-            {!cost && !back && "Ці зміни безплатні."}
+            {some(cost) && (
+              <>
+                Коштує <Price of={cost} purse={p.purse} />{" "}
+              </>
+            )}
+            {some(back) && (
+              <>
+                Повернеться <Price of={back} />
+              </>
+            )}
+            {!some(cost) && !some(back) && "Ці зміни безплатні."}
           </small>
         )}
         <button type="button" className="fb-quiet" disabled={busy} onClick={() => p.onDrill(plan)}>
           Випробувати
         </button>
-        <button type="button" className="fb-main" disabled={locked || !dirty} onClick={() => p.onSave(plan)}>
-          {dirty ? "Зберегти" : "Збережено"}
+        <button
+          type="button"
+          className="fb-main"
+          disabled={locked || !dirty || short.length > 0}
+          onClick={() => p.onSave(plan)}
+        >
+          {short.length > 0 ? "Бракує" : dirty ? "Зберегти" : "Збережено"}
         </button>
       </footer>
     </>

@@ -1,9 +1,9 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
 import type { Army, BandView, LeaderView, NoteView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../../api";
 import { sceneOf } from "../../ui/art";
 import { Ring } from "../../ui/Ring";
+import { troubleText } from "../../ui/trouble";
 import { type Roster, rules, scenarios } from "../data";
 import { FieldPicker, facesOf } from "../FieldPicker";
 import { Icon } from "../icons";
@@ -39,7 +39,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setLeaders(army.leaders);
       setNotes(news);
     } catch (error) {
-      setSaid(error instanceof ApiError ? error.message : "Немає зв'язку з сервером.");
+      setSaid(troubleText(error));
     }
   }, []);
   useEffect(() => {
@@ -54,7 +54,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
     try {
       await server.leave(id);
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
     }
     void load();
   };
