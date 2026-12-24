@@ -51,10 +51,9 @@ describe.skipIf(!hasTestDatabase)("open trade offers (needs TEST_DATABASE_URL)",
     await offer(alice, bob, now + TRADE_TTL_HOURS * 3_600_000);
   });
 
-  // Known bug: offerTrade counts the open offers and adds a new one without a lock, so offers sent together
+  // Once a bug: offerTrade counts the open offers and adds a new one without a lock, so offers sent together
   // all see a free place. Fix: do both in one transaction under a lock per player, as battle starts do.
-  // When it is fixed, this test starts to "fail": change `it.fails` to `it`.
-  it.fails("holds the limit when many offers arrive together", async () => {
+  it("holds the limit when many offers arrive together", async () => {
     const alice = await player("Аліса 2", 100);
     const bob = await player("Богдан 2");
     for (let i = 1; i < MAX_PENDING_OFFERS; i++) await offer(alice, bob);

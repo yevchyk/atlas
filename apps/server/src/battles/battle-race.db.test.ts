@@ -137,11 +137,10 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(fought.map((card) => card.xp)).toEqual(fought.map(() => reward?.xp));
     }, 60_000);
 
-    // Known bug: startLairBattle checks that the lair is not beaten yet before it takes the player's lock
+    // Once a bug: startLairBattle checks that the lair is not beaten yet before it takes the player's lock
     // and never checks again. Quick battles sent together all pass that check, then run one after another:
     // each beats the same lair and each is paid. Fix: check again inside the transaction, after the lock.
-    // When it is fixed, this test starts to "fail": change `it.fails` to `it`.
-    it.fails("beats and pays for a lair once when five quick battles start together", async () => {
+    it("beats and pays for a lair once when five quick battles start together", async () => {
       const { player, lair } = await setup("Фермер", "sure");
       const results = await runTogether(
         db,

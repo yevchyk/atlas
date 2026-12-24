@@ -1,15 +1,13 @@
-import { cellOf, cellSteps, latLngSchema } from "@atlas/shared";
+import { cellOf, cellSteps } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Pool } from "../db/pool";
 import { getPlayerCell } from "../location/store";
+import { pointFields } from "../util/numeric";
 import { getNearby } from "./nearby";
 import { loadNearbyConfig } from "./nearby-config";
 
-const querySchema = latLngSchema.extend({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-});
+const querySchema = z.object(pointFields);
 
 /** gridDistance throws for cells too far apart to measure; that is a mismatch too. */
 function withinSteps(a: string, b: string, max: number): boolean {

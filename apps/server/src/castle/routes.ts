@@ -1,9 +1,10 @@
-import { latLngSchema, resourceIdSchema } from "@atlas/shared";
+import { resourceIdSchema } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { squadSchema } from "../cards/routes";
 import { CardError } from "../cards/service";
 import type { Pool } from "../db/pool";
+import { numeric, pointFields } from "../util/numeric";
 import {
   BuildingError,
   cancelBuilding,
@@ -18,13 +19,9 @@ import { loadCastleRules } from "./config";
 import { getGarrison, setGarrison } from "./garrison";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
-const point = {
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-};
-const placeSchema = latLngSchema.extend({ ...point, faction: z.string().min(1) });
-const relocateSchema = latLngSchema.extend(point);
-const nearSchema = latLngSchema.extend({ ...point, radius: z.coerce.number().positive().max(5000).default(2000) });
+const placeSchema = z.object({ ...pointFields, faction: z.string().min(1) });
+const relocateSchema = z.object(pointFields);
+const nearSchema = z.object({ ...pointFields, radius: numeric(z.number().positive().max(5000).default(2000)) });
 
 const statusOf: Record<CastleError["code"], number> = {
   location_required: 409,

@@ -139,7 +139,12 @@ export function advanceTurn(state: BattleState): void {
     }
     const id = state.order[state.turn];
     const unit = id ? state.units[id] : undefined;
-    if (unit && isAlive(unit) && startOfTurn(state, unit)) return;
+    if (unit && isAlive(unit)) {
+      const acts = startOfTurn(state, unit);
+      // A turret or a wound may have ended the battle before anybody acts.
+      if (checkResult(state)) continue;
+      if (acts) return;
+    }
     state.turn += 1;
   }
 }
@@ -411,8 +416,10 @@ function attack(state: BattleState, attacker: UnitState, target: UnitState): voi
       ? aliveUnits(state, target.side).find((u) => u.row === "back" && u.slot === target.slot)
       : undefined;
 
-  for (const victim of victims) dealDamage(state, attacker, victim, rule.factor * rowFactor);
-  if (behind && rule.pierce !== undefined) dealDamage(state, attacker, behind, rule.factor * rule.pierce);
+  // A last stand may have killed one of them before their turn to be hit comes.
+  for (const victim of victims) if (isAlive(victim)) dealDamage(state, attacker, victim, rule.factor * rowFactor);
+  if (behind && isAlive(behind) && rule.pierce !== undefined)
+    dealDamage(state, attacker, behind, rule.factor * rule.pierce);
 }
 
 /**

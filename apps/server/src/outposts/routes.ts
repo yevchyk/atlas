@@ -1,15 +1,12 @@
-import { latLngSchema } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { devClockOffsetMs, gameNow, setDevClockOffset } from "../clock";
 import type { Config } from "../config";
 import type { Pool } from "../db/pool";
+import { pointFields } from "../util/numeric";
 import { collectOutpost, listOutposts, OutpostError, placeOutpost } from "./service";
 
-const pointSchema = latLngSchema.extend({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-});
+const pointSchema = z.object(pointFields);
 
 const statusOf: Record<OutpostError["code"], number> = {
   location_required: 409,

@@ -214,11 +214,14 @@ export async function collectOutpost(
     await requirePresence(pool, playerId, row.cell, config.presence.collectMaxCellSteps);
   }
 
+  // The world is read before the transaction: inside it every request would hold one connection and wait for another.
+  const state = await computeState(pool, row, now);
   const collected = await withTransaction(pool, async (client) => {
     const locked = await client.query<OutpostRow>(`${selectOutpost} WHERE id = $1 FOR UPDATE`, [outpostId]);
     const current = locked.rows[0];
     if (!current) throw new OutpostError("not_found", "Такого аванпоста немає.");
-    const state = await computeState(pool, current, now);
+    // Another request has emptied it since: there is nothing left for this one.
+    if (current.accrued_at.getTime() !== row.accrued_at.getTime()) return {};
     const { whole, remainder } = splitWhole(state.stored);
     if (Object.keys(whole).length > 0) {
       await changeWalletInTransaction(client, playerId, whole, {

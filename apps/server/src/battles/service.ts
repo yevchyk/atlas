@@ -30,6 +30,7 @@ import {
 } from "@atlas/shared";
 import {
   CardError,
+  lockCardJobs,
   lockCardsForBattle,
   lockSquadForBattle,
   playerLevel,
@@ -43,7 +44,7 @@ import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction, getBalances } from "../economy/wallet";
 import { assignHero, HeroError, heroForBattle, playerBattleLimit, releaseHero } from "../heroes/service";
 import { getPlayerCell } from "../location/store";
-import { clearObject, getLair, lairSide } from "../world/lairs";
+import { clearedObjectIds, clearObject, getLair, lairSide } from "../world/lairs";
 import { type BattleKind, loadBattleConfig } from "./config";
 
 export class BattleError extends Error {
@@ -234,6 +235,11 @@ export async function startLairBattle(
         "too_many_battles",
         limit > 1 ? `Усі ${limit} героїв уже ведуть бої.` : "Спершу закінчи поточний бій або візьми героя.",
       );
+    }
+    // Somebody may have beaten it while this start was waiting for the ones before it.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`lair:${lair.id}`]);
+    if ((await clearedObjectIds(client, [lair.id])).size > 0) {
+      throw new BattleError("already_cleared", "Це лігво вже зачистили.");
     }
     const id = (await client.query<{ id: string }>("SELECT gen_random_uuid() AS id")).rows[0]?.id as string;
     const squad = await lockSquadForBattle(client, playerId, id);
@@ -482,6 +488,8 @@ export async function startSiege(
       throw new BattleError(code, siegeMessages[first]);
     }
     const target = (await findSiegeTarget(client, castleId)) as SiegeTarget;
+    // Both sides at once and always in the same order, so two players who besiege each other do not wait forever.
+    await lockCardJobs(client, playerId, target.owner_id);
 
     const id = (await client.query<{ id: string }>("SELECT gen_random_uuid() AS id")).rows[0]?.id as string;
     try {

@@ -84,9 +84,8 @@ describe("invariants of random battles", () => {
           expect(event.hpLeft, where).toBe(hp);
         }
         expect(u.hpLeft, where).toBe(hp);
-        // "At least once" rather than "exactly once": see the known bugs below.
-        const died = end.log.some((e) => e.type === "death" && e.unit === u.id);
-        expect(died, where).toBe(!isAlive(u));
+        const deaths = end.log.filter((e) => e.type === "death" && e.unit === u.id);
+        expect(deaths.length, where).toBe(isAlive(u) ? 0 : 1);
       }
     }
   }, 60_000);
@@ -125,11 +124,10 @@ describe("invariants of random battles", () => {
 });
 
 /**
- * Bugs these invariants found. `it.fails` keeps CI green while the bug is there and turns red once it is
- * fixed: then change it to a plain `it` and tighten the invariants above where they mention the bug.
+ * Bugs these invariants once found.
  */
-describe("known bugs", () => {
-  it.fails("a turret that kills the last enemy ends the battle at once", () => {
+describe("bugs that are fixed", () => {
+  it("a turret that kills the last enemy ends the battle at once", () => {
     const start = createBattle(
       {
         sides: {
@@ -141,11 +139,10 @@ describe("known bugs", () => {
     );
     const armed = withStatus(start, "a", { kind: "turret", turns: 3, power: 50 });
     const state = applyAction(armed, { type: "skip", unit: "b" });
-    // Today: b is dead, but result is null and a still has to spend a turn before the battle ends.
     expect(state.result).toEqual({ winner: "a", reason: "eliminated" });
   });
 
-  it.fails("a stack killed by a chain of last stands during a row attack dies only once", () => {
+  it("a stack killed by a chain of last stands during a row attack dies only once", () => {
     // The mage hits both b stacks. b1 dies and its last stand kills a1, whose last stand kills b2;
     // then the row attack still hits the dead b2, so b2 dies again and its last stand fires twice.
     const frail = { hp: 1, attack: 1, defense: 0, speed: 1 };
