@@ -17,8 +17,8 @@ import {
   type Texture,
   TextureLoader,
 } from "three";
-import { Shape, type Vec } from "../battle3d/shape";
 import { noiseField } from "../battle3d/grain";
+import { Shape, type Vec } from "../battle3d/shape";
 import { type SurfaceName, surface, windowPictures } from "../battle3d/tiles";
 import { Stock } from "../battle3d/town";
 import { type LampLight, lampColor, lampHead } from "./lamps";
@@ -191,7 +191,16 @@ export interface Extras {
   trees: Array<{ at: Vec; big: number }>;
 }
 
-const nothing = (): Extras => ({ smokes: [], fires: [], lamps: [], flags: [], wheels: [], folk: [], strands: [], trees: [] });
+const nothing = (): Extras => ({
+  smokes: [],
+  fires: [],
+  lamps: [],
+  flags: [],
+  wheels: [],
+  folk: [],
+  strands: [],
+  trees: [],
+});
 
 /** Everything a building of the town is made of, sorted by material. */
 export class Stuff extends Stock {
@@ -283,7 +292,10 @@ export class Paints {
         s.uniforms.uTop = cut.top;
         s.vertexShader = s.vertexShader
           .replace("#include <common>", "#include <common>\nvarying float vHigh;")
-          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvHigh = (modelMatrix * vec4(position, 1.0)).y;");
+          .replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvHigh = (modelMatrix * vec4(position, 1.0)).y;",
+          );
         s.fragmentShader = s.fragmentShader
           .replace("#include <common>", "#include <common>\nvarying float vHigh;\nuniform float uTop;")
           .replace("#include <clipping_planes_fragment>", "if (vHigh > uTop) discard;");
@@ -347,7 +359,10 @@ export class Paints {
       if (cut) s.uniforms.uTop = cut.top;
       s.vertexShader = s.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWorld = (modelMatrix * vec4(position, 1.0)).xyz;");
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvWorld = (modelMatrix * vec4(position, 1.0)).xyz;",
+        );
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <common>",

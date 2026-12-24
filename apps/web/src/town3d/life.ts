@@ -263,7 +263,12 @@ class Strands {
   readonly group = new Group();
   private time: IUniform<number> = { value: 0 };
   private picture = branchPicture();
-  private material = new MeshStandardMaterial({ map: this.picture, alphaTest: 0.35, side: DoubleSide, roughness: 0.85 });
+  private material = new MeshStandardMaterial({
+    map: this.picture,
+    alphaTest: 0.35,
+    side: DoubleSide,
+    roughness: 0.85,
+  });
   private shade = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: this.picture, alphaTest: 0.35 });
   private geometry = new BufferGeometry();
 
@@ -296,16 +301,14 @@ class Strands {
     this.geometry.setIndex(is);
     this.material.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time;
-      s.vertexShader = s.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;")
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
           float hang = -position.y;
           float seed = instanceMatrix[3][0] * 0.31 + instanceMatrix[3][2] * 0.23;
           transformed.x += (sin(uTime * 0.9 + seed) * 0.35 + sin(uTime * 2.1 + seed * 3.0) * 0.08) * hang * hang;
           transformed.z += cos(uTime * 0.7 + seed * 1.7) * 0.3 * hang * hang;`,
-        );
+      );
       s.fragmentShader = s.fragmentShader.replace(
         "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;",
         "float faceDirection = 1.0;",
@@ -331,7 +334,11 @@ class Strands {
         q.setFromAxisAngle(up, out + (rng.next() - 0.5) * 1.5);
         const long = s.long * (0.75 + rng.next() * 0.5);
         const wide = 0.8 + rng.next() * 0.6;
-        m.compose(new Vector3(s.x + Math.sin(a) * r, s.y + 0.35 - r * 0.25, s.z + Math.cos(a) * r), q, new Vector3(wide, long, wide));
+        m.compose(
+          new Vector3(s.x + Math.sin(a) * r, s.y + 0.35 - r * 0.25, s.z + Math.cos(a) * r),
+          q,
+          new Vector3(wide, long, wide),
+        );
         mesh.setMatrixAt(i * each + k, m);
         mesh.setColorAt(i * each + k, tint.set(greens[(i + k) % greens.length] as string).multiplyScalar(1.35));
       }
@@ -381,7 +388,9 @@ function wheelStuff(kind: Extras["wheels"][number]["kind"]): Stuff {
   const n = 24;
   for (let i = 0; i < n; i++) {
     const [a, b] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
-    s.logs.dye(wood).rod([Math.sin(a) * 0.86, Math.cos(a) * 0.86, 0], [Math.sin(b) * 0.86, Math.cos(b) * 0.86, 0], 0.07, 0.07, 5);
+    s.logs
+      .dye(wood)
+      .rod([Math.sin(a) * 0.86, Math.cos(a) * 0.86, 0], [Math.sin(b) * 0.86, Math.cos(b) * 0.86, 0], 0.07, 0.07, 5);
   }
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
@@ -389,7 +398,9 @@ function wheelStuff(kind: Extras["wheels"][number]["kind"]): Stuff {
   }
   for (let i = 0; i < teeth; i++) {
     const a = (i / teeth) * Math.PI * 2;
-    s.metal.dye("#7d7363").rod([Math.sin(a) * 0.88, Math.cos(a) * 0.88, 0], [Math.sin(a) * 1.02, Math.cos(a) * 1.02, 0], 0.045, 0.035, 5);
+    s.metal
+      .dye("#7d7363")
+      .rod([Math.sin(a) * 0.88, Math.cos(a) * 0.88, 0], [Math.sin(a) * 1.02, Math.cos(a) * 1.02, 0], 0.045, 0.035, 5);
   }
   s.metal.rod([0, 0, -0.14], [0, 0, 0.14], 0.12, 0.12, 8);
   return s;
@@ -421,7 +432,8 @@ export class Life {
   private planted = 0;
   private people: Person[] = [];
   private walkers: Walker[] = [];
-  private birds: Array<{ a: number; far: number; high: number; speed: number; x: number; z: number; time: number }> = [];
+  private birds: Array<{ a: number; far: number; high: number; speed: number; x: number; z: number; time: number }> =
+    [];
   private crowds = new Map<string, Crowd>();
   private wanted = new Set<string>();
   private baking = false;
@@ -484,7 +496,8 @@ export class Life {
       for (const s of extras.smokes) {
         this.smokes.push({ ...turned(place, s.at), big: s.big, dark: s.dark ?? false, next: this.rng.next() });
       }
-      for (const s of extras.fires) this.fires.push({ ...turned(place, s.at), big: s.big, next: this.rng.next() * 0.1 });
+      for (const s of extras.fires)
+        this.fires.push({ ...turned(place, s.at), big: s.big, next: this.rng.next() * 0.1 });
       for (const s of extras.lamps) lamps.push({ ...turned(place, s.at), big: s.big });
       for (const f of extras.flags) flags.push({ ...turned(place, f.at), big: f.big, color: f.color, edge: f.edge });
       for (const s of extras.strands) {

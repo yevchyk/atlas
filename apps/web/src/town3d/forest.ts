@@ -110,7 +110,10 @@ export async function createForest(renderer: WebGLRenderer, places: readonly Pla
   const material = new MeshLambertMaterial({ map: target.texture, alphaTest: 0.36 });
   material.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec4 aRoot;\nattribute vec4 aLook;\nvarying vec3 vTint;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute vec4 aRoot;\nattribute vec4 aLook;\nvarying vec3 vTint;",
+      )
       .replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>\nvMapUv = vec2((aLook.x + uv.x) / ${cells.toFixed(1)}, uv.y);\nvTint = aLook.yzw;`,
@@ -127,17 +130,15 @@ export async function createForest(renderer: WebGLRenderer, places: readonly Pla
         "#include <begin_vertex>",
         `vec3 transformed = aRoot.xyz + (aside * position.x * ${wide.toFixed(1)} + upright * ((position.y + 0.5) * ${tall.toFixed(1)} - 0.4)) * aRoot.w;`,
       );
-    s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vTint;")
-      .replace(
-        "#include <map_fragment>",
-        /* glsl */ `
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vTint;").replace(
+      "#include <map_fragment>",
+      /* glsl */ `
         vec4 leaf = texture2D(map, vMapUv);
         // Small pictures lose their thin edges; give the crown its body back.
         float blur = length(fwidth(vMapUv * vec2(768.0, 200.0)));
         leaf.a *= 1.0 + clamp(blur * 0.22, 0.0, 0.8);
         diffuseColor = vec4(leaf.rgb * vTint, leaf.a);`,
-      );
+    );
   };
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;

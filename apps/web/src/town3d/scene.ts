@@ -25,7 +25,7 @@ import { Life } from "./life";
 import { nationMakers } from "./nations";
 import { housePlaces, treesOf } from "./nature";
 import { type Cut, drop, Paints, Stuff } from "./paints";
-import { gate, heights, mill as millPlace, overview, type PlotName, plotOf, plots, styles } from "./plan";
+import { gate, heights, type Look, mill as millPlace, overview, type PlotName, plotOf, plots, styles } from "./plan";
 import { createSky, type Hour, type Sky } from "./sky";
 import { buildBridge, buildWalls } from "./walls";
 import { emptyPlot, mill, scaffold, wreck } from "./works";
@@ -43,7 +43,7 @@ export interface HouseState {
 
 export interface TagPlace {
   id: string;
-  /** Pixels on the canvas; the tag hangs over this point. */
+  /** Pixels on the canvas: the foot of the building on the side of the eye. */
   x: number;
   y: number;
   /** Metres from the eye. */
@@ -99,7 +99,8 @@ function chosenRing(): Mesh<PlaneGeometry, ShaderMaterial> {
       depthWrite: false,
       blending: AdditiveBlending,
       uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uColor: { value: new Color("#e8b866") } },
-      vertexShader: "varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      vertexShader:
+        "varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: /* glsl */ `
         uniform float uTime; uniform float uShow; uniform vec3 uColor; varying vec2 vAt;
         void main() {
@@ -108,7 +109,7 @@ function chosenRing(): Mesh<PlaneGeometry, ShaderMaterial> {
           float line = smoothstep(0.03, 0.0, abs(d - 1.0));
           float dashes = smoothstep(0.02, 0.0, abs(d - 1.09)) * step(0.35, fract(a * 5.09 + uTime * 0.12));
           float glow = smoothstep(0.35, 0.0, abs(d - 1.0)) * 0.16 * step(d, 1.3);
-          gl_FragColor = vec4(uColor * (line * 0.75 + dashes * 0.5 + glow) * uShow, 1.0);
+          gl_FragColor = vec4(uColor * (line * 0.34 + dashes * 0.22 + glow * 0.8) * uShow, 1.0);
           #include <colorspace_fragment>
         }`,
     }),
@@ -208,7 +209,7 @@ export class TownScene {
     if (this.gone) return;
     this.shadows();
     await this.renderer.compileAsync(this.scene, this.camera.camera);
-    this.camera.look(overview.x, overview.z, overview, true, 0);
+    this.camera.look(overview.x, overview.z, this.whole, true, 0);
     onStep(1);
   }
 
@@ -393,13 +394,19 @@ export class TownScene {
     this.chosen = id;
     const plot = id ? plots[plotOf[id] as PlotName] : null;
     if (!plot) {
-      this.camera.look(overview.x, overview.z, overview, false, 0);
+      this.camera.look(overview.x, overview.z, this.whole, false, 0);
       return;
     }
     this.ring.position.set(plot.x, this.land.heightAt(plot.x, plot.z) + 0.22, plot.z);
-    this.ring.scale.setScalar(plot.reach * 0.98);
+    this.ring.scale.setScalar(plot.reach * 0.86);
     const level = this.houses.get(id as string)?.state.level ?? 0;
-    this.camera.look(plot.x, plot.z, plot.look, false, Math.min(9, tallOf(plotOf[id as string] as PlotName, level) * 0.36));
+    this.camera.look(
+      plot.x,
+      plot.z,
+      plot.look,
+      false,
+      Math.min(9, tallOf(plotOf[id as string] as PlotName, level) * 0.36),
+    );
   }
 
   /** The building is no longer looked at; the eye stays where it is. */
@@ -413,8 +420,14 @@ export class TownScene {
     this.camera.look(gate.x, gate.z - 4, { far: 62, turn: 0.18, lean: 0.3 }, false, 5);
   }
 
+  /** The whole town on this screen: on a tall one from farther away and from higher up. */
+  private get whole(): Look {
+    const tall = this.size.w < this.size.h * 0.8;
+    return tall ? { ...overview, far: 186, lean: 0.46 } : overview;
+  }
+
   private end(): Frame {
-    const { far, turn, lean } = this.camera.framed(overview);
+    const { far, turn, lean } = this.camera.framed(this.whole);
     const y = this.land.heightAt(overview.x, overview.z);
     return {
       eye: [Math.sin(turn) * Math.cos(lean) * far, y + Math.sin(lean) * far, Math.cos(turn) * Math.cos(lean) * far],
@@ -577,9 +590,9 @@ export class TownScene {
     const list: TagPlace[] = [];
     const eye = this.camera.camera.position;
     for (const [id, h] of this.houses) {
-      const { level, works } = h.state;
-      const high = works && level === 0 ? this.grownTo(h) + 3 : tallOf(h.plot, level);
-      this.point.set(h.at.x, h.at.y + high + 1.2, h.at.z);
+      const [dx, dz] = [eye.x - h.at.x, eye.z - h.at.z];
+      const k = (plots[h.plot].reach * 0.62) / Math.max(1, Math.hypot(dx, dz));
+      this.point.set(h.at.x + dx * k, h.at.y + 0.6, h.at.z + dz * k);
       const away = this.point.distanceTo(eye);
       this.point.project(this.camera.camera);
       const { x, y, z } = this.point;

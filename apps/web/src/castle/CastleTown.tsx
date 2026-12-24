@@ -80,17 +80,6 @@ export function CastleTown(p: CastleTownProps) {
   const houses = useMemo((): TownHouse[] => {
     const own = view.buildings.map((b): TownHouse => {
       const house = houseOf(b, now);
-      if (b.id === "town-hall") {
-        const [gold, cap] = [view.income.ready.gold ?? 0, view.income.caps.gold ?? 0];
-        if (cap > 0 && gold / cap >= callsAt) {
-          house.ready = (
-            <>
-              <ResourceIcon id="gold" />
-              {gold}
-            </>
-          );
-        }
-      }
       const waiting = plotOf[b.id] === "guest" ? view.recruits.reduce((sum, r) => sum + r.available, 0) : 0;
       return waiting > 0 ? { ...house, ready: waiting } : house;
     });
@@ -108,7 +97,7 @@ export function CastleTown(p: CastleTownProps) {
           hurt: false,
           note: d.open ? null : "потрібна картка",
           can: d.open && d.level === 0,
-          ready: ready > 0 ? ready : null,
+          ready,
         },
       ];
     });
@@ -118,6 +107,7 @@ export function CastleTown(p: CastleTownProps) {
   const building = view.buildings.find((b) => b.id === chosen);
   const about = from.dwellings.find((d) => d.id === chosen);
   const state = dwellings.find((d) => d.id === chosen);
+  const [gold, cap] = [view.income.ready.gold ?? 0, view.income.caps.gold ?? 0];
   const close = () => setChosen(null);
   const nameOf = (id: string) => view.buildings.find((b) => b.id === id)?.name ?? id;
 
@@ -133,6 +123,16 @@ export function CastleTown(p: CastleTownProps) {
         onWalls={p.onWalls}
         onList={p.onList}
         onFail={p.onFail}
+        quick={
+          cap > 0 &&
+          gold / cap >= callsAt &&
+          !chosen && (
+            <button type="button" className="fb-main" disabled={p.busy} onClick={p.onCollect}>
+              <ResourceIcon id="gold" />
+              Забрати {gold}
+            </button>
+          )
+        }
       >
         {building && (
           <BuildingSheet
@@ -171,7 +171,7 @@ export function CastleTown(p: CastleTownProps) {
           />
         )}
         {p.message && (
-          <p className="town-said" role="status">
+          <p className="town-said ui-panel" role="status">
             {p.message}
           </p>
         )}

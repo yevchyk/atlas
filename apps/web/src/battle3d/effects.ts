@@ -15,7 +15,18 @@ import {
   UniformsUtils,
 } from "three";
 
-export type PuffKind = "dust" | "smoke" | "hearth" | "powder" | "fire" | "spark" | "magic" | "blood" | "heal" | "splinter" | "fog";
+export type PuffKind =
+  | "dust"
+  | "smoke"
+  | "hearth"
+  | "powder"
+  | "fire"
+  | "spark"
+  | "magic"
+  | "blood"
+  | "heal"
+  | "splinter"
+  | "fog";
 
 interface PuffLook {
   color: string;

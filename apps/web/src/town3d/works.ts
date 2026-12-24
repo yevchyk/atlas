@@ -170,7 +170,13 @@ export function wreck(s: Stuff, plot: Plot): void {
     const [x, z] = [Math.sin(a) * far, Math.cos(a) * far];
     s.logs
       .dye(i % 3 ? "#3a302a" : "#5a4636")
-      .rod([x, 0.1, z], [x + Math.cos(i * 1.7) * 2.2, 0.25 + (i % 3) * 0.5, z + Math.sin(i * 1.7) * 2.2], 0.14, 0.09, 5);
+      .rod(
+        [x, 0.1, z],
+        [x + Math.cos(i * 1.7) * 2.2, 0.25 + (i % 3) * 0.5, z + Math.sin(i * 1.7) * 2.2],
+        0.14,
+        0.09,
+        5,
+      );
     s.stone.dye("#8d8374").box(x * 1.05, -0.1, z * 1.05 + 0.6, 0.7, 0.42, 0.55, i, 0.8);
   }
   s.extras.smokes.push(
@@ -208,7 +214,16 @@ export function mill(s: Stuff, style: Style): void {
   }
   octagon(s, 0, 0, 3.3, -1.5, 1.6, s.stone, "#b5aa98", false);
   const wash = style.wash[0] as string;
-  octagon(s, 0, 0, 2.9, 1.6, 8.4, style.house === "log" ? s.planks : s.plaster, style.house === "log" ? "#a08767" : wash);
+  octagon(
+    s,
+    0,
+    0,
+    2.9,
+    1.6,
+    8.4,
+    style.house === "log" ? s.planks : s.plaster,
+    style.house === "log" ? "#a08767" : wash,
+  );
   const cap = style.roof === "slate" ? s.slate : s.shingle;
   cap.dye("#cdbfae").turned(
     0,

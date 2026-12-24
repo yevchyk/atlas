@@ -17,8 +17,8 @@ export interface TownHouse extends HouseState {
   note?: string | null;
   /** 0..1: how far the work is. */
   part?: number | null;
-  /** Something to pick up: fighters, gold. */
-  ready?: ReactNode;
+  /** How many wait to be picked up. */
+  ready?: number;
   /** The next level can begin at once. */
   can?: boolean;
 }
@@ -61,6 +61,8 @@ export function TownView(p: {
   onWalls?: (() => void) | undefined;
   /** The same buildings as a list, for those who are in a hurry. */
   onList?: (() => void) | undefined;
+  /** One thing worth doing right now, at hand without opening anything. */
+  quick?: ReactNode;
   /** This device cannot draw the town. */
   onFail?: (() => void) | undefined;
   /** What was touched, in full: a panel from below. */
@@ -233,7 +235,9 @@ export function TownView(p: {
     for (const [id, el] of labels.current) {
       const old = sizes.current.get(id);
       const full = el.firstElementChild as HTMLElement | null;
-      sizes.current.set(id, { w: full?.offsetWidth ?? 80, h: full?.offsetHeight ?? 30, mini: old?.mini ?? false });
+      const size = { w: full?.offsetWidth ?? 80, h: full?.offsetHeight ?? 30, mini: old?.mini ?? false };
+      sizes.current.set(id, size);
+      el.style.setProperty("--half", `${size.w / 2}px`);
     }
   });
 
@@ -255,7 +259,7 @@ export function TownView(p: {
       const x = Math.min(wide - size.w / 2 - 6, Math.max(size.w / 2 + 6, t.x));
       // A label that has just shrunk wants more room before it opens again: nothing blinks.
       const gap = size.mini ? 9 : 1;
-      const [l, r, up, low] = [x - size.w / 2 - gap, x + size.w / 2 + gap, t.y - size.h - gap, t.y + gap];
+      const [l, r, up, low] = [x - size.w / 2 - gap, x + size.w / 2 + gap, t.y - gap, t.y + size.h + gap];
       const mini = taken.some(([a, b, c, d]) => l < b && r > a && up < d && low > c);
       if (!mini) taken.push([l, r, up, low]);
       size.mini = mini;
@@ -287,7 +291,7 @@ export function TownView(p: {
   return (
     <section
       ref={root}
-      className={`town ${flying ? "flying" : ""} ${share === null ? "" : "loading"}`}
+      className={`town ${flying ? "flying" : ""} ${share === null ? "" : "loading"} ${p.chosen ? "asked" : ""}`}
       aria-label="Місто"
     >
       <div ref={host} className="town-scene" />
@@ -306,11 +310,11 @@ export function TownView(p: {
               aria-haspopup="dialog"
               onClick={() => p.onChoose(h.id)}
             >
-              <span className="town-label-full">
+              <span className="town-label-full ui-plate">
                 <b>{h.name}</b>
-                <span>
+                <span className="town-label-line">
                   <Levels level={h.level} most={h.most} />
-                  {h.note ? <small>{h.note}</small> : h.can && <i className="town-can">{h.level ? "+" : "нове"}</i>}
+                  {h.note ? <small>{h.note}</small> : h.can && <i className="town-can" />}
                 </span>
                 {h.part != null && (
                   <span className="fb-bar">
@@ -319,30 +323,36 @@ export function TownView(p: {
                 )}
               </span>
               <span className="town-label-mini" />
-              {h.ready && <span className="ui-seal">{h.ready}</span>}
+              {(h.ready ?? 0) > 0 && <span className="ui-seal">{h.ready}</span>}
             </button>
           ))}
       </div>
       {news && (
-        <p className="town-news" role="status">
+        <p className="town-news ui-panel" role="status">
           {news}
         </p>
       )}
       {share === null && (
         <div className="town-tools">
           <button type="button" onClick={tour}>
-            <Icon name="flyer" size={22} />
+            <span className="fb-round">
+              <Icon name="bird" size={26} />
+            </span>
             Обліт
           </button>
           {near && (
             <button type="button" onClick={whole}>
-              <Icon name="house" size={22} />
+              <span className="fb-round">
+                <Icon name="house" size={24} />
+              </span>
               Усе місто
             </button>
           )}
           {p.onWalls && (
             <button type="button" onClick={p.onWalls}>
-              <Icon name="gate" size={22} />
+              <span className="fb-round">
+                <Icon name="gate" size={24} />
+              </span>
               Мури
             </button>
           )}
@@ -351,17 +361,22 @@ export function TownView(p: {
             onClick={() => setHour(order[(order.indexOf(hour) + 1) % order.length] as Hour)}
             aria-label={`Пора дня: ${hourNames[hour]}`}
           >
-            <Icon name="time" size={22} />
+            <span className="fb-round">
+              <Icon name={hour === "night" ? "moon" : "sun"} size={24} />
+            </span>
             {hourNames[hour]}
           </button>
           {p.onList && (
             <button type="button" onClick={p.onList}>
-              <Icon name="menu" size={22} />
+              <span className="fb-round">
+                <Icon name="menu" size={24} />
+              </span>
               Списком
             </button>
           )}
         </div>
       )}
+      {share === null && p.quick && <div className="town-quick">{p.quick}</div>}
       {flying && <p className="town-hint">Торкнись, щоб зупинити політ</p>}
       {share !== null && (
         <div className="town-wait" role="status">

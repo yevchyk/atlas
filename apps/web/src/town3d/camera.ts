@@ -58,7 +58,7 @@ export class TownCamera {
   constructor(
     private readonly element: HTMLElement,
     private readonly heightAt: (x: number, z: number) => number,
-    private readonly limits = { near: 13, far: 215, reach: 74 },
+    private readonly limits = { near: 13, far: 235, reach: 74 },
   ) {
     element.style.touchAction = "none";
     const { signal } = this.off;
@@ -119,13 +119,13 @@ export class TownCamera {
     this.size = { w: width, h: height };
     this.camera.aspect = width / Math.max(1, height);
     // A tall screen sees as much across as a wide one sees down.
-    this.camera.fov = this.camera.aspect < 0.8 ? 52 : 38;
+    this.camera.fov = this.camera.aspect < 0.62 ? 58 : this.camera.aspect < 0.9 ? 48 : 38;
     this.camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height);
   }
 
   /** The same picture on this screen: a tall one needs more distance. */
   framed(look: Look): Look {
-    return { ...look, far: look.far * (this.camera.aspect < 0.8 ? 1.12 : 1) };
+    return { ...look, far: look.far * (this.camera.aspect < 0.62 ? 1.04 : 1) };
   }
 
   /** Goes to hang over a place. */

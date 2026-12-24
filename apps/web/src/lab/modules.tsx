@@ -27,6 +27,7 @@ import { WorldObjectsModule } from "./WorldObjectsModule";
  */
 /** Brings its own 3D library, so it loads only when opened. */
 const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => ({ default: m.FieldBattleModule })));
+const TownModule = lazy(() => import("./TownModule").then((m) => ({ default: m.TownModule })));
 const LivingCardsModule = lazy(() => import("./LivingCardsModule").then((m) => ({ default: m.LivingCardsModule })));
 
 export interface LabModule {
@@ -181,6 +182,17 @@ export const labModules: LabModule[] = [
       "Замок із сервера: закласти, будівлі, дохід, найм, ринок, гарнізон; замки поруч у публічних точках і облога (з 1 км).",
     status: "ready",
     render: () => <CastleModule />,
+  },
+  {
+    id: "town",
+    name: "Місто в 3D",
+    description: "Замок гравця як місто: будівлі ростуть на очах, камера літає, дотик відкриває будівлю.",
+    status: "ready",
+    render: () => (
+      <Suspense>
+        <TownModule />
+      </Suspense>
+    ),
   },
   {
     id: "castle-screen",
