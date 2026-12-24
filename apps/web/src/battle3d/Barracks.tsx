@@ -64,6 +64,8 @@ interface BarracksProps {
   fallen: readonly FallenBand[];
   /** Whom the player has met; everybody is known where it is not said. */
   met?: Beasts;
+  /** What is open first. */
+  tab?: string | undefined;
   onBreakUp?: (id: string) => void;
   /** A request is on its way. */
   busy?: boolean;
@@ -89,7 +91,7 @@ export function BarracksView(p: BarracksProps) {
   /** The card on the whole screen and those it lies among. */
   const [open, setOpen] = useState<{ id: string; among: readonly string[] } | null>(null);
   const look = (among: readonly string[]) => (id: string) => setOpen({ id, among });
-  const [page, setPage] = useState<Page>("squads");
+  const [page, setPage] = useState<Page>(p.tab && p.tab in pages ? (p.tab as Page) : "squads");
   /** Fighters who have come to the buildings and wait to be taken. */
   const waiting = p.dwellings.reduce((sum, d) => sum + readyIn(d), 0);
   /** The building whose doors are open. */
@@ -172,7 +174,7 @@ export function BarracksView(p: BarracksProps) {
                           .join(", ")
                       : d.open
                         ? "Можна збудувати"
-                        : "Потрібна картка"
+                        : "Потрібне креслення"
                   }
                   part={d.level > 0 && most > 0 ? ready / most : null}
                   onOpen={() => setHouse(d.id)}

@@ -6,7 +6,7 @@ import { sound } from "../sound/player";
 import { Price } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
-import type { Around } from "./around";
+import { type Around, verbs } from "./around";
 import "../battle3d/battle3d.css";
 import "./steps.css";
 
@@ -14,6 +14,7 @@ import "./steps.css";
 const hrefs: Record<StepPlace, string | null> = {
   map: null,
   army: "#/battles/army",
+  buildings: "#/battles/army/buildings",
   castle: "#/castle",
   fort: "#/battles/fort",
 };
@@ -56,12 +57,13 @@ export function Steps(p: {
   onClaim: (id: string) => void;
   /** Where the step is done, if that is a place on the map around the player. */
   goalOf: (step: string) => Around | null;
-  onShow: (goal: Around) => void;
+  /** Shows the goal, or acts at once when the player stands beside it. */
+  onGoal: (goal: Around) => void;
 }) {
   const [open, setOpen] = useState(false);
   const steps = p.view?.steps ?? [];
   const next = nextStep(steps);
-  if (!next) return null;
+  if (!next) return steps.length > 0 ? <Finale goal={p.goalOf("beast")} onGoal={p.onGoal} /> : null;
   const ready = next.done && !next.claimed;
   const href = hrefs[next.go];
   const goal = ready || href ? null : p.goalOf(next.id);
@@ -97,10 +99,10 @@ export function Steps(p: {
             className="fb-main"
             onClick={() => {
               setOpen(false);
-              p.onShow(goal);
+              p.onGoal(goal);
             }}
           >
-            Показати
+            {goal.open && goal.kind !== "place" ? verbs[goal.kind] : "Показати"}
           </button>
         )}
       </div>
@@ -128,6 +130,53 @@ export function Steps(p: {
           ))}
         </ol>
       )}
+    </section>
+  );
+}
+
+const finaleKey = "atlas.steps.finale";
+const finaleSeen = (): boolean => {
+  try {
+    return localStorage.getItem(finaleKey) !== null;
+  } catch {
+    return false;
+  }
+};
+
+/** The first steps do not end in silence: a word of praise, and where to go tomorrow. Shown until it is put away. */
+function Finale({ goal, onGoal }: { goal: Around | null; onGoal: (goal: Around) => void }) {
+  const [gone, setGone] = useState(finaleSeen);
+  if (gone) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(finaleKey, "1");
+    } catch {
+      // A private window says it once more.
+    }
+    setGone(true);
+  };
+  return (
+    <section className="fb-panel st st-finale" aria-label="Перші кроки пройдено">
+      <div className="st-next">
+        <div>
+          <small>Перші кроки позаду</small>
+          <b>Тепер місто твоє</b>
+          <span>
+            {goal ? `Звір дня: ${goal.title}, ${far(goal.metres)}. ` : "Щодня в районі новий звір дня. "}
+            Здолаєш уперше, і він піде з тобою.
+          </span>
+        </div>
+        <button
+          type="button"
+          className="fb-main"
+          onClick={() => {
+            close();
+            if (goal) onGoal(goal);
+          }}
+        >
+          {goal ? "Показати" : "Гаразд"}
+        </button>
+      </div>
     </section>
   );
 }

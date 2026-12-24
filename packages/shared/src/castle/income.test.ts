@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { type Building, buildingSchema } from "../content/schemas";
 import { castleRulesSchema } from "./castle";
-import { castleIncome, castleStorage, runCastle } from "./income";
+import { castleIncome, castleRescue, castleStorage, runCastle } from "./income";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = (file: string) => JSON.parse(readFileSync(resolve(repoRoot, file), "utf8"));
@@ -18,6 +18,14 @@ describe("castle income", () => {
     expect(castleIncome(all, { "town-hall": 1 })).toEqual({ gold: 500 });
     expect(castleIncome(all, { "town-hall": 3 })).toEqual({ gold: 2000 });
     expect(castleIncome(all, {})).toEqual({});
+  });
+
+  it("an infirmary brings back more of the fallen with every level", () => {
+    expect(castleRescue(all, {})).toBe(0);
+    expect(castleRescue(all, { "town-hall": 3 })).toBe(0);
+    const [first, second] = [castleRescue(all, { infirmary: 1 }), castleRescue(all, { infirmary: 2 })];
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(first);
   });
 
   it("is capped by the base storage, raised by the storage building", () => {

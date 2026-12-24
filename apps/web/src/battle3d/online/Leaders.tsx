@@ -71,7 +71,7 @@ export function LeadersView(p: {
                   <Face model={cardsOf[c.creatureId]?.model} />
                   <div>
                     <b>{creatureName(c.creatureId)}</b>
-                    <small>картка, рівень {c.level}</small>
+                    <small>рівень {c.level}</small>
                     {giftBy(cardsOf[c.creatureId]?.gift) && (
                       <small>дар: {giftBy(cardsOf[c.creatureId]?.gift)?.name}</small>
                     )}
@@ -139,7 +139,7 @@ export function Leaders({ leaders, onChange }: { leaders: readonly LeaderView[];
         void act(() => api("/heroes", { method: "POST", body: { cardId } }), "Новий герой готовий вести загони.")
       }
       onReturn={(cardId) =>
-        void act(() => api(`/heroes/${cardId}/return`, { method: "POST" }), "Герой повернувся до карток.")
+        void act(() => api(`/heroes/${cardId}/return`, { method: "POST" }), "Героя відпущено. Він чекає нижче.")
       }
     />
   );

@@ -255,6 +255,11 @@
 }
 
 /* Small things */
+/* A link inside words: gold, never the blue of the browser. */
+.fb p a,
+.fb small a {
+  color: var(--gold);
+}
 .ui-plate {
   padding: 5px 15px 7px;
   border: 0 solid transparent;

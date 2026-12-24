@@ -1,4 +1,4 @@
-import { type BuildingLevels, castleHealing, settleConstruction } from "@atlas/shared";
+import { type BuildingLevels, castleHealing, castleRescue, settleConstruction } from "@atlas/shared";
 import { loadContent } from "../content";
 import type { Pool, PoolClient } from "../db/pool";
 
@@ -11,13 +11,23 @@ import type { Pool, PoolClient } from "../db/pool";
  */
 export async function healingPerHour(db: Pool | PoolClient, playerId: string, now: number): Promise<number> {
   const { cards, buildings } = loadContent();
+  return cards.healing.perHour + castleHealing(buildings, await workingLevels(db, playerId, now));
+}
+
+/** Of a hundred who fall in a battle, how many more the player's castle brings back. */
+export async function rescuedAt(db: Pool | PoolClient, playerId: string, now: number): Promise<number> {
+  return castleRescue(loadContent().buildings, await workingLevels(db, playerId, now));
+}
+
+/** Levels of the buildings that work now: finished ones count at once, damaged ones not until repaired. */
+async function workingLevels(db: Pool | PoolClient, playerId: string, now: number): Promise<BuildingLevels> {
   const castle = await db.query<{ id: string; damaged: string[] }>(
     "SELECT id, damaged FROM castles WHERE owner_id = $1",
     [playerId],
   );
   const castleId = castle.rows[0]?.id;
   const damaged = new Set(castle.rows[0]?.damaged ?? []);
-  if (!castleId) return cards.healing.perHour;
+  if (!castleId) return {};
   const levels = await db.query<{ building: string; level: number }>(
     "SELECT building, level FROM castle_buildings WHERE castle_id = $1",
     [castleId],
@@ -36,7 +46,5 @@ export async function healingPerHour(db: Pool | PoolClient, playerId: string, no
     })),
     now,
   );
-  // A building damaged in a siege does not heal anyone until repaired.
-  const working = Object.fromEntries(Object.entries(settled.levels).filter(([id]) => !damaged.has(id)));
-  return cards.healing.perHour + castleHealing(buildings, working);
+  return Object.fromEntries(Object.entries(settled.levels).filter(([id]) => !damaged.has(id)));
 }

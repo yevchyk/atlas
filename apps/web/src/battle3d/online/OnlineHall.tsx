@@ -57,6 +57,7 @@ export function OnlineHall({
   first = false,
   night = false,
   page = "battles",
+  tab,
 }: {
   admin: boolean;
   /** A battle to go to at once. */
@@ -70,6 +71,8 @@ export function OnlineHall({
   /** The player's own castle at night. */
   night?: boolean;
   page?: Page;
+  /** What of the army to open first. */
+  tab?: string | undefined;
 }) {
   const [forged, setForged] = useState<Stored | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
@@ -243,7 +246,7 @@ export function OnlineHall({
       {forged && page === "battles" && lair && <LairBattle id={lair} known={known} onStarted={enter} />}
       {forged && page === "army" && (
         <div className="fb-hall-body">
-          <OnlineArmy known={known} from={from} />
+          <OnlineArmy known={known} from={from} tab={tab} />
         </div>
       )}
       {forged && page === "forge" && admin && (

@@ -1,4 +1,4 @@
-import type { Balances, CastleBuildingsView, CastleView, HeroView, ResourceId } from "@atlas/shared";
+import type { Balances, CastleBuildingsView, CastleView, ResourceId } from "@atlas/shared";
 import { useEffect, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
@@ -30,8 +30,6 @@ export interface CastleScreenProps {
   view: CastleBuildingsView;
   /** Client time (Date.now()) when `view` came from the server: game time runs on from `view.now`. */
   receivedAt: number;
-  heroes: HeroView[];
-  creatureName: (id: string) => string;
   /** What the player has; null while unknown. */
   balances: Balances | null;
   busy?: boolean;
@@ -44,9 +42,9 @@ export interface CastleScreenProps {
   onTrade: (trade: { give: ResourceId; amount: number; take: ResourceId }) => void;
 }
 
-/** The household of a castle: income, buildings with timers, recruiting, market and heroes. Pure view; actions go up. */
+/** The household of a castle: income, buildings with timers, heroes for hire and the market. Pure view; actions go up. */
 export function CastleScreen(props: CastleScreenProps) {
-  const { castle, view, heroes } = props;
+  const { castle, view } = props;
   const clock = useNow();
   const gameNow = Date.parse(view.now) + (clock - props.receivedAt);
   const [open, setOpen] = useState<string | null>(null);
@@ -118,56 +116,24 @@ export function CastleScreen(props: CastleScreenProps) {
         )}
       </section>
 
-      <section>
-        <h2>Найм</h2>
-        {view.recruits.length === 0 ? (
-          <p className="fb-hint">
-            Тут наймають істот для карток, коли стоїть їхнє житло з «Будівель» вище. Бійців для великих битв дають
-            будинки у <a href="#/battles/army">«Війську»</a>.
-          </p>
-        ) : (
+      {view.recruits.length > 0 && (
+        <section>
+          <h2>Герої на найм</h2>
           <Recruits offers={view.recruits} busy={props.busy} onRecruit={props.onRecruit} />
-        )}
-      </section>
+        </section>
+      )}
 
-      <section>
-        <h2>Ринок</h2>
-        {view.market.rate <= 0 ? (
-          <p className="fb-hint">Збудуй ринок, щоб міняти одні ресурси на інші.</p>
-        ) : (
+      {view.market.rate > 0 && (
+        <section>
+          <h2>Ринок</h2>
           <Market
             market={view.market}
             balances={props.balances}
             busy={props.busy}
             onTrade={(trade: Trade) => props.onTrade(trade)}
           />
-        )}
-      </section>
-
-      <section>
-        <h2>Герої</h2>
-        {heroes.length === 0 ? (
-          <p className="fb-hint">
-            Героїв немає. Призначити героєм найняту картку можна у <a href="#/battles/army">«Війську»</a>.
-          </p>
-        ) : (
-          <ul className="hs-rows">
-            {heroes.map((hero) => (
-              <li key={hero.cardId}>
-                <span className="hs-emblem">
-                  <Icon name="star" size={22} />
-                </span>
-                <div>
-                  <b>{props.creatureName(hero.creatureId)}</b>
-                  <small>
-                    {hero.level} рівень{hero.battleId ? ", у бою" : hero.outUntil ? ", відпочиває" : ", вдома"}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <p className="fb-hint">
         {props.factionName}. Перенести замок можна після{" "}

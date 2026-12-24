@@ -71,6 +71,7 @@ function insideCell(from: LatLng, cell: string, steps: number): boolean {
 
 /** What a step of the first steps is about, when it is done on the map: the closest one. */
 export function goalOf(step: string, list: readonly Around[]): Around | null {
+  if (step === "beast") return list.find((a) => a.beast) ?? null;
   const kind = stepKinds[step];
   const closest = (kind: Around["kind"] | undefined) =>
     list.filter((a) => a.kind === kind).sort((a, b) => a.metres - b.metres);
@@ -80,8 +81,43 @@ export function goalOf(step: string, list: readonly Around[]): Around | null {
   return all[0] ?? (kind === "site" ? closest("place")[0] : null) ?? null;
 }
 
-/** What can be done right here comes first, then the beast of the day: it is far and must not be missed. */
-const rank = (a: Around): number => (a.open ? 2 : a.beast ? 1 : 0);
+/** What the button on a card says when the player is close enough. */
+export const verbs: Record<Exclude<Around["kind"], "place">, string> = {
+  band: "Покликати",
+  lair: "Напасти",
+  castle: "Облога",
+  chest: "Відкрити",
+  outpost: "Забрати",
+  site: "Поставити",
+};
+
+/**
+ * What can be done right here comes first, then the beast of the day: it is far and must not be missed. A spot for
+ * an outpost is under the player's feet all the time, so it does not push the rest aside.
+ */
+const rank = (a: Around): number => (a.kind === "site" ? 1 : a.open ? 3 : a.beast ? 2 : 0);
+
+/** So many cards are enough for a walk; the map shows the rest. */
+const SHOWN = 12;
+
+/**
+ * The cards under the map: only what the player can do something with. Mills and mines, the own castle (it has a
+ * button of its own), castles nobody of this level may besiege, and a second flock of the same crows stay on the map.
+ */
+export function cardsOf(list: readonly Around[], level: number, picked: string | null): Around[] {
+  const troops = new Set<string>();
+  return list
+    .filter((a) => {
+      if (a.key === picked) return true;
+      if (a.kind === "place") return false;
+      if (a.kind === "castle") return !a.mine && level >= castleRules.siege.minPlayerLevel;
+      if (!a.band) return true;
+      if (troops.has(a.band.troop)) return false;
+      troops.add(a.band.troop);
+      return true;
+    })
+    .filter((a, i) => i < SHOWN || a.key === picked);
+}
 
 /** Everything around in one row: first what can be done right here, then the rest by the way to it. The server checks every distance again. */
 export function around(

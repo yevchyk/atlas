@@ -122,6 +122,9 @@ describe("nextBattle", () => {
 
   it("is like for everybody else after them", () => {
     expect(nextBattle(rules, 3)).toEqual({ returnShare: 50, foeShare: 100, novice: 0 });
+    // An infirmary brings more of them back, but never more than have fallen.
+    expect(nextBattle(rules, 3, 20).returnShare).toBe(70);
+    expect(nextBattle(rules, 0, 20).returnShare).toBe(100);
     expect(nextBattle(rules, 40).novice).toBe(0);
   });
 });

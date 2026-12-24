@@ -50,7 +50,7 @@ export function DwellingSheet(p: {
               disabled={p.busy || !state.open || short.length > 0}
               onClick={() => p.onRaise(state.id, 1)}
             >
-              {state.open ? "Збудувати" : "Потрібна картка"}
+              {state.open ? "Збудувати" : "Потрібне креслення"}
             </button>
           )}
           {built && state.cost && (
@@ -105,7 +105,7 @@ export function DwellingSheet(p: {
           </div>
         );
       })}
-      {!state.open && <p className="fb-hint">Відкриває картка. Її можна здобути в битві.</p>}
+      {!state.open && <p className="fb-hint">Потрібне креслення. Його можна здобути в битві.</p>}
       {state.open && state.cost && (
         <div className="ui-bill">
           <Price of={state.cost} purse={p.purse} />

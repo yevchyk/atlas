@@ -49,6 +49,7 @@ import { gameSources } from "../army/forge";
 import { releaseLeader } from "../army/leaders";
 import { type ArmyRow, battlesFought, lockArmy, saveArmy } from "../army/service";
 import { applySiegeLoss } from "../castle/buildings";
+import { rescuedAt } from "../castle/healing";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
@@ -475,7 +476,11 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   if (row.army !== "own") return;
   const { campaign } = loadFieldContent();
   const mine = row.state.squads.filter((s) => s.side === row.side);
-  const { returnShare } = nextBattle(campaign, await battlesFought(client, row.player_id));
+  const { returnShare } = nextBattle(
+    campaign,
+    await battlesFought(client, row.player_id),
+    await rescuedAt(client, row.player_id, now),
+  );
   const { home, lost } = comeHome(row.sent, alive(mine, context), returnShare);
   row.result = { ...row.result, home, lost };
   // Two players may besiege each other at once: their armies are always locked in the same order.

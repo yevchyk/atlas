@@ -1,4 +1,4 @@
-import type { Army, ArmyView, CastleBuildingsView, CastleView, HeroView, ResourceId } from "@atlas/shared";
+import type { Army, ArmyView, CastleBuildingsView, CastleView, PlayerCard, ResourceId } from "@atlas/shared";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { HallHead } from "../battle3d/HallHead";
@@ -33,7 +33,6 @@ interface Loaded {
   castle: CastleView | null;
   view: CastleBuildingsView | null;
   receivedAt: number;
-  heroes: HeroView[];
   army: ArmyView | null;
 }
 
@@ -62,14 +61,10 @@ export function CastlePage({ admin }: { admin: boolean }) {
 
   const load = useCallback(async () => {
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
-    const [view, heroes, army] = mine.castle
-      ? await Promise.all([
-          api<CastleBuildingsView>("/castle/buildings"),
-          api<{ heroes: HeroView[] }>("/heroes").then((h) => h.heroes),
-          server.army(),
-        ])
-      : [null, [], null];
-    setData({ castle: mine.castle, view, receivedAt: Date.now(), heroes, army });
+    const [view, army] = mine.castle
+      ? await Promise.all([api<CastleBuildingsView>("/castle/buildings"), server.army()])
+      : [null, null];
+    setData({ castle: mine.castle, view, receivedAt: Date.now(), army });
     await refreshWallet();
   }, []);
   const reload = useCallback(() => {
@@ -126,8 +121,18 @@ export function CastlePage({ admin }: { admin: boolean }) {
     onCancel: (id: string) => run(building(id, "cancel"), () => "Скасовано, частину ресурсів повернуто."),
     onRecruit: (creature: string) =>
       run(
-        () => api("/castle/recruit", { method: "POST", body: { creature } }),
-        () => `Найнято: ${creatureName(creature)}. Призначити героєм можна у «Війську».`,
+        async () => {
+          const { card } = await api<{ card: PlayerCard }>("/castle/recruit", { method: "POST", body: { creature } });
+          // Whoever is hired leads at once, as long as there is room for one more hero.
+          return api("/heroes", { method: "POST", body: { cardId: card.id } }).then(
+            () => true,
+            () => false,
+          );
+        },
+        (leads) =>
+          leads
+            ? `${creatureName(creature)} тепер твій герой і може вести битву.`
+            : `Найнято: ${creatureName(creature)}. Героїв уже досить, змінити їх можна у «Війську».`,
       ),
     onCollect: () =>
       run(
@@ -204,8 +209,6 @@ export function CastlePage({ admin }: { admin: boolean }) {
                 factionName={nations[army?.nation ?? "wild"]}
                 view={view}
                 receivedAt={data.receivedAt}
-                heroes={data.heroes}
-                creatureName={creatureName}
                 balances={balances}
                 busy={busy}
                 message={message}

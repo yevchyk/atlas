@@ -99,7 +99,7 @@ export function CastleTown(p: CastleTownProps) {
           most: about.cost.length,
           works: null,
           hurt: false,
-          note: d.open ? null : "потрібна картка",
+          note: d.open ? null : "потрібне креслення",
           can: d.open && affords(balances, d.cost),
           ready,
         },

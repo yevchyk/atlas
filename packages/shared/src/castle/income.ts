@@ -40,6 +40,11 @@ export function castleHealing(all: readonly Building[], levels: BuildingLevels):
   return perHour;
 }
 
+/** Of a hundred who fall in a battle, how many more the castle's buildings bring back at these levels. */
+export function castleRescue(all: readonly Building[], levels: BuildingLevels): number {
+  return all.reduce((sum, b) => sum + (b.levels[(levels[b.id] ?? 0) - 1]?.rescued ?? 0), 0);
+}
+
 /** Cards per week of each creature the castle's dwellings make available at these levels. */
 export function castleRecruitRates(all: readonly Building[], levels: BuildingLevels): Counts {
   const rates: Counts = {};

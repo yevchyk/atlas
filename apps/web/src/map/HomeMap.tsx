@@ -22,7 +22,7 @@ import { GameNav, hrefOf } from "../ui/GameNav";
 import { Price, Wallet } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
 import { AroundStrip } from "./AroundStrip";
-import { around, goalOf } from "./around";
+import { type Around, around, cardsOf, goalOf } from "./around";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
@@ -161,6 +161,18 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
 
   const opened = sheet === null ? undefined : list.find((a) => a.key === sheet);
   const act = (work: Promise<boolean>) => void work.then((ok) => ok && setSheet(null));
+  const atSpot = (item: Around) => {
+    if (item.kind === "chest" && item.spot) act(spots.open(item.spot.id));
+    else if (item.kind === "outpost" && item.spot) act(spots.collect(item.spot.id));
+    else setSheet(item.key);
+  };
+  const toGoal = (goal: Around) => {
+    setPicked(goal.key);
+    if (goal.open && goal.href) window.location.hash = goal.href;
+    else if (goal.open && goal.band) void wild.call(goal.band);
+    else if (goal.open && goal.spot) atSpot(goal);
+    else if (map && position) showBoth(map, position, goal.at);
+  };
   const lost = mode !== "simulator" && !position && status.kind !== "active";
   return (
     <main className="fb gh" ref={screen}>
@@ -214,11 +226,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             said={steps.said}
             onClaim={(id) => void steps.claim(id)}
             goalOf={(step) => goalOf(step, list)}
-            onShow={(goal) => {
-              setPicked(goal.key);
-              if (goal.open && goal.spot) setSheet(goal.key);
-              else if (map && position) showBoth(map, position, goal.at);
-            }}
+            onGoal={toGoal}
           />
         )}
         {opened && position && (
@@ -240,16 +248,12 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
           <LocationNotice status={status} onRetry={restartGps} />
         ) : (
           <AroundStrip
-            list={list}
+            list={cardsOf(list, steps.view?.progress.level ?? 1, picked)}
             picked={picked}
             busy={wild.busy || spots.busy}
             restUntil={wild.restUntil}
             asked={reports > 0}
-            onSpot={(item) => {
-              if (item.kind === "chest" && item.spot) act(spots.open(item.spot.id));
-              else if (item.kind === "outpost" && item.spot) act(spots.collect(item.spot.id));
-              else setSheet(item.key);
-            }}
+            onSpot={atSpot}
             onCall={(band) => void wild.call(band)}
             onPick={(item) => {
               setPicked(item.key);

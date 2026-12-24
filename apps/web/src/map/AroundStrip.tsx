@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { anyPortraitOf, buildingOf } from "../battle3d/portraits";
 import { placeOf } from "../ui/art";
 import { clock, far } from "../ui/words";
-import type { Around } from "./around";
+import { type Around, verbs } from "./around";
 import { PlaceSign } from "./PlaceSign";
 import { placeColor } from "./places";
 
@@ -21,17 +21,6 @@ interface Props {
   onCall: (band: NonNullable<Around["band"]>) => void;
 }
 
-/** So many cards are enough for a walk; the map shows the rest. */
-const SHOWN = 14;
-const verbs = {
-  band: "Покликати",
-  lair: "Напасти",
-  castle: "Облога",
-  chest: "Відкрити",
-  outpost: "Забрати",
-  site: "Поставити",
-} as const;
-
 /** Cards of everything around, the nearest first: a touch shows it on the map, the button acts. */
 export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSpot, onCall }: Props) {
   const row = useRef<HTMLUListElement>(null);
@@ -48,9 +37,7 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
   useEffect(() => {
     if (!touched.current) row.current?.scrollTo({ left: 0 });
   }, [first]);
-  // Mines and mills stay on the map: a card is for what the player can do something with.
-  const shown = list.filter((a) => a.kind !== "place").filter((a, i) => i < SHOWN || a.key === picked);
-  if (shown.length === 0) {
+  if (list.length === 0) {
     return (
       <p className="gh-say">{asked ? "Поруч нікого. Пройдися далі, у кожному районі свої." : "Дивимось, хто поруч…"}</p>
     );
@@ -64,7 +51,7 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
         touched.current = true;
       }}
     >
-      {shown.map((a) => {
+      {list.map((a) => {
         const url =
           "card" in a.picture
             ? anyPortraitOf(a.picture.card)

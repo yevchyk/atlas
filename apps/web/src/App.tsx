@@ -53,7 +53,7 @@ export function App() {
   }
 
   if (path.startsWith("/battles") && session.state.status === "player") {
-    // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle>, #/battles/first, #/battles/night, or a page: army, fort, forge
+    // #/battles/<battle>, #/battles/lair/<lair>, #/battles/castle/<castle>, #/battles/first, #/battles/night, or a page: army (army/buildings, army/beasts), fort, forge
     const [, , what, which] = path.split("/");
     const page = halls[what ?? ""];
     const special = what === "lair" || what === "castle" || what === "first" || what === "night";
@@ -63,6 +63,7 @@ export function App() {
           admin={session.state.player.role === "admin"}
           key={page ? "hall" : path}
           page={page}
+          tab={page ? which : undefined}
           open={page || special ? undefined : what}
           lair={what === "lair" && which ? decodeURIComponent(which) : undefined}
           castle={what === "castle" ? which : undefined}

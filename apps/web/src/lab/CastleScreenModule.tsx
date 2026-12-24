@@ -1,4 +1,4 @@
-import type { CastleBuildingsView, CastleView, HeroView } from "@atlas/shared";
+import type { CastleBuildingsView, CastleView } from "@atlas/shared";
 import { useMemo, useState } from "react";
 import { CastleScreen } from "../castle/CastleScreen";
 import { CastleTabs } from "../castle/CastleTabs";
@@ -8,7 +8,7 @@ import { InFrame } from "./InFrame";
 const HOUR = 3_600_000;
 
 /** A grove castle in the middle of things: a storage going up, a dwelling with cards to recruit, a market. */
-function fixture(now: number): { castle: CastleView; view: CastleBuildingsView; heroes: HeroView[] } {
+function fixture(now: number): { castle: CastleView; view: CastleBuildingsView } {
   const at = (ms: number) => new Date(now + ms).toISOString();
   return {
     castle: {
@@ -111,18 +111,6 @@ function fixture(now: number): { castle: CastleView; view: CastleBuildingsView; 
       market: { rate: 0.5, values: { gold: 1, wood: 50, ore: 50, mercury: 150, sulfur: 150, crystal: 150, gems: 150 } },
       siege: { debuffUntil: at(20 * HOUR), shieldUntil: at(92 * HOUR) },
     },
-    heroes: [
-      {
-        cardId: "fixture-hero",
-        creatureId: "moss-sentinel",
-        level: 3,
-        xp: 620,
-        promotedAt: at(-3 * 24 * HOUR),
-        returnAfter: at(-2 * 24 * HOUR),
-        battleId: null,
-        outUntil: null,
-      },
-    ],
   };
 }
 
@@ -149,8 +137,6 @@ export function CastleScreenModule() {
               factionName="Вольниця"
               view={data.view}
               receivedAt={receivedAt}
-              heroes={data.heroes}
-              creatureName={creatureName}
               balances={{ gold: 6200, wood: 34, ore: 21, mercury: 1, sulfur: 0, crystal: 7, gems: 2 }}
               message={message}
               onBuild={(id) => setMessage(`(фікстура) Будувати: ${id}`)}

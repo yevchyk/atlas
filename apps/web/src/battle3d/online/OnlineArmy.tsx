@@ -7,10 +7,9 @@ import { BarracksView } from "../Barracks";
 import type { Roster } from "../data";
 import { server } from "./api";
 import { Leaders } from "./Leaders";
-import { WildNearby } from "./WildNearby";
 
 /** The army as the server knows it. What has gathered in the buildings is counted by the server, not here. */
-export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources }) {
+export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSources; tab?: string | undefined }) {
   const [view, setView] = useState<ArmyView | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -51,16 +50,10 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
         bands={view.bands}
         fallen={view.fallen}
         met={view.bestiary}
+        tab={tab}
         busy={busy}
         purse={purse}
-        nearby={
-          view.nation && (
-            <>
-              <Leaders leaders={view.leaders} onChange={setView} />
-              <WildNearby onJoined={setView} />
-            </>
-          )
-        }
+        nearby={view.nation && <Leaders leaders={view.leaders} onChange={setView} />}
         onBreakUp={(id) => act(server.breakUp(id))}
         onNation={(nation) => act(server.chooseNation(nation))}
         onRaise={(id, level) => act(server.raise(id, level).finally(refreshWallet))}

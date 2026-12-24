@@ -111,7 +111,7 @@ export function BetaModule() {
           said={null}
           onClaim={(id) => setClaimed(new Set(claimed).add(id))}
           goalOf={() => null}
-          onShow={() => undefined}
+          onGoal={() => undefined}
         />
         {items.map((a) => (
           <Spot

@@ -26,6 +26,7 @@ import {
   wildBandAt,
 } from "@atlas/shared";
 import { loadCastleRules } from "../castle/config";
+import { rescuedAt } from "../castle/healing";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
@@ -137,13 +138,14 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
       next: nextBattle(campaign, 0),
     };
   }
-  const [{ dwellings }, built, sent, leaders, { bands, fallen }, fought] = await Promise.all([
+  const [{ dwellings }, built, sent, leaders, { bands, fallen }, fought, rescued] = await Promise.all([
     gameSources(pool),
     readDwellings(pool, playerId),
     fightersAway(pool, playerId),
     listLeaders(pool, playerId, now),
     listBands(pool, playerId),
     battlesFought(pool, playerId),
+    rescuedAt(pool, playerId, now),
   ]);
   // Those who are away in a band are shown with it.
   const inBands = bands.reduce<Army>((all, b) => (b.battleId ? addToArmy(all, { [b.troop]: b.count }) : all), {});
@@ -164,7 +166,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
     bands,
     fallen,
     bestiary: row.bestiary,
-    next: nextBattle(campaign, fought),
+    next: nextBattle(campaign, fought, rescued),
   };
 }
 
@@ -256,7 +258,7 @@ export async function raiseOwnDwelling(
     const row = await lockArmy(client, playerId);
     const dwelling = await ownDwelling(client, row, id);
     if (dwelling.needsCard && !row.cards.includes(id)) {
-      throw new ArmyError("needs_card", "Цю будівлю відкриває картка. Її знаходять у битвах.");
+      throw new ArmyError("needs_card", "Для цієї будівлі потрібне креслення. Його знаходять у битвах.");
     }
     const state = (await readDwellings(client, playerId)).get(id);
     const level = state?.level ?? 0;

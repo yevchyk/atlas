@@ -70,11 +70,14 @@ export interface NextBattle {
 export function nextBattle(
   rules: { returnShare: number; novice: { battles: number; returnShare: number; foeShare: number } },
   fought: number,
+  /** Of a hundred fallen, so many more come back: the infirmary. */
+  rescued = 0,
 ): NextBattle {
+  const share = (of: number): number => Math.min(100, of + rescued);
   const left = Math.max(0, rules.novice.battles - fought);
   return left > 0
-    ? { returnShare: rules.novice.returnShare, foeShare: rules.novice.foeShare, novice: left }
-    : { returnShare: rules.returnShare, foeShare: 100, novice: 0 };
+    ? { returnShare: share(rules.novice.returnShare), foeShare: rules.novice.foeShare, novice: left }
+    : { returnShare: share(rules.returnShare), foeShare: 100, novice: 0 };
 }
 
 /** Who comes home: the living, and `returnShare` percent of the fallen. */
