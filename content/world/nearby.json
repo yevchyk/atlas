@@ -1,10 +1,10 @@
 {
-  "note": "What a player sees around them: the N nearest generated objects, chosen once per window so they can plan a route. The set is rebuilt when the window ends or the player has travelled far.",
-  "count": 12,
+  "note": "What a player sees around them: the N nearest generated objects, chosen once per window so they can plan a route. The set is rebuilt when the window ends or the player has walked on (`maxDriftMeters`): there must be something at the end of a walk too.",
+  "count": 20,
   "windowHours": 4,
   "searchRadiusMeters": 1500,
   "maxSearchRadiusMeters": 3000,
-  "maxDriftMeters": 3000,
+  "maxDriftMeters": 800,
   "always": ["lair", "chest"],
   "novice": { "kind": "lair", "level": 1, "minMeters": 200, "maxMeters": 450 },
   "location": {

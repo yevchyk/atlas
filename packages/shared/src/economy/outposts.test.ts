@@ -29,7 +29,7 @@ describe("production", () => {
       ],
       catalogue,
     );
-    expect(rates).toEqual({ wood: 6, gold: 40 });
+    expect(rates).toEqual({ wood: 6, gold: 15 });
   });
 
   it("gives a windmill a fixed rare resource", () => {

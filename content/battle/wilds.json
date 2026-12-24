@@ -21,6 +21,21 @@
         "troop": "chort",
         "weight": 3,
         "joins": [10, 18]
+      },
+      {
+        "troop": "vepr",
+        "weight": 2,
+        "joins": [1, 2]
+      },
+      {
+        "troop": "netopyry",
+        "weight": 2,
+        "joins": [8, 14]
+      },
+      {
+        "troop": "vidma",
+        "weight": 1,
+        "joins": [2, 3]
       }
     ],
     "water": [
@@ -38,6 +53,21 @@
         "troop": "zmii",
         "weight": 1,
         "joins": [1, 1]
+      },
+      {
+        "troop": "litavytsia",
+        "weight": 2,
+        "joins": [2, 4]
+      },
+      {
+        "troop": "netopyry",
+        "weight": 1,
+        "joins": [8, 14]
+      },
+      {
+        "troop": "chort",
+        "weight": 1,
+        "joins": [10, 18]
       }
     ],
     "meadow": [
@@ -55,6 +85,21 @@
         "troop": "vershnyk",
         "weight": 1,
         "joins": [3, 5]
+      },
+      {
+        "troop": "vepr",
+        "weight": 2,
+        "joins": [1, 2]
+      },
+      {
+        "troop": "chort",
+        "weight": 2,
+        "joins": [10, 18]
+      },
+      {
+        "troop": "litavytsia",
+        "weight": 1,
+        "joins": [2, 4]
       }
     ],
     "mountains": [
@@ -77,6 +122,16 @@
         "troop": "netopyry",
         "weight": 3,
         "joins": [8, 14]
+      },
+      {
+        "troop": "wolf",
+        "weight": 3,
+        "joins": [8, 14]
+      },
+      {
+        "troop": "kruky",
+        "weight": 2,
+        "joins": [10, 20]
       }
     ],
     "residential": [
@@ -94,6 +149,21 @@
         "troop": "pes",
         "weight": 2,
         "joins": [6, 10]
+      },
+      {
+        "troop": "netopyry",
+        "weight": 3,
+        "joins": [8, 14]
+      },
+      {
+        "troop": "vidma",
+        "weight": 1,
+        "joins": [2, 3]
+      },
+      {
+        "troop": "vepr",
+        "weight": 1,
+        "joins": [1, 2]
       }
     ],
     "industrial": [
@@ -121,6 +191,11 @@
         "troop": "netopyry",
         "weight": 3,
         "joins": [8, 14]
+      },
+      {
+        "troop": "rats",
+        "weight": 2,
+        "joins": [14, 24]
       }
     ],
     "center": [
@@ -138,6 +213,16 @@
         "troop": "chort",
         "weight": 2,
         "joins": [10, 18]
+      },
+      {
+        "troop": "netopyry",
+        "weight": 2,
+        "joins": [8, 14]
+      },
+      {
+        "troop": "vidma",
+        "weight": 2,
+        "joins": [2, 3]
       }
     ]
   }

@@ -13,6 +13,11 @@ const fixture = fileURLToPath(new URL("../../test/fixtures/osm/liechtenstein-201
 const osm2pgsqlAvailable = await hasOsm2pgsql();
 
 const schaan = { lat: 47.1705, lng: 9.514 };
+/** What the window holds: without the beast of the district and the lair that is there for a newcomer alone. */
+const windowed = (reply: { json: () => unknown }): NearbyResponse => {
+  const body = reply.json() as NearbyResponse;
+  return { ...body, objects: body.objects.filter((o) => !o.beast && !/-n[0-9a-z]+$/.test(o.id)) };
+};
 const ruggell = { lat: 47.2398, lng: 9.5263 }; // ~8 km north
 
 describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
@@ -79,7 +84,7 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       await report(schaan);
       const response = await nearby(schaan);
       expect(response.statusCode).toBe(200);
-      const body = response.json() as NearbyResponse;
+      const body = windowed(response);
       expect(body.objects.length).toBeLessThanOrEqual(N);
       expect(body.objects.length).toBe(N); // Schaan is dense enough to fill the set
       const distances = body.objects.map((o) => o.distance);
@@ -89,24 +94,24 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
 
     it("keeps the same set while the player walks around within the window", async () => {
       await report(schaan);
-      const before = (await nearby(schaan)).json() as NearbyResponse;
+      const before = windowed(await nearby(schaan));
       const walked = offsetMeters(schaan, 400, 45);
       await report(walked);
-      const after = (await nearby(walked)).json() as NearbyResponse;
+      const after = windowed(await nearby(walked));
       expect(after.objects.map((o) => o.id).sort()).toEqual(before.objects.map((o) => o.id).sort());
       expect(after.objects.map((o) => o.distance)).not.toEqual(before.objects.map((o) => o.distance));
     });
 
     it("rebuilds the set after a long trip", async () => {
       await report(schaan);
-      const before = (await nearby(schaan)).json() as NearbyResponse;
+      const before = windowed(await nearby(schaan));
       // Half an hour on a bike: the movement check (M10) would refuse 8 km in no time.
       await db.pool.query(
         "UPDATE player_location SET updated_at = now() - interval '30 minutes' WHERE player_id = $1",
         [playerId],
       );
       await report(ruggell);
-      const after = (await nearby(ruggell)).json() as NearbyResponse;
+      const after = windowed(await nearby(ruggell));
       expect(after.objects.length).toBeLessThanOrEqual(N);
       const shared = after.objects.filter((o) => before.objects.some((b) => b.id === o.id));
       expect(shared).toEqual([]);

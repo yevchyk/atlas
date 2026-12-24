@@ -29,6 +29,8 @@ export interface Around {
   metres: number;
   /** How many fighters wait, or how strong the lair is. */
   mark: string;
+  /** The beast of the day: worth a long walk. */
+  beast?: boolean | undefined;
   /** Close enough to act now. */
   open: boolean;
   mine: boolean;
@@ -49,9 +51,6 @@ export interface Spotted {
 const nothing: Spotted = { outposts: [], site: null, opened: new Set() };
 
 const stepKinds: Record<string, Around["kind"]> = { lair: "lair", outpost: "site", chest: "chest", wild: "band" };
-const lairNames = ["Мале лігво", "Лігво", "Велике лігво"];
-/** What the picture of a lair promises: the stronger, the larger the beast. */
-const lairFaces = ["wolf", "bear", "moss-sentinel"];
 
 export function besideCell(from: LatLng, to: LatLng, steps = timing.startMaxCellSteps): boolean {
   try {
@@ -80,6 +79,9 @@ export function goalOf(step: string, list: readonly Around[]): Around | null {
   if (kind === "lair") return all.find((a) => a.mark === "I") ?? all[0] ?? null;
   return all[0] ?? (kind === "site" ? closest("place")[0] : null) ?? null;
 }
+
+/** What can be done right here comes first, then the beast of the day: it is far and must not be missed. */
+const rank = (a: Around): number => (a.open ? 2 : a.beast ? 1 : 0);
 
 /** Everything around in one row: first what can be done right here, then the rest by the way to it. The server checks every distance again. */
 export function around(
@@ -110,11 +112,12 @@ export function around(
     .map<Around>((o) => ({
       key: `lair:${o.id}`,
       kind: "lair",
-      title: lairNames[o.level - 1] ?? (lairNames.at(-1) as string),
-      picture: { card: lairFaces[o.level - 1] ?? (lairFaces.at(-1) as string) },
+      title: o.name ?? "Лігво",
+      picture: { card: o.face ?? "wolf" },
       at: { lat: o.lat, lng: o.lng },
       metres: distanceMeters(position, o),
-      mark: "I".repeat(Math.min(3, o.level)),
+      mark: o.beast ? "Звір дня" : "I".repeat(Math.min(3, o.level)),
+      beast: o.beast,
       open: besideCell(position, o),
       mine: false,
       href: `#/battles/lair/${encodeURIComponent(o.id)}`,
@@ -190,6 +193,6 @@ export function around(
         ]
       : [];
   return [...bands, ...lairs, ...keeps, ...things, ...posts, ...free].sort(
-    (a, b) => Number(b.open) - Number(a.open) || a.metres - b.metres,
+    (a, b) => rank(b) - rank(a) || a.metres - b.metres,
   );
 }

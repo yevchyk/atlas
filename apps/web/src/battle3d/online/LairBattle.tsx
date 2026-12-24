@@ -19,6 +19,7 @@ export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: Fi
       about: (
         <>
           <Faces squads={lair.squads} known={known} side="foe" />
+          <p className="fb-hint">{lair.hint}</p>
           <dl className="fb-spoils">
             <div>
               <dt>Здобич</dt>

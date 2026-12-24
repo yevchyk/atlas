@@ -48,6 +48,11 @@ export interface NearbyObjectView {
   lng: number;
   /** Meters from the asking position. */
   distance: number;
+  /** Only a lair: what it is like, and the troop whose face it has. */
+  name?: string;
+  face?: string;
+  /** The beast of the day: seen from anywhere in its district. */
+  beast?: true;
 }
 
 export interface NearbyResponse {

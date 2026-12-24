@@ -28,12 +28,13 @@ function markOfAround(a: Around): Mark {
     return { place: a.spot.object, seal: a.spot.level > 1 ? a.mark : undefined, tone };
   }
   const face = "card" in a.picture ? a.picture.card : undefined;
+  if (a.beast) return { place: "beast", face, seal: "★", tone: "foe" };
   if (a.kind === "lair") return { place: "lair", face: placeOf("lair") ? undefined : face, seal: a.mark, tone: "foe" };
   return { place: "camp", face, seal: a.mark, tone: a.open ? "calm" : "far" };
 }
 
 /** Mines and mills are the background of the walk: smaller than what can be acted upon. */
-const sizeOf = (a: Around): number => (a.kind === "place" ? 0.72 : a.kind === "chest" ? 0.86 : 1);
+const sizeOf = (a: Around): number => (a.beast ? 1.5 : a.kind === "place" ? 0.72 : a.kind === "chest" ? 0.86 : 1);
 
 const WAY = "around-way";
 const nowhere = { type: "FeatureCollection" as const, features: [] };

@@ -1,5 +1,13 @@
 import type { FieldBattleReply, FieldStageReply, LairPreview } from "@atlas/battle/field";
-import { type ArmyView, cellOf, fieldMapSchema, type LatLng, type LeaderView } from "@atlas/shared";
+import {
+  type ArmyView,
+  beastLevel,
+  cellOf,
+  fieldMapSchema,
+  type LatLng,
+  type LeaderView,
+  lairLoot,
+} from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -134,7 +142,8 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     const first = await one.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: strong });
     expect(first.code).toBe(201);
     const { battle } = first.body;
-    expect(battle).toMatchObject({ kind: "lair", name: "Лігво, Головна вулиця", side: "attacker", format: "quick" });
+    const { name } = (await one.call<{ lair: LairPreview }>("GET", `/field/lairs/${lair}`)).body.lair;
+    expect(battle).toMatchObject({ kind: "lair", name: `${name}, Головна вулиця`, side: "attacker", format: "quick" });
     expect(tiles.asked).toBeGreaterThan(asked);
     const before = tiles.asked;
     const second = await two.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small });
@@ -185,7 +194,8 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
 
     const over = await end(id, battle.id, "attacker");
     const { campaign } = loadFieldContent();
-    const { loot, xp } = campaign.lair.levels[2] as (typeof campaign.lair.levels)[number];
+    const { xp } = campaign.lair.levels[2] as (typeof campaign.lair.levels)[number];
+    const loot = lairLoot({ id: lair, level: 3 }, campaign.lair);
     expect(over).toMatchObject({ status: "finished", winner: "attacker", result: { loot } });
     expect(over.result?.leader).toEqual({ name: "Ярема Сивий", xp, out: false });
     expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));
@@ -198,6 +208,29 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     // Looking again pays nothing more.
     await lookAtFieldBattle(db.pool, id, battle.id);
     expect((await getBalances(db.pool, id)).gold).toBe(gold + (loot.gold ?? 0));
+  });
+
+  it("lets the beast of the day follow whoever beats it for the first time", async () => {
+    const at = spot();
+    const { lair: rules } = loadFieldContent().campaign;
+    const { id, call } = await player(at);
+    const names: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const lair = await lairAt(at, beastLevel(rules));
+      const { name } = (await call<{ lair: LairPreview }>("GET", `/field/lairs/${lair}`)).body.lair;
+      const { battle } = (await call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small }))
+        .body;
+      const great = battle.view.squads.find((s) => s.side === "defender")?.troop as string;
+      expect(battle.name).toContain(name);
+      const had = (await getArmy(db.pool, id)).army[great] ?? 0;
+      const over = await end(id, battle.id, "attacker");
+      const { joins } = rules.beast.troops.find((b) => b.troop === great) as { joins: number };
+      // Whoever has one like it gets no second one.
+      if (had === 0) expect(over.result?.joined).toEqual({ [great]: joins });
+      else expect(over.result?.joined).not.toEqual({ [great]: joins });
+      names.push(name);
+    }
+    expect(names).toHaveLength(2);
   });
 
   it("sends a routed leader to rest and lets a hero card lead the next battle", async () => {
@@ -248,11 +281,12 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     const spare = (await one.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small }))
       .body;
     silent = false;
-    expect(spare.battle).toMatchObject({ kind: "lair", name: "Мале лігво" });
+    expect(spare.battle).toMatchObject({ kind: "lair" });
+    expect(spare.battle.name).not.toContain("вулиця");
     const stage = await one.call<FieldStageReply>("GET", `/field/battles/${spare.battle.id}/stage`);
     expect(stage.body.map.id).toBe("rynok");
     const real = await two.call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small });
-    expect(real.body.battle.name).toBe("Мале лігво, Головна вулиця");
+    expect(real.body.battle.name).toContain(", Головна вулиця");
   });
 
   it("cuts the first battle's field around the player's cell, not around the player", async () => {

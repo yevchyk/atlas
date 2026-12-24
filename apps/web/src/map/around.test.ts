@@ -31,10 +31,26 @@ const wild = {
 
 describe("what is around the player", () => {
   it("puts first what can be done on the spot, then the nearest", () => {
-    const list = around(here, wild, [lair("a", 0.02, 3), lair("b", 0), { ...lair("c", 0), kind: "sawmill" }], []);
+    const list = around(
+      here,
+      wild,
+      [{ ...lair("a", 0.02, 3), name: "Засідка: Щуролов" }, lair("b", 0), { ...lair("c", 0), kind: "sawmill" }],
+      [],
+    );
     expect(list.map((a) => a.key)).toEqual(["band:near", "lair:b", "place:c", "band:far", "lair:a"]);
     expect(list.map((a) => a.open)).toEqual([true, true, false, false, false]);
-    expect(list.at(-1)).toMatchObject({ title: "Велике лігво", mark: "III", href: "#/battles/lair/a" });
+    expect(list.at(-1)).toMatchObject({ title: "Засідка: Щуролов", mark: "III", href: "#/battles/lair/a" });
+  });
+
+  it("shows the beast of the day from afar, by its own name", () => {
+    const beast = { ...lair("z", 0.015, 4), name: "Триголовий Змій", face: "zmii", beast: true as const };
+    expect(around(here, null, [beast], [])[0]).toMatchObject({
+      title: "Триголовий Змій",
+      mark: "Звір дня",
+      picture: { card: "zmii" },
+      beast: true,
+      open: false,
+    });
   });
 
   it("leads to the walls of the own castle and to a siege of a near one", () => {

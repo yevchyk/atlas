@@ -6,13 +6,18 @@ import {
   cellSteps,
   distanceMeters,
   type LatLng,
+  lairArmy,
   type NearbyObjectView,
   type NearbyResponse,
   nearbyCells,
   seedFromString,
+  type Terrain,
   windowOf,
 } from "@atlas/shared";
+import { gameSources } from "../army/forge";
 import type { Pool } from "../db/pool";
+import { loadFieldContent } from "../field/content";
+import { beastAround } from "./beast";
 import { placeInCell } from "./forbidden";
 import { currentPeriod, getCellObjects, getObjectsAround, type WorldObject } from "./generation";
 import { clearedObjectIds } from "./lairs";
@@ -66,6 +71,30 @@ export function withAlways<T extends { kind: string }>(
     if (!always.includes(chosen[i]?.kind ?? "")) chosen.splice(i, 1);
   }
   return [...chosen, ...missing].slice(0, count);
+}
+
+/** Who lives in the lairs of a list: a name and a face for the map. */
+async function lairFaces(
+  pool: Pool,
+  objects: readonly WorldObject[],
+): Promise<Map<string, Pick<NearbyObjectView, "name" | "face" | "beast">>> {
+  const lairs = objects.filter((o) => o.kind === "lair");
+  if (lairs.length === 0) return new Map();
+  const [{ troops, wilds }, { rows }] = await Promise.all([
+    gameSources(pool),
+    pool.query<{ cell: string; period: number; terrain: Terrain }>(
+      "SELECT cell, period, terrain FROM world_cell_generations WHERE cell = ANY($1::text[])",
+      [lairs.map((o) => o.cell)],
+    ),
+  ]);
+  const { lair: rules } = loadFieldContent().campaign;
+  return new Map(
+    lairs.map(({ id, level, cell, period }) => {
+      const terrain = rows.find((r) => r.cell === cell && r.period === period)?.terrain ?? "meadow";
+      const { name, face, beast } = lairArmy({ id, level, terrain }, troops, wilds, rules);
+      return [id, { name, face, ...(beast ? { beast: true } : {}) }];
+    }),
+  );
 }
 
 /** The lair that was put here for this player alone, or a new one when they need it. Null when they do not. */
@@ -171,8 +200,15 @@ export async function getNearby(
     );
   }
 
-  const own = await noviceLair(pool, playerId, point, period, objects);
-  const views: NearbyObjectView[] = [...objects.slice(0, count), ...(own ? [own] : [])]
+  // Two of a kind that everybody may see, whatever the window holds: a lair for a newcomer and the beast of the day.
+  const [own, beast] = await Promise.all([
+    noviceLair(pool, playerId, point, period, objects),
+    beastAround(pool, point, period),
+  ]);
+  const extra = [own, beast].flatMap((o) => (o ? [o] : []));
+  const shown = [...objects.filter((o) => !extra.some((e) => e.id === o.id)).slice(0, count), ...extra];
+  const lairs = await lairFaces(pool, shown);
+  const views: NearbyObjectView[] = shown
     .map((o) => ({
       id: o.id,
       kind: o.kind,
@@ -180,6 +216,7 @@ export async function getNearby(
       lat: o.lat,
       lng: o.lng,
       distance: Math.round(distanceMeters(point, o)),
+      ...lairs.get(o.id),
     }))
     .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
   return { refreshesAt, objects: views };

@@ -11,8 +11,9 @@ const nearby = nearbyConfigSchema.parse(read("content/world/nearby.json"));
 const objects = worldObjectsConfigSchema.parse(read("content/world/objects.json"));
 
 describe("content/world/nearby.json", () => {
-  it("starts players with 12 visible objects", () => {
-    expect(nearby.count).toBe(12);
+  it("shows enough to choose from, and something new after a walk", () => {
+    expect(nearby.count).toBe(20);
+    expect(nearby.maxDriftMeters).toBeLessThan(nearby.searchRadiusMeters);
   });
 
   it("uses windows that never straddle two object periods", () => {

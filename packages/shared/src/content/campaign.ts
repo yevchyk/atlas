@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { TroopDwelling, TroopWilds } from "./dwellings";
-import { battleFormatIds, leaderSkills, type SpellId, type Troop } from "./field";
+import { battleFormatIds, leaderSkills, type SpellId, type Troop, troopClassIds, troopTraitIds } from "./field";
 import { modelRecipeSchema, nationSchema } from "./models";
 import { idSchema, resourceIdSchema, terrainSchema } from "./schemas";
 
@@ -8,6 +8,7 @@ const percent = z.number().int().min(0).max(100);
 const amounts = z.record(resourceIdSchema, z.number().int().min(0));
 const army = z.record(idSchema, z.number().int().min(1));
 const count = z.number().int().min(0);
+const doctrine = z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]);
 /** A name, a recipe in content/models, and what this leader can do. */
 const figure = z.object({ name: z.string().min(1), model: idSchema, ...leaderSkills }).strict();
 
@@ -59,8 +60,53 @@ export const campaignSchema = z
     lair: z
       .object({
         note: z.string().optional(),
-        doctrine: z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]),
-        /** The first one is level 1; higher levels than listed fight like the last one. */
+        /** How far from the worth of its level a lair may be. */
+        spread: percent,
+        /** What a lair is like: who lives there and how they fight. Drawn by weight from those its terrain can fill. */
+        kinds: z
+          .array(
+            z
+              .object({
+                id: idSchema,
+                name: z.string().min(1),
+                /** What to do about them, in one line. */
+                hint: z.string().min(1),
+                doctrine,
+                /** Only fighters of these classes, or with these traits; everybody when neither is given. */
+                classes: z.array(z.enum(troopClassIds)).default([]),
+                traits: z.array(z.enum(troopTraitIds)).default([]),
+                /** Some of them wait at the sides of the road. */
+                flanks: z.boolean().default(false),
+                /** The least level of a lair like this. */
+                from: z.number().int().min(1).default(1),
+                weight: z.number().positive(),
+              })
+              .strict(),
+          )
+          .min(1),
+        /** One of these lies beside the treasure of a lair, times its level. */
+        extras: z.array(amounts).min(1),
+        /** The beast of the day; its strength and treasure are those of the last level. */
+        beast: z
+          .object({
+            note: z.string().optional(),
+            hint: z.string().min(1),
+            doctrine,
+            troops: z
+              .array(
+                z
+                  .object({
+                    troop: idSchema,
+                    /** So many follow somebody who beats it for the first time. */
+                    joins: z.number().int().min(1),
+                    weight: z.number().positive(),
+                  })
+                  .strict(),
+              )
+              .min(1),
+          })
+          .strict(),
+        /** The first one is level 1; the last one is the beast of the day. */
         levels: z
           .array(
             z

@@ -41,6 +41,8 @@ export interface LairAttack {
 export interface LairPreview {
   id: string;
   name: string;
+  /** What to do about them, in one line. */
+  hint: string;
   level: number;
   format: BattleFormatId;
   /** The beasts; only roughly how many. */

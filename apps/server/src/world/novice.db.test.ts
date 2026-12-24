@@ -91,4 +91,20 @@ describe.skipIf(!hasTestDatabase)("the first lair of a player (needs TEST_DATABA
     );
     expect(await own(id, home, now + 2 * day)).toEqual([]);
   });
+
+  it("has a beast of the day in every district, the same for everybody, until somebody beats it", async () => {
+    const beastOf = async (id: string, at = home, when = now) =>
+      (await getNearby(db.pool, id, at, when)).objects.filter((o) => o.beast);
+    const [one, two] = players as [string, string];
+    const [beast, ...more] = await beastOf(one);
+    expect(more).toEqual([]);
+    expect(beast?.face).toBeTruthy();
+    expect(beast?.name).toBeTruthy();
+    expect((await beastOf(two, offsetMeters(home, 120, 0)))[0]?.id).toBe(beast?.id);
+    expect((await beastOf(two, offsetMeters(home, 9000, 0)))[0]?.id).not.toBe(beast?.id);
+    // Tomorrow it is somewhere else, or somebody else.
+    expect((await beastOf(two, home, now + day))[0]?.id).not.toBe(beast?.id);
+    await clearObject(db.pool, beast?.id as string, one);
+    expect(await beastOf(two)).toEqual([]);
+  }, 30_000);
 });

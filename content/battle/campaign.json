@@ -63,8 +63,63 @@
     "xpLost": 25
   },
   "lair": {
-    "note": "Lairs on the map, by level. All of them are quick: somebody on a walk has minutes, not hours. `xp` is what a victory teaches, `worth` is the strength of the beasts (a starting army is about 1500).",
-    "doctrine": "aggressive",
+    "note": "Lairs on the map, by level. All of them are quick: somebody on a walk has minutes, not hours. `xp` is what a victory teaches, `worth` is the strength of the beasts (a starting army is about 1500), give or take `spread` percent. The last level is the beast of the day.",
+    "spread": 10,
+    "kinds": [
+      {
+        "id": "pack",
+        "name": "Зграя",
+        "hint": "Швидкі й нападають усі разом. Тримай загони поруч.",
+        "doctrine": "aggressive",
+        "classes": ["swarm"],
+        "weight": 4
+      },
+      {
+        "id": "nest",
+        "name": "Гніздо",
+        "hint": "Перелітають стрій і б'ють стрільців. Постав когось поруч із ними.",
+        "doctrine": "aggressive",
+        "traits": ["flies"],
+        "weight": 4
+      },
+      {
+        "id": "giants",
+        "name": "Велетні",
+        "hint": "Їх мало, зате кожен б'ється за десятьох. Бий по одному, стрільців тримай далі.",
+        "doctrine": "focus-strongest",
+        "classes": ["monster"],
+        "weight": 5
+      },
+      {
+        "id": "guard",
+        "name": "Сторожа",
+        "hint": "Самі не вийдуть. Обстріляй їх або вимани.",
+        "doctrine": "defensive",
+        "weight": 2
+      },
+      {
+        "id": "ambush",
+        "name": "Засідка",
+        "hint": "Частина чекає обабіч дороги. Прикрий боки.",
+        "doctrine": "aggressive",
+        "flanks": true,
+        "from": 2,
+        "weight": 4
+      }
+    ],
+    "extras": [{ "gold": 100 }, { "wood": 4 }, { "ore": 4 }, { "wood": 2, "ore": 2 }, { "crystal": 1 }, { "gems": 1 }],
+    "beast": {
+      "note": "The beast of the day: one in every district (a region cell), another one with every period of objects. It joins whoever beats it and has none like it.",
+      "hint": "Звір дня. Здолаєш його вперше, і він піде з тобою.",
+      "doctrine": "aggressive",
+      "troops": [
+        { "troop": "zmii", "joins": 1, "weight": 2 },
+        { "troop": "stone-giant", "joins": 1, "weight": 2 },
+        { "troop": "gryphon", "joins": 2, "weight": 3 },
+        { "troop": "moss-sentinel", "joins": 1, "weight": 3 },
+        { "troop": "vepr", "joins": 3, "weight": 3 }
+      ]
+    },
     "levels": [
       { "name": "Мале лігво", "format": "quick", "worth": 700, "xp": 40, "loot": { "gold": 200, "wood": 2, "ore": 2 } },
       { "name": "Лігво", "format": "quick", "worth": 1200, "xp": 80, "loot": { "gold": 600, "wood": 4, "ore": 4 } },
@@ -75,6 +130,13 @@
         "xp": 140,
         "boss": true,
         "loot": { "gold": 1100, "wood": 6, "ore": 6, "crystal": 2 }
+      },
+      {
+        "name": "Звір дня",
+        "format": "quick",
+        "worth": 1900,
+        "xp": 200,
+        "loot": { "gold": 1500, "wood": 8, "ore": 8, "crystal": 2, "gems": 2 }
       }
     ],
     "bosses": {

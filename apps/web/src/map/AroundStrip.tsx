@@ -77,7 +77,7 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
             key={a.key}
             data-key={a.key}
             data-kind={a.kind}
-            className={`${a.open ? "open" : ""} ${a.key === picked ? "on" : ""}`}
+            className={`${a.open ? "open" : ""} ${a.key === picked ? "on" : ""} ${a.beast ? "beast" : ""}`}
           >
             <button type="button" className="gh-card" onClick={() => onPick(a)}>
               {url && <img src={url} alt="" loading="lazy" className={"place" in a.picture ? "whole" : ""} />}
@@ -86,7 +86,7 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
                   <PlaceSign kind={a.picture.place} />
                 </span>
               )}
-              {a.mark && <i>{a.mark}</i>}
+              {a.mark && <i>{a.beast ? "★" : a.mark}</i>}
               <span className="gh-title">
                 <b>{a.title}</b>
                 {a.open && tired ? (
@@ -95,6 +95,7 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
                   !a.open && (
                     <small>
                       {a.kind === "band" && "підуть з тобою, "}
+                      {a.beast && "звір дня, "}
                       {far(a.metres)}
                     </small>
                   )

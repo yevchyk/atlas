@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import {
+  ambush,
   type CastlePreview,
   castleScenario,
   type FieldContext,
@@ -22,6 +23,7 @@ import {
   type FieldScenario,
   lairArmy,
   lairLevel,
+  lairLoot,
   nextBattle,
   type PlayerNation,
   type SquadBand,
@@ -301,12 +303,13 @@ export async function previewLair(pool: Pool, playerId: string, lairId: string, 
   const level = lairLevel(rules, lair.level);
   return {
     id: lair.id,
-    name: level.boss ? `${level.name}: ${army.name}` : level.name,
+    name: army.name,
+    hint: army.hint,
     level: lair.level,
     format: level.format,
     squads: army.squads.map(({ troop, count }) => ({ troop, count: count ?? troops[troop]?.count ?? 1 })),
     worth: army.worth,
-    loot: level.loot,
+    loot: lairLoot(lair, rules),
     problem: (await lairProblem(pool, playerId, lair))?.message ?? null,
   };
 }
@@ -337,21 +340,25 @@ export async function attackLair(
   const place = await fieldAt(
     pool,
     tiles,
-    { key: `lair:${lair.id}`, name: level.name, lat: lair.lat, lng: lair.lng },
+    { key: `lair:${lair.id}`, name: army.name, lat: lair.lat, lng: lair.lng },
     log,
   );
   const map = place?.map ?? maps.get(rules.spareFields[lair.terrain] ?? "") ?? [...maps.values()][0];
   if (!map) throw new Error("no fields in the content");
   const scenario: FieldScenario = {
     id: "lair",
-    name: place ? `${level.name}, ${map.name}` : level.name,
-    about: place ? "Битва йде на справжніх вулицях довкола лігва." : "Звірі не пускають перехожих.",
+    name: place ? `${army.name}, ${map.name}` : army.name,
+    about: army.hint,
     map: map.id,
     format: level.format,
     foeShare: 100,
     player: "attacker",
     attacker: { name: "Твоє військо", doctrine: "aggressive", squads: [] },
-    defender: { name: army.name, doctrine: rules.doctrine, squads: army.squads },
+    defender: {
+      name: army.name,
+      doctrine: army.doctrine,
+      squads: army.flanks ? ambush(map, army.squads) : army.squads,
+    },
     structures: [],
   };
   return launch(

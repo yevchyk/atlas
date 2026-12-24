@@ -32,9 +32,11 @@ import {
 import {
   type Army,
   addToArmy,
+  beastLevel,
   comeHome,
   createRng,
   lairLevel,
+  lairLoot,
   nextBattle,
   type PlayerNation,
   seedFromString,
@@ -329,7 +331,21 @@ async function prizeOf(client: PoolClient, row: FieldBattleRow): Promise<{ loot:
   const { format } = row.state;
   if (row.kind !== "lair") return { loot: campaign.rewards[format] ?? {}, xp: campaign.leaders.xp[format] };
   const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
-  return lairLevel(campaign.lair, rows[0]?.level ?? 1);
+  const level = rows[0]?.level ?? 1;
+  return { loot: lairLoot({ id: row.target ?? "", level }, campaign.lair), xp: lairLevel(campaign.lair, level).xp };
+}
+
+/** The beast of the day follows whoever beats it, unless they have one like it already. */
+async function tamed(client: PoolClient, row: FieldBattleRow, player: ArmyRow): Promise<Army | null> {
+  if (row.kind !== "lair") return null;
+  const { lair } = loadFieldContent().campaign;
+  const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
+  if ((rows[0]?.level ?? 1) < beastLevel(lair)) return null;
+  const scenario = scenarioOf(row);
+  const great = scenario[otherSide(scenario.player)].squads[0]?.troop;
+  const beast = lair.beast.troops.find((b) => b.troop === great);
+  if (!beast || player.army[beast.troop] || row.sent[beast.troop]) return null;
+  return { [beast.troop]: beast.joins };
 }
 
 const DAY = 24 * 3_600_000;
@@ -444,6 +460,8 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
       const joined = Math.floor((came * campaign.joinShare) / 100);
       if (joined > 0) row.result.joined = { [beaten.troop]: joined };
     }
+    const beast = await tamed(client, row, player);
+    if (beast) row.result.joined = beast;
     back = addToArmy(back, row.result.joined);
 
     if (row.kind === "lair" && row.target) await clearObject(client, row.target, row.player_id);

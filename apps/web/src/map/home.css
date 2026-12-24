@@ -266,6 +266,18 @@
 .gh-around li:not(.open) .gh-card img {
   filter: saturate(0.6) brightness(0.86);
 }
+/* The beast of the day is never faded: it is far, and it is the reason to go. */
+.gh-around li.beast .gh-card img {
+  filter: none;
+}
+.gh-around li.beast {
+  filter: drop-shadow(0 0 9px rgb(214 84 48 / 75%));
+}
+.gh-around li.beast .gh-card small {
+  color: var(--gold);
+  font-size: 14.5px;
+  line-height: 1.15;
+}
 .gh-card i {
   position: absolute;
   left: 6px;
