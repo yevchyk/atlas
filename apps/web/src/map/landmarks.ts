@@ -37,6 +37,8 @@ export function landmarksOf(points: readonly Poi[]): Landmark[] {
     const kind = kindOf.get(text(p.subclass)) ?? kindOf.get(text(p.class));
     const name = text(p["name:uk"]) || text(p.name);
     if (!kind || name.length < 3 || geometry.type !== "Point") continue;
+    // Signs for tourists in English are no names of the city.
+    if (!/[а-яіїєґ]/i.test(name)) continue;
     const [lng, lat] = geometry.coordinates as [number, number];
     // Half a street is enough to tell two sights of one name apart.
     const id = `${name}|${lat.toFixed(3)}|${lng.toFixed(3)}`;
@@ -94,6 +96,12 @@ export function titleOf(stamps: number): { name: string | null; next: number | n
     name: reachedTitles.at(-1)?.name ?? null,
     next: rules.titles.find((t) => stamps < t.stamps)?.stamps ?? null,
   };
+}
+
+/** The next name the city has for a walker, and how many stamps are missing. */
+export function nextTitle(stamps: number): { name: string; more: number } | null {
+  const title = rules.titles.find((t) => stamps < t.stamps);
+  return title ? { name: title.name, more: title.stamps - stamps } : null;
 }
 
 /** A line for the page of the diary: sights of one kind say different things one after another. */

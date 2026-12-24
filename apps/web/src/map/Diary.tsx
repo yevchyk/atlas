@@ -9,6 +9,7 @@ import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
 import { FindSign } from "./FindSign";
 import { findRules } from "./finds";
+import { Later } from "./Later";
 import { type Landmark, type Stamp, titleOf } from "./landmarks";
 import { SealSign } from "./SealSign";
 import "./diary.css";
@@ -28,6 +29,7 @@ export function Diary({ city, onClose }: { city?: City | undefined; onClose: () 
   return (
     <Sheet title="Щоденник мандрівника" onClose={onClose}>
       {city && <CityPage city={city} />}
+      <Later stamps={city?.stamps.length ?? 0} />
       <DiaryPages walked={getWalked()} found={found} />
       <a className="ui-row dy-beasts" href="#/battles/army/beasts">
         <Icon name="monster" />
