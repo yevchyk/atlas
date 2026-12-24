@@ -22,14 +22,14 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
           <dl className="fb-spoils big">
             <div>
               <dt>
-                <Icon name="fence" size={34} />
+                <Icon name="fence" size={26} />
                 Стіни
               </dt>
               <dd>{walls === 0 ? "немає" : walls}</dd>
             </div>
             <div>
               <dt>
-                <Icon name="archer-tower" size={34} />
+                <Icon name="archer-tower" size={26} />
                 Вежі й гармати
               </dt>
               <dd>{towers === 0 ? "немає" : towers}</dd>
@@ -41,7 +41,6 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
               </dd>
             </div>
           </dl>
-          <p className="fb-hint">Візьмеш замок і забереш частину того, що в ньому лежить.</p>
         </>
       ),
     };
@@ -51,6 +50,7 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
       known={known}
       look={look}
       attack={(attack) => server.besiege(id, attack)}
+      hint="Візьмеш замок і забереш частину того, що в ньому лежить."
       verb="Почати облогу"
       onStarted={p.onStarted}
     />

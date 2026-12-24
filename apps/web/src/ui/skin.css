@@ -146,6 +146,7 @@
 .fb .fg-clips button,
 .fb .fb-doctrines button,
 .fb .fb-army-head button,
+.fb .fb-teacher button,
 .fb .fb-big-traits button {
   border: 0 solid transparent;
   border-image: var(--f-tab) 56 40 fill / 17px 12px stretch;
@@ -164,7 +165,6 @@
 
 /* Nests for things and for touches. */
 .ui-slot,
-.fb .fb-order,
 .fb .fb-spell,
 .fb .fb-conditions button,
 .fb .fc-tools button,
@@ -174,12 +174,10 @@
   border: 0 solid transparent;
   border-image: var(--f-slot) 50 fill / 13px stretch;
 }
-.fb .fb-order,
 .fb .fb-spell {
   border-image-width: 10px;
 }
 .ui-slot.on,
-.fb .fb-order.on,
 .fb .fb-spell.on,
 .fb .fb-conditions button.on,
 .fb .fc-tools button.on,

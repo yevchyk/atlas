@@ -1,6 +1,7 @@
 import type { FieldBattleSummary } from "@atlas/battle/field";
 import { useEffect, useState } from "react";
 import { server } from "../battle3d/online/api";
+import { Scale } from "../battle3d/Scale";
 
 const EVERY = 30_000;
 
@@ -38,10 +39,7 @@ export function Fronts({ battles }: { battles: readonly FieldBattleSummary[] }) 
                   ? `наказів ${b.points}`
                   : "залога б'ється"}
             </small>
-            <span className="fb-scale">
-              <i style={{ width: `${b.own}%` }} />
-              <i style={{ width: `${b.foe}%` }} />
-            </span>
+            <Scale own={b.own} foe={b.foe} />
           </a>
         </li>
       ))}

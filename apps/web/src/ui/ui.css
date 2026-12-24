@@ -513,10 +513,9 @@
 }
 .fb-beasts .fb-card-foot small {
   overflow: hidden;
-  padding: 0 3px;
-  font: 700 14px / 1 var(--serif);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 0 2px;
+  font: 700 13.5px / 1 var(--serif);
+  text-wrap: balance;
 }
 .fb-beasts .fb-card-foot b {
   color: var(--gold);

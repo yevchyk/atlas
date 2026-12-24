@@ -274,6 +274,7 @@
   filter: none;
 }
 .fb-assault footer {
+  justify-content: stretch;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;

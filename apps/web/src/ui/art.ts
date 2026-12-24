@@ -12,7 +12,8 @@ export const frameOf = (name: string): string | null => byName.get(`frames/${nam
 /** A painted sign: resources, orders, places of the menu. */
 export const signOf = (name: string): string | null => byName.get(`icons/${name}`) ?? null;
 /** A small building or creature's den as it stands on the map; names are the ids of world objects. */
-export const placeOf = (id: string): string | null => byName.get(`places/${id}`) ?? null;
+export const placeOf = (id: string): string | null =>
+  byName.get(`places/${id}`) ?? (id === "outpost" ? signOf("fort-tower") : null);
 /** The painting behind a whole page. */
 export const sceneOf = (id: string): string | null => byName.get(`scenes/${id}`) ?? null;
 /** The ground of a ready battle, for its card; names are the ids of scenarios. */

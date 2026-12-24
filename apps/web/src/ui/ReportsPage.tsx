@@ -1,6 +1,7 @@
 import type { ProblemReportView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { Icon } from "../battle3d/icons";
 import { troubleText } from "./trouble";
 import "../battle3d/battle3d.css";
 import "./report.css";
@@ -22,13 +23,17 @@ export function ReportsPage() {
     );
   return (
     <main className="fb rp-page">
-      <h1>Повідомлення гравців</h1>
-      <a href="#/">До мапи</a>
+      <header>
+        <a className="fb-round" href="#/" aria-label="До мапи">
+          <Icon name="back" />
+        </a>
+        <h1>Повідомлення гравців</h1>
+      </header>
       {said && <p role="alert">{said}</p>}
-      {list?.length === 0 && <p>Поки ніхто нічого не писав.</p>}
+      {list?.length === 0 && <p className="ui-panel">Поки ніхто нічого не писав.</p>}
       <ul>
         {(list ?? []).map((r) => (
-          <li key={r.id} className={r.done ? "done" : ""}>
+          <li key={r.id} className={`ui-panel ${r.done ? "done" : ""}`}>
             <b>
               {r.player}, {new Date(r.at).toLocaleString("uk-UA")}
             </b>

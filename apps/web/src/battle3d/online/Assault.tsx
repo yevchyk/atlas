@@ -50,6 +50,8 @@ export function Assault(p: {
   look: () => Promise<Target>;
   attack: (attack: LairAttack) => Promise<FieldBattleReply>;
   verb: string;
+  /** What a victory brings, when nothing stands in the way. */
+  hint?: string;
   onStarted: (reply: FieldBattleReply) => Promise<void>;
 }) {
   const { known, look } = p;
@@ -125,7 +127,11 @@ export function Assault(p: {
             </div>
           )}
           <footer>
-            {(said ?? target.problem) && <p role="alert">{said ?? target.problem}</p>}
+            {said || target.problem ? (
+              <p role="alert">{said ?? target.problem}</p>
+            ) : (
+              p.hint && <p className="fb-hint">{p.hint}</p>
+            )}
             <button
               type="button"
               className="fb-main wide"

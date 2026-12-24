@@ -37,7 +37,7 @@ export interface ViewOptions {
   plain: boolean;
 }
 
-export const sideColors = { own: "#8fd3e8", foe: "#ff8f70", chosen: "#ffd98a" } as const;
+export const sideColors = { own: "#7fb6ff", foe: "#ff6f5a", chosen: "#ffd98a" } as const;
 
 /** A label over a squad: where it is on the screen this frame. */
 export interface TagPlace {
