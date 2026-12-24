@@ -3,10 +3,12 @@ import { useState } from "react";
 import { api } from "../api";
 import type { Player } from "../auth/session";
 import { Icon } from "../battle3d/icons";
+import { portraitOf } from "../battle3d/portraits";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { Report } from "../ui/Report";
 import { Sheet } from "../ui/Sheet";
 import { Diary } from "./Diary";
+import type { Face } from "./face";
 
 const roles = { player: "", moderator: "модератор", admin: "адмін" } as const;
 
@@ -15,7 +17,7 @@ const share = ({ xp, from, next }: PlayerProgress) => (next === null ? 100 : ((x
 /** Who plays, and the few things one needs rarely. */
 interface Props {
   player: Player;
-  face: string | null;
+  face: Face;
   /** Null while the server has not told yet. */
   progress: PlayerProgress | null;
   onLeave: () => void;
@@ -25,6 +27,7 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState(false);
   const [diary, setDiary] = useState(false);
+  const [faces, setFaces] = useState(false);
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     onLeave();
@@ -39,15 +42,18 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
         aria-label="Меню"
         onClick={() => setOpen(true)}
       >
-        {face && <img src={face} alt="" draggable={false} />}
+        {face.url && <img src={face.url} alt="" draggable={false} />}
       </button>
       {open && (
         <Sheet
           title={player.name}
           face
-          art={face && <img src={face} alt="" />}
+          art={face.url && <img src={face.url} alt="" />}
           aside={roles[player.role] && <span className="ui-plate">{roles[player.role]}</span>}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            setFaces(false);
+          }}
         >
           {progress && (
             <p className="gh-level">
@@ -58,7 +64,33 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
               </span>
             </p>
           )}
+          {faces && (
+            <>
+              <div className="gh-faces" role="radiogroup" aria-label="Обличчя">
+                {face.among.map((id) => (
+                  // biome-ignore lint/a11y/useSemanticElements: a face is chosen by its picture, not by a dot
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={id === face.id}
+                    className={id === face.id ? "on" : undefined}
+                    onClick={() => face.wear(id)}
+                  >
+                    <img src={portraitOf(id) ?? ""} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+              <p className="fb-hint">Здолаєш нового звіра, і його подоба теж стане твоєю.</p>
+            </>
+          )}
           <nav className="gh-menu" aria-label="Меню гравця">
+            {!faces && face.among.length > 0 && (
+              <button type="button" className="ui-row" onClick={() => setFaces(true)}>
+                <Icon name="group" />
+                Змінити обличчя
+              </button>
+            )}
             <button
               type="button"
               className="ui-row"

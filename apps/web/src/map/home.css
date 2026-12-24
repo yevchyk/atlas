@@ -153,6 +153,27 @@
   display: grid;
   gap: 8px;
 }
+.gh-faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 8px;
+}
+.fb .gh-faces button {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid #6e5c3e;
+  border-radius: 50%;
+}
+.fb .gh-faces button.on {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.gh-faces img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 14%;
+}
 .gh-level {
   display: grid;
   grid-template-columns: 1fr auto;

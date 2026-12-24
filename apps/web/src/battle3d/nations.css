@@ -66,9 +66,15 @@
   object-position: 50% 14%;
   outline: 1px solid #6e5c3e;
 }
-.nt > .fb-main {
+/* Always under the thumb; what goes under it fades away instead of showing through. */
+.nt-go {
   position: sticky;
-  bottom: 0;
+  z-index: 1;
+  bottom: -24px;
+  display: grid;
+  margin: 0 -16px -24px;
+  padding: 22px 16px 14px;
+  background: linear-gradient(transparent, rgb(14 12 10 / 92%) 30%);
 }
 /* The captain of the chosen side and what they can do. */
 .nt-lead {

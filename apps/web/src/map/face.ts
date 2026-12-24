@@ -1,32 +1,70 @@
-import type { PlayerNation } from "@atlas/shared";
+import type { ArmyView, PlayerNation } from "@atlas/shared";
 import { useEffect, useState } from "react";
 import { server } from "../battle3d/online/api";
 import { portraitOf } from "../battle3d/portraits";
 
-/** Who looks at the player from the corner of the map until heroes of their own can be chosen. */
-const faces: Record<PlayerNation, string> = { volnytsia: "kozak", kniazivstvo: "druzhynnyk", zona: "stalker" };
-const key = "atlas.nation";
+/** Faces a player can wear from the first day, by the nation they fight for; the first one is worn until another is chosen. */
+const faces: Record<PlayerNation, readonly string[]> = {
+  volnytsia: ["kozak", "strilchynia", "kharakternyk", "strilets", "vershnyk", "vidma", "mavka"],
+  kniazivstvo: ["druzhynnyk", "polianytsia", "luchnytsia", "vytiaz", "voievodynia"],
+  zona: ["stalker", "shukachka", "pes", "vepr"],
+};
+const nationKey = "atlas.nation";
+const faceKey = "atlas.face";
 
-function kept(): PlayerNation | null {
+const read = (key: string): string | null => {
   try {
-    const nation = localStorage.getItem(key);
-    return nation && nation in faces ? (nation as PlayerNation) : null;
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
+};
+const write = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // A private window: the face is forgotten with it.
+  }
+};
+
+/** Everybody whose face the player may wear: the people of the nation, and every beast they have beaten. */
+export function facesOf(army: Pick<ArmyView, "nation" | "bestiary">): string[] {
+  const beaten = Object.entries(army.bestiary).flatMap(([id, met]) => (met.won > 0 ? [id] : []));
+  return [...new Set([...faces[army.nation ?? "volnytsia"], ...beaten])].filter((id) => portraitOf(id) !== null);
 }
 
-/** The player's face, by the nation they fight for. */
-export function useFace(): string | null {
-  const [nation, setNation] = useState(kept);
+export interface Face {
+  url: string | null;
+  id: string;
+  /** Whose faces can be worn; empty until the server has told. */
+  among: readonly string[];
+  wear: (id: string) => void;
+}
+
+/** The player's face in the corner of the map and on it. Chosen on the device: others do not see it. */
+export function useFace(): Face {
+  const [nation, setNation] = useState(() => read(nationKey) as PlayerNation | null);
+  const [worn, setWorn] = useState(() => read(faceKey));
+  const [among, setAmong] = useState<readonly string[]>([]);
   useEffect(() => {
     server
       .army()
       .then((army) => {
         setNation(army.nation);
-        if (army.nation) localStorage.setItem(key, army.nation);
+        setAmong(facesOf(army));
+        if (army.nation) write(nationKey, army.nation);
       })
       .catch(() => undefined);
   }, []);
-  return portraitOf(faces[nation ?? "volnytsia"]);
+  const own = (faces[nation ?? "volnytsia"] ?? faces.volnytsia)[0] as string;
+  const id = worn && portraitOf(worn) ? worn : own;
+  return {
+    id,
+    url: portraitOf(id),
+    among,
+    wear: (next) => {
+      write(faceKey, next);
+      setWorn(next);
+    },
+  };
 }

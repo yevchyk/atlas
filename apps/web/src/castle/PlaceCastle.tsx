@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { buildingOf } from "../battle3d/portraits";
 import { nations } from "../battle3d/words";
+import { tellWhere } from "../location/report";
 import { getPosition, type PlayerPosition, subscribePosition } from "../location/store";
 import { troubleText } from "../ui/trouble";
 import "../battle3d/battle3d.css";
@@ -27,6 +28,8 @@ export function PlaceCastle({ onPlaced }: { onPlaced: () => void }) {
     setBusy(true);
     setSaid(null);
     try {
+      // The server believes only a fresh word about where the player is.
+      await tellWhere();
       await api("/castle", { method: "POST", body: { lat: here.lat, lng: here.lng } });
       onPlaced();
     } catch (error) {

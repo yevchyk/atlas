@@ -181,7 +181,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
       <GameMap
         center={position ?? kyiv}
         player={position}
-        face={face}
+        face={face.url}
         follow
         height="100%"
         zoom={15.6}

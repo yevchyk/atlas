@@ -86,9 +86,11 @@ export function Nations(p: {
           <Skills of={captain.skills} level={1} />
         </div>
       )}
-      <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onPick(pick)}>
-        {pick === p.now ? "Лишитися" : about[pick].join}
-      </button>
+      <div className="nt-go">
+        <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onPick(pick)}>
+          {pick === p.now ? "Лишитися" : about[pick].join}
+        </button>
+      </div>
     </section>
   );
 }
