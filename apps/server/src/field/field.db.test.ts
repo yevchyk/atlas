@@ -144,7 +144,8 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     let wins = 0;
     let cards = 0;
     const { campaign, scenarios } = loadFieldContent();
-    for (let i = 0; i < 12; i++) {
+    // The captain left alone wins about one battle in six: fight until two are won, not a fixed number of times.
+    for (let i = 0; i < 80 && wins < 2; i++) {
       await db.pool.query("UPDATE army_players SET army = $2, cards = '[]' WHERE player_id = $1", [
         id,
         JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 }),
