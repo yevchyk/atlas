@@ -42,7 +42,6 @@ nav.fb-segment {
 .hs-gold .fb-bar {
   display: block;
   width: 100%;
-  height: 4px;
   margin: 8px 0 6px;
 }
 .hs-gold small {
@@ -86,7 +85,6 @@ nav.fb-segment {
 .hs-works .fb-bar {
   display: block;
   width: 100%;
-  height: 4px;
   margin-top: 8px;
 }
 .hs-works b {

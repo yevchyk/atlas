@@ -70,7 +70,7 @@
   min-width: 0;
   padding: 8px 4px 0;
   border: 0 solid transparent;
-  border-image: var(--f-sheet) 96 fill / 24px stretch;
+  border-image: var(--f-sheet) 56 60 2 fill / 17px 18px 1px stretch;
 }
 .fg-name {
   display: flex;

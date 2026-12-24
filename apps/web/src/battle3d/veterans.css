@@ -166,7 +166,7 @@
   gap: 14px;
   padding: 14px 18px;
   border: 0 solid transparent;
-  border-image: var(--f-panel) 96 fill / 16px stretch;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
 }
 .fb-result .fb-band-news li.small {
   grid-template-columns: 34px minmax(0, 1fr);
