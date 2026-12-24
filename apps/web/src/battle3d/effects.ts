@@ -26,6 +26,7 @@ export type PuffKind =
   | "blood"
   | "heal"
   | "splinter"
+  | "wisp"
   | "fog";
 
 interface PuffLook {
@@ -153,6 +154,18 @@ const looks: Record<PuffKind, PuffLook> = {
     rise: -9,
     drag: 0.1,
     glow: 0,
+  },
+  /** The tail of a flying charm. */
+  wisp: {
+    color: "#d6fff2",
+    color2: "#3fb7a0",
+    from: 0.5,
+    to: 0.1,
+    life: 0.32,
+    alpha: 0.9,
+    rise: 0,
+    drag: 1,
+    glow: 1,
   },
   fog: { color: "#c3c6c2", color2: "#b4b8b5", from: 7, to: 13, life: 5, alpha: 0.24, rise: 0.12, drag: 0.4, glow: 0 },
 };
@@ -348,13 +361,18 @@ interface Shot {
   t: number;
   life: number;
   land: (() => void) | undefined;
+  /** Seconds since the last wisp of its tail. */
+  tail: number;
 }
+
+/** A charm is a thin streak with a tail of light: as a solid body it was a white square from above. */
+const TAIL_S = 0.045;
 
 const shotLooks: Record<ShotKind, { speed: number; long: number; wide: number; arc: number; color: string }> = {
   arrow: { speed: 42, long: 1.15, wide: 0.035, arc: 0.13, color: "#3b3026" },
   bolt: { speed: 55, long: 1.5, wide: 0.05, arc: 0.06, color: "#3b3026" },
   ball: { speed: 130, long: 1.5, wide: 0.022, arc: 0, color: "#d9c79c" },
-  orb: { speed: 26, long: 0.5, wide: 0.24, arc: 0.12, color: "#a8ffe6" },
+  orb: { speed: 26, long: 0.45, wide: 0.045, arc: 0.12, color: "#a8ffe6" },
   cannonball: { speed: 48, long: 0.55, wide: 0.27, arc: 0.12, color: "#1d1b1a" },
 };
 
@@ -368,7 +386,10 @@ export class Shots {
   private material: MeshBasicMaterial;
   private paint = new Map<ShotKind, Color>();
 
-  constructor(private readonly capacity: number) {
+  constructor(
+    private readonly capacity: number,
+    private readonly puffs?: Puffs,
+  ) {
     // A thin body along z: two crossed blades are seen from every side.
     const g = this.geometry;
     const blade = new BufferGeometry();
@@ -413,7 +434,17 @@ export class Shots {
     if (this.list.length >= this.capacity) return;
     const look = shotLooks[kind];
     const far = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    this.list.push({ kind, a, b, high: far * look.arc, wait, t: 0, life: Math.max(0.08, far / look.speed), land });
+    this.list.push({
+      kind,
+      a,
+      b,
+      high: far * look.arc,
+      wait,
+      t: 0,
+      life: Math.max(0.08, far / look.speed),
+      land,
+      tail: 0,
+    });
   }
 
   update(dt: number): void {
@@ -444,6 +475,11 @@ export class Shots {
       d[i + 1] = a[1] + (b[1] - a[1]) * t + high * 4 * t * (1 - t);
       d[i + 2] = a[2] + (b[2] - a[2]) * t;
       d[i + 3] = look.wide;
+      s.tail += dt;
+      if (s.kind === "orb" && s.tail >= TAIL_S) {
+        s.tail = 0;
+        this.puffs?.add("wisp", d[i] as number, d[i + 1] as number, d[i + 2] as number);
+      }
       d[i + 4] = b[0] - a[0];
       d[i + 5] = b[1] - a[1] + high * 4 * (1 - 2 * t);
       d[i + 6] = b[2] - a[2];

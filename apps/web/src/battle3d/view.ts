@@ -125,7 +125,7 @@ export class FieldScene {
     const roofs = o.map.buildings.reduce((sum, b) => sum + areaOf(b.outline), 0) / o.map.size ** 2;
     this.camera = new FieldCamera(o.canvas, this.half, undefined, Math.min(0.52, roofs * 2));
     this.puffs = new Puffs(o.plain ? 260 : 520);
-    this.shots = new Shots(o.plain ? 260 : 420);
+    this.shots = new Shots(o.plain ? 260 : 420, this.puffs);
     this.armies = new Armies({ ...o, puffs: this.puffs, shots: this.shots });
     this.noise = new BattleNoise(this.armies, this.camera, o.side, this.half);
     this.scene.add(
