@@ -1,91 +1,125 @@
-/* What every screen of the game shares: the heading face, quiet dark glass, the bottom menu, resources. */
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
+/* What every screen of the game shares: two faces, oak and iron, the bottom menu, resources. */
 @font-face {
   font-family: "Alegreya";
-  font-weight: 700;
+  font-weight: 700 800;
   font-display: swap;
-  src: url("./fonts/alegreya-cyrillic-700-normal.woff2") format("woff2");
+  src: url("./fonts/alegreya-cyrillic-800-normal.woff2") format("woff2");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 @font-face {
   font-family: "Alegreya";
-  font-weight: 700;
+  font-weight: 700 800;
   font-display: swap;
-  src: url("./fonts/alegreya-latin-700-normal.woff2") format("woff2");
+  src: url("./fonts/alegreya-latin-800-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 400 599;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-cyrillic-500-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 400 599;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-cyrillic-700-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-latin-700-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
 }
 
-/* The menu under the thumb. */
+/* The menu under the thumb: five bays on one oak rail, the lit one is where we are. */
 .ui-nav {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   justify-content: center;
-  gap: 2px;
-  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
-  background: rgb(13 26 31 / 94%);
-  border-top: 1px solid var(--line);
+  margin: 0 4px max(4px, env(safe-area-inset-bottom));
+  padding: 0 5px;
+}
+@media (min-width: 640px) {
+  .ui-nav {
+    width: 600px;
+    justify-self: center;
+    margin-inline: auto;
+  }
 }
 .fb .ui-nav button {
   position: relative;
-  flex: 1 1 0;
-  max-width: 120px;
-  min-height: 50px;
+  min-width: 0;
+  height: 68px;
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 3px;
-  border-radius: 10px;
-  color: var(--dim);
-  font-size: 12px;
+  align-content: end;
+  gap: 1px;
+  padding-bottom: 5px;
+  color: var(--ink);
+  font: 700 14px / 1.1 var(--serif);
 }
-.fb .ui-nav button[aria-current="page"] {
-  color: var(--gold);
+.ui-nav img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  transition: transform 0.2s;
 }
-.ui-nav button[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  width: 34px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--gold);
+.ui-nav button:active img {
+  transform: translateY(2px);
 }
 .ui-nav i {
   position: absolute;
   top: 3px;
-  left: calc(50% + 8px);
-  min-width: 17px;
-  height: 17px;
-  border-radius: 9px;
-  background: var(--foe);
-  color: #2a1009;
-  font:
-    700 11px / 17px system-ui,
-    sans-serif;
-  text-align: center;
+  left: calc(50% + 9px);
 }
 
 .ui-wallet {
   display: flex;
-  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-around;
+  gap: 2px 6px;
+  min-height: 52px;
+  box-sizing: border-box;
   margin: 0;
-  padding: 0;
+  padding: 0 12px;
   list-style: none;
-  font-variant-numeric: tabular-nums;
+  font: 700 18px / 1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .ui-wallet li,
 .ui-price span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 600;
+  gap: 5px;
   white-space: nowrap;
 }
 .ui-wallet svg,
-.ui-wallet img,
-.ui-price svg,
-.ui-price img {
+.ui-wallet img {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+/* Five or more kinds share the bar: smaller pictures, nothing falls off the edge. */
+.ui-wallet:has(li:nth-child(5)) {
+  font-size: 15px;
+}
+.ui-wallet:has(li:nth-child(5)) :is(svg, img) {
+  width: 22px;
+  height: 22px;
 }
 .ui-price {
   display: inline-flex;
@@ -93,16 +127,55 @@
   gap: 2px 10px;
   vertical-align: middle;
 }
+.ui-price {
+  font: 700 17px / 1.1 var(--serif);
+  font-variant-numeric: lining-nums;
+}
 .ui-price svg,
 .ui-price img {
-  width: 17px;
-  height: 17px;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
 }
 
 .ui-splash {
   display: grid;
-  place-content: center;
-  font: 700 26px / 1.2 var(--serif);
+  align-content: end;
+  justify-items: center;
+  gap: 16px;
+  padding: 0 24px max(12vh, env(safe-area-inset-bottom));
+  font: 800 32px / 1.1 var(--serif);
+  text-align: center;
+}
+.ui-splash > img {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  -webkit-mask: linear-gradient(#000 46%, transparent 84%);
+  mask: linear-gradient(#000 46%, transparent 84%);
+}
+/* Nobody knows how long it takes: the light runs along the trough. */
+.fb-bar.wait i {
+  width: 34%;
+  animation: ui-wait 1.3s infinite ease-in-out alternate;
+}
+@keyframes ui-wait {
+  to {
+    transform: translateX(194%);
+  }
+}
+.ui-wait {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 18vh auto 0;
+  font: 700 20px / 1.2 var(--serif);
+  text-align: center;
 }
 .fb-dwellings footer .ui-price {
   margin-left: auto;
@@ -111,20 +184,6 @@
 /* Sides of one page. */
 .fb .ui-tabs button {
   position: relative;
-}
-.ui-tabs i,
-.ui-seal {
-  min-width: 20px;
-  height: 20px;
-  box-sizing: border-box;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: #b5402b;
-  color: #fff1dc;
-  font:
-    700 12px / 20px system-ui,
-    sans-serif;
-  text-align: center;
 }
 .ui-tabs i {
   position: absolute;
@@ -153,7 +212,7 @@
   justify-items: center;
 }
 .ui-sheet::backdrop {
-  background: rgb(6 10 10 / 72%);
+  background: rgb(8 7 6 / 72%);
 }
 .ui-sheet-box {
   position: relative;
@@ -162,9 +221,6 @@
   width: min(520px, 100%);
   max-height: min(94dvh, 860px);
   overflow: hidden;
-  background: #17262b;
-  border-top: 1px solid var(--line);
-  border-radius: 16px 16px 0 0;
   animation: ui-rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes ui-rise {
@@ -185,6 +241,12 @@
   object-fit: cover;
   object-position: 50% 45%;
 }
+.ui-sheet-art.face {
+  height: min(40dvh, 330px);
+}
+.ui-sheet-art.face > img {
+  object-position: 50% 4%;
+}
 .ui-sheet-art > .unbuilt {
   filter: grayscale(0.8) brightness(0.72);
 }
@@ -193,7 +255,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 56%;
-  background: linear-gradient(transparent, #17262b);
+  background: linear-gradient(transparent, #211f1c);
 }
 .ui-sheet header {
   grid-row: 2;
@@ -235,6 +297,20 @@
   flex: 1 1 0;
 }
 
+/* One thing of a list, wide enough for a thumb. */
+.fb .ui-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 4px 18px 6px;
+  color: var(--ink);
+  font: 700 18px / 1.1 var(--serif);
+  text-align: left;
+  text-decoration: none;
+}
+
 /* Buildings of a yard. */
 .ui-houses {
   display: grid;
@@ -247,17 +323,13 @@
   display: grid;
   align-content: end;
   aspect-ratio: 1 / 1.12;
-  overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: #16242a;
   text-align: left;
 }
 .ui-house > img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 5px;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
   object-fit: cover;
   object-position: 50% 30%;
 }
@@ -282,8 +354,11 @@
   position: relative;
   display: grid;
   gap: 5px;
-  padding: 44px 12px 12px;
-  background: linear-gradient(transparent, rgb(8 16 18 / 88%) 60%);
+  justify-items: center;
+  margin: 5px;
+  padding: 44px 8px 9px;
+  background: linear-gradient(transparent, rgb(20 18 15 / 92%) 52%);
+  text-align: center;
 }
 .ui-house h3 {
   font-size: 18px;
@@ -299,13 +374,12 @@
 }
 .ui-house > .ui-seal {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
+  top: -4px;
+  right: -4px;
+  z-index: 3;
   min-width: 34px;
   height: 34px;
-  border-radius: 17px;
-  font: 700 17px / 34px var(--serif);
+  font-size: 18px;
 }
 .ui-bill {
   display: flex;
@@ -329,18 +403,110 @@
 /* The barracks: every kind of fighters in its own place, nothing hides behind the edge. */
 .fb .fb-rank {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 6px;
   overflow: visible;
 }
 .fb .fb-rank .fb-card {
   width: auto;
   height: auto;
-  aspect-ratio: 0.74;
+  aspect-ratio: 0.8;
+}
+.fb-rank .fb-card > img {
+  inset: 5px 5px 31px;
+  width: calc(100% - 10px);
+  height: calc(100% - 36px);
+}
+.fb-rank .fb-card::after,
+.fb-rank .fb-card-class,
+.fb-rank .fb-card-foot small {
+  display: none;
+}
+.fb-rank .fb-card-foot {
+  inset: auto 5px 5px;
+  height: 26px;
+  align-content: center;
+  border-top: 1px solid #0d0b0a;
+  background: linear-gradient(#2b2621, #1d1a17);
+  text-align: center;
+}
+.fb-rank .fb-card-foot b {
+  font: 700 19px / 1 var(--serif);
+}
+/* Who can be met on the map: names matter here as much as faces. */
+.fb-beasts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.fb .fb-beasts .fb-card {
+  width: auto;
+  height: auto;
+  aspect-ratio: 0.68;
+}
+.fb-beasts .fb-card > img {
+  inset: 5px 5px 47px;
+  width: calc(100% - 10px);
+  height: calc(100% - 52px);
+}
+.fb-beasts .fb-card::after,
+.fb-beasts .fb-card-class {
+  display: none;
+}
+.fb-beasts .fb-card-foot {
+  inset: auto 5px 5px;
+  align-content: center;
+  gap: 1px;
+  height: 42px;
+  border-top: 1px solid #0d0b0a;
+  background: linear-gradient(#2b2621, #1d1a17);
+  text-align: center;
+}
+.fb-beasts .fb-card-foot small {
+  overflow: hidden;
+  padding: 0 3px;
+  font: 700 14px / 1 var(--serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-beasts .fb-card-foot b {
+  color: var(--gold);
+  font: 700 15px / 1 var(--serif);
 }
 .fb-source {
   display: block;
   margin-top: 26px;
   color: var(--dim);
   font-size: 11px;
+}
+.ui-sign {
+  flex: none;
+  object-fit: contain;
+}
+/* Who made what the game is made of. */
+.cr {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  max-width: 620px;
+}
+.cr section {
+  padding: 16px 20px 18px;
+}
+.cr.cr section > h2 {
+  display: block;
+  margin: 0 0 6px;
+  padding: 0;
+  border-image: none;
+  text-align: left;
+}
+.cr a {
+  color: var(--gold);
+}
+.cr ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  list-style: none;
 }

@@ -52,8 +52,11 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onCa
               {a.mark && <i>{a.mark}</i>}
               <span>
                 <b>{a.title}</b>
-                {(!a.open || a.mine) && <small>{far(a.metres)}</small>}
-                {a.open && tired && <small>можна о {restUntil && clock(restUntil)}</small>}
+                {a.open && tired ? (
+                  <small>о {restUntil && clock(restUntil)}</small>
+                ) : (
+                  (!a.open || a.mine) && <small>{far(a.metres)}</small>
+                )}
               </span>
             </button>
             {a.open && a.href && (

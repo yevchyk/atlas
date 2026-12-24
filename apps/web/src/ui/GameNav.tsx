@@ -1,5 +1,6 @@
 import { Icon } from "../battle3d/icons";
 import "../battle3d/battle3d.css";
+import { signOf } from "./art";
 import "./ui.css";
 
 const places = {
@@ -32,8 +33,12 @@ export function GameNav(p: {
             aria-current={place === p.at ? "page" : undefined}
             onClick={() => p.onGo(place)}
           >
-            <Icon name={place} size={23} />
-            {places[place]}
+            {signOf(`nav-${place}`) ? (
+              <img src={signOf(`nav-${place}`) ?? ""} alt="" draggable={false} />
+            ) : (
+              <Icon name={place} size={26} />
+            )}
+            <span>{places[place]}</span>
             {(p.badges?.[place] ?? 0) > 0 && <i>{p.badges?.[place]}</i>}
           </button>
         ))}

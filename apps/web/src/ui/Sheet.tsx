@@ -8,6 +8,8 @@ export function Sheet(p: {
   title: string;
   /** The picture over the panel. */
   art?: ReactNode;
+  /** The picture is a portrait: the face stays in sight. */
+  face?: boolean;
   /** Next to the title: a level, a strength. */
   aside?: ReactNode;
   children: ReactNode;
@@ -29,7 +31,7 @@ export function Sheet(p: {
       onKeyDown={() => undefined}
     >
       <div className="ui-sheet-box">
-        {p.art && <div className="ui-sheet-art">{p.art}</div>}
+        {p.art && <div className={`ui-sheet-art ${p.face ? "face" : ""}`}>{p.art}</div>}
         <header>
           <h2>{p.title}</h2>
           {p.aside}

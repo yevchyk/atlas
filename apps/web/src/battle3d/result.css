@@ -6,7 +6,7 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   justify-items: center;
-  background: #0d1a1f;
+  background: #141210;
   animation: fb-in 0.6s;
 }
 .fb-result-art {
@@ -30,42 +30,53 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgb(13 26 31 / 10%) 30%, rgb(13 26 31 / 84%) 72%, #0d1a1f);
+  background: linear-gradient(rgb(24 22 20 / 10%) 30%, rgb(24 22 20 / 84%) 72%, #141210);
 }
 .fb-result-page {
   position: relative;
   width: min(100%, 460px);
   box-sizing: border-box;
   overflow: auto;
-  padding: 40vh 18px 18px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 38vh 10px 12px;
   scrollbar-width: none;
 }
 .fb-result h2 {
-  font-size: 54px;
-  line-height: 1;
+  font: 800 60px / 0.95 var(--serif);
   color: var(--gold);
+  text-align: center;
+  text-shadow:
+    0 3px 0 rgb(0 0 0 / 60%),
+    0 6px 26px rgb(0 0 0 / 80%);
 }
 .fb-result.lost h2 {
   color: var(--foe);
 }
 .fb .fb-result p {
-  margin-top: 6px;
-  color: #d3d8d1;
-  font-size: 15px;
+  color: #e9dfcd;
+  font-size: 16px;
+  text-align: center;
 }
 .fb-result .fb-spoils {
-  margin: 16px 0 0;
+  margin: 0;
+  padding: 12px 18px;
 }
 .fb .fb-result ul {
-  margin-top: 14px;
   list-style: none;
+}
+.fb .fb-result ul.ui-panel {
+  padding: 10px 18px;
 }
 .fb-result li {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 7px 0;
+  padding: 8px 0;
+}
+.fb-result li + li {
   border-top: 1px solid var(--line);
 }
 .fb-result li img {
@@ -73,7 +84,8 @@
   height: 52px;
   object-fit: cover;
   object-position: 50% 18%;
-  border-radius: 7px;
+  outline: 2px solid #0d0b0a;
+  box-shadow: 0 0 0 3px #6e5c3e;
 }
 .fb-result li.dead img {
   filter: grayscale(1) brightness(0.7);
@@ -109,7 +121,7 @@
 }
 .fb .fb-result-buttons button {
   flex: 1;
-  height: 50px;
+  min-height: 56px;
 }
 @media (min-width: 860px) {
   .fb-result {
@@ -126,7 +138,7 @@
     max-width: none;
   }
   .fb-result-art::after {
-    background: linear-gradient(90deg, rgb(13 26 31 / 0%) 40%, #0d1a1f);
+    background: linear-gradient(90deg, rgb(24 22 20 / 0%) 40%, #141210);
   }
   .fb-result-page {
     padding-top: 12vh;
@@ -151,9 +163,11 @@
 }
 .fb-spoils dt {
   color: var(--dim);
+  font: 700 16px / 1.15 var(--serif);
 }
 .fb-spoils dd {
   margin: 0;
+  font: 700 16px / 1.15 var(--serif);
   text-align: right;
 }
 .fb-spoils .ui-price {
@@ -179,44 +193,43 @@
   border-radius: 5px;
 }
 
-/* A picture over the page of a lair or a castle. */
-.fb-banner {
-  position: relative;
+/* A lair or a castle one stands at: its painting is the page, what is known about it lies below. */
+.fb-hall-body.fb-assault {
   display: grid;
-  align-content: end;
-  height: min(46vh, 380px);
-  margin: 0 -16px 12px;
-  padding: 0 16px 6px;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(36dvh, 1fr) auto auto;
+  gap: 12px;
+  max-width: 560px;
+  padding-bottom: 10px;
 }
-.fb-banner > img,
-.fb-banner > .fb-living {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  object-fit: cover;
-}
-.fb-banner .fb-living > * {
-  object-fit: cover;
-  object-position: 50% 12%;
-}
-.fb-banner::after {
+/* The beast is seen whole first; the finger brings the rest. */
+.fb-assault::before {
   content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(rgb(21 37 42 / 30%), transparent 30%, rgb(21 37 42 / 86%) 80%, #15252a);
 }
-.fb-banner h2,
-.fb-banner > span:last-child {
-  position: relative;
-  z-index: 1;
+.fb-assault > section {
+  padding: 16px 18px 14px;
 }
-.fb-banner h2 {
-  font-size: 34px;
-  line-height: 1;
+.fb-assault > .fb-army {
+  margin: 0;
 }
-.fb-banner > span:last-child {
+.fb .fb-odds {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--dim);
+  font: 700 18px / 1.1 var(--serif);
+}
+.fb-odds b {
+  color: var(--ink);
+  font-size: 24px;
+}
+.fb-odds em {
   color: var(--gold);
+  font-style: normal;
+}
+.fb-assault .fb-spoils {
+  margin: 8px 0;
+}
+.fb-assault .fb-hint {
+  font-size: 14px;
 }

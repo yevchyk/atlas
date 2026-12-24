@@ -184,6 +184,7 @@ export function OnlineHall({
         page={page}
         admin={admin}
         heading="h1"
+        title={lair || castle ? null : undefined}
         wallet={<Wallet balances={balances} />}
         onPage={(to) => {
           window.location.hash = hrefOf[to];

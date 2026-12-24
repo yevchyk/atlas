@@ -22,6 +22,7 @@ import { Wallet } from "../ui/Resource";
 import { AroundStrip } from "./AroundStrip";
 import { around } from "./around";
 import { Fronts, useFronts } from "./Fronts";
+import { useFace } from "./face";
 import { GameMap } from "./GameMap";
 import { addMedallions, setMedallions } from "./medallions";
 import { addObjectsLayer, setObjects } from "./objects-layer";
@@ -47,6 +48,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const wild = useWild(reports);
   const fronts = useFronts();
   const balances = useWallet();
+  const face = useFace();
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -124,7 +126,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   }, [map, nearby]);
 
   useEffect(() => {
-    if (map) void setMedallions(map, list);
+    if (map) setMedallions(map, list);
   }, [map, list]);
 
   // Whatever lies at the bottom, the map's own signs stand above it.
@@ -144,6 +146,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
       <GameMap
         center={position ?? kyiv}
         player={position}
+        face={face}
         follow
         height="100%"
         zoom={16.2}
@@ -151,7 +154,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         onReady={onReady}
       />
       <header className="gh-top">
-        <PlayerMenu player={player} onLeave={onLeave} />
+        <PlayerMenu player={player} face={face} onLeave={onLeave} />
         <Wallet balances={balances} />
       </header>
       <Fronts battles={fronts} />

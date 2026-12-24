@@ -21,63 +21,54 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgb(13 24 28 / 0%) 26%, rgb(13 24 28 / 86%) 56%, #0d181c 74%);
+  background: linear-gradient(rgb(18 16 14 / 0%) 34%, rgb(18 16 14 / 82%) 66%, #12100e 88%);
 }
 .wl-in {
   position: relative;
-  width: min(100%, 400px);
+  width: min(100%, 420px);
   box-sizing: border-box;
-  padding: 46vh 22px max(20px, env(safe-area-inset-bottom));
+  padding: 44vh 22px max(16px, env(safe-area-inset-bottom));
   display: grid;
   gap: 10px;
+  text-align: center;
 }
 .wl h1 {
   margin: 0;
-  font: 700 54px / 0.95 var(--serif);
+  font: 800 76px / 0.9 var(--serif);
+  text-shadow:
+    0 3px 0 rgb(0 0 0 / 55%),
+    0 8px 30px rgb(0 0 0 / 80%);
 }
 .wl-in > p {
-  margin-bottom: 6px;
-  color: #d3d8d1;
-  font-size: 16px;
-  text-wrap: pretty;
-}
-.wl form {
-  display: grid;
-  gap: 10px;
-}
-.wl label {
-  display: grid;
-  gap: 4px;
-  color: var(--dim);
-  font-size: 13px;
-}
-.wl input {
-  height: 48px;
-  box-sizing: border-box;
-  padding: 0 14px;
-  border: 1px solid rgb(233 217 178 / 26%);
-  border-radius: 10px;
-  background: rgb(8 18 22 / 72%);
-  color: var(--ink);
-  font:
-    500 16px system-ui,
-    sans-serif;
-  user-select: text;
-  -webkit-user-select: text;
-}
-.wl input:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 0;
+  margin-bottom: 14px;
+  color: #e9dfcd;
+  font-size: 17px;
+  text-wrap: balance;
 }
 .wl .fb-main {
-  height: 50px;
-  margin-top: 4px;
-  font-size: 16px;
+  min-height: 58px;
+  font-size: 23px;
 }
 .wl-in > small {
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
   color: var(--dim);
+  font-size: 14px;
+}
+.wl-in > small > * {
+  padding: 8px 2px;
 }
 .wl a {
   color: inherit;
+}
+.wl-form {
+  display: grid;
+  gap: 14px;
+}
+.wl-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--dim);
+  font: 700 16px / 1.2 var(--serif);
 }

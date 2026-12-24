@@ -41,22 +41,35 @@ export function Bands(p: {
             const troop = known.troops[b.troop];
             const url = known.portraits[b.troop];
             const face = faceOfBand(b);
-            const last = traitOf(b.traits.at(-1) ?? "");
             return (
               <button key={b.id} type="button" className="fb-card fb-band" onClick={() => setOpen(b.id)}>
                 {url && <img src={url} alt="" loading="lazy" />}
                 <Scars of={face} />
                 <Stripes rank={face.rank} />
-                <span className="fb-band-count">
-                  {b.battleId ? "у битві" : `${b.count} з ${troop?.count ?? b.count}`}
-                </span>
-                <span className="fb-card-foot">
+                <span className="fb-band-plate">
                   <strong>{b.name}</strong>
-                  <small>{last?.name ?? troop?.name}</small>
+                  {b.battleId ? (
+                    <small>у битві</small>
+                  ) : (
+                    <small>
+                      <span className="fb-bar">
+                        <i style={{ width: `${Math.round((b.count / (troop?.count ?? b.count)) * 100)}%` }} />
+                      </span>
+                      <span title={troop?.name}>
+                        {b.count}/{troop?.count ?? b.count}
+                      </span>
+                    </small>
+                  )}
                 </span>
               </button>
             );
           })}
+          {bands.length < veterans.most && (
+            <a className="ui-slot empty fb-band-new" href="#/battles">
+              <b>+</b>
+              Новий загін
+            </a>
+          )}
         </div>
       )}
       {fallen.length > 0 && (

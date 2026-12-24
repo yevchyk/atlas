@@ -105,7 +105,6 @@ export function DwellingSheet(p: {
       {!state.open && <p className="fb-hint">Відкриває картка. Її можна здобути в битві.</p>}
       {state.open && state.cost && (
         <div className="ui-bill">
-          <b>Рівень {state.level + 1}</b>
           <Price of={state.cost} />
         </div>
       )}

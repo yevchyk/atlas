@@ -105,19 +105,18 @@ export function BuildingSheet(p: {
         </div>
       )}
       {damaged ? (
-        <Bill name="Ремонт" cost={building.repairCost ?? {}} />
+        <Bill cost={building.repairCost ?? {}} />
       ) : (
-        next && !construction && <Bill name={`Рівень ${building.level + 1}`} cost={next.cost} minutes={next.minutes} />
+        next && !construction && <Bill cost={next.cost} minutes={next.minutes} />
       )}
       {!next && !damaged && !construction && <p className="fb-hint">Вищого рівня немає.</p>}
     </Sheet>
   );
 }
 
-function Bill(p: { name: string; cost: Parameters<typeof Price>[0]["of"]; minutes?: number }) {
+function Bill(p: { cost: Parameters<typeof Price>[0]["of"]; minutes?: number }) {
   return (
     <div className="ui-bill">
-      <b>{p.name}</b>
       <Price of={p.cost} />
       {p.minutes !== undefined && (
         <span>

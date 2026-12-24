@@ -9,17 +9,13 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 78px minmax(0, 1fr);
-  overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid rgb(240 210 140 / 46%);
-  background: #13242a;
-  box-shadow: 0 10px 34px rgb(0 0 0 / 42%);
   animation: fb-teacher-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 .fb-teacher img {
-  width: 100%;
-  height: 100%;
-  min-height: 104px;
+  width: calc(100% - 8px);
+  height: calc(100% - 16px);
+  margin: 8px 0 8px 8px;
+  min-height: 100px;
   object-fit: cover;
   object-position: 50% 12%;
 }
@@ -27,10 +23,10 @@
   display: grid;
   align-content: center;
   gap: 3px;
-  padding: 11px 14px 9px;
+  padding: 13px 16px 11px;
 }
 .fb-teacher b {
-  font: 700 15px / 1.1 var(--serif);
+  font: 700 18px / 1.1 var(--serif);
   color: var(--gold);
 }
 .fb-teacher p {
@@ -53,10 +49,10 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: rgb(233 217 178 / 22%);
+  background: rgb(214 196 160 / 22%);
 }
 .fb-teacher footer i.past {
-  background: rgb(240 210 140 / 60%);
+  background: rgb(234 193 127 / 60%);
 }
 .fb-teacher footer i.now {
   width: 16px;
@@ -136,12 +132,12 @@
 @keyframes fb-guide {
   0%,
   100% {
-    box-shadow: 0 0 0 2px rgb(240 210 140 / 95%);
+    box-shadow: 0 0 0 2px rgb(234 193 127 / 95%);
   }
   50% {
     box-shadow:
-      0 0 0 5px rgb(240 210 140 / 40%),
-      0 0 22px 6px rgb(240 210 140 / 34%);
+      0 0 0 5px rgb(234 193 127 / 40%),
+      0 0 22px 6px rgb(234 193 127 / 34%);
   }
 }
 @keyframes fb-guide-arrow {
@@ -175,15 +171,12 @@
   position: relative;
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid rgb(240 210 140 / 60%);
-  background: #15272d;
 }
 .fb-first > img {
-  width: 100%;
-  height: 100%;
-  min-height: 136px;
+  width: calc(100% - 8px);
+  height: calc(100% - 16px);
+  margin: 8px 0 8px 8px;
+  min-height: 128px;
   object-fit: cover;
   object-position: 50% 14%;
 }
@@ -222,11 +215,10 @@
 .gh-bottom .fb-first {
   grid-template-columns: 76px minmax(0, 1fr);
   margin: 0 12px 10px;
-  box-shadow: 0 8px 26px rgb(0 0 0 / 38%);
 }
 .gh-bottom .fb-first > img {
   height: 0;
-  min-height: 100%;
+  min-height: calc(100% - 16px);
 }
 .gh-bottom .fb-first > div {
   grid-template-columns: minmax(0, 1fr) auto;
