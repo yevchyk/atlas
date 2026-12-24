@@ -113,6 +113,8 @@ export interface FieldResult {
   /** Beaten enemies who joined. */
   joined: Army;
   loot: Partial<Record<ResourceId, number>>;
+  /** A practice battle beyond the paid ones of the day: it only teaches. */
+  unpaid?: boolean;
   /** A hidden building whose card was found. */
   card: string | null;
   /** What the leader has learned, and whether they are out for a while. */

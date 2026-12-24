@@ -46,7 +46,7 @@
     0 6px 26px rgb(0 0 0 / 80%);
 }
 .fb-result.lost h2 {
-  color: var(--foe);
+  color: #d8604f;
 }
 .fb .fb-result p {
   color: #e9dfcd;

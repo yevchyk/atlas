@@ -10,6 +10,8 @@ export interface Config {
   pushContact: string;
   /** TileJSON of vector map tiles (OpenMapTiles schema): battle fields are cut from them. */
   tilesUrl: string;
+  /** The built web app to give out together with the data; null when Vite does it (development). */
+  webDir: string | null;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -21,5 +23,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devMode: env.ATLAS_DEV_MODE === "true",
     pushContact: env.ATLAS_PUSH_CONTACT ?? "mailto:nobody@example.com",
     tilesUrl: env.ATLAS_TILES_URL ?? "https://tiles.openfreemap.org/planet",
+    webDir: env.ATLAS_WEB_DIR || null,
   };
 }

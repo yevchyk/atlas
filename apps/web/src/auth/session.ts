@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api } from "../api";
+import { ApiError, api, setSignedOut } from "../api";
 
 export interface Player {
   id: string;
@@ -8,7 +8,14 @@ export interface Player {
   role: "player" | "moderator" | "admin";
 }
 
-export type SessionState = { status: "loading" } | { status: "guest" } | { status: "player"; player: Player };
+/** `offline`: the server has not answered, so nobody knows whether the player is still signed in. */
+export type SessionState =
+  | { status: "loading" }
+  | { status: "offline" }
+  | { status: "guest" }
+  | { status: "player"; player: Player };
+
+const RETRY_MS = 5_000;
 
 export function useSession() {
   const [state, setState] = useState<SessionState>({ status: "loading" });
@@ -19,13 +26,22 @@ export function useSession() {
       setState({ status: "player", player });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) setState({ status: "guest" });
-      else setState({ status: "guest" });
+      else setState((now) => (now.status === "player" ? now : { status: "offline" }));
     }
   }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => setSignedOut(() => setState({ status: "guest" })), []);
+
+  // The way back from a tunnel or a restart of the server: the game opens by itself.
+  useEffect(() => {
+    if (state.status !== "offline") return;
+    const timer = setInterval(() => void refresh(), RETRY_MS);
+    return () => clearInterval(timer);
+  }, [state.status, refresh]);
 
   return { state, setState, refresh };
 }

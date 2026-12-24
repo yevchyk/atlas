@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm dev:db && pnpm -r --parallel --filter ./apps/* dev",
+    "beta": "pnpm --filter @atlas/web build && pnpm --filter @atlas/server beta",
     "dev:db": "docker compose up -d",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",

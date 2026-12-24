@@ -21,6 +21,22 @@ export function subscribeGpsStatus(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
+function take(position: GeolocationPosition): void {
+  const { latitude, longitude, accuracy } = position.coords;
+  reportGps({ lat: latitude, lng: longitude, accuracy, at: position.timestamp });
+  setStatus({ kind: "active", accuracy });
+}
+
+/** Asks for the position once more: a watch is silent while the player stands still. Failures change nothing. */
+export function refreshGps(): void {
+  if (watchId === undefined) return;
+  navigator.geolocation.getCurrentPosition(take, () => undefined, {
+    enableHighAccuracy: true,
+    maximumAge: 30_000,
+    timeout: 20_000,
+  });
+}
+
 /**
  * Starts watching the browser position. Safe to call many times: one watch at most.
  * Positions go to the location store, which ignores them while the dev simulator drives the player.
@@ -37,11 +53,7 @@ export function startGps(): void {
   }
   setStatus({ kind: "waiting" });
   watchId = navigator.geolocation.watchPosition(
-    (position) => {
-      const { latitude, longitude, accuracy } = position.coords;
-      reportGps({ lat: latitude, lng: longitude, accuracy, at: position.timestamp });
-      setStatus({ kind: "active", accuracy });
-    },
+    take,
     (error) => {
       const next = statusFromErrorCode(error.code);
       // A denied permission ends the watch; clear it so «try again» starts a fresh one.

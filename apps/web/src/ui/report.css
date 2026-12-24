@@ -1,0 +1,49 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: small parts of one panel, in the order they lie on it */
+/* A word from the player about a problem, and the list of them for an admin. */
+.rp,
+.rp label {
+  display: grid;
+  gap: 10px;
+}
+.fb .rp textarea {
+  width: 100%;
+  padding: 14px 16px;
+  resize: vertical;
+}
+.rp small {
+  color: var(--dim);
+}
+.rp-page {
+  overflow-y: auto;
+  padding: 20px max(16px, calc(50% - 360px));
+  user-select: text;
+}
+.rp-page h1 {
+  margin: 0 0 6px;
+  font: 700 26px / 1.15 var(--serif);
+}
+.rp-page a {
+  color: var(--gold);
+}
+.fb.rp-page ul {
+  margin-top: 14px;
+  list-style: none;
+}
+.rp-page li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.rp-page li p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rp-page li small {
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.rp-page li.done {
+  opacity: 0.55;
+}

@@ -1,9 +1,10 @@
-import { latLngSchema, resourceIdSchema } from "@atlas/shared";
+import { resourceIdSchema } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { squadSchema } from "../cards/routes";
 import { CardError } from "../cards/service";
 import type { Pool } from "../db/pool";
+import { numeric, pointFields } from "../util/numeric";
 import {
   BuildingError,
   cancelBuilding,
@@ -18,13 +19,9 @@ import { loadCastleRules } from "./config";
 import { getGarrison, setGarrison } from "./garrison";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
-const point = {
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-};
-const placeSchema = latLngSchema.extend({ ...point, faction: z.string().min(1) });
-const relocateSchema = latLngSchema.extend(point);
-const nearSchema = latLngSchema.extend({ ...point, radius: z.coerce.number().positive().max(5000).default(2000) });
+const placeSchema = z.object({ ...pointFields, faction: z.string().min(1).optional() });
+const relocateSchema = z.object(pointFields);
+const nearSchema = z.object({ ...pointFields, radius: numeric(z.number().positive().max(5000).default(2000)) });
 
 const statusOf: Record<CastleError["code"], number> = {
   location_required: 409,
@@ -34,6 +31,7 @@ const statusOf: Record<CastleError["code"], number> = {
   castle_exists: 409,
   no_castle: 404,
   relocate_cooldown: 409,
+  no_nation: 409,
   unknown_faction: 400,
 };
 
@@ -80,7 +78,7 @@ function sendError(reply: FastifyReply, error: unknown) {
 
 /**
  * GET /castle — my castle (null if none) and the factions a new castle can take.
- * POST /castle {lat, lng, faction} — place it where I stand.
+ * POST /castle {lat, lng, faction?} — place it where I stand; without a faction it takes the one of my nation.
  * POST /castle/relocate {lat, lng} — move it where I stand (rarely).
  * GET /castles?lat&lng&radius — castles around, at their public points (never an owner's address).
  * GET /castle/buildings — my castle's buildings: levels, what is being built, what can be built next.
@@ -102,7 +100,7 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
     const parsed = placeSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat, lng і faction." });
+      return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     }
     try {
       const { faction, ...at } = parsed.data;

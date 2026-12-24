@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Pool } from "../db/pool";
 import { seedIds } from "../seeds/types";
+import { RateLimit } from "../util/rate-limit";
 import { hashPassword, verifyPassword } from "./password";
 import {
   createSession,
@@ -24,11 +25,26 @@ const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+/** What is wrong with a new account, in words of the player. */
+function registerTrouble(error: z.ZodError): string {
+  const field = error.issues[0]?.path[0];
+  if (field === "email") return "Перевір адресу пошти.";
+  if (field === "password") return "Пароль має бути від 8 до 200 знаків.";
+  return "Ім'я має бути від 1 до 40 знаків.";
+}
+
 declare module "fastify" {
   interface FastifyRequest {
     player: Player | null;
   }
 }
+
+const MINUTE = 60_000;
+const tooMany = (reply: FastifyReply, seconds: number) =>
+  reply
+    .code(429)
+    .header("retry-after", seconds)
+    .send({ error: "too_many", message: `Забагато спроб. Зачекай ${Math.ceil(seconds / 60)} хв.` });
 
 /** Accounts for the alpha: email + password, session in an httpOnly cookie. */
 export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: Pool): void {
@@ -42,6 +58,11 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
     });
   };
 
+  // Many phones of one mobile operator share an address, so the limits by address are wide and those by email narrow.
+  const joins = new RateLimit(20, 60 * MINUTE);
+  const tries = new RateLimit(60, 10 * MINUTE);
+  const guesses = new RateLimit(8, 10 * MINUTE);
+
   app.decorateRequest("player", null);
   app.addHook("preHandler", async (request: FastifyRequest) => {
     const token = request.cookies[SESSION_COOKIE];
@@ -51,8 +72,10 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
   app.post("/auth/register", async (request, reply) => {
     const parsed = registerSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply.code(400).send({ error: "invalid_input", message: parsed.error.issues[0]?.message ?? "" });
+      return reply.code(400).send({ error: "invalid_input", message: registerTrouble(parsed.error) });
     }
+    const wait = joins.hit(request.ip);
+    if (wait !== null) return tooMany(reply, wait);
     const { email, password, name } = parsed.data;
     try {
       const { rows } = await pool.query<Player>(
@@ -73,6 +96,8 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
   app.post("/auth/login", async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні email і пароль." });
+    const wait = tries.hit(request.ip) ?? guesses.hit(parsed.data.email);
+    if (wait !== null) return tooMany(reply, wait);
     const { rows } = await pool.query<Player & { password_hash: string | null }>(
       "SELECT id, name, email, role, password_hash FROM players WHERE lower(email) = $1",
       [parsed.data.email],
@@ -82,6 +107,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
     if (!row || !ok) {
       return reply.code(401).send({ error: "invalid_credentials", message: "Невірний email або пароль." });
     }
+    guesses.forget(parsed.data.email);
     setSessionCookie(reply, await createSession(pool, row.id));
     return { player: { id: row.id, name: row.name, email: row.email, role: row.role } };
   });

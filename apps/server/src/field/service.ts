@@ -42,11 +42,12 @@ import {
 import { settleBands } from "../army/bands";
 import { gameSources } from "../army/forge";
 import { releaseLeader } from "../army/leaders";
-import { lockArmy, saveArmy } from "../army/service";
+import { type ArmyRow, lockArmy, saveArmy } from "../army/service";
 import { applySiegeLoss } from "../castle/buildings";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
+import { addPlayerXp } from "../player/levels";
 import { clearObject } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
@@ -322,16 +323,37 @@ async function lootOf(client: PoolClient, row: FieldBattleRow): Promise<WalletCh
   return lairLevel(campaign.lair, rows[0]?.level ?? 1).loot;
 }
 
-/** The leader goes home wiser; a leader whose squad was routed is out for a while. */
-async function dismissLeader(client: PoolClient, row: FieldBattleRow, result: FieldResult): Promise<void> {
-  if (!row.leader) return;
+const DAY = 24 * 3_600_000;
+
+/**
+ * A practice battle can be fought at home as often as the player likes, so only the first few of a day pay.
+ * Everything that is found outside always does. The army of the player must be locked.
+ */
+async function paysToday(client: PoolClient, row: FieldBattleRow, player: ArmyRow, now: number): Promise<boolean> {
+  if (row.kind !== "scenario") return true;
+  const today = Math.floor(now / DAY);
+  const count = player.drill_day === today ? player.drill_count : 0;
+  if (count >= loadFieldContent().campaign.paidDrillsPerDay) return false;
+  await client.query("UPDATE army_players SET drill_day = $2, drill_count = $3 WHERE player_id = $1", [
+    row.player_id,
+    today,
+    count + 1,
+  ]);
+  return true;
+}
+
+/** What this battle has taught, the player and the leader alike. */
+function lessonOf(row: FieldBattleRow, paid: boolean): number {
   const { xp, xpLost } = loadFieldContent().campaign.leaders;
   const full = xp[row.state.format];
+  return row.winner === row.side && paid ? full : Math.round((full * xpLost) / 100);
+}
+
+/** The leader goes home wiser; a leader whose squad was routed is out for a while. */
+async function dismissLeader(client: PoolClient, row: FieldBattleRow, result: FieldResult, xp: number): Promise<void> {
+  if (!row.leader) return;
   const led = row.state.squads.find((s) => s.side === row.side && s.hero?.id === row.leader);
-  const lesson = {
-    routed: led?.status !== "line",
-    xp: row.winner === row.side ? full : Math.round((full * xpLost) / 100),
-  };
+  const lesson = { routed: led?.status !== "line", xp };
   await releaseLeader(client, row.player_id, row.leader, lesson);
   result.leader = { name: led?.hero?.name ?? "Герой", xp: lesson.xp, out: lesson.routed };
 }
@@ -370,7 +392,7 @@ function ownerNote(row: FieldBattleRow): NoteText | null {
 }
 
 /** Fighters come home; a victory brings loot, beaten enemies who join, and now and then a card. */
-async function finish(client: PoolClient, row: FieldBattleRow, context: FieldContext): Promise<void> {
+async function finish(client: PoolClient, row: FieldBattleRow, context: FieldContext, now = gameNow()): Promise<void> {
   row.status = "finished";
   row.winner = row.state.winner;
   row.result = { home: {}, lost: {}, joined: {}, loot: {}, card: null };
@@ -383,16 +405,21 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   if (row.owner_id !== null) await lockArmies(client, [row.player_id, row.owner_id]);
   const plunder = row.kind === "siege" ? await endSiege(client, row, context) : {};
   const player = await lockArmy(client, row.player_id);
-  await dismissLeader(client, row, row.result);
+  const won = row.winner === row.side;
+  const paid = !won || (await paysToday(client, row, player, now));
+  const xp = lessonOf(row, paid);
+  await dismissLeader(client, row, row.result, xp);
+  await addPlayerXp(client, row.player_id, xp);
+  if (!paid) row.result.unpaid = true;
   const { news, inBands } = await settleBands(
     client,
     row.player_id,
-    { id: row.id, name: scenarioOf(row).name, won: row.winner === row.side, squads: mine },
+    { id: row.id, name: scenarioOf(row).name, won, squads: mine },
     context.troops,
   );
   if (news.length > 0) row.result.bands = news;
   let back = takeFromArmy(home, inBands) ?? {};
-  if (row.winner === row.side) {
+  if (won && paid) {
     const rng = createRng(seedFromString(`spoils:${row.id}`));
     const foes = row.state.squads.filter((s) => s.side !== row.side);
     const beaten = foes[rng.int(0, Math.max(0, foes.length - 1))];

@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import factionsJson from "../../../../content/factions.json";
 import { ApiError, api } from "../api";
 import { useSession } from "../auth/session";
-import { creatureName } from "../castle/CastlePage";
+import { creatureName } from "../castle/creatures";
 import { WalletBar } from "../economy/WalletBar";
 import { refreshWallet, resources } from "../economy/wallet";
 import { getPosition, simulateAt } from "../location/store";

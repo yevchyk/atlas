@@ -374,8 +374,8 @@ export async function attackLair(
 /** What besieging a castle costs and what stands in the way. */
 async function siegeTerms(db: Pool | PoolClient, playerId: string, castleId: string, now: number) {
   const { cost, problems } = await previewSiege(db, playerId, castleId, now);
-  // Players do not gain levels yet, and big battles count their own limit.
-  const problem = problems.find((p) => p !== "level_too_low" && p !== "too_many_battles");
+  // Big battles count their own limit.
+  const problem = problems.find((p) => p !== "too_many_battles");
   return { cost, problem: problem ? siegeMessages[problem] : null };
 }
 

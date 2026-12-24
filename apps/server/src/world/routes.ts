@@ -1,9 +1,10 @@
-import { cellsWithinRadius, isCell, latLngSchema, WORLD_CELL_RESOLUTION } from "@atlas/shared";
+import { cellsWithinRadius, isCell, WORLD_CELL_RESOLUTION } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Config } from "../config";
 import type { Pool } from "../db/pool";
 import { mapLimit } from "../util/map-limit";
+import { numeric, pointFields } from "../util/numeric";
 import { forbiddenShapes, placeInCell } from "./forbidden";
 import { currentPeriod, getObjectsAround } from "./generation";
 import { loadObjectsConfig } from "./objects-config";
@@ -11,10 +12,12 @@ import { getCellTerrain } from "./terrain";
 
 const MAX_RADIUS_METERS = 1000;
 
-const areaQuerySchema = latLngSchema.extend({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-  radius: z.coerce.number().min(0).max(MAX_RADIUS_METERS).default(300),
+/** The highest period the database can store. */
+const MAX_PERIOD = 2_147_483_647;
+
+const areaQuerySchema = z.object({
+  ...pointFields,
+  radius: numeric(z.number().min(0).max(MAX_RADIUS_METERS).default(300)),
 });
 
 /**
@@ -72,7 +75,7 @@ export function registerWorldRoutes(app: FastifyInstance, config: Config, pool: 
       return { error: "not_found", message: "Not found" };
     }
     const parsed = areaQuerySchema
-      .extend({ period: z.coerce.number().int().min(0).optional() })
+      .extend({ period: numeric(z.number().int().min(0).max(MAX_PERIOD).optional()) })
       .safeParse(request.query);
     if (!parsed.success) {
       reply.code(400);

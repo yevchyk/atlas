@@ -73,7 +73,7 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
     it("on place, relocate and the castle list", async () => {
       const { call } = await newPlayer("Неуважний");
       const cases: [string, string, object | undefined][] = [
-        ["POST", "/castle", { lat: 50.45, lng: 30.1 }],
+        ["POST", "/castle", { lat: 50.45, faction: "iron-guild" }],
         ["POST", "/castle", { lat: 91, lng: 30.1, faction: "iron-guild" }],
         ["POST", "/castle", { lat: "north", lng: 30.1, faction: "iron-guild" }],
         ["POST", "/castle/relocate", { lat: 50.45 }],

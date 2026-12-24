@@ -54,6 +54,8 @@ export const castleRulesSchema = z
     note: z.string().optional(),
     /** Factions a new castle can take. Each must exist in content/factions.json (checked by a test). */
     factions: z.array(idSchema).min(1),
+    /** Which of them a castle takes from the nation of its owner. */
+    nations: z.object({ volnytsia: idSchema, kniazivstvo: idSchema, zona: idSchema }).strict(),
     /** No two castles closer than this, measured between the cells their owners stood in. */
     minDistanceMeters: z.number().min(0).max(10_000),
     /** A castle moves at most once in this many days. */
@@ -105,6 +107,9 @@ export const castleRulesSchema = z
     }),
     /** Sieges (issue C8). */
     siege: siegeRulesSchema,
+  })
+  .refine((rules) => Object.values(rules.nations).every((id) => rules.factions.includes(id)), {
+    message: "every nation needs one of the factions",
   })
   .refine((rules) => rules.publicResolution < WORLD_CELL_RESOLUTION, {
     message: "publicResolution must be coarser than the world cells, or the public point would give the cell away",

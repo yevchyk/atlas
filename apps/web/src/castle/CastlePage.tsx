@@ -1,25 +1,23 @@
-import type { CastleBuildingsView, CastleView, Creature, HeroView } from "@atlas/shared";
+import type { ArmyView, CastleBuildingsView, CastleView, HeroView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { HallHead } from "../battle3d/HallHead";
+import { nations } from "../battle3d/words";
 import { refreshWallet, useWallet } from "../economy/wallet";
 import { hrefOf } from "../ui/GameNav";
 import { Wallet } from "../ui/Resource";
+import { troubleText } from "../ui/trouble";
 import { CastleScreen } from "./CastleScreen";
 import { CastleTabs } from "./CastleTabs";
-import { factionName, PlaceCastle } from "./PlaceCastle";
-
-const creatureFiles = import.meta.glob("../../../../content/creatures/*.json", {
-  import: "default",
-  eager: true,
-}) as Record<string, Creature>;
-export const creatureName = (id: string) => Object.values(creatureFiles).find((c) => c.id === id)?.name ?? id;
+import { creatureName } from "./creatures";
+import { PlaceCastle } from "./PlaceCastle";
 
 interface Loaded {
   castle: CastleView | null;
   view: CastleBuildingsView | null;
   receivedAt: number;
   heroes: HeroView[];
+  nation: string;
 }
 
 /** #/castle: the household of the player's castle, or placing one where they stand. */
@@ -31,17 +29,18 @@ export function CastlePage({ admin }: { admin: boolean }) {
 
   const load = useCallback(async () => {
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
-    const [view, heroes] = mine.castle
+    const [view, heroes, army] = mine.castle
       ? await Promise.all([
           api<CastleBuildingsView>("/castle/buildings"),
           api<{ heroes: HeroView[] }>("/heroes").then((h) => h.heroes),
+          api<ArmyView>("/army"),
         ])
-      : [null, []];
-    setData({ castle: mine.castle, view, receivedAt: Date.now(), heroes });
+      : [null, [], null];
+    setData({ castle: mine.castle, view, receivedAt: Date.now(), heroes, nation: nations[army?.nation ?? "wild"] });
     await refreshWallet();
   }, []);
   const reload = useCallback(() => {
-    load().catch((error: Error) => setMessage(error.message));
+    load().catch((error: unknown) => setMessage(troubleText(error)));
   }, [load]);
   useEffect(reload, [reload]);
 
@@ -71,7 +70,7 @@ export function CastlePage({ admin }: { admin: boolean }) {
       if (done) setMessage(done(result));
       await load();
     } catch (error) {
-      setMessage((error as Error).message);
+      setMessage(troubleText(error));
     }
     setBusy(false);
   };
@@ -100,7 +99,7 @@ export function CastlePage({ admin }: { admin: boolean }) {
             <CastleTabs at="household" />
             <CastleScreen
               castle={data.castle}
-              factionName={factionName(data.castle.faction)}
+              factionName={data.nation}
               view={data.view}
               receivedAt={data.receivedAt}
               heroes={data.heroes}
@@ -114,7 +113,7 @@ export function CastlePage({ admin }: { admin: boolean }) {
               onRecruit={(creature) =>
                 run(
                   () => api("/castle/recruit", { method: "POST", body: { creature } }),
-                  () => `Найнято: ${creatureName(creature)}.`,
+                  () => `Найнято: ${creatureName(creature)}. Призначити героєм можна у «Війську».`,
                 )
               }
               onCollect={() =>

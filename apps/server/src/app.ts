@@ -1,3 +1,4 @@
+import compress from "@fastify/compress";
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerArmyRoutes } from "./army/routes";
@@ -13,8 +14,11 @@ import { registerFieldRoutes } from "./field/routes";
 import { httpTiles, type TileSource } from "./field/tiles";
 import { registerHeroRoutes } from "./heroes/routes";
 import { registerOutpostRoutes } from "./outposts/routes";
+import { registerPlayerRoutes } from "./player/routes";
 import { registerPushRoutes } from "./push/routes";
 import { registerLocationRoutes } from "./routes/location";
+import { registerWeb, withoutApi } from "./web";
+import { registerChestRoutes } from "./world/chests";
 import { registerLairRoutes } from "./world/lair-routes";
 import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
@@ -35,7 +39,16 @@ export function buildApp({
   logger = false,
   tiles = httpTiles(config.tilesUrl),
 }: AppOptions): FastifyInstance {
-  const app = Fastify({ logger });
+  const app = Fastify({
+    logger: logger && {
+      // Addresses of requests carry where a player is (`?lat=…`): the log must not become a record of their walks.
+      serializers: { req: (request) => ({ method: request.method, url: request.url?.split("?")[0] }) },
+    },
+    // The tunnel or proxy in front of the game runs on the same machine; only it may say who the caller is.
+    trustProxy: "loopback",
+    rewriteUrl: (request) => withoutApi(request.url ?? "/"),
+  });
+  app.register(compress, { threshold: 1024, encodings: ["br", "gzip"] });
   app.register(cookie);
 
   app.get("/health", async () => ({
@@ -49,6 +62,8 @@ export function buildApp({
   if (pool) {
     registerWorldRoutes(app, config, pool);
     registerNearbyRoutes(app, pool);
+    registerChestRoutes(app, pool);
+    registerPlayerRoutes(app, pool);
     registerWalletRoutes(app, config, pool);
     registerOutpostRoutes(app, config, pool);
     registerTradeRoutes(app, config, pool);
@@ -61,6 +76,8 @@ export function buildApp({
     registerFieldRoutes(app, pool, tiles);
     registerPushRoutes(app, pool);
   }
+
+  if (config.webDir) registerWeb(app, config.webDir);
 
   return app;
 }

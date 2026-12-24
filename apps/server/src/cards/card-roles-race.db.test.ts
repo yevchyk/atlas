@@ -114,13 +114,12 @@ describe.skipIf(!hasTestDatabase)("card requests in parallel (needs TEST_DATABAS
     expect(await listHeroes(db.pool, player)).toEqual([]);
   });
 
-  // The three known bugs below have one cause: a card has one job at a time (squad, garrison, hero, battle),
+  // The three bugs below had one cause: a card has one job at a time (squad, garrison, hero, battle),
   // but the check that it is free is made before the write and not repeated under a lock that all these
   // changes share. Fix: lock the player's row first (promoteHero already does) and check after that.
-  // When a bug is fixed, its test starts to "fail": change `it.fails` to `it`.
 
   // setSquad checks the garrison, then saves; setGarrison in between takes the card, and the save puts it back.
-  it.fails("does not leave a card in the squad and in the garrison", async () => {
+  it("does not leave a card in the squad and in the garrison", async () => {
     const { player, card } = await withCastle("Двоє місць");
     const slots = [{ cardId: card, row: "front" as const, slot: 0 }];
     await runInside(
@@ -133,7 +132,7 @@ describe.skipIf(!hasTestDatabase)("card requests in parallel (needs TEST_DATABAS
   });
 
   // setGarrison checks that the card is not a hero, then saves; promoteHero in between makes it one.
-  it.fails("does not leave a hero in the garrison", async () => {
+  it("does not leave a hero in the garrison", async () => {
     const { player, card } = await withCastle("Герой на мурах");
     await runInside(
       db,
@@ -146,7 +145,7 @@ describe.skipIf(!hasTestDatabase)("card requests in parallel (needs TEST_DATABAS
 
   // lockCardsForBattle waits for the card while promoteHero holds it, but its "not a hero" condition was
   // evaluated before the wait. The new hero then leads the battle and fights in it as a creature too.
-  it.fails("does not send a card into battle as a creature and as its hero at once", async () => {
+  it("does not send a card into battle as a creature and as its hero at once", async () => {
     const { player, card } = await newPlayer("Сам собі герой");
     const battle = randomUUID();
     const [promotion, start] = await runInside(

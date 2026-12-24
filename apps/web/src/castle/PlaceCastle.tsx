@@ -1,41 +1,36 @@
-import type { CastleView, LatLng } from "@atlas/shared";
+import type { ArmyView, PlayerNation } from "@atlas/shared";
 import { useEffect, useState } from "react";
-import factionsJson from "../../../../content/factions.json";
 import { api } from "../api";
 import { buildingOf } from "../battle3d/portraits";
-import { getPosition } from "../location/store";
+import { nations } from "../battle3d/words";
+import { getPosition, type PlayerPosition, subscribePosition } from "../location/store";
+import { troubleText } from "../ui/trouble";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./household.css";
 
-const factions = factionsJson as ReadonlyArray<{ id: string; name: string }>;
-export const factionName = (id: string) => factions.find((f) => f.id === id)?.name ?? id;
-
-/** The first stone: a castle stands near the place where the player is now. */
+/** The first stone: a castle of the player's nation stands near the place where they are now. */
 export function PlaceCastle({ onPlaced }: { onPlaced: () => void }) {
-  const [choice, setChoice] = useState<string[]>([]);
-  const [faction, setFaction] = useState<string | null>(null);
+  const [nation, setNation] = useState<PlayerNation | null | undefined>(undefined);
+  const [here, setHere] = useState<PlayerPosition | null>(getPosition());
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
-    api<{ castle: CastleView | null; factions: string[] }>("/castle").then(
-      (mine) => {
-        setChoice(mine.factions);
-        setFaction(mine.factions[0] ?? null);
-      },
-      (error: Error) => setSaid(error.message),
+    api<ArmyView>("/army").then(
+      (army) => setNation(army.nation),
+      (error: unknown) => setSaid(troubleText(error)),
     );
   }, []);
-  const here: LatLng | null = getPosition();
+  useEffect(() => subscribePosition(setHere), []);
   const place = async () => {
-    if (!here || !faction) return;
+    if (!here) return;
     setBusy(true);
     setSaid(null);
     try {
-      await api("/castle", { method: "POST", body: { lat: here.lat, lng: here.lng, faction } });
+      await api("/castle", { method: "POST", body: { lat: here.lat, lng: here.lng } });
       onPlaced();
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
       setBusy(false);
     }
   };
@@ -48,26 +43,18 @@ export function PlaceCastle({ onPlaced }: { onPlaced: () => void }) {
         Він стане там, де ти зараз. Інші побачать не твою адресу, а точку за кілька сотень метрів. Перенести можна раз
         на 30 днів.
       </p>
-      <div className="fb-segment" role="radiogroup" aria-label="Чий це замок">
-        {choice.map((id) => (
-          // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={id === faction}
-            className={id === faction ? "on" : ""}
-            onClick={() => setFaction(id)}
-          >
-            {factionName(id)}
-          </button>
-        ))}
-      </div>
+      {nation && <p>Над брамою буде прапор твоєї фракції: {nations[nation]}.</p>}
       {said && <p role="alert">{said}</p>}
-      <button type="button" className="fb-main" disabled={busy || !here || !faction} onClick={place}>
-        Закласти тут
-      </button>
-      {!here && (
+      {nation === null ? (
+        <a className="fb-main" href="#/battles/army">
+          Спершу обери фракцію
+        </a>
+      ) : (
+        <button type="button" className="fb-main" disabled={busy || !here || !nation} onClick={place}>
+          Закласти тут
+        </button>
+      )}
+      {!here && nation !== null && (
         <p className="fb-hint">
           Гра ще не знає, де ти. Відкрий <a href="#/">мапу</a> і дозволь місцезнаходження.
         </p>

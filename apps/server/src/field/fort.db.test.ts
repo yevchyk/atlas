@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { chooseNation, getArmy } from "../army/service";
 import { createSession, SESSION_COOKIE } from "../auth/sessions";
+import { loadCastleRules } from "../castle/config";
 import { loadConfig } from "../config";
 import { changeWallet, getBalances } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
@@ -61,7 +62,15 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
     );
     return { ...owner, at, castle: rows[0]?.id as string };
   };
-  const besieger = (at: LatLng) => player(at);
+  /** Somebody who has already learned enough for a siege. */
+  const besieger = async (at: LatLng) => {
+    const who = await player(at);
+    await db.pool.query("UPDATE players SET level = $2 WHERE id = $1", [
+      who.id,
+      loadCastleRules().siege.minPlayerLevel,
+    ]);
+    return who;
+  };
   const squads = [
     { troop: "kozak", count: 40 },
     { troop: "strilets", count: 36 },
@@ -153,6 +162,11 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
     const look = await enemy.call<{ castle: CastlePreview }>("GET", `/field/castles/${owner.castle}`);
     expect(look.body.castle).toMatchObject({ problem: null, format: "long" });
     expect(look.body.castle.towers).toBeGreaterThan(0);
+    const novice = await (await player(owner.at)).call<{ castle: CastlePreview }>(
+      "GET",
+      `/field/castles/${owner.castle}`,
+    );
+    expect(novice.body.castle.problem).toContain("рівня");
     const far = await besieger({ lat: 50.9, lng: 26.25 });
     expect((await far.call("POST", `/field/castles/${owner.castle}`, { squads })).body.error).toBe("siege_refused");
     expect((await owner.call("POST", `/field/castles/${owner.castle}`, { squads })).body.error).toBe("siege_refused");
