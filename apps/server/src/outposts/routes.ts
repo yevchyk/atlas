@@ -4,7 +4,7 @@ import { devClockOffsetMs, gameNow, setDevClockOffset } from "../clock";
 import type { Config } from "../config";
 import type { Pool } from "../db/pool";
 import { pointFields } from "../util/numeric";
-import { collectOutpost, listOutposts, OutpostError, placeOutpost } from "./service";
+import { collectOutpost, listOutposts, OutpostError, placeOutpost, previewOutpost, removeOutpost } from "./service";
 
 const pointSchema = z.object(pointFields);
 
@@ -30,6 +30,8 @@ function sendError(reply: FastifyReply, error: unknown) {
 /**
  * GET /outposts — my outposts with storage as of now.
  * POST /outposts {lat, lng} — place one where I stand.
+ * GET /outposts/site?lat&lng — what one would bring where I stand, what it costs and why it cannot stand there.
+ * DELETE /outposts/:id — take one down, from anywhere; what it holds is lost.
  * POST /outposts/:id/collect — empty its storage into my wallet (I must be near it).
  * GET|POST /dev/clock — dev only: move game time forward to watch storage grow.
  */
@@ -45,6 +47,26 @@ export function registerOutpostRoutes(app: FastifyInstance, config: Config, pool
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     try {
       return reply.code(201).send({ outpost: await placeOutpost(pool, request.player.id, parsed.data) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/outposts/site", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = pointSchema.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
+    return { site: await previewOutpost(pool, request.player.id, parsed.data) };
+  });
+
+  app.delete<{ Params: { id: string } }>("/outposts/:id", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    try {
+      if (!z.string().uuid().safeParse(request.params.id).success) {
+        throw new OutpostError("not_found", "Такого аванпоста немає.");
+      }
+      await removeOutpost(pool, request.player.id, request.params.id);
+      return { ok: true };
     } catch (error) {
       return sendError(reply, error);
     }

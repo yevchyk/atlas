@@ -158,7 +158,11 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       const army = await getArmy(db.pool, id);
       if (done.winner === done.side) {
         wins += 1;
-        expect(earned).toBe(campaign.rewards.medium.gold);
+        // Practice at home pays only a few times a day; after that it still teaches.
+        const paid = wins <= campaign.paidDrillsPerDay;
+        expect(done.result?.unpaid ?? false).toBe(!paid);
+        expect(earned).toBe(paid ? campaign.rewards.medium.gold : 0);
+        if (!paid) expect(done.result).toMatchObject({ joined: {}, loot: {}, card: null });
         const [joined] = Object.keys(done.result?.joined ?? {});
         if (joined) expect(scenarios.get("rynok-streets")?.defender.squads.map((s) => s.troop)).toContain(joined);
         if (done.result?.card) {
@@ -173,6 +177,30 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     }
     expect(wins).toBeGreaterThan(0);
     expect(cards).toBeLessThanOrEqual(wins);
+  });
+
+  it("does not pay for practice beyond the limit of the day", async () => {
+    const { id } = await player();
+    const { paidDrillsPerDay } = loadFieldContent().campaign;
+    const today = Math.floor(Date.now() / 86_400_000);
+    const xpOf = async () => (await db.pool.query("SELECT xp FROM players WHERE id = $1", [id])).rows[0].xp as number;
+    let won: Awaited<ReturnType<typeof refreshFieldBattle>> | undefined;
+    for (let i = 0; i < 20 && !won; i++) {
+      await db.pool.query("UPDATE army_players SET army = $2, drill_day = $3, drill_count = $4 WHERE player_id = $1", [
+        id,
+        JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 }),
+        today,
+        paidDrillsPerDay,
+      ]);
+      const [now, before] = [Date.now(), await xpOf()];
+      const battle = await startFieldBattle(db.pool, id, own, now);
+      await setFieldAuto(db.pool, id, battle.id, true, now);
+      const done = await refreshFieldBattle(db.pool, battle.id, now + 250 * MINUTE);
+      expect(await xpOf()).toBe(before + (done.result?.leader?.xp ?? Number.NaN));
+      if (done.winner === done.side) won = done;
+    }
+    expect(won?.result).toMatchObject({ unpaid: true, joined: {}, loot: {}, card: null });
+    expect((await getBalances(db.pool, id)).gold).toBe(0);
   });
 
   it("lets a player lead four battles, even when five start at once", async () => {

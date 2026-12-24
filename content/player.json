@@ -1,0 +1,15 @@
+{
+  "note": "Levels of a player. `xp` is the total needed for the level; it comes from battles (campaign.json, leaders.xp) and from first steps (steps.json). Sieges open at the level in castle/rules.json. First numbers; tune them here.",
+  "levels": [
+    { "xp": 0, "extraOutposts": 0 },
+    { "xp": 100, "extraOutposts": 0 },
+    { "xp": 300, "extraOutposts": 1 },
+    { "xp": 700, "extraOutposts": 1 },
+    { "xp": 1400, "extraOutposts": 2 },
+    { "xp": 2500, "extraOutposts": 2 },
+    { "xp": 4200, "extraOutposts": 3 },
+    { "xp": 6800, "extraOutposts": 3 },
+    { "xp": 10500, "extraOutposts": 4 },
+    { "xp": 16000, "extraOutposts": 5 }
+  ]
+}

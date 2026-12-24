@@ -13,8 +13,10 @@ import { registerFieldRoutes } from "./field/routes";
 import { httpTiles, type TileSource } from "./field/tiles";
 import { registerHeroRoutes } from "./heroes/routes";
 import { registerOutpostRoutes } from "./outposts/routes";
+import { registerPlayerRoutes } from "./player/routes";
 import { registerPushRoutes } from "./push/routes";
 import { registerLocationRoutes } from "./routes/location";
+import { registerChestRoutes } from "./world/chests";
 import { registerLairRoutes } from "./world/lair-routes";
 import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
@@ -49,6 +51,8 @@ export function buildApp({
   if (pool) {
     registerWorldRoutes(app, config, pool);
     registerNearbyRoutes(app, pool);
+    registerChestRoutes(app, pool);
+    registerPlayerRoutes(app, pool);
     registerWalletRoutes(app, config, pool);
     registerOutpostRoutes(app, config, pool);
     registerTradeRoutes(app, config, pool);

@@ -451,7 +451,7 @@ export async function previewSiege(
 export const siegeMessages: Record<SiegeProblem, string> = {
   not_found: "Такого замку немає.",
   own_castle: "Це твій замок.",
-  level_too_low: "Облога відкривається з вищим рівнем гравця.",
+  level_too_low: `Облоги відкриваються з ${loadCastleRules().siege.minPlayerLevel} рівня.`,
   location_required: "Спершу надішли своє місцезнаходження.",
   too_far: "Облогу починають ближче до замку.",
   under_siege: "Цей замок уже в облозі.",

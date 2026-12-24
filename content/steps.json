@@ -1,0 +1,86 @@
+{
+  "note": "First steps: what a new player does first, in this order. The server sees by itself that a step is done (`check`), the player takes the reward once. Together the first four pay for the first building of fighters.",
+  "steps": [
+    {
+      "id": "nation",
+      "check": "nation",
+      "name": "Обери фракцію",
+      "about": "З нею приходить перше військо й капітан.",
+      "go": "battles",
+      "reward": { "gold": 200, "wood": 2 },
+      "xp": 20
+    },
+    {
+      "id": "lair",
+      "check": "lair",
+      "name": "Зачисти лігво",
+      "about": "Знайди на мапі лігво, підійди й почни битву. Для першого разу бери мале.",
+      "go": "map",
+      "reward": { "gold": 300, "wood": 4, "ore": 4 },
+      "xp": 40
+    },
+    {
+      "id": "outpost",
+      "check": "outpost",
+      "name": "Постав аванпост",
+      "about": "Стань між лісопилками, руднями та ярмарками й натисни «Аванпост». Він збиратиме ресурси сам. Перший безплатний.",
+      "go": "map",
+      "reward": { "gold": 200, "wood": 4, "ore": 4 },
+      "xp": 30
+    },
+    {
+      "id": "castle",
+      "check": "castle",
+      "name": "Заклади замок",
+      "about": "Замок дає золото щодня. Адресу ніхто не побачить: на мапі він стоїть осторонь.",
+      "go": "castle",
+      "reward": { "gold": 500, "wood": 6, "ore": 4 },
+      "xp": 30
+    },
+    {
+      "id": "dwelling",
+      "check": "dwelling",
+      "name": "Збудуй дім для бійців",
+      "about": "Перша будівля твоєї фракції щодня дає людей. Загони перестануть танути.",
+      "go": "army",
+      "reward": { "gold": 300 },
+      "xp": 40
+    },
+    {
+      "id": "chest",
+      "check": "chest",
+      "name": "Відкрий скриню",
+      "about": "Скриня дістається тому, хто дійшов перший.",
+      "go": "map",
+      "reward": { "gold": 200, "crystal": 1 },
+      "xp": 20
+    },
+    {
+      "id": "wild",
+      "check": "wild",
+      "name": "Поклич бійців на мапі",
+      "about": "Біля тебе хтось чекає на роботу. Підійди впритул і поклич до війська.",
+      "go": "map",
+      "reward": { "gold": 200 },
+      "xp": 20
+    },
+    {
+      "id": "fort",
+      "check": "fort",
+      "name": "Обведи замок муром",
+      "about": "Намалюй стіни й вежі та постав залогу. Замок обороняється, навіть коли ти спиш.",
+      "go": "fort",
+      "reward": { "gold": 400, "ore": 6 },
+      "xp": 40
+    },
+    {
+      "id": "hero",
+      "check": "hero",
+      "name": "Признач героя",
+      "about": "Капітан веде одну битву. Герой із картки поведе ще одну водночас.",
+      "go": "army",
+      "reward": { "gold": 300, "crystal": 1 },
+      "xp": 40
+    }
+  ]
+}

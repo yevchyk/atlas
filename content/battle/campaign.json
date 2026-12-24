@@ -16,6 +16,7 @@
     "medium": { "gold": 600, "wood": 4, "ore": 4 },
     "long": { "gold": 1500, "wood": 8, "ore": 8, "crystal": 2 }
   },
+  "paidDrillsPerDay": 5,
   "leaders": {
     "note": "Who leads a battle. The captain comes with the nation; heroes made of cards lead further battles at the same time. A leader whose squad flees or falls is out for the hours set in content/heroes.json.",
     "captains": {
@@ -65,6 +66,7 @@
     "chance": 45,
     "periodHours": 24,
     "restMinutes": 30,
+    "perPeriod": 8,
     "showSteps": 2,
     "takeSteps": 0,
     "maxLocationAgeMinutes": 5

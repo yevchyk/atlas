@@ -128,7 +128,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("castles (needs TEST_DA
         headers: { cookie: String(cookie) },
         payload: { lat: 47.2, lng: 9.5 },
       });
-      expect(bad.statusCode).toBe(400);
+      // Without a faction the castle takes the nation of its owner, and this player has none yet.
+      expect(bad.json()).toMatchObject({ error: "no_nation" });
     });
   });
 });

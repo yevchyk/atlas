@@ -24,3 +24,18 @@ export interface CollectResult {
   collected: Amounts;
   outpost: OutpostView;
 }
+
+/** GET /outposts/site: what an outpost would bring where the player stands. */
+export interface OutpostSite {
+  cell: string;
+  /** Hourly production of what stands around; empty when there is nothing to collect. */
+  rates: Amounts;
+  objects: OutpostView["objects"];
+  /** Null when this one is free. */
+  cost: Amounts | null;
+  count: number;
+  limit: number;
+  radiusMeters: number;
+  /** Why it cannot stand here, in words; null when it can. */
+  problem: string | null;
+}

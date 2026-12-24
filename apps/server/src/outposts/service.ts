@@ -3,7 +3,9 @@ import {
   accrue,
   type CellId,
   cellOf,
+  extraOutposts,
   type LatLng,
+  type OutpostSite,
   type OutpostView,
   periodBounds,
   periodOf,
@@ -16,6 +18,8 @@ import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
+import { loadPlayerConfig } from "../player/config";
+import { getProgress } from "../player/levels";
 import { placeInCell } from "../world/forbidden";
 import { objectsWithin } from "../world/generation";
 import { loadObjectsConfig } from "../world/objects-config";
@@ -53,6 +57,20 @@ interface OutpostRow {
 const selectOutpost = `SELECT id, owner_id, cell, ST_Y(location) AS lat, ST_X(location) AS lng, stored, accrued_at, created_at
   FROM outposts`;
 
+const presenceMessages = {
+  location_required: "Спершу надішли своє місцезнаходження.",
+  too_far: "Ти задалеко від цього місця.",
+} as const;
+
+/** How many outposts the player may have: more with every few levels. */
+async function limitOf(db: Pool | PoolClient, playerId: string): Promise<number> {
+  const { level } = await getProgress(db, playerId);
+  return loadOutpostConfig().maxPerPlayer + extraOutposts(level, loadPlayerConfig().rules);
+}
+
+const spotIn = async (pool: Pool, cell: CellId): Promise<LatLng | undefined> =>
+  (await placeInCell(pool, cell, { count: 1, seed: seedFromString(`outpost:${cell}`) })).points[0];
+
 /** The player must have reported a fresh position close enough to `cell`. Uses real time, not game time. */
 async function requirePresence(pool: Pool, playerId: string, cell: CellId, maxSteps: number): Promise<void> {
   const { presence } = loadOutpostConfig();
@@ -60,8 +78,7 @@ async function requirePresence(pool: Pool, playerId: string, cell: CellId, maxSt
     maxAgeMinutes: presence.maxLocationAgeMinutes,
     maxSteps,
   });
-  if (problem === "location_required") throw new OutpostError(problem, "Спершу надішли своє місцезнаходження.");
-  if (problem === "too_far") throw new OutpostError(problem, "Ти задалеко від цього місця.");
+  if (problem) throw new OutpostError(problem, presenceMessages[problem]);
 }
 
 /**
@@ -144,8 +161,7 @@ export async function placeOutpost(pool: Pool, playerId: string, point: LatLng, 
   const cell = cellOf(point);
   await requirePresence(pool, playerId, cell, config.presence.placeMaxCellSteps);
 
-  const spot = await placeInCell(pool, cell, { count: 1, seed: seedFromString(`outpost:${cell}`) });
-  const location = spot.points[0];
+  const location = await spotIn(pool, cell);
   if (!location) throw new OutpostError("forbidden_zone", "Тут не можна ставити аванпост.");
 
   const id = await withTransaction(pool, async (client: PoolClient) => {
@@ -157,9 +173,8 @@ export async function placeOutpost(pool: Pool, playerId: string, point: LatLng, 
       [playerId],
     );
     const count = rows[0]?.count ?? 0;
-    if (count >= config.maxPerPlayer) {
-      throw new OutpostError("limit_reached", `Можна мати не більше ${config.maxPerPlayer} аванпостів.`);
-    }
+    const limit = await limitOf(client, playerId);
+    if (count >= limit) throw new OutpostError("limit_reached", limitMessage(limit));
     const free = config.firstOutpostFree && (rows[0]?.placed ?? 0) === 0;
 
     let inserted: { id: string } | undefined;
@@ -197,6 +212,65 @@ export async function placeOutpost(pool: Pool, playerId: string, point: LatLng, 
 
   const { rows } = await pool.query<OutpostRow>(`${selectOutpost} WHERE id = $1`, [id]);
   return toView(pool, rows[0] as OutpostRow, now);
+}
+
+const limitMessage = (limit: number) => `Більше ${limit} аванпостів поки не втримати. Нові рівні додають місця.`;
+
+/** What an outpost would bring in the cell where the player stands, and what stands in the way. Changes nothing. */
+export async function previewOutpost(
+  pool: Pool,
+  playerId: string,
+  point: LatLng,
+  now = gameNow(),
+): Promise<OutpostSite> {
+  const config = loadOutpostConfig();
+  const cell = cellOf(point);
+  const [location, limit, mine, presence] = await Promise.all([
+    spotIn(pool, cell),
+    limitOf(pool, playerId),
+    pool.query<{ count: number; placed: number; here: string | null }>(
+      `SELECT (SELECT count(*)::int FROM outposts WHERE owner_id = $1) AS count,
+              (SELECT outposts_placed FROM players WHERE id = $1) AS placed,
+              (SELECT owner_id FROM outposts WHERE cell = $2) AS here`,
+      [playerId, cell],
+    ),
+    presenceProblem(pool, playerId, cell, {
+      maxAgeMinutes: config.presence.maxLocationAgeMinutes,
+      maxSteps: config.presence.placeMaxCellSteps,
+    }),
+  ]);
+  const { config: catalogue } = loadObjectsConfig();
+  const objects = location
+    ? await objectsWithin(pool, location, config.collectRadiusMeters, periodOf(now, catalogue.periodHours), now)
+    : [];
+  const { count = 0, placed = 0, here = null } = mine.rows[0] ?? {};
+  const problem = presence
+    ? presenceMessages[presence]
+    : !location
+      ? "Тут не можна ставити аванпост."
+      : here
+        ? here === playerId
+          ? "Тут уже стоїть твій аванпост. Для ще одного відійди на пів кварталу."
+          : "Це місце вже зайняв хтось інший. Відійди на пів кварталу."
+        : count >= limit
+          ? limitMessage(limit)
+          : null;
+  return {
+    cell,
+    rates: productionRates(objects, catalogue),
+    objects: objects.map(({ id, kind, level, lat, lng, distance }) => ({ id, kind, level, lat, lng, distance })),
+    cost: config.firstOutpostFree && placed === 0 ? null : config.cost,
+    count,
+    limit,
+    radiusMeters: config.collectRadiusMeters,
+    problem,
+  };
+}
+
+/** Takes an outpost down for good, from anywhere. What it has gathered is lost, nothing is paid back. */
+export async function removeOutpost(pool: Pool, playerId: string, outpostId: string): Promise<void> {
+  const { rowCount } = await pool.query("DELETE FROM outposts WHERE id = $1 AND owner_id = $2", [outpostId, playerId]);
+  if (rowCount !== 1) throw new OutpostError("not_found", "Такого аванпоста немає.");
 }
 
 /** Empties an outpost's whole units into the owner's wallet. Fractions stay and keep growing. */
