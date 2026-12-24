@@ -742,7 +742,11 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
             )}
             {view.phase === "deploy" && game.watching && (
               <div className="fb-panel fb-deploy">
-                <p>Ворог шикується під стінами. Залога чекає на них.</p>
+                <p>
+                  {view.structures.some((s) => s.kind === "fence" || s.kind === "gate")
+                    ? "Ворог шикується під стінами. Залога чекає на них."
+                    : "Стін іще нема, ворог піде просто до замку. Навіть один паркан затримає його під стрілами."}
+                </p>
               </div>
             )}
             {view.phase === "deploy" && !game.watching && !school && (
