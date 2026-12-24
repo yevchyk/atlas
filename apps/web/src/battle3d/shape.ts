@@ -124,6 +124,100 @@ export class Shape {
     return this;
   }
 
+  /** A round beam from one point to another: logs, poles, ropes, branches. The grain runs along it. */
+  rod(from: Vec, to: Vec, r0: number, r1 = r0, sides = 6): this {
+    const way = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const long = way.length();
+    if (long < 1e-4) return this;
+    way.divideScalar(long);
+    const right = new Vector3(0, 1, 0);
+    if (Math.abs(way.y) > 0.9) right.set(1, 0, 0);
+    right.cross(way).normalize();
+    const up = new Vector3().crossVectors(way, right);
+    const n = new Vector3();
+    const row = (end: Vec, r: number, tu: number) =>
+      Array.from({ length: sides + 1 }, (_, i) => {
+        const a = (i / sides) * Math.PI * 2;
+        n.copy(right).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
+        return this.vertex(
+          [end[0] + n.x * r, end[1] + n.y * r, end[2] + n.z * r],
+          n,
+          tu,
+          (i / sides) * Math.PI * 2 * Math.max(r0, r1),
+          1,
+        );
+      });
+    const [low, high] = [row(from, r0, 0), row(to, r1, long)];
+    for (let i = 0; i < sides; i++) {
+      const [a, b, c, d] = [low[i], low[i + 1], high[i + 1], high[i]] as [number, number, number, number];
+      this.index.push(a, b, c, a, c, d);
+    }
+    // The cut ends.
+    for (const [end, r, s] of [
+      [from, r0, -1],
+      [to, r1, 1],
+    ] as const) {
+      if (r < 0.03) continue;
+      n.copy(way).multiplyScalar(s);
+      const middle = this.vertex(end, n, 0, 0, 1.15);
+      const edge = Array.from({ length: sides + 1 }, (_, i) => {
+        const a = (i / sides) * Math.PI * 2 * s;
+        const [x, y] = [Math.cos(a) * r, Math.sin(a) * r];
+        return this.vertex(
+          [end[0] + right.x * x + up.x * y, end[1] + right.y * x + up.y * y, end[2] + right.z * x + up.z * y],
+          n,
+          x,
+          y,
+          1.15,
+        );
+      });
+      for (let i = 0; i < sides; i++) this.index.push(middle, edge[i] as number, edge[i + 1] as number);
+    }
+    return this;
+  }
+
+  /**
+   * A soft body through rings of points, from the bottom up; every ring goes the same way round as `turned`
+   * does. Thatch, sacks, boats, mounds. `cap` closes the last ring.
+   */
+  loft(rings: ReadonlyArray<readonly Vec[]>, cap = false, shades?: readonly number[]): this {
+    const wide = rings[0]?.length ?? 0;
+    const at = (k: number, i: number) => (rings[k] as readonly Vec[])[((i % wide) + wide) % wide] as Vec;
+    const [du, dv, n] = [new Vector3(), new Vector3(), new Vector3()];
+    let along = 0;
+    const ids = rings.map((ring, k) => {
+      const [below, above] = [Math.max(0, k - 1), Math.min(rings.length - 1, k + 1)];
+      if (k > 0) {
+        const [p, q] = [at(k - 1, 0), at(k, 0)];
+        along += Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+      }
+      let round = 0;
+      return Array.from({ length: wide + 1 }, (_, i) => {
+        const p = at(k, i);
+        if (i > 0) {
+          const q = at(k, i - 1);
+          round += Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+        }
+        const [l, r, b, a] = [at(k, i - 1), at(k, i + 1), at(below, i), at(above, i)];
+        du.set(r[0] - l[0], r[1] - l[1], r[2] - l[2]);
+        dv.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        n.crossVectors(du, dv);
+        if (n.lengthSq() < 1e-10) n.set(0, 1, 0);
+        else n.normalize();
+        return this.vertex(ring[i % wide] as Vec, n, round, along, shades?.[k] ?? 1);
+      });
+    });
+    for (let k = 0; k + 1 < ids.length; k++) {
+      const [low, high] = [ids[k] as number[], ids[k + 1] as number[]];
+      for (let i = 0; i < wide; i++) {
+        const [a, b, c, d] = [low[i], low[i + 1], high[i + 1], high[i]] as [number, number, number, number];
+        this.index.push(a, b, c, a, c, d);
+      }
+    }
+    if (cap) this.face(rings[rings.length - 1] as readonly Vec[]);
+    return this;
+  }
+
   build(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(this.position, 3));

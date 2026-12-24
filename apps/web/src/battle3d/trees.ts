@@ -208,11 +208,13 @@ function trunk(s: Species): BufferGeometry {
 const autumn = ["#6f7f3c", "#5f7238", "#7c8440", "#8c7f38", "#a9772f", "#b5652c", "#99502a", "#5a6b36"];
 const evergreen = ["#3f5638", "#47603c", "#384e36"];
 
-interface Place {
+export interface Place {
   kind: keyof typeof species;
   x: number;
   z: number;
   scale: number;
+  /** Height of the ground; a field is flat. */
+  y?: number;
 }
 
 /** Real trees from the map, groves in the parks, gardens behind the houses and a forest beyond the field. */
@@ -312,7 +314,7 @@ export async function createTrees(places: readonly Place[]): Promise<Trees> {
     own.forEach((p, i) => {
       turn.setFromAxisAngle(up, (i * 2.4) % 6.283);
       matrix.compose(
-        new Vector3(p.x, 0, p.z),
+        new Vector3(p.x, p.y ?? 0, p.z),
         turn,
         new Vector3(p.scale, p.scale * (0.9 + ((i * 7) % 10) / 40), p.scale),
       );
