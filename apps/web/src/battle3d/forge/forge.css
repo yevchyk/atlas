@@ -9,7 +9,11 @@
 .fg-stage {
   position: relative;
   min-height: 0;
-  background: #aeb2a8;
+  /* Until the painted forge comes: a dark room, the window on the left, the hearth on the right. */
+  background:
+    radial-gradient(46% 60% at 84% 62%, rgb(255 138 60 / 42%), transparent 72%),
+    radial-gradient(50% 70% at 12% 12%, rgb(150 178 196 / 34%), transparent 70%), linear-gradient(#1b1a18, #110f0d);
+  background-size: cover;
 }
 .fg-stage canvas {
   position: absolute;

@@ -261,6 +261,12 @@ const paths: Record<string, ReactNode> = {
       <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
     </>
   ),
+  time: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
   trash: <path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" />,
 };
 

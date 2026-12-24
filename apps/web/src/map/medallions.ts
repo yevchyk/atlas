@@ -1,5 +1,5 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import { buildingOf, portraitOf } from "../battle3d/portraits";
+import { anyPortraitOf, buildingOf } from "../battle3d/portraits";
 import type { Around } from "./around";
 
 /** Marks on the map drawn from the same paintings as the cards: a face in a ring says more than a dot. */
@@ -17,7 +17,7 @@ const nameOf = (a: Around): string =>
   [a.kind, "card" in a.picture ? a.picture.card : a.picture.building, a.mark, ringOf(a)].join("|");
 
 async function draw(a: Around): Promise<ImageData | null> {
-  const url = "card" in a.picture ? portraitOf(a.picture.card) : buildingOf(a.picture.building);
+  const url = "card" in a.picture ? anyPortraitOf(a.picture.card) : buildingOf(a.picture.building);
   if (!url) return null;
   const img = new Image();
   img.src = url;

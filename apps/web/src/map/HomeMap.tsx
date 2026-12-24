@@ -141,7 +141,15 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const lost = mode !== "simulator" && !position && status.kind !== "active";
   return (
     <main className="fb gh" ref={screen}>
-      <GameMap center={position ?? kyiv} player={position} follow height="100%" onReady={onReady} />
+      <GameMap
+        center={position ?? kyiv}
+        player={position}
+        follow
+        height="100%"
+        zoom={16.2}
+        pitch={52}
+        onReady={onReady}
+      />
       <header className="gh-top">
         <PlayerMenu player={player} onLeave={onLeave} />
         <Wallet balances={balances} />

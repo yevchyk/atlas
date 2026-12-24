@@ -1,14 +1,16 @@
 import type { FieldMap, FieldScenario } from "@atlas/shared";
 import { useMemo, useState } from "react";
+import { Sheet } from "../ui/Sheet";
 import { Barracks } from "./Barracks";
 import { DemoCastle } from "./castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios } from "./data";
 import { FieldBattle } from "./FieldBattle";
-import { FieldPicker } from "./FieldPicker";
+import { FieldPicker, facesOf, Versus } from "./FieldPicker";
 import { Forge } from "./forge/Forge";
 import { LocalFieldGame } from "./game";
 import { HallHead, type Page } from "./HallHead";
 import { Mini } from "./Mini";
+import { mapSource } from "./online/NewBattle";
 import { FirstBattle } from "./school/FirstBattle";
 import { FirstCard } from "./school/FirstCard";
 import "./battle3d.css";
@@ -67,18 +69,14 @@ export function BattleHall({
   // The forge changes the list of fighters, so it is read anew on every page.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `page` is the reason to read again
   const known = useMemo(() => roster(), [page]);
-  const [pick, setPick] = useState(scenarios[0]?.id ?? "");
+  const [pick, setPick] = useState<string | null>(null);
   const [armies, setArmies] = useState<Partial<Record<SideId, string[]>>>({});
-  const [editing, setEditing] = useState<SideId | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
   const [trouble, setTrouble] = useState(false);
   const [first, setFirst] = useState(startWithFirst);
   const scenario = scenarios.find((s) => s.id === pick);
-  if (!scenario) return null;
 
-  const troopsOf = (side: SideId) => armies[side] ?? scenario[side].squads.map((s) => s.troop);
-
-  const go = async () => {
+  const go = async (scenario: FieldScenario) => {
     try {
       const map = await loadMap(scenario.map);
       const withArmy = (side: SideId): FieldScenario["attacker"] => {
@@ -115,8 +113,6 @@ export function BattleHall({
     setRunning(run(await loadMap(field.map), field, roster([fighter])));
   };
 
-  const edit = (side: SideId, next: string[]) => setArmies((a) => ({ ...a, [side]: next }));
-
   return (
     <div className="fb fb-hall">
       <HallHead page={page} admin={admin} onPage={setPage} onLeave={onLeave} />
@@ -135,74 +131,109 @@ export function BattleHall({
         <>
           <div className="fb-hall-body">
             <FirstCard onStart={() => setFirst(true)} />
+            <h2>Нова битва</h2>
             <FieldPicker
               known={known}
               pick={pick}
               onPick={(id) => {
                 setPick(id);
                 setArmies({});
-                setEditing(null);
               }}
             />
-            {([scenario.player, scenario.player === "attacker" ? "defender" : "attacker"] as const).map((side, i) => {
-              const list = troopsOf(side);
-              return (
-                <section key={side} className="fb-army">
-                  <div className="fb-army-head">
-                    <h2>
-                      {i === 0 ? "Твоє військо" : "Ворог"}: {scenario[side].name}
-                    </h2>
-                    <span>сила {list.reduce((sum, id) => sum + worth(known, id), 0)}</span>
-                    <button type="button" onClick={() => setEditing(editing === side ? null : side)}>
-                      {editing === side ? "Готово" : "Змінити"}
-                    </button>
-                  </div>
-                  <div className="fb-cards">
-                    {list.map((id, k) => (
-                      <Mini
-                        // biome-ignore lint/suspicious/noArrayIndexKey: the same troop may stand in the list twice
-                        key={`${id}-${k}`}
-                        id={id}
-                        known={known}
-                        mark={editing === side ? "minus" : null}
-                        onTap={() =>
-                          editing === side &&
-                          list.length > 1 &&
-                          edit(
-                            side,
-                            list.filter((_, j) => j !== k),
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
-                  {editing === side && (
-                    <div className="fb-pool">
-                      {Object.keys(known.troops).map((id) => (
-                        <Mini
-                          key={id}
-                          id={id}
-                          known={known}
-                          mark="plus"
-                          named
-                          onTap={() => list.length < most && edit(side, [...list, id])}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
             {trouble && <p role="alert">Поле не завантажилось. Перевір зв'язок і спробуй ще раз.</p>}
+            <small className="fb-source">{mapSource}</small>
           </div>
-          <footer>
-            <small>Карта: © OpenStreetMap contributors, Overture Maps Foundation (ODbL)</small>
-            <button type="button" className="fb-main" onClick={go}>
-              На поле
-            </button>
-          </footer>
+          {scenario && (
+            <Planned
+              key={scenario.id}
+              scenario={scenario}
+              known={known}
+              armies={armies}
+              onArmy={(side, next) => setArmies((a) => ({ ...a, [side]: next }))}
+              onGo={() => go(scenario)}
+              onClose={() => setPick(null)}
+            />
+          )}
         </>
       )}
     </div>
+  );
+}
+
+/** A ready battle before it begins: both armies can be changed. */
+function Planned(p: {
+  scenario: FieldScenario;
+  known: Roster;
+  armies: Partial<Record<SideId, string[]>>;
+  onArmy: (side: SideId, next: string[]) => void;
+  onGo: () => void;
+  onClose: () => void;
+}) {
+  const { scenario, known, armies, onArmy: edit } = p;
+  const [editing, setEditing] = useState<SideId | null>(null);
+  const troopsOf = (side: SideId) => armies[side] ?? scenario[side].squads.map((s) => s.troop);
+  const [mine, foe] = facesOf(scenario, known);
+  return (
+    <Sheet
+      title={scenario.name}
+      art={<Versus {...(mine ? { own: mine } : {})} {...(foe ? { foe } : {})} />}
+      actions={
+        <button type="button" className="fb-main wide" onClick={p.onGo}>
+          На поле
+        </button>
+      }
+      onClose={p.onClose}
+    >
+      <p>{scenario.about}</p>
+      {([scenario.player, scenario.player === "attacker" ? "defender" : "attacker"] as const).map((side, i) => {
+        const list = troopsOf(side);
+        return (
+          <section key={side} className="fb-army">
+            <div className="fb-army-head">
+              <h2>
+                {i === 0 ? "Твоє військо" : "Ворог"}: {scenario[side].name}
+              </h2>
+              <span>сила {list.reduce((sum, id) => sum + worth(known, id), 0)}</span>
+              <button type="button" onClick={() => setEditing(editing === side ? null : side)}>
+                {editing === side ? "Готово" : "Змінити"}
+              </button>
+            </div>
+            <div className="fb-cards">
+              {list.map((id, k) => (
+                <Mini
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the same troop may stand in the list twice
+                  key={`${id}-${k}`}
+                  id={id}
+                  known={known}
+                  mark={editing === side ? "minus" : null}
+                  onTap={() =>
+                    editing === side &&
+                    list.length > 1 &&
+                    edit(
+                      side,
+                      list.filter((_, j) => j !== k),
+                    )
+                  }
+                />
+              ))}
+            </div>
+            {editing === side && (
+              <div className="fb-pool">
+                {Object.keys(known.troops).map((id) => (
+                  <Mini
+                    key={id}
+                    id={id}
+                    known={known}
+                    mark="plus"
+                    named
+                    onTap={() => list.length < most && edit(side, [...list, id])}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </Sheet>
   );
 }

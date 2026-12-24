@@ -1,6 +1,6 @@
 import type { ArmyView } from "@atlas/shared";
 import { clock } from "../../ui/words";
-import { portraitOf } from "../portraits";
+import { anyPortraitOf } from "../portraits";
 import { useWild } from "./useWild";
 import "../battle3d.css";
 import "./wild.css";
@@ -22,7 +22,7 @@ export function WildNearby({ onJoined }: { onJoined?: (army: ArmyView) => void }
       <ul>
         {bands.slice(0, SHOWN).map((b) => {
           const here = b.steps <= view.takeSteps;
-          const url = portraitOf(b.troop);
+          const url = anyPortraitOf(b.troop);
           return (
             <li key={b.cell}>
               {url ? <img src={url} alt="" /> : <span />}

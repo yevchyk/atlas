@@ -14,7 +14,7 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import { noiseField } from "./tiles";
+import { noiseField } from "./grain";
 
 /** The field is cut into so many blocks a side: those out of sight are not drawn. */
 const blocks = 5;
