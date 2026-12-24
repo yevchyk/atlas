@@ -125,7 +125,7 @@ export const lessons: readonly Lesson[] = [
       return weak ? { squad: weak.id } : null;
     },
   },
-  { id: "alone", say: "Далі веди сам. Дотисни їх!", ticks: 3 },
+  { id: "alone", say: "Далі твоя черга. Дотисни їх!", ticks: 3 },
 ];
 
 export interface Course {

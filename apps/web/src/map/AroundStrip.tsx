@@ -82,7 +82,7 @@ export function AroundStrip({ list, picked, busy, restUntil, enough, asked, onPi
                   <small className="why">
                     {enough
                       ? "На сьогодні людей досить"
-                      : `Новачки звикають. Клич о ${restUntil && clock(restUntil)} або за кілька кварталів`}
+                      : `Військо відпочиває до ${restUntil && clock(restUntil)}. Або пройди кілька кварталів`}
                   </small>
                 ) : (
                   !a.open && (

@@ -232,6 +232,23 @@ describe("orders", () => {
   });
 });
 
+describe("after an attack", () => {
+  it("leaves a careful squad where it has won, not where it once stood", () => {
+    const { battle, grid } = battleOf(
+      [{ troop: "kozak" }, { troop: "kozak", at: { x: 8000, y: 11000 } }],
+      [{ troop: "rats", count: 4, at: { x: 13000, y: 16000 } }, { troop: "druzhynnyk" }],
+    );
+    for (const s of battle.squads) s.stance = "defend";
+    const [mine, prey] = [squad(battle, "a1"), squad(battle, "d1")];
+    const from = mine.x;
+    expect(giveOrder(battle, "attacker", { type: "attack", squads: [mine.id], target: prey.id }, context)).toBeNull();
+    for (let i = 0; i < 60 && prey.status === "line"; i++) stepField(battle, grid, context);
+    expect(prey.status).not.toBe("line");
+    stepField(battle, grid, context);
+    expect(mine.post.x).toBeGreaterThan(from + 1000);
+  });
+});
+
 describe("the ground", () => {
   const river: FieldMap = {
     ...meadow,

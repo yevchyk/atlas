@@ -240,7 +240,13 @@ export class FieldScene {
         ((this.point.x + 1) / 2) * box.width + box.left - tap.x,
         ((1 - this.point.y) / 2) * box.height + box.top - tap.y,
       );
-      const score = Math.min(near / reach, pixels / 34);
+      // The label hangs above the men and belongs to them.
+      this.point.set(b.x + b.pressX, b.lift + b.crowd.model.height * 1.6, b.z + b.pressZ).project(this.camera.camera);
+      const label = Math.hypot(
+        (((this.point.x + 1) / 2) * box.width + box.left - tap.x) / 1.4,
+        ((1 - this.point.y) / 2) * box.height + box.top - 16 - tap.y,
+      );
+      const score = Math.min(near / reach, pixels / 34, label / 30);
       if (score < 1 && score < least) {
         least = score;
         best = b.id;

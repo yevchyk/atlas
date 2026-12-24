@@ -441,6 +441,12 @@ interface Goal {
   early: boolean;
 }
 
+/** Its enemy is no more: the squad stays where it has won, it does not walk back to where it once stood. */
+const done = (s: Squad) => {
+  s.order = { kind: "none" };
+  s.post = { x: s.x, y: s.y };
+};
+
 /** How dangerous a squad is, for those who like to beat the strong first. */
 const threatOf = (s: Squad, troop: Troop) => fightersOf(s, troop) * troop.power;
 
@@ -474,7 +480,7 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
     if (s.order.kind === "attack") {
       const id = s.order.target;
       wanted = battle.squads.find((e) => e.id === id && onField(e)) ?? null;
-      if (!wanted) s.order = { kind: "none" };
+      if (!wanted) done(s);
     }
     const shoots = troop.attack === "ranged" || troop.attack === "magic-area";
     const reach = troop.attack === "magic-area" ? rules.range.magic : rules.range.bow;
@@ -1178,7 +1184,7 @@ function spirit(
     s.wayTo = null;
     // Whoever was sent against it turns to those who still stand; a chase needs an order of its own.
     for (const o of battle.squads) {
-      if (o.order.kind === "attack" && o.order.target === s.id) o.order = { kind: "none" };
+      if (o.order.kind === "attack" && o.order.target === s.id) done(o);
     }
     events.push({ type: "fled", squad: s.id });
   };

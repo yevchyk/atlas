@@ -89,7 +89,7 @@ export function useSpots(position: LatLng | null, moved: number) {
         // It never stands where its owner stood: others see it on the map.
         return {
           text:
-            away > 25 ? `Аванпост стоїть за ${far(away)} звідси, щоб ніхто не бачив, де ти був.` : "Аванпост стоїть.",
+            away > 25 ? `Аванпост стоїть за ${far(away)} звідси, щоб ніхто не бачив твоєї дороги.` : "Аванпост стоїть.",
         };
       }),
     collect: (id: string) =>

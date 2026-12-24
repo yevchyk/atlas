@@ -180,10 +180,11 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
         throw new FieldError("leader_busy", "Цей герой зараз не може вести битву.");
       }
       scenario = withOwnArmy(scenario, plan.own.squads, named.bands, leader, context.troops, plan.made);
-      if (plan.made) {
-        const side = scenario[scenario.player];
-        scenario = { ...scenario, [scenario.player]: { ...side, name: nationNames[own.nation] } };
-      }
+      // The army is the player's own, so it goes under their flag, and nobody else on the field does.
+      const name = nationNames[own.nation];
+      const foe = scenario.player === "attacker" ? "defender" : "attacker";
+      scenario = { ...scenario, [scenario.player]: { ...scenario[scenario.player], name } };
+      if (scenario[foe].name === name) scenario = { ...scenario, [foe]: { ...scenario[foe], name: "Чужа дружина" } };
     }
     const { battle } = startScenario(plan.map, scenario, context, id, plan.seed);
     const { rows } = await client.query<FieldBattleRow>(

@@ -46,7 +46,7 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
       </div>
       <div className="wl-in">
         <h1 className="ui-cast">Атлас</h1>
-        <p>Твоє місто стало полем бою. Виходь на вулицю, збирай військо й тримай свій замок.</p>
+        <p>На вулицях твого міста завелися чорти, відьми й велетні. Виходь, збирай військо й тримай свій замок.</p>
         <button type="button" className="fb-main" onClick={open("register")}>
           Почати гру
         </button>

@@ -128,6 +128,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       }
       sound.play("order");
       sound.shake(12);
+      // A joint order is given to these squads once: the next finger on a squad chooses only that one.
+      if (order.type !== "cast") setGroup(false);
       // What is done at once is seen on the field; words are for an order that has to wait.
       if (game.online && game.nextIn > 3) say(`Наказ віддано, рушать за ${time(game.nextIn)}`);
       setView(game.view);
@@ -137,14 +139,25 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     [game, say],
   );
 
-  const select = useCallback((id: string) => {
-    setPeek(null);
-    setAim(null);
-    setChosen((now) => {
-      if (!live.current.group) return now.length === 1 && now[0] === id ? [] : [id];
-      return now.includes(id) ? now.filter((x) => x !== id) : [...now, id].slice(-4);
-    });
-  }, []);
+  const select = useCallback(
+    (id: string) => {
+      setPeek(null);
+      setAim(null);
+      const { group: joint, chosen: now } = live.current;
+      if (!joint) setChosen(now.length === 1 && now[0] === id ? [] : [id]);
+      else if (now.includes(id)) setChosen(now.filter((x) => x !== id));
+      else if (now.length < rules.command.groupMax) setChosen([...now, id]);
+      else say(`Разом ходить не більше ${rules.command.groupMax} загонів`, true);
+    },
+    [rules, say],
+  );
+
+  /** A spell is worth seeing: the eye goes to where it falls. */
+  const show = useCallback(
+    (at: { x: number; y: number }) =>
+      scene.current?.camera.look(at.x / 100 - map.size / 200, at.y / 100 - map.size / 200),
+    [map],
+  );
 
   /** A finger on a squad, on its label or on its card. */
   const touchSquad = useCallback(
@@ -158,7 +171,10 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
           if (give({ type: "cast", spell, squad: id })) setAim(null);
         } else if (rule?.aim === "hero") {
           if (give({ type: "cast", spell })) setAim(null);
-        } else if (give({ type: "cast", spell, at: { x: squad.x, y: squad.y } })) setAim(null);
+        } else if (give({ type: "cast", spell, at: { x: squad.x, y: squad.y } })) {
+          setAim(null);
+          show(squad);
+        }
         return;
       }
       if (game.watching) setPeek((now) => (now === id ? null : id));
@@ -166,7 +182,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       else if (mine.length > 0 && game.phase === "fight") give({ type: "attack", squads: mine, target: id });
       else setPeek((now) => (now === id ? null : id));
     },
-    [game, side, rules, give, select],
+    [game, side, rules, give, select, show],
   );
 
   /** A finger on a card: a spell for a place on the field is put away, the card chooses its squad. */
@@ -190,7 +206,10 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         const rule = rules.spells[spell];
         if (rule?.aim === "own-squad") say("Вибери свій загін", true);
         else if (rule?.aim === "hero" && give({ type: "cast", spell })) setAim(null);
-        else if (give({ type: "cast", spell, at })) setAim(null);
+        else if (give({ type: "cast", spell, at })) {
+          setAim(null);
+          show(at);
+        }
         return;
       }
       if (mine.length === 0) {
@@ -207,7 +226,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       if (engaged.length > 0) give({ type: "disengage", squads: engaged, path: [at] });
       else give({ type: "move", squads: mine, path: [at] });
     },
-    [game, map, rules, give, say],
+    [game, map, rules, give, say, show],
   );
 
   const flyTo = useRef<(id: string) => void>(() => {});

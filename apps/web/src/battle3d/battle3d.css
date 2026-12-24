@@ -95,6 +95,10 @@
   color: #bfe8f5;
   will-change: transform;
 }
+/* While the army takes its places a finger drags squads, and a squad is easiest to take by its label. */
+.fb-field[data-phase="deploy"] .fb-tag {
+  pointer-events: none;
+}
 .fb .fb-tag::after {
   content: "";
   position: absolute;
