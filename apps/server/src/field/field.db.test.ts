@@ -144,11 +144,12 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     let wins = 0;
     let cards = 0;
     const { campaign, scenarios } = loadFieldContent();
-    for (let i = 0; i < 12; i++) {
-      await db.pool.query("UPDATE army_players SET army = $2, cards = '[]' WHERE player_id = $1", [
-        id,
-        JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 }),
-      ]);
+    // The seeds are random and the foe is a little stronger: at least 12 battles, more only while none is won.
+    for (let i = 0; i < 12 || (wins === 0 && i < 40); i++) {
+      await db.pool.query(
+        "UPDATE army_players SET army = $2, cards = '[]', captain_out_until = NULL WHERE player_id = $1",
+        [id, JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 })],
+      );
       const now = Date.now();
       const battle = await startFieldBattle(db.pool, id, own, now);
       await setFieldAuto(db.pool, id, battle.id, true, now);
@@ -182,18 +183,16 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
   it("does not pay for practice beyond the limit of the day", async () => {
     const { id } = await player();
     const { paidDrillsPerDay, leaders } = loadFieldContent().campaign;
-    // As after a lost battle, whoever won. The captain may be out after a rout; the player learns all the same.
+    // As after a lost battle, whoever won.
     const lesson = Math.round((leaders.xp.medium * leaders.xpLost) / 100);
     const today = Math.floor(Date.now() / 86_400_000);
     const xpOf = async () => (await db.pool.query("SELECT xp FROM players WHERE id = $1", [id])).rows[0].xp as number;
     let won: Awaited<ReturnType<typeof refreshFieldBattle>> | undefined;
-    for (let i = 0; i < 20 && !won; i++) {
-      await db.pool.query("UPDATE army_players SET army = $2, drill_day = $3, drill_count = $4 WHERE player_id = $1", [
-        id,
-        JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 }),
-        today,
-        paidDrillsPerDay,
-      ]);
+    for (let i = 0; i < 40 && !won; i++) {
+      await db.pool.query(
+        "UPDATE army_players SET army = $2, drill_day = $3, drill_count = $4, captain_out_until = NULL WHERE player_id = $1",
+        [id, JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 }), today, paidDrillsPerDay],
+      );
       const [now, before] = [Date.now(), await xpOf()];
       const battle = await startFieldBattle(db.pool, id, own, now);
       await setFieldAuto(db.pool, id, battle.id, true, now);

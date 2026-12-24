@@ -145,7 +145,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         face={face}
         follow
         height="100%"
-        zoom={16.2}
+        zoom={15.6}
         pitch={52}
         onReady={onReady}
       />

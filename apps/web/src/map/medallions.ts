@@ -5,7 +5,7 @@ import { type Mark, markName } from "./marks";
 
 /** All that is around the player, over the houses of the map. */
 const SOURCE = "around";
-const sizes = [12, 0.42, 15, 0.7, 16.2, 0.86, 18, 1.2] as const;
+const sizes = [12, 0.4, 14.5, 0.62, 15.6, 0.8, 18, 1.3] as const;
 export const markSize = ["interpolate", ["linear"], ["zoom"], ...sizes] as const;
 /** The same, times the size of a thing of its own. */
 const ownSize = [

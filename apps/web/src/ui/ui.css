@@ -43,6 +43,17 @@
   unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
 }
 
+/* Figures stand on the line like capitals. Every `font:` below sets them back to old-style ones, hence the force. */
+.fb,
+.fb * {
+  /* biome-ignore lint/complexity/noImportantStyles: `font:` resets this in each rule that uses it */
+  font-variant-numeric: lining-nums !important;
+}
+.fb :is(.fb-score-names span, .fb-points small, .fg-slides output) {
+  /* biome-ignore lint/complexity/noImportantStyles: a clock must not jump */
+  font-variant-numeric: lining-nums tabular-nums !important;
+}
+
 /* The menu under the thumb: five bays on one oak rail, the lit one is where we are. */
 .ui-nav {
   display: grid;

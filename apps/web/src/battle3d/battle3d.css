@@ -190,7 +190,7 @@
   height: 148px;
   box-sizing: border-box;
   border: 7px solid transparent;
-  border-image: var(--f-card-1) 96 / 14px stretch;
+  border-image: var(--f-card-1) 70 / 14px stretch;
   background: #171512;
   opacity: 0.92;
   touch-action: none;
@@ -321,7 +321,7 @@
 .fb-toast {
   padding: 8px 20px 10px;
   border: 0 solid transparent;
-  border-image: var(--f-plate) 40 fill / 12px stretch;
+  border-image: var(--f-plate) 46 fill / 12px stretch;
   font: 700 16px / 1.1 var(--serif);
   color: var(--gold);
   white-space: nowrap;
@@ -430,7 +430,6 @@
   gap: 2px;
 }
 .fb-card-bars i {
-  height: 3px;
   border-radius: 2px;
   background: #e9dfcd;
   transition: width 0.5s;
@@ -681,15 +680,8 @@
 }
 .fb-bar {
   width: min(280px, 60vw);
-  height: 3px;
-  border-radius: 2px;
-  background: rgb(255 255 255 / 12%);
-  overflow: hidden;
 }
 .fb-bar i {
-  display: block;
-  height: 100%;
-  background: var(--gold);
   transition: width 0.2s;
 }
 
@@ -788,7 +780,7 @@
   padding: 0 18px;
   white-space: nowrap;
   border: 0 solid transparent;
-  border-image: var(--f-quiet) 48 fill / 16px stretch;
+  border-image: var(--f-quiet) 70 48 74 fill / 21px 14px 22px stretch;
   font: 700 17px / 1 var(--serif);
 }
 .fb-replay span {
@@ -1191,7 +1183,6 @@
 .fb-coming .fb-bar {
   display: block;
   width: 100%;
-  height: 3px;
   margin-top: 5px;
 }
 .fb-coming strong {

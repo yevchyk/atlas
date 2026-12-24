@@ -28,6 +28,8 @@
   --f-ring: url("./art/frames/ring.webp");
   --f-ring-foe: url("./art/frames/ring-foe.webp");
   --f-meter: url("./art/frames/meter.webp");
+  --f-meter-fill: url("./art/frames/meter-fill.webp");
+  --f-post: url("./art/frames/divider-tall.webp");
   --f-plate: url("./art/frames/plate.webp");
   --f-badge: url("./art/frames/badge.webp");
   --f-divider: url("./art/frames/divider.webp");
@@ -48,27 +50,34 @@
 .hs-market,
 .hs-said {
   border: 0 solid transparent;
-  border-image: var(--f-panel) 96 fill / 16px stretch;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
   filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
 }
 .ui-sheet-box {
   border: 0 solid transparent;
-  border-image: var(--f-sheet) 96 fill / 24px stretch;
+  border-image: var(--f-sheet) 56 60 2 fill / 17px 18px 1px stretch;
 }
 
 /* Bars */
 .ui-wallet {
   border: 0 solid transparent;
-  border-image: var(--f-bar-top) 48 fill / 15px stretch;
+  border-image: var(--f-bar-top) 48 56 fill / 14px 16px stretch;
   filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));
 }
 .ui-nav {
   border: 0 solid transparent;
-  border-image: var(--f-bar-nav) 48 fill / 18px stretch;
+  border-image: var(--f-bar-nav) 56 fill / 17px stretch;
   filter: drop-shadow(0 -2px 5px rgb(0 0 0 / 40%));
 }
-.fb .ui-nav button[aria-current] {
-  border-image: var(--f-nav-on) 48 fill / 14px stretch;
+.fb .ui-nav button + button {
+  background: var(--f-post) left center / 3px 78% no-repeat;
+}
+.fb .ui-nav button[aria-current],
+.fb .ui-nav button + button[aria-current] {
+  background: var(--f-nav-on) center / 100% 100% no-repeat;
+}
+.fb .ui-nav button[aria-current] + button {
+  background: none;
 }
 
 /* Buttons: honey ash for the one thing to do, dark oak for the rest. */
@@ -83,7 +92,7 @@
   min-height: 50px;
   padding: 6px 22px 8px;
   border: 0 solid transparent;
-  border-image: var(--f-button) 48 fill / 16px stretch;
+  border-image: var(--f-button) 70 48 74 fill / 21px 14px 22px stretch;
   color: #211d19;
   font: 800 19px / 1.05 var(--serif);
   font-size-adjust: none;
@@ -135,7 +144,7 @@
 .fb .fb-doctrines button,
 .fb .fb-big-traits button {
   border: 0 solid transparent;
-  border-image: var(--f-tab) 40 fill / 12px stretch;
+  border-image: var(--f-tab) 56 40 fill / 17px 12px stretch;
   color: var(--dim);
 }
 .fb .fb-segment > .on,
@@ -146,7 +155,7 @@
 .fb .fb-doctrines button.on,
 .fb .fb-big-traits button[aria-pressed="true"] {
   border-image-source: var(--f-tab-on);
-  color: var(--ink);
+  color: #211d19;
 }
 
 /* Nests for things and for touches. */
@@ -159,7 +168,7 @@
 .fb .hs-choice button,
 .fb .ui-row {
   border: 0 solid transparent;
-  border-image: var(--f-slot) 48 fill / 12px stretch;
+  border-image: var(--f-slot) 50 fill / 13px stretch;
 }
 .ui-slot.on,
 .fb .fb-order.on,
@@ -182,7 +191,7 @@
   box-sizing: border-box;
   padding: 6px 16px;
   border: 0 solid transparent;
-  border-image: var(--f-slot) 48 fill / 12px stretch;
+  border-image: var(--f-slot) 50 fill / 13px stretch;
   border-radius: 0;
   background: none;
   color: var(--ink);
@@ -213,7 +222,7 @@
   z-index: 2;
   inset: 0;
   border: 0 solid transparent;
-  border-image: var(--f-card-1) 96 / 14px stretch;
+  border-image: var(--f-card-1) 70 / 12px stretch;
   pointer-events: none;
 }
 .fb-big-card::before {
@@ -222,7 +231,7 @@
   z-index: 2;
   inset: 0;
   border: 0 solid transparent;
-  border-image: var(--f-card-1) 96 / 28px stretch;
+  border-image: var(--f-card-1) 70 / 22px stretch;
   pointer-events: none;
 }
 .fb-big-card[data-rank="2"]::before {
@@ -243,7 +252,7 @@
 .ui-plate {
   padding: 5px 15px 7px;
   border: 0 solid transparent;
-  border-image: var(--f-plate) 40 fill / 11px stretch;
+  border-image: var(--f-plate) 46 fill / 11px stretch;
   font: 700 16px / 1.1 var(--serif);
 }
 .fb-hall-body section > h2,
@@ -254,14 +263,25 @@
   margin-inline: auto;
   padding: 7px 26px 9px;
   border: 0 solid transparent;
-  border-image: var(--f-plate) 40 fill / 13px stretch;
+  border-image: var(--f-plate) 46 fill / 13px stretch;
   font: 700 21px / 1.1 var(--serif);
   text-align: center;
   filter: drop-shadow(0 3px 3px rgb(0 0 0 / 40%));
 }
+/* An iron trough and the sand-coloured strength in it. */
 .fb-bar {
+  display: block;
+  box-sizing: border-box;
+  height: 14px;
+  padding: 4px 5px;
   border: 0 solid transparent;
-  border-image: var(--f-meter) 24 fill / 6px stretch;
+  border-image: var(--f-meter) 30 34 fill / 7px 8px stretch;
+}
+.fb-bar i {
+  display: block;
+  height: 100%;
+  border: 0 solid transparent;
+  border-image: var(--f-meter-fill) 14 12 fill / 3px stretch;
 }
 .ui-seal,
 .ui-tabs i,
