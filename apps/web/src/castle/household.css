@@ -186,10 +186,8 @@ nav.fb-segment {
 }
 .hs-amount {
   display: grid;
-  grid-template-columns: 40px 62px 40px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: rgb(0 0 0 / 22%);
+  grid-template-columns: 46px 74px 46px;
+  align-items: center;
 }
 .fb .hs-amount button {
   display: grid;
@@ -249,12 +247,11 @@ nav.fb-segment {
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
-  border-radius: 12px;
   -webkit-mask: linear-gradient(#000 64%, transparent);
   mask: linear-gradient(#000 64%, transparent);
 }
 .hs-place h2 {
-  margin-top: -46px;
+  margin-top: -40px;
   position: relative;
   font-size: 28px;
 }

@@ -294,6 +294,10 @@
   color: var(--dim);
   font-size: 13px;
 }
+.gh .notice .fb-main {
+  margin: 14px auto 0;
+  display: grid;
+}
 .gh .notice a {
   color: var(--gold);
 }
