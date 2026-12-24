@@ -15,6 +15,7 @@ import {
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { HouseTile } from "../ui/HouseTile";
+import { lacking } from "../ui/Resource";
 import { Tabs } from "../ui/Tabs";
 import { Bands } from "./Bands";
 import { Bestiary } from "./Bestiary";
@@ -173,7 +174,9 @@ export function BarracksView(p: BarracksProps) {
                           .map((f) => known.troops[f.troop]?.name)
                           .join(", ")
                       : d.open
-                        ? "Можна збудувати"
+                        ? d.cost && lacking(p.purse, d.cost).length > 0
+                          ? "Ще бракує ресурсів"
+                          : "Можна збудувати"
                         : "Потрібне креслення"
                   }
                   part={d.level > 0 && most > 0 ? ready / most : null}

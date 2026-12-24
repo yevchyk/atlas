@@ -23,6 +23,9 @@ interface Props {
   onCall: (band: NonNullable<Around["band"]>) => void;
 }
 
+/** So long the row stays where a thumb has left it. */
+const READING_MS = 20_000;
+
 /** Cards of everything around, the nearest first: a touch shows it on the map, the button acts. */
 export function AroundStrip({ list, picked, busy, restUntil, enough, asked, onPick, onSpot, onCall }: Props) {
   const row = useRef<HTMLUListElement>(null);
@@ -32,12 +35,13 @@ export function AroundStrip({ list, picked, busy, restUntil, enough, asked, onPi
         ?.querySelector(`[data-key="${CSS.escape(picked)}"]`)
         ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [picked]);
-  // What can be done here comes in a moment after the rest: the row starts with it, unless a thumb has moved the row.
-  const touched = useRef(false);
+  // What can be done here comes in a moment after the rest and changes with every street: the row starts with it,
+  // unless a thumb has just moved the row.
+  const touched = useRef(0);
   const first = list[0]?.key;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new first card is the reason
   useEffect(() => {
-    if (!touched.current) row.current?.scrollTo({ left: 0 });
+    if (Date.now() - touched.current > READING_MS) row.current?.scrollTo({ left: 0 });
   }, [first]);
   if (list.length === 0) {
     return (
@@ -50,7 +54,7 @@ export function AroundStrip({ list, picked, busy, restUntil, enough, asked, onPi
       ref={row}
       aria-label="Поруч"
       onPointerDown={() => {
-        touched.current = true;
+        touched.current = Date.now();
       }}
     >
       {list.map((a) => {
@@ -89,7 +93,7 @@ export function AroundStrip({ list, picked, busy, restUntil, enough, asked, onPi
                     <small>
                       {a.kind === "band" && "підуть з тобою, "}
                       {a.beast && "звір дня, "}
-                      {far(a.metres)}
+                      {a.key === picked ? `підійди ще на ${far(a.metres)}` : far(a.metres)}
                     </small>
                   )
                 )}

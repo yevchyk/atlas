@@ -15,7 +15,7 @@ import "./leaders.css";
 
 const cardsOf = leaderRules.cards;
 const doing = (l: LeaderView): string =>
-  l.battleId ? "веде битву" : l.outUntil ? `оговтається о ${clock(l.outUntil)}` : "вільний";
+  l.battleId ? "веде битву" : l.outUntil ? `оговтається о ${clock(l.outUntil)}` : "чекає наказу";
 
 /** Who can lead: the captain, heroes made of cards, and cards that may become heroes. Pure view; actions go up. */
 export function LeadersView(p: {
@@ -64,6 +64,11 @@ export function LeadersView(p: {
       {best.size > 0 && (
         <>
           <h3>{room ? "Можуть стати героями" : `Більше ${heroesJson.maxHeroes} героїв не втримати`}</h3>
+          {room && (
+            <p className="fb-hint">
+              Без замку героя призначають раз на {heroesJson.nomadChangeAfterHours} годин, із замком будь-коли.
+            </p>
+          )}
           {room && (
             <ul>
               {[...best.values()].map((c) => (
