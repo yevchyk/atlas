@@ -3,7 +3,7 @@ import { type FortPiece, fieldMapSchema, fortRulesSchema } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import mapJson from "../../../../../content/battle/fields/basiv-kut.json";
 import rulesJson from "../../../../../content/battle/fort.json";
-import { anyAt, groundOf, put, sameFort, spotAt } from "./plan";
+import { affordable, anyAt, groundOf, put, sameFort, spotAt, strokeOf } from "./plan";
 
 const rules = fortRulesSchema.parse(rulesJson);
 const map = fieldMapSchema.parse(mapJson);
@@ -32,6 +32,73 @@ describe("drawing a fort with a finger", () => {
     expect(spotAt("fence", { x: 3.1, y: 2.05 }, rules, true)).toBe(null);
     expect(spotAt("fence", { x: 3.1, y: 2.05 }, rules)).not.toBe(null);
     expect(spotAt("fence", { x: 3.4, y: 2.05 }, rules, true)).toMatchObject({ dir: "h" });
+  });
+
+  const drawn = (path: Array<[number, number]>, kind: "fence" | "trap" = "fence") => {
+    const [start, ...rest] = path.map(([x, y]) => ({ x, y }));
+    const way = strokeOf(kind, start as { x: number; y: number }, rules);
+    const spots = [...rest.flatMap((p) => way.move(p)), ...way.end()];
+    return [...new Set(spots.map((s) => [s.x, s.y, s.dir].filter((v) => v !== undefined).join(":")))];
+  };
+
+  it("lays a wall the way the finger goes, even between two lines", () => {
+    // Through the middle of the squares: the nearest line of every single point would be an upright one.
+    expect(
+      drawn([
+        [2.1, 4.45],
+        [3, 4.48],
+        [4, 4.52],
+        [4.9, 4.45],
+      ]),
+    ).toEqual(["2:4:h", "3:4:h", "4:4:h"]);
+    expect(
+      drawn([
+        [6.4, 1.2],
+        [6.5, 3.8],
+      ]),
+    ).toEqual(["6:1:v", "6:2:v", "6:3:v"]);
+  });
+
+  it("turns a corner together with the finger and skips nothing", () => {
+    expect(
+      drawn([
+        [2.2, 2],
+        [4.8, 2.1],
+        [5, 4.6],
+      ]),
+    ).toEqual(["2:2:h", "3:2:h", "4:2:h", "5:2:v", "5:3:v", "5:4:v"]);
+    expect(
+      drawn(
+        [
+          [1.5, 1.5],
+          [3.5, 1.5],
+        ],
+        "trap",
+      ),
+    ).toEqual(["1:1", "2:1", "3:1"]);
+  });
+
+  it("takes a touch without a move for one place", () => {
+    expect(drawn([[3.5, 2.1]])).toEqual(["3:2:h"]);
+    expect(
+      drawn([
+        [3.5, 2.1],
+        [3.6, 2.2],
+      ]),
+    ).toEqual(["3:2:h"]);
+  });
+
+  it("builds as much of a ready fort as there is money for", () => {
+    const none = { gold: 0, wood: 0, ore: 0, mercury: 0, sulfur: 0, crystal: 0, gems: 0 };
+    expect(affordable([], ready, none, rules)).toEqual([]);
+    const some = affordable([], ready, { ...none, gold: 500, wood: 7, ore: 4 }, rules);
+    expect(some.length).toBeGreaterThan(0);
+    expect(some.length).toBeLessThan(ready.length);
+    expect(some.filter((p) => p.kind === "archer-tower")).toHaveLength(1);
+    // What stands is paid for already.
+    expect(affordable(ready, ready, none, rules)).toHaveLength(ready.length);
+    const rich = { ...none, gold: 9000, wood: 90, ore: 90 };
+    expect(sameFort(affordable([], ready, rich, rules), ready)).toBe(true);
   });
 
   it("puts a gate in place of a fence and stops at the limit", () => {

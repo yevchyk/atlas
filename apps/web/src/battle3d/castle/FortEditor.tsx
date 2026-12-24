@@ -20,9 +20,22 @@ import { type Roster, fortRules as rules } from "../data";
 import { Icon } from "../icons";
 import { SquadPicker } from "../SquadPicker";
 import { doctrines } from "../words";
+import { drawingOf, keepDrawing } from "./draft";
 import { drawPlan, windowOf } from "./draw";
 import { loadPaints, type Paints, paintLand } from "./land";
-import { anyAt, type GridPoint, groundOf, pieceAt, put, sameFort, spotAt, type Tool, without } from "./plan";
+import {
+  affordable,
+  anyAt,
+  type GridPoint,
+  groundOf,
+  pieceAt,
+  put,
+  type Spot,
+  sameFort,
+  strokeOf,
+  type Tool,
+  without,
+} from "./plan";
 import "../battle3d.css";
 import "./castle.css";
 
@@ -65,17 +78,21 @@ export function FortEditor(p: {
   drill?: string | undefined;
 }) {
   const { fort, known, busy } = p;
-  const [pieces, setPieces] = useState(fort.pieces);
-  const [garrison, setGarrison] = useState(fort.garrison);
-  const [doctrine, setDoctrine] = useState(fort.doctrine);
+  const [drawn, setDrawn] = useState(() => ({ fort, ...drawingOf(fort) }));
   const [tool, setTool] = useState<Tool>("fence");
   const [told, setTold] = useState<string | null>(null);
   // A saved or mended fort comes back from the server.
-  useEffect(() => {
-    setPieces(fort.pieces);
-    setGarrison(fort.garrison);
-    setDoctrine(fort.doctrine);
-  }, [fort]);
+  const { pieces, garrison, doctrine } = drawn.fort === fort ? drawn : drawingOf(fort);
+  const draw = (change: Partial<Pick<FortPlan, "pieces" | "garrison" | "doctrine">>) => {
+    const drawing = { pieces, garrison, doctrine, ...change };
+    keepDrawing(fort, drawing);
+    setDrawn({ fort, ...drawing });
+  };
+  const buildReady = () => {
+    const able = p.money && p.purse ? affordable(fort.pieces, fort.ready, p.purse, rules) : fort.ready;
+    draw({ pieces: able });
+    setTold(able.length < fort.ready.length ? "Поставлено те, на що вистачає. Решту додаси згодом." : null);
+  };
 
   const ground = useMemo(() => groundOf(fort), [fort]);
   const limits = fortLimits(rules, fort.townHall);
@@ -111,7 +128,7 @@ export function FortEditor(p: {
                 locked={locked}
                 onPieces={(next) => {
                   setTold(null);
-                  setPieces(next);
+                  draw({ pieces: next });
                 }}
                 onProblem={setTold}
               />
@@ -123,7 +140,7 @@ export function FortEditor(p: {
                     ? about.about
                     : `Торкнись того, що треба прибрати.${p.money ? ` Вертається ${rules.refundShare}% ціни.` : ""}`)}
               </small>
-              <button type="button" className="fb-quiet" disabled={locked} onClick={() => setPieces(fort.ready)}>
+              <button type="button" className="fb-quiet" disabled={locked} onClick={buildReady}>
                 Розставити
               </button>
             </div>
@@ -185,7 +202,7 @@ export function FortEditor(p: {
                 known={known}
                 squads={garrison}
                 most={rules.garrison.most}
-                onSquads={setGarrison}
+                onSquads={(next) => draw({ garrison: next })}
               />
               <p className="fb-hint">
                 {garrison.length === 0 ? "Залоги ще немає. " : "Хто саме тоді вдома, стане на стіни. "}
@@ -198,7 +215,12 @@ export function FortEditor(p: {
               </div>
               <div className="fb-doctrines">
                 {strategyIds.map((d) => (
-                  <button key={d} type="button" className={d === doctrine ? "on" : ""} onClick={() => setDoctrine(d)}>
+                  <button
+                    key={d}
+                    type="button"
+                    className={d === doctrine ? "on" : ""}
+                    onClick={() => draw({ doctrine: d })}
+                  >
                     {doctrines[d].name}
                   </button>
                 ))}
@@ -278,7 +300,7 @@ function Plan(p: {
   const now = useRef(pieces);
   now.current = pieces;
   /** What this stroke does, and the places it has already been to. */
-  const stroke = useRef<{ adds: boolean; seen: Set<string> } | null>(null);
+  const stroke = useRef<{ adds: boolean; seen: Set<string>; way: ReturnType<typeof strokeOf> | null } | null>(null);
 
   useEffect(() => {
     const board = canvas.current;
@@ -311,27 +333,24 @@ function Plan(p: {
     now.current = next;
     p.onPieces(next);
   };
-  const touch = (at: GridPoint, moving: boolean) => {
+  const wipe = (at: GridPoint, moving: boolean) => {
+    const found = anyAt(now.current, at, rules, moving);
+    if (found) change(without(now.current, found));
+  };
+  const touch = (spot: Spot, moving: boolean) => {
     const own = stroke.current;
     if (!own) return;
-    if (tool === "erase") {
-      const found = anyAt(now.current, at, rules, moving);
-      if (found) change(without(now.current, found));
-      return;
-    }
-    const spot = spotAt(tool, at, rules, moving);
-    if (!spot) return;
     const key = `${spot.x}:${spot.y}:${spot.dir}`;
     if (own.seen.has(key)) return;
     own.seen.add(key);
     const there = pieceAt(now.current, spot);
     // A touch on what is there takes it away; the rest of the stroke does the same.
-    if (own.seen.size === 1) own.adds = there?.kind !== tool;
+    if (own.seen.size === 1) own.adds = there?.kind !== spot.kind;
     if (!own.adds) {
-      if (there?.kind === tool) change(without(now.current, there));
+      if (there?.kind === spot.kind) change(without(now.current, there));
       return;
     }
-    if (there?.kind === tool) return;
+    if (there?.kind === spot.kind) return;
     const done = put(now.current, spot, { ground, fort, rules });
     if ("pieces" in done) change(done.pieces);
     else if (!moving || done.problem === "too-many") p.onProblem(fortProblemWords[done.problem]);
@@ -347,11 +366,19 @@ function Plan(p: {
       onPointerDown={(e) => {
         if (locked || !e.isPrimary) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        stroke.current = { adds: true, seen: new Set() };
-        touch(pointOf(e), false);
+        const at = pointOf(e);
+        stroke.current = { adds: true, seen: new Set(), way: tool === "erase" ? null : strokeOf(tool, at, rules) };
+        if (tool === "erase") wipe(at, false);
       }}
-      onPointerMove={(e) => stroke.current && e.isPrimary && touch(pointOf(e), true)}
+      onPointerMove={(e) => {
+        const own = stroke.current;
+        if (!own || !e.isPrimary) return;
+        const at = pointOf(e);
+        if (own.way) for (const spot of own.way.move(at)) touch(spot, true);
+        else wipe(at, true);
+      }}
       onPointerUp={() => {
+        for (const spot of stroke.current?.way?.end() ?? []) touch(spot, false);
         stroke.current = null;
       }}
       onPointerCancel={() => {
