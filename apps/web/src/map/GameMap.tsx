@@ -22,6 +22,8 @@ export interface GameMapProps {
   height?: number | string;
   /** Where to draw the player's marker; omit to draw none. */
   player?: LatLng | null;
+  /** The player's portrait in the marker. */
+  face?: string | null;
   /**
    * Keep the camera on the player as they move. Dragging the map pauses following;
    * the «До мене» button resumes it.
@@ -31,10 +33,13 @@ export interface GameMapProps {
   pitch?: number;
 }
 
-export function GameMap({ center, zoom = 15, onReady, height = 480, player, follow = false, pitch = 0 }: GameMapProps) {
+export function GameMap(p: GameMapProps) {
+  const { center, zoom = 15, onReady, height = 480, player, face = null, follow = false, pitch = 0 } = p;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
+  /** The light on the ground under the player, lying as the ground does. */
+  const ground = useRef<Marker | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [following, setFollowing] = useState(follow);
   const { lat: centerLat, lng: centerLng } = center;
@@ -74,8 +79,10 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
       setFailed((error as Error).message);
     }
     return () => {
-      marker.current?.remove();
-      marker.current = null;
+      for (const m of [marker, ground]) {
+        m.current?.remove();
+        m.current = null;
+      }
       map.current?.remove();
       map.current = null;
     };
@@ -96,18 +103,30 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
     if (!instance) return;
     if (!player) {
       marker.current?.remove();
+      ground.current?.remove();
       marker.current = null;
       return;
     }
     if (!marker.current) {
+      const light = document.createElement("div");
+      light.className = "player-ground";
+      ground.current = new Marker({ element: light, pitchAlignment: "map", rotationAlignment: "map" })
+        .setLngLat([player.lng, player.lat])
+        .addTo(instance);
       const dot = document.createElement("div");
       dot.className = "player-marker";
       dot.title = "Ти тут";
-      marker.current = new Marker({ element: dot }).setLngLat([player.lng, player.lat]).addTo(instance);
+      marker.current = new Marker({ element: dot, anchor: "bottom" })
+        .setLngLat([player.lng, player.lat])
+        .addTo(instance);
     } else {
       marker.current.setLngLat([player.lng, player.lat]);
+      ground.current?.setLngLat([player.lng, player.lat]);
     }
-  }, [player]);
+    const dot = marker.current.getElement();
+    dot.classList.toggle("faced", face !== null);
+    dot.style.setProperty("--face", face ? `url("${face}")` : "none");
+  }, [player, face]);
 
   if (failed) {
     return (

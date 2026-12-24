@@ -1,17 +1,5 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
 /* The household of a castle: what comes in, what is being built, who can be hired. */
-.fb-segment a {
-  flex: 1 1 0;
-  padding: 9px 6px;
-  border-radius: 8px;
-  color: var(--dim);
-  text-align: center;
-  text-decoration: none;
-}
-.fb-segment a.on {
-  background: rgb(234 193 127 / 20%);
-  color: var(--gold);
-}
 nav.fb-segment {
   margin-bottom: 16px;
 }
@@ -33,10 +21,6 @@ nav.fb-segment {
   z-index: 3;
   top: 0;
   padding: 11px 14px;
-  border-radius: 10px;
-  border: 1px solid rgb(234 193 127 / 46%);
-  background: #2c2823;
-  box-shadow: 0 8px 22px rgb(0 0 0 / 34%);
 }
 .hs-gold {
   display: grid;
@@ -44,9 +28,6 @@ nav.fb-segment {
   gap: 14px;
   align-items: center;
   padding: 16px;
-  border-radius: 12px;
-  border: 1px solid rgb(234 193 127 / 30%);
-  background: radial-gradient(120% 160% at 0 0, rgb(234 193 127 / 16%), transparent 62%) #26231f;
 }
 .hs-gold > svg,
 .hs-gold > img {
@@ -167,9 +148,6 @@ nav.fb-segment {
   background: rgb(0 0 0 / 20%);
   color: var(--gold);
 }
-.hs-rows .fb-main {
-  padding-inline: 16px;
-}
 
 /* The market */
 .hs-market {
@@ -177,9 +155,6 @@ nav.fb-segment {
   gap: 12px;
   margin-top: 10px;
   padding: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: #2a2723;
 }
 .hs-choice small {
   display: block;
@@ -195,13 +170,6 @@ nav.fb-segment {
   display: grid;
   place-items: center;
   height: 44px;
-  border-radius: 9px;
-  border: 1px solid transparent;
-  background: rgb(0 0 0 / 20%);
-}
-.fb .hs-choice button.on {
-  border-color: var(--gold);
-  background: rgb(234 193 127 / 16%);
 }
 .fb .hs-choice button:disabled {
   opacity: 0.28;

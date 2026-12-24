@@ -1,0 +1,295 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: grouped by the frame that is stretched, not by the screen */
+/*
+ * Oak and iron: every surface of the game wears one of the frames painted by Astra (ui/art/frames).
+ * A frame is cut into nine by frames/slices.json; the number after the slash is its edge on the screen.
+ */
+:root {
+  --f-panel: url("./art/frames/panel.webp");
+  --f-sheet: url("./art/frames/sheet.webp");
+  --f-bar-top: url("./art/frames/bar-top.webp");
+  --f-bar-nav: url("./art/frames/bar-nav.webp");
+  --f-nav-on: url("./art/frames/nav-on.webp");
+  --f-button: url("./art/frames/button.webp");
+  --f-button-down: url("./art/frames/button-down.webp");
+  --f-button-off: url("./art/frames/button-off.webp");
+  --f-quiet: url("./art/frames/button-quiet.webp");
+  --f-quiet-down: url("./art/frames/button-quiet-down.webp");
+  --f-round: url("./art/frames/button-round.webp");
+  --f-round-on: url("./art/frames/button-round-on.webp");
+  --f-tab: url("./art/frames/tab.webp");
+  --f-tab-on: url("./art/frames/tab-on.webp");
+  --f-slot: url("./art/frames/slot.webp");
+  --f-slot-on: url("./art/frames/slot-on.webp");
+  --f-slot-empty: url("./art/frames/slot-empty.webp");
+  --f-card-1: url("./art/frames/card-1.webp");
+  --f-card-2: url("./art/frames/card-2.webp");
+  --f-card-3: url("./art/frames/card-3.webp");
+  --f-card-4: url("./art/frames/card-4.webp");
+  --f-ring: url("./art/frames/ring.webp");
+  --f-ring-foe: url("./art/frames/ring-foe.webp");
+  --f-meter: url("./art/frames/meter.webp");
+  --f-plate: url("./art/frames/plate.webp");
+  --f-badge: url("./art/frames/badge.webp");
+  --f-divider: url("./art/frames/divider.webp");
+}
+
+/* Panels */
+.fb-panel,
+.ui-panel,
+.fb-going article,
+.fb-first,
+.fb-teacher,
+.fb .fb-missed,
+.gh-around li,
+.gh-fronts a,
+.gh .notice,
+.fb .gh-say,
+.hs-gold,
+.hs-market,
+.hs-said {
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 96 fill / 16px stretch;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
+}
+.ui-sheet-box {
+  border: 0 solid transparent;
+  border-image: var(--f-sheet) 96 fill / 24px stretch;
+}
+
+/* Bars */
+.ui-wallet {
+  border: 0 solid transparent;
+  border-image: var(--f-bar-top) 48 fill / 15px stretch;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));
+}
+.ui-nav {
+  border: 0 solid transparent;
+  border-image: var(--f-bar-nav) 48 fill / 18px stretch;
+  filter: drop-shadow(0 -2px 5px rgb(0 0 0 / 40%));
+}
+.fb .ui-nav button[aria-current] {
+  border-image: var(--f-nav-on) 48 fill / 14px stretch;
+}
+
+/* Buttons: honey ash for the one thing to do, dark oak for the rest. */
+.fb .fb-main,
+.fb .fb-quiet {
+  display: inline-grid;
+  grid-auto-flow: column;
+  place-content: center;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 50px;
+  padding: 6px 22px 8px;
+  border: 0 solid transparent;
+  border-image: var(--f-button) 48 fill / 16px stretch;
+  color: #211d19;
+  font: 800 19px / 1.05 var(--serif);
+  font-size-adjust: none;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.fb .fb-main:active:not(:disabled) {
+  border-image-source: var(--f-button-down);
+  padding: 8px 22px 6px;
+}
+.fb .fb-main:disabled {
+  border-image-source: var(--f-button-off);
+  color: #2a2621;
+  cursor: default;
+}
+.fb .fb-quiet {
+  border-image-source: var(--f-quiet);
+  color: var(--ink);
+}
+.fb .fb-quiet:active:not(:disabled) {
+  border-image-source: var(--f-quiet-down);
+  padding: 8px 22px 6px;
+}
+.fb .fb-quiet:disabled {
+  color: #8f8678;
+}
+.fb .fb-round {
+  width: 50px;
+  height: 50px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--f-round) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 45%));
+}
+.fb .fb-round.on {
+  background-image: var(--f-round-on);
+  color: #211d19;
+}
+
+/* Sides of a page, and everything that is chosen out of a few. */
+.fb .fb-segment > *,
+.fb .fb-pill,
+.fb .fg-tabs button,
+.fb .fg-chips button,
+.fb .fg-clips button,
+.fb .fb-doctrines button,
+.fb .fb-big-traits button {
+  border: 0 solid transparent;
+  border-image: var(--f-tab) 40 fill / 12px stretch;
+  color: var(--dim);
+}
+.fb .fb-segment > .on,
+.fb .fb-pill.on,
+.fb .fg-tabs button.on,
+.fb .fg-chips button.on,
+.fb .fg-clips button.on,
+.fb .fb-doctrines button.on,
+.fb .fb-big-traits button[aria-pressed="true"] {
+  border-image-source: var(--f-tab-on);
+  color: var(--ink);
+}
+
+/* Nests for things and for touches. */
+.ui-slot,
+.fb .fb-order,
+.fb .fb-spell,
+.fb .fb-conditions button,
+.fb .fc-tools button,
+.fb .fb-leaders button,
+.fb .hs-choice button,
+.fb .ui-row {
+  border: 0 solid transparent;
+  border-image: var(--f-slot) 48 fill / 12px stretch;
+}
+.ui-slot.on,
+.fb .fb-order.on,
+.fb .fb-spell.on,
+.fb .fb-conditions button.on,
+.fb .fc-tools button.on,
+.fb .fb-leaders button.on,
+.fb .hs-choice button.on {
+  border-image-source: var(--f-slot-on);
+}
+.ui-slot.empty {
+  border-image-source: var(--f-slot-empty);
+}
+
+/* What is typed lies in a nest too. */
+.fb input:is([type="text"], [type="email"], [type="password"], [type="number"], :not([type])),
+.fb select,
+.fb textarea {
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 6px 16px;
+  border: 0 solid transparent;
+  border-image: var(--f-slot) 48 fill / 12px stretch;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 17px / 1.2 var(--sans);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fb :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-image-source: var(--f-slot-on);
+}
+
+/* The picture lies in the well, the frame over its edges. */
+.ui-framed,
+.fb .fb-card,
+.fb .ui-house,
+.fb .fb-scenarios button {
+  position: relative;
+  border: 0 solid transparent;
+  background: #171512;
+}
+.ui-framed::before,
+.fb .fb-card::before,
+.fb .ui-house::before,
+.fb .fb-scenarios button::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 0 solid transparent;
+  border-image: var(--f-card-1) 96 / 14px stretch;
+  pointer-events: none;
+}
+.fb-big-card::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 0 solid transparent;
+  border-image: var(--f-card-1) 96 / 28px stretch;
+  pointer-events: none;
+}
+.fb-big-card[data-rank="2"]::before {
+  border-image-source: var(--f-card-2);
+}
+.fb-big-card[data-rank="3"]::before {
+  border-image-source: var(--f-card-3);
+}
+.fb-big-card[data-rank="4"]::before {
+  border-image-source: var(--f-card-4);
+}
+.fb .fb-card.chosen::before,
+.fb .fb-scenarios button.on::before {
+  border-image-source: var(--f-card-2);
+}
+
+/* Small things */
+.ui-plate {
+  padding: 5px 15px 7px;
+  border: 0 solid transparent;
+  border-image: var(--f-plate) 40 fill / 11px stretch;
+  font: 700 16px / 1.1 var(--serif);
+}
+.fb-hall-body section > h2,
+.fb-hall-body > h2,
+.fb .fb-army-head h2,
+.fb .fb-wilds h3 {
+  display: table;
+  margin-inline: auto;
+  padding: 7px 26px 9px;
+  border: 0 solid transparent;
+  border-image: var(--f-plate) 40 fill / 13px stretch;
+  font: 700 21px / 1.1 var(--serif);
+  text-align: center;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 40%));
+}
+.fb-bar {
+  border: 0 solid transparent;
+  border-image: var(--f-meter) 24 fill / 6px stretch;
+}
+.ui-seal,
+.ui-tabs i,
+.ui-nav i,
+.gh-card i {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 26px;
+  height: 26px;
+  background: var(--f-badge) center / 100% 100% no-repeat;
+  color: var(--ink);
+  font: 800 15px / 1 var(--serif);
+  font-style: normal;
+  font-size-adjust: none;
+}
+.fb .gh-me {
+  background: #171512;
+}
+.gh-me::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  background: var(--f-ring) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.ui-rule {
+  height: 8px;
+  border: 0;
+  background: var(--f-divider) center / 100% 100% no-repeat;
+}

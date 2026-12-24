@@ -2,14 +2,20 @@
 /* The plan of the castle: the drawing first, tools under the thumb below it. */
 .fc {
   display: grid;
-  gap: 14px;
+  gap: 10px;
+}
+.fc-plan .ui-framed {
+  /* The tools must fit on the same screen as the drawing. */
+  width: min(100%, 100dvh - 526px);
+  min-width: 260px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 7px;
 }
 .fc-canvas {
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 10px;
-  border: 1px solid var(--line);
   box-sizing: border-box;
   touch-action: none;
   cursor: crosshair;
@@ -19,40 +25,33 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-height: 60px;
+  min-height: 50px;
+  margin-top: 8px;
 }
 .fc-under small {
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.25;
 }
 .fc-under small.bad {
   color: var(--foe);
 }
 .fb .fc-under button {
   flex: none;
-  color: var(--gold);
-  padding: 12px 0;
 }
 .fc-tools {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
 }
 .fb .fc-tools button {
   display: grid;
   align-content: start;
   justify-items: center;
   gap: 1px;
-  min-height: 104px;
-  padding: 10px 4px 8px;
+  min-height: 98px;
+  padding: 9px 4px 8px;
   text-align: center;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #26231f;
-}
-.fb .fc-tools button.on {
-  border-color: var(--gold);
-  background: rgb(234 193 127 / 14%);
 }
 .fb .fc-tools button:disabled {
   opacity: 0.45;
@@ -61,24 +60,23 @@
   color: var(--gold);
 }
 .fc-tools b {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: 3px;
+  font: 700 15px / 1.05 var(--serif);
 }
 .fc-tools .ui-price {
   justify-content: center;
   gap: 1px 7px;
   margin-top: 3px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .fc-tools .ui-price svg,
 .fc-tools .ui-price img {
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
 }
 .fc-tools small {
   color: var(--dim);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  font: 700 14px / 1.1 var(--serif);
 }
 .fc-broken {
   display: flex;

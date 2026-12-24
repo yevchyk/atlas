@@ -82,22 +82,24 @@ export function FortEditor(p: {
         {p.top}
         <div className="fc">
           <div className="fc-plan">
-            <Plan
-              fort={fort}
-              ground={ground}
-              pieces={pieces}
-              tool={tool}
-              ranges={{
-                "archer-tower": known.context.rules.structures["archer-tower"].range,
-                cannon: known.context.rules.structures.cannon.range,
-              }}
-              locked={locked}
-              onPieces={(next) => {
-                setTold(null);
-                setPieces(next);
-              }}
-              onProblem={setTold}
-            />
+            <div className="ui-framed">
+              <Plan
+                fort={fort}
+                ground={ground}
+                pieces={pieces}
+                tool={tool}
+                ranges={{
+                  "archer-tower": known.context.rules.structures["archer-tower"].range,
+                  cannon: known.context.rules.structures.cannon.range,
+                }}
+                locked={locked}
+                onPieces={(next) => {
+                  setTold(null);
+                  setPieces(next);
+                }}
+                onProblem={setTold}
+              />
+            </div>
             <div className="fc-under">
               <small role="status" className={told ? "bad" : ""}>
                 {told ??
@@ -105,8 +107,8 @@ export function FortEditor(p: {
                     ? about.about
                     : `Торкнись того, що треба прибрати.${p.money ? ` Вертається ${rules.refundShare}% ціни.` : ""}`)}
               </small>
-              <button type="button" disabled={locked} onClick={() => setPieces(fort.ready)}>
-                Розставити за мене
+              <button type="button" className="fb-quiet" disabled={locked} onClick={() => setPieces(fort.ready)}>
+                Розставити
               </button>
             </div>
           </div>
@@ -130,7 +132,7 @@ export function FortEditor(p: {
                   >
                     <Icon name={t.id} size={26} />
                     <b>{t.name}</b>
-                    <small>{limits[t.id] === 0 ? "згодом" : `${used} з ${limits[t.id]}`}</small>
+                    <small>{limits[t.id] === 0 ? "згодом" : `${used}/${limits[t.id]}`}</small>
                     {p.money && limits[t.id] > 0 && <Price of={rules.cost[t.id]} />}
                   </button>
                 );

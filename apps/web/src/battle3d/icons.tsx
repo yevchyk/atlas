@@ -1,5 +1,6 @@
 import type { TroopClassId } from "@atlas/shared";
 import type { ReactNode } from "react";
+import { signOf } from "../ui/art";
 
 /** Line icons of the battle screen, 24×24, one stroke width. */
 const paths: Record<string, ReactNode> = {
@@ -272,7 +273,42 @@ const paths: Record<string, ReactNode> = {
 
 export type IconName = keyof typeof paths | TroopClassId;
 
+/** Which of Astra's paintings stands for a sign; the line drawing serves where there is none. */
+const painted: Record<string, string> = {
+  hold: "order-hold",
+  attack: "order-attack",
+  quiet: "order-shoot",
+  retreat: "order-retreat",
+  rally: "order-rally",
+  group: "order-group",
+  "fire-rain": "spell-fire-rain",
+  "thorn-wall": "spell-thorn-wall",
+  fog: "spell-fog",
+  regrowth: "spell-regrowth",
+  "rally-call": "spell-rally-call",
+  "stone-skin": "spell-stone-skin",
+  infantry: "role-infantry",
+  spears: "role-spears",
+  ranged: "role-ranged",
+  cavalry: "role-cavalry",
+  flyer: "role-flyer",
+  monster: "role-monster",
+  swarm: "role-swarm",
+  support: "role-support",
+  fence: "fort-fence",
+  gate: "fort-gate",
+  "archer-tower": "fort-tower",
+  cannon: "fort-cannon",
+  moat: "fort-moat",
+  trap: "fort-trap",
+};
+const alike = ["time", "skull", "star", "close", "back", "sound", "mute", "menu", "lock", "point"];
+
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
+  const url = signOf(painted[name] ?? (alike.includes(name) ? name : ""));
+  // A painting needs more room than a line to be read.
+  const wide = Math.round(size * 1.35);
+  if (url) return <img className="ui-sign" src={url} width={wide} height={wide} alt="" draggable={false} />;
   return (
     <svg
       viewBox="0 0 24 24"
