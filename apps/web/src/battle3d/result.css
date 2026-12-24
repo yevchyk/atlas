@@ -206,6 +206,16 @@
 .fb-assault::before {
   content: "";
 }
+@media (max-height: 520px) {
+  .fb-hall-body.fb-assault {
+    grid-template-rows: 0 auto auto;
+  }
+}
+.fb-assault + footer {
+  width: min(560px, 100%);
+  box-sizing: border-box;
+  margin: 0 auto;
+}
 .fb-assault > section {
   padding: 16px 18px 14px;
 }

@@ -214,6 +214,7 @@
 /* On the map it takes one line: the street under it matters more. */
 .gh-bottom .fb-first {
   grid-template-columns: 76px minmax(0, 1fr);
+  width: min(480px, calc(100% - 24px));
   margin: 0 12px 10px;
 }
 .gh-bottom .fb-first > img {

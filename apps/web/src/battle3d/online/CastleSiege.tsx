@@ -1,5 +1,6 @@
 import type { FieldBattleReply } from "@atlas/battle/field";
 import { useCallback } from "react";
+import { sceneOf } from "../../ui/art";
 import { Price } from "../../ui/Resource";
 import type { Roster } from "../data";
 import { buildingOf } from "../portraits";
@@ -14,7 +15,7 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
     return {
       ...castle,
       name: `Замок · ${owner}`,
-      art: <img src={buildingOf("hrydnytsia") ?? ""} alt="" />,
+      art: <img src={sceneOf("siege") ?? buildingOf("hrydnytsia") ?? ""} alt="" />,
       about: (
         <>
           <dl className="fb-spoils">

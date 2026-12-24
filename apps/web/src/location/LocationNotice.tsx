@@ -32,7 +32,7 @@ export function LocationNotice({ status, onRetry }: Props) {
           ? "Телефон довго не може визначити, де ти. Вийди ближче до вікна або на вулицю."
           : "Зараз не вдається визначити місцезнаходження. Перевір, чи увімкнена геолокація на пристрої."}{" "}
         {onRetry && (
-          <button type="button" onClick={onRetry}>
+          <button type="button" className="fb-main" onClick={onRetry}>
             Спробувати ще раз
           </button>
         )}
@@ -56,7 +56,7 @@ export function LocationNotice({ status, onRetry }: Props) {
           </p>
           <p className="muted">{privacyNote}</p>
           {onRetry && (
-            <button type="button" onClick={onRetry}>
+            <button type="button" className="fb-main" onClick={onRetry}>
               Готово, спробувати ще раз
             </button>
           )}

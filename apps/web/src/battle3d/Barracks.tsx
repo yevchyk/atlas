@@ -20,6 +20,7 @@ import { BigCard } from "./BigCard";
 import { DwellingSheet, readyIn } from "./DwellingSheet";
 import { loadFighters, type Roster, sources } from "./data";
 import { Icon } from "./icons";
+import { Nations } from "./Nations";
 import { buildingOf } from "./portraits";
 import { sampleBands, sampleFallen } from "./sample";
 import { nations, terrains } from "./words";
@@ -90,15 +91,10 @@ export function BarracksView(p: BarracksProps) {
   const [house, setHouse] = useState<string | null>(null);
   const inside = from.dwellings.find((d) => d.id === house);
   const within = p.dwellings.find((d) => d.id === house);
+  if (p.nation === null) return <Nations known={known} from={from} busy={p.busy} onPick={p.onNation} />;
   return (
     <div className="fb-barracks">
-      {p.nation === null && (
-        <section>
-          <h2>Обери фракцію</h2>
-          <p className="fb-hint">Вона дасть перше військо й свої будівлі. Змінити можна, доки нічого не збудовано.</p>
-        </section>
-      )}
-      {(p.canChange || p.nation === null) && (
+      {p.canChange && (
         <div className="fb-segment" role="radiogroup" aria-label="Твоя фракція">
           {playerNations.map((n) => (
             // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
@@ -117,10 +113,8 @@ export function BarracksView(p: BarracksProps) {
         </div>
       )}
 
-      {p.nation !== null && (
-        <Tabs label="Військо" tabs={pages} at={page} badges={{ buildings: waiting }} onGo={setPage} />
-      )}
-      {p.nation !== null && page === "squads" && (
+      <Tabs label="Військо" tabs={pages} at={page} badges={{ buildings: waiting }} onGo={setPage} />
+      {page === "squads" && (
         <Bands bands={p.bands} fallen={p.fallen} known={known} busy={p.busy} onBreakUp={p.onBreakUp} />
       )}
       {page === "squads" && army.length > 0 && (
@@ -145,7 +139,7 @@ export function BarracksView(p: BarracksProps) {
       )}
       {page === "squads" && p.nearby}
 
-      {(page === "buildings" || p.nation === null) && p.dwellings.length > 0 && (
+      {page === "buildings" && p.dwellings.length > 0 && (
         <section>
           {p.tool && <div className="fb-army-head">{p.tool}</div>}
           <div className="ui-houses">
