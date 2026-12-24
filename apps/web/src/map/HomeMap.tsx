@@ -27,6 +27,7 @@ import { Diary } from "./Diary";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
+import { Joined } from "./Joined";
 import { LevelUp } from "./LevelUp";
 import { Morning, useMorning } from "./Morning";
 import { addMedallions, setMedallions, setWay, showBoth } from "./medallions";
@@ -62,7 +63,9 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const [picked, setPicked] = useState<string | null>(null);
   const wild = useWild(reports);
   const spots = useSpots(position, reports);
-  const steps = useSteps(`${reports} ${wild.said?.text} ${spots.news?.text} ${spots.opened.size}`);
+  const steps = useSteps(
+    `${reports} ${wild.said?.text} ${wild.joined?.troop} ${spots.news?.text} ${spots.opened.size}`,
+  );
   const [sheet, setSheet] = useState<string | null>(null);
   const fronts = useFronts();
   const morning = useMorning();
@@ -226,8 +229,10 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
       <Fronts battles={fronts} />
       {spots.trove ? (
         <Treasure trove={spots.trove} onClose={spots.closeTrove} />
+      ) : wild.joined ? (
+        <Joined {...wild.joined} onClose={wild.greet} />
       ) : sights.fresh ? (
-        <NewStamp key={sights.fresh.id} place={sights.fresh} count={sights.stamps.length} onClose={sights.close} />
+        <NewStamp key={sights.fresh.id} place={sights.fresh} stamps={sights.stamps} onClose={sights.close} />
       ) : (
         <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
       )}

@@ -1,4 +1,4 @@
-import type { Army, ArmyView, CastleBuildingsView, CastleView, PlayerCard, ResourceId } from "@atlas/shared";
+import type { Army, ArmyView, Balances, CastleBuildingsView, CastleView, PlayerCard, ResourceId } from "@atlas/shared";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { HallHead } from "../battle3d/HallHead";
@@ -6,9 +6,12 @@ import { Icon } from "../battle3d/icons";
 import { server } from "../battle3d/online/api";
 import { nations } from "../battle3d/words";
 import { refreshWallet, useWallet } from "../economy/wallet";
+import { claimDone } from "../map/claims";
 import { Alarm } from "../ui/Alarm";
+import { placeOf } from "../ui/art";
 import { hrefOf } from "../ui/GameNav";
-import { Wallet } from "../ui/Resource";
+import { Moment } from "../ui/Moment";
+import { Price, Wallet } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
 import { CastleScreen } from "./CastleScreen";
 import { CastleTabs } from "./CastleTabs";
@@ -59,7 +62,14 @@ export function CastlePage({ admin }: { admin: boolean }) {
     }
   };
 
+  /** What the first steps have paid on the way in. */
+  const [paid, setPaid] = useState<Partial<Balances> | null>(null);
+
   const load = useCallback(async () => {
+    await claimDone().then(
+      (got) => got && setPaid(got),
+      () => undefined,
+    );
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
     const [view, army] = mine.castle
       ? await Promise.all([api<CastleBuildingsView>("/castle/buildings"), server.army()])
@@ -164,6 +174,18 @@ export function CastlePage({ admin }: { admin: boolean }) {
           window.location.hash = hrefOf.map;
         }}
       />
+      {paid && (
+        <Moment
+          over="За перші кроки"
+          title="Тобі нагорода"
+          art={<img src={placeOf("chest") ?? ""} alt="" />}
+          onClose={() => setPaid(null)}
+        >
+          <p>
+            <Price of={paid} />
+          </p>
+        </Moment>
+      )}
       {opening && gate}
       {town ? (
         <Suspense fallback={gate}>

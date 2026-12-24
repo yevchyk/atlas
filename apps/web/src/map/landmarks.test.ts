@@ -34,8 +34,9 @@ describe("sights of the city", () => {
     expect(
       reached([theatre], door, [{ id: theatre.id, name: theatre.name, kind: "theatre", day: "2026-12-24" }]),
     ).toBeNull();
-    expect(lineOf(theatre)).toBe(lineOf({ ...theatre }));
-    expect(lineOf(theatre).length).toBeGreaterThan(10);
+    const before = { id: "other", name: "Ляльковий", kind: "theatre", day: "2026-12-24" };
+    expect(lineOf(theatre, []).length).toBeGreaterThan(10);
+    expect(lineOf(theatre, [before])).not.toBe(lineOf(theatre, []));
   });
 
   it("have a drawing and words for every kind, and names for those who walk a lot", () => {

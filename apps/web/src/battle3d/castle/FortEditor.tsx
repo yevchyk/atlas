@@ -94,7 +94,14 @@ export function FortEditor(p: {
   const buildReady = () => {
     const able = p.money && p.purse ? affordable(fort.pieces, fort.ready, p.purse, rules) : fort.ready;
     draw({ pieces: able });
-    setTold(able.length < fort.ready.length ? "Поставлено те, на що вистачає. Решту додаси згодом." : null);
+    const more = able.length > fort.pieces.length;
+    setTold(
+      able.length >= fort.ready.length
+        ? null
+        : more
+          ? "Поставлено те, на що вистачає. Решту додаси згодом."
+          : "Поки не вистачає навіть на паркан. Дерево лежить у скринях і лігвах.",
+    );
   };
 
   const ground = useMemo(() => groundOf(fort), [fort]);

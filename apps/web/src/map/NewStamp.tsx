@@ -1,9 +1,18 @@
 import { Moment } from "../ui/Moment";
-import { type Landmark, lineOf, titleOf } from "./landmarks";
+import { type Landmark, lineOf, type Stamp, titleOf } from "./landmarks";
 import { SealSign } from "./SealSign";
 
 /** The player has come to a real sight of the city: a stamp falls into the diary. */
-export function NewStamp({ place, count, onClose }: { place: Landmark; count: number; onClose: () => void }) {
+export function NewStamp({
+  place,
+  stamps,
+  onClose,
+}: {
+  place: Landmark;
+  stamps: readonly Stamp[];
+  onClose: () => void;
+}) {
+  const count = stamps.length;
   const [now, before] = [titleOf(count).name, titleOf(count - 1).name];
   return (
     <Moment
@@ -12,7 +21,7 @@ export function NewStamp({ place, count, onClose }: { place: Landmark; count: nu
       art={<SealSign kind={place.kind} size={210} />}
       onClose={onClose}
     >
-      <p>{lineOf(place)}</p>
+      <p>{lineOf(place, stamps)}</p>
       {now !== before && now && (
         <p>
           У місті тебе звуть <b>«{now}»</b>

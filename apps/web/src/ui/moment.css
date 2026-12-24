@@ -169,3 +169,12 @@
     max-height: 80vh;
   }
 }
+.mm-face {
+  width: min(58vw, 240px);
+  aspect-ratio: 4 / 5;
+  border: 2px solid #c99c4f;
+  border-radius: 4px;
+  object-fit: cover;
+  object-position: 50% 12%;
+  box-shadow: 0 12px 34px rgb(0 0 0 / 65%);
+}

@@ -96,10 +96,10 @@ export function titleOf(stamps: number): { name: string | null; next: number | n
   };
 }
 
-/** A line for the page of the diary: the same sight always says the same. */
-export function lineOf(place: Pick<Landmark, "id" | "kind">): string {
+/** A line for the page of the diary: sights of one kind say different things one after another. */
+export function lineOf(place: Pick<Landmark, "id" | "kind">, stamps: readonly Stamp[]): string {
   const lines = rules.kinds.find((k) => k.id === place.kind)?.lines ?? [];
-  const n = [...place.id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7);
+  const n = stamps.filter((s) => s.kind === place.kind && s.id !== place.id).length;
   return lines[n % Math.max(1, lines.length)] ?? "";
 }
 

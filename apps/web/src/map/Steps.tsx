@@ -6,7 +6,7 @@ import { sound } from "../sound/player";
 import { Price } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
-import { type Around, verbs } from "./around";
+import type { Around } from "./around";
 import "../battle3d/battle3d.css";
 import "./steps.css";
 
@@ -77,7 +77,7 @@ export function Steps(p: {
           <b>{next.name}</b>
           {!open && goal && (
             <em>
-              {goal.title}: {goal.open ? "просто тут" : `${far(goal.metres)} звідси`}
+              {goal.title}: {goal.open ? "просто тут, на картці внизу" : `${far(goal.metres)} звідси`}
             </em>
           )}
           {!open && !goal && <span>{ready ? <Price of={next.reward} /> : next.about}</span>}
@@ -93,7 +93,7 @@ export function Steps(p: {
             </a>
           )
         )}
-        {goal && (
+        {goal && !(goal.open && goal.kind !== "place") && (
           <button
             type="button"
             className="fb-main"
@@ -102,7 +102,7 @@ export function Steps(p: {
               p.onGoal(goal);
             }}
           >
-            {goal.open && goal.kind !== "place" ? verbs[goal.kind] : "Показати"}
+            Показати
           </button>
         )}
       </div>

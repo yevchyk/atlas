@@ -306,6 +306,33 @@
   font: 700 16px / 1 var(--serif);
 }
 /* Orders in stock: drops of gold over the cards. */
+/* A good moment: it glows and does not wait long. */
+.fb .fb-now {
+  padding: 11px 18px;
+  border: 1px solid #ffe3a1;
+  border-radius: 4px;
+  background: linear-gradient(#a3401d, #6f2410);
+  color: #fff1d4;
+  font-size: 17px;
+  animation: fb-now 0.9s ease-in-out infinite alternate;
+}
+.fb-now b {
+  margin-right: 4px;
+  color: #ffd98a;
+}
+@keyframes fb-now {
+  from {
+    box-shadow: 0 0 4px 0 rgb(255 180 80 / 40%);
+  }
+  to {
+    box-shadow: 0 0 18px 4px rgb(255 180 80 / 75%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb .fb-now {
+    animation: none;
+  }
+}
 .fb-points {
   display: flex;
   align-items: center;

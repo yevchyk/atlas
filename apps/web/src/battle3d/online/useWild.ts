@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
 import { tellWhere } from "../../location/report";
 import { getPosition } from "../../location/store";
+import { firstJoin } from "../../map/Joined";
 import { sound } from "../../sound/player";
 import { server } from "./api";
 
@@ -12,6 +13,8 @@ export function useWild(moved = 0, onJoined?: (army: ArmyView) => void) {
   const [busy, setBusy] = useState(false);
   /** What came of the last call: who joined and how many, or why not. */
   const [said, setSaid] = useState<{ text: string; troop: string | null } | null>(null);
+  /** Somebody of a kind that has never walked with the player. */
+  const [joined, setJoined] = useState<{ name: string; troop: string; count: number } | null>(null);
   const look = useCallback(
     () =>
       server
@@ -31,7 +34,9 @@ export function useWild(moved = 0, onJoined?: (army: ArmyView) => void) {
       await tellWhere();
       const at = getPosition();
       const { army, taken } = await server.meet(band.cell, at ? { lat: at.lat, lng: at.lng } : undefined);
-      setSaid({ text: `${band.name}: +${Object.values(taken)[0] ?? 0} до твого війська`, troop: band.troop });
+      const count = Object.values(taken)[0] ?? 0;
+      if (firstJoin(band.troop)) setJoined({ name: band.name, troop: band.troop, count });
+      else setSaid({ text: `${band.name}: +${count} до твого війська`, troop: band.troop });
       sound.play("horn", { rate: 1.2, volume: 0.6 });
       sound.shake([20, 40, 60]);
       onJoined?.(army);
@@ -43,5 +48,5 @@ export function useWild(moved = 0, onJoined?: (army: ArmyView) => void) {
     }
   };
   const rest = view?.restUntil && new Date(view.restUntil) > new Date() ? view.restUntil : null;
-  return { view, busy, said, forget: () => setSaid(null), call, restUntil: rest };
+  return { view, busy, said, forget: () => setSaid(null), joined, greet: () => setJoined(null), call, restUntil: rest };
 }

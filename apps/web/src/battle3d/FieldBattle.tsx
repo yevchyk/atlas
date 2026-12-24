@@ -17,12 +17,13 @@ import {
   strengthLeft,
 } from "@atlas/battle/field";
 import { type FieldMap, type SpellId, type Troop, troopClassIds } from "@atlas/shared";
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { usePageStill } from "../ui/still";
 import { Scars, Stripes, traitOf } from "./band";
 import type { TapInfo } from "./camera";
+import { type Chance, chanceOf } from "./chance";
 import { type Roster, veterans } from "./data";
 import type { FieldGame, LogLine } from "./game";
 import { Icon } from "./icons";
@@ -127,9 +128,10 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         return false;
       }
       sound.play("order");
+      learnOrder();
       sound.shake(12);
       // A joint order is given to these squads once: the next finger on a squad chooses only that one.
-      if (order.type !== "cast") setGroup(false);
+      if (order.type === "move" || order.type === "attack" || order.type === "disengage") setGroup(false);
       // What is done at once is seen on the field; words are for an order that has to wait.
       if (game.online && game.nextIn > 3) say(`Наказ віддано, рушать за ${time(game.nextIn)}`);
       setView(game.view);
@@ -152,10 +154,19 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     [rules, say],
   );
 
+  /** Until when the eye stays where a spell has fallen. */
+  const watched = useRef(0);
+  /** Own squads on their way to a blow. */
+  const sent = useRef(new Map<string, true>());
+  /** Enemies fallen in the fire that still burns. */
+  const burned = useRef(0);
+
   /** A spell is worth seeing: the eye goes to where it falls. */
   const show = useCallback(
-    (at: { x: number; y: number }) =>
-      scene.current?.camera.look(at.x / 100 - map.size / 200, at.y / 100 - map.size / 200),
+    (at: { x: number; y: number }) => {
+      watched.current = Date.now() + WATCH_MS;
+      scene.current?.camera.look(at.x / 100 - map.size / 200, at.y / 100 - map.size / 200);
+    },
     [map],
   );
 
@@ -237,7 +248,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   const followFight = useCallback(
     (now: FieldView, idle: number) => {
       const camera = scene.current?.camera;
-      if (!camera || camera.idle <= idle) return;
+      if (!camera || camera.idle <= idle || Date.now() < watched.current) return;
       const line = now.squads.filter((s) => s.side === side && s.status === "line");
       const fight = line.filter((s) => s.fighting);
       const near = fight.length > 0 ? fight : line;
@@ -432,6 +443,34 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];
       });
+      // Sent after somebody who ran away before the blow: they stand and wait, and that has to be said.
+      for (const s of now.squads) {
+        const went = sent.current.get(s.id);
+        const busy = s.fighting !== null || s.order.kind === "attack";
+        if (went && !busy && s.side === side && s.status === "line" && s.order.kind === "none")
+          fresh.push({
+            text: `${s.name}: ціль утекла, чекають наказу`,
+            tone: "plain",
+            squad: s.id,
+            key: Math.random(),
+          });
+        if (s.order.kind === "attack" && !s.fighting) sent.current.set(s.id, true);
+        else sent.current.delete(s.id);
+      }
+      // What the fire has done is told once, when it goes out.
+      for (const e of events) {
+        if (e.type === "hit" && e.how === "fire" && now.squads.some((s) => s.id === e.to && s.side !== side))
+          burned.current += e.kills;
+      }
+      if (burned.current > 0 && !now.zones.some((z) => z.kind === "fire-rain" && z.side === side)) {
+        fresh.push({
+          text: `У вогні полягло ${burned.current}`,
+          tone: "good",
+          squad: null,
+          key: Math.random(),
+        });
+        burned.current = 0;
+      }
       if (fresh.length > 0) setNews((old) => [...old, ...fresh].slice(-3));
       if (live.current.rush && (fresh.some((n) => n.tone === "bad") || now.phase === "over")) setRush(false);
       setChosen((ids) => {
@@ -744,6 +783,18 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                 }}
               />
             )}
+            {view.phase === "fight" && !game.watching && !auto && !school && !aim && (
+              <Now
+                view={view}
+                side={side}
+                context={roster.context}
+                onTake={(chance) => {
+                  if (!give(chance.order)) return;
+                  setChosen([]);
+                  show(chance.at);
+                }}
+              />
+            )}
             {view.phase === "fight" && !game.watching && (
               <Points view={view} side={side} game={game} guide={hint !== null && "gems" in hint} />
             )}
@@ -798,6 +849,64 @@ function Brink({ view, side, rules }: { view: FieldView; side: FieldSide; rules:
   return broken && leftToBreak(view, foe, rules) === 1 ? (
     <p className="fb-new good brink">Ворог от-от зламається</p>
   ) : null;
+}
+
+const ordersKey = "atlas.orders";
+/** After so many orders nobody has to be told how to give one. */
+const SEASONED = 12;
+const ordersGiven = (): number => {
+  try {
+    return Number(localStorage.getItem(ordersKey) ?? 0);
+  } catch {
+    return 0;
+  }
+};
+const seasoned = () => ordersGiven() >= SEASONED;
+function learnOrder(): void {
+  if (seasoned()) return;
+  try {
+    localStorage.setItem(ordersKey, String(ordersGiven() + 1));
+  } catch {
+    // A private window: the hint stays.
+  }
+}
+
+/** So long the eye stays on a spell, a good moment waits for a finger, and the next one does not come. */
+const WATCH_MS = 5_000;
+const WAIT_MS = 7_000;
+const REST_MS = 20_000;
+
+/** "Now!": a good moment that one touch takes. It comes rarely and does not wait long. */
+function Now(p: { view: FieldView; side: FieldSide; context: Roster["context"]; onTake: (chance: Chance) => void }) {
+  const { view, side, context } = p;
+  const came = useRef<{ key: string; at: number } | null>(null);
+  const rests = useRef(Date.now() + WATCH_MS);
+  const chance = useMemo(() => {
+    const now = Date.now();
+    const found = now < rests.current ? null : chanceOf(view, side, context);
+    // Another moment while one is on the screen would jump from under the finger.
+    if (came.current && (now - came.current.at > WAIT_MS || found?.key !== came.current.key)) {
+      came.current = null;
+      rests.current = now + REST_MS;
+      return null;
+    }
+    if (found && !came.current) came.current = { key: found.key, at: now };
+    return found;
+  }, [view, side, context]);
+  if (!chance) return null;
+  return (
+    <button
+      type="button"
+      className="fb-now"
+      onClick={() => {
+        rests.current = Date.now() + REST_MS;
+        came.current = null;
+        p.onTake(chance);
+      }}
+    >
+      <b>Зараз!</b> {chance.text}
+    </button>
+  );
 }
 
 function Points(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
@@ -1029,7 +1138,9 @@ function Orders({ squads, view, roster, group, aim, guide, ...on }: OrdersProps)
       ? "Поклич назад, поки герой поруч"
       : squads.some((s) => s.fighting)
         ? "Торкнись поля, щоб вийти з бою (−2)"
-        : "Торкнись поля: іти. Торкнись ворога: бити";
+        : seasoned()
+          ? null
+          : "Торкнись поля: іти. Торкнись ворога: бити";
   // The common hint is for the first orders; later it only takes up the screen.
   const taught = own.spent > 4 && !aim && !fleeing;
   /** Touching the field and the enemy is enough for most battles; the rest opens for those who want it. */

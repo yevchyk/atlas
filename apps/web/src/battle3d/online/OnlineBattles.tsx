@@ -208,7 +208,6 @@ function Going(p: { battle: FieldBattleSummary; known: Roster; onOpen: () => voi
 const alerts: Partial<Record<Push["state"], string>> = {
   off: "Покликати, коли бій скінчиться?",
   on: "Покличемо, коли бій скінчиться.",
-  denied: "Браузер не дає кликати тебе з цього сайту.",
   install: "Додай гру на початковий екран, і вона кликатиме тебе в бій.",
 };
 
