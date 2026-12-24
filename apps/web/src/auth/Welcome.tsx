@@ -1,7 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, api } from "../api";
-import cover from "../battle3d/art/cards-large/kharakternyk.webp?url";
-import { LivingPicture } from "../battle3d/living/LivingPicture";
+import { sceneOf } from "../ui/art";
 import { Sheet } from "../ui/Sheet";
 import type { Player, SessionState } from "./session";
 import "../battle3d/battle3d.css";
@@ -43,7 +42,7 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
   return (
     <main className="fb wl">
       <div className="wl-art">
-        <LivingPicture id="kharakternyk" url={cover} />
+        <img src={sceneOf("welcome") ?? ""} alt="" />
       </div>
       <div className="wl-in">
         <h1>Атлас</h1>

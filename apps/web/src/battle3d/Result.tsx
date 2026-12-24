@@ -1,5 +1,6 @@
 import { type FieldResult, type FieldSide, type FieldView, fightersOf, type Squad } from "@atlas/battle/field";
 import { type ReactNode, useEffect, useState } from "react";
+import { sceneOf } from "../ui/art";
 import { Price } from "../ui/Resource";
 import { BandNewsList } from "./Bands";
 import { dwellings, type Roster } from "./data";
@@ -10,11 +11,10 @@ import { time } from "./time";
 import "./battle3d.css";
 import "./result.css";
 
-/** Whose face stands over the end of a battle: who decided it. A hero counts for more than the crowd. */
-function faceOf(view: FieldView, side: FieldSide): string | null {
-  const theirs = view.squads.filter((s) => s.side === side);
-  const best = theirs.find((s) => s.hero) ?? [...theirs].sort((a, b) => b.kills - a.kills)[0];
-  return best ? (best.hero?.model ?? best.troop) : null;
+/** Who decided the battle: those of the side that has won it who felled the most. */
+function decided(view: FieldView, side: FieldSide): Squad | null {
+  const best = view.squads.filter((s) => s.side === side).sort((a, b) => b.kills - a.kills)[0];
+  return best && best.kills > 0 ? best : null;
 }
 
 /** The painting of a fighter from edge to edge: small at once, large and alive when it has come. */
@@ -45,18 +45,32 @@ export function Result(p: {
   const { view, side, roster, tickSeconds, spoils } = p;
   const won = view.winner === side;
   const draw = view.winner === "draw";
-  const face = faceOf(view, won || draw ? side : side === "attacker" ? "defender" : "attacker");
+  const best = decided(view, won || draw ? side : side === "attacker" ? "defender" : "attacker");
+  const face = best && (roster.portraits[best.hero?.model ?? best.troop] ?? roster.portraits[best.troop]);
   const list = view.squads.filter((s) => s.side === side).sort((a, b) => b.kills - a.kills);
   const most = Math.max(1, ...list.map((s) => s.kills));
   return (
     <div className={`fb-result ${won ? "won" : draw ? "" : "lost"}`}>
-      <div className="fb-result-art">{face && portraitOf(face) && <Painting id={face} />}</div>
+      <img className="fb-result-art" src={sceneOf(won ? "victory" : draw ? "army" : "defeat") ?? ""} alt="" />
       <div className="fb-result-page">
         <h2>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
         <p>
           {won ? "Поле твоє." : draw ? "Обидва війська розійшлися." : "Військо відступило."} Бій тривав{" "}
           {time(view.tick * tickSeconds)}.
         </p>
+        {best && (
+          <p className="ui-panel fb-decided">
+            {face && <img src={face} alt="" />}
+            <span>
+              {won || draw ? "Найкращі в бою" : "Найгрізніші з ворогів"}
+              <b>{best.hero?.name ?? best.name}</b>
+            </span>
+            <em>
+              {best.kills}
+              <Icon name="skull" size={22} />
+            </em>
+          </p>
+        )}
         {spoils?.bands && <BandNewsList news={spoils.bands} known={roster} />}
         {spoils && <Spoils spoils={spoils} roster={roster} />}
         <ul className="ui-panel">

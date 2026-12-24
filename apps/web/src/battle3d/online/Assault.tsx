@@ -111,9 +111,9 @@ export function Assault(p: {
             />
           )}
         </section>
-        {(said ?? target.problem) && <p role="alert">{said ?? target.problem}</p>}
       </div>
       <footer>
+        {(said ?? target.problem) && <p role="alert">{said ?? target.problem}</p>}
         <button
           type="button"
           className="fb-main wide"

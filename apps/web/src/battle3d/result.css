@@ -11,29 +11,23 @@
 }
 .fb-result-art {
   position: absolute;
-  inset: 0 0 auto;
-  height: min(66vh, 150vw);
-  overflow: hidden;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
 }
-.fb-result-art .fb-living {
-  inset: 0 auto auto 50%;
-  width: max(100%, 44vh);
-  max-width: 760px;
-  aspect-ratio: 384 / 561;
-  border-radius: 0;
-  transform: translateX(-50%);
-}
-.fb-result.lost .fb-result-art {
-  filter: saturate(0.45) brightness(0.8);
-}
-.fb-result-art::after {
+.fb-result::before {
   content: "";
   position: absolute;
+  z-index: 1;
   inset: 0;
-  background: linear-gradient(rgb(24 22 20 / 10%) 30%, rgb(24 22 20 / 84%) 72%, #141210);
+  background: linear-gradient(transparent 30%, rgb(18 16 14 / 72%) 78%);
+  pointer-events: none;
 }
 .fb-result-page {
   position: relative;
+  z-index: 1;
   width: min(100%, 460px);
   box-sizing: border-box;
   overflow: auto;
@@ -58,6 +52,33 @@
   color: #e9dfcd;
   font-size: 16px;
   text-align: center;
+}
+.fb .fb-result .fb-decided {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  margin-top: 6px;
+  padding: 10px 18px 10px 10px;
+  text-align: left;
+}
+.fb-decided img {
+  width: 76px;
+  height: 88px;
+  object-fit: cover;
+  object-position: 50% 14%;
+}
+.fb-decided b {
+  display: block;
+  color: var(--ink);
+  font: 800 23px / 1.1 var(--serif);
+}
+.fb-decided em {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font: 800 28px / 1 var(--serif);
 }
 .fb-result .fb-spoils {
   margin: 0;
@@ -112,6 +133,7 @@
 }
 .fb-result-buttons {
   position: relative;
+  z-index: 1;
   display: flex;
   gap: 10px;
   justify-content: center;
@@ -129,16 +151,10 @@
     padding-right: 7vw;
   }
   .fb-result-art {
-    inset: 0 auto 0 0;
-    width: 58%;
-    height: auto;
+    object-position: 50% 14%;
   }
-  .fb-result-art .fb-living {
-    width: 100%;
-    max-width: none;
-  }
-  .fb-result-art::after {
-    background: linear-gradient(90deg, rgb(24 22 20 / 0%) 40%, #141210);
+  .fb-result::before {
+    background: linear-gradient(90deg, transparent 30%, rgb(18 16 14 / 72%) 72%);
   }
   .fb-result-page {
     padding-top: 12vh;
@@ -215,6 +231,13 @@
   width: min(560px, 100%);
   box-sizing: border-box;
   margin: 0 auto;
+  flex-wrap: wrap;
+}
+.fb .fb-assault + footer > p {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
 }
 .fb-assault > section {
   padding: 16px 18px 14px;

@@ -1,6 +1,7 @@
 import type { BuildingStatus } from "@atlas/shared";
 import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
+import { sceneOf } from "../ui/art";
 import { Levels } from "../ui/HouseTile";
 import { Price } from "../ui/Resource";
 import { Sheet } from "../ui/Sheet";
@@ -49,7 +50,8 @@ export function BuildingSheet(p: {
 }) {
   const { building, now, busy } = p;
   const { construction, next, damaged } = building;
-  const picture = buildingOf(building.id);
+  // Inside the market one stands at the counter, not in front of the house.
+  const picture = (building.level > 0 && building.id === "market" && sceneOf("market")) || buildingOf(building.id);
   const missing = Object.entries(building.missing);
   const actions = damaged ? (
     <button type="button" className="fb-main wide" disabled={busy} onClick={() => p.onRepair(building.id)}>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import type { Player } from "../auth/session";
+import { Icon } from "../battle3d/icons";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { Sheet } from "../ui/Sheet";
 
@@ -37,17 +38,21 @@ export function PlayerMenu(p: { player: Player; face: string | null; onLeave: ()
           <nav className="gh-menu" aria-label="Меню гравця">
             <SoundSwitch className="ui-row" text />
             <a className="ui-row" href="#/battles/first">
-              Перший бій: навчання
+              <Icon name="attack" />
+              Перший бій
             </a>
             <a className="ui-row" href="#/credits">
+              <Icon name="star" />
               Автори
             </a>
             {import.meta.env.DEV && (
               <a className="ui-row" href="#/lab">
+                <Icon name="menu" />
                 Лабораторія
               </a>
             )}
             <button type="button" className="ui-row" onClick={logout}>
+              <Icon name="lock" />
               Вийти
             </button>
           </nav>
