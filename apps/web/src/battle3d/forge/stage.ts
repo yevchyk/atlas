@@ -2,11 +2,19 @@ import { type BakedModel, buildModel, type ClipName, Crowd, lodFor, nationPalett
 import type { ModelRecipe } from "@atlas/shared";
 import {
   ACESFilmicToneMapping,
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
   CircleGeometry,
+  Color,
   Mesh,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
+  PointLight,
+  Points,
+  PointsMaterial,
   Scene,
   SRGBColorSpace,
   type Texture,
@@ -14,7 +22,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { type Daylight, daylight, haze } from "../light";
+import { type Daylight, daylight } from "../light";
 import { surface } from "../tiles";
 
 interface Shown {
@@ -37,7 +45,27 @@ function ranks(count: number, gap: number): Array<{ x: number; z: number; seed: 
   });
 }
 
-/** The turntable of the forge: one fighter or a squad under the light of the battlefield. */
+/** What stands behind a fighter on a card; on the page the painted forge shows through instead. */
+const dusk = new Color("#2a2620");
+const SPARKS = 46;
+
+/** The floor of the forge: near stones are warm, the edge melts into the picture behind. */
+function edge(): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const g = c.createRadialGradient(128, 128, 20, 128, 128, 126);
+    g.addColorStop(0, "#fff");
+    g.addColorStop(0.45, "#ddd");
+    g.addColorStop(1, "#000");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+  }
+  return new CanvasTexture(canvas);
+}
+
+/** The platform of the forge: one fighter or a squad between the grey light of a window and the fire. */
 export class Stage {
   private renderer: WebGLRenderer;
   private scene = new Scene();
@@ -58,29 +86,51 @@ export class Stage {
   private watch: ResizeObserver;
   private touched = false;
   private off = new AbortController();
+  private fire = new PointLight("#ff8a3c", 30, 0, 1.7);
+  private floor: Mesh<CircleGeometry, MeshStandardMaterial>;
+  private sparks: Points<BufferGeometry, PointsMaterial>;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false });
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.light = daylight(this.renderer, this.scene, { reach: 7, shadowPixels: 1024 });
-    haze(this.scene, 26, 90);
-    const earth = new MeshStandardMaterial({ color: "#8c7a5c", roughness: 0.95 });
-    surface("dirt-road").then((picture) => {
+    // A grey window on one side, the fire of the hearth on the other.
+    this.light.sun.intensity = 1.9;
+    this.light.sun.color.set("#cfdbe6");
+    this.scene.environmentIntensity = 0.62;
+    this.scene.add(this.fire);
+    const stones = new MeshStandardMaterial({ color: "#5d554b", roughness: 0.92, transparent: true, alphaMap: edge() });
+    surface("cobbles").then((picture) => {
       if (this.off.signal.aborted) return;
-      const soil = picture.clone();
-      soil.repeat.set(26, 26);
-      soil.needsUpdate = true;
-      earth.map = soil;
-      earth.color.set("#ffffff");
-      earth.needsUpdate = true;
+      const own = picture.clone();
+      own.repeat.set(3, 3);
+      own.needsUpdate = true;
+      stones.map = own;
+      stones.color.set("#a89a88");
+      stones.needsUpdate = true;
     });
-    const floor = new Mesh(new CircleGeometry(80, 48), earth);
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    this.floor = new Mesh(new CircleGeometry(1, 48), stones);
+    this.floor.rotation.x = -Math.PI / 2;
+    this.floor.receiveShadow = true;
+    this.scene.add(this.floor);
+    const dust = new BufferGeometry();
+    dust.setAttribute("position", new BufferAttribute(new Float32Array(SPARKS * 3), 3));
+    this.sparks = new Points(
+      dust,
+      new PointsMaterial({
+        color: "#ffa04a",
+        size: 0.035,
+        transparent: true,
+        opacity: 0.85,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.sparks.frustumCulled = false;
+    this.scene.add(this.sparks);
     this.watch = new ResizeObserver(() => this.fit());
     this.watch.observe(canvas);
     this.listen();
@@ -142,8 +192,10 @@ export class Stage {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    this.scene.background = dusk;
     this.draw(this.since + 0.3, 0.56);
     const url = this.canvas.toDataURL("image/webp", 0.86);
+    this.scene.background = null;
     Object.assign(this, before);
     if (w > 0 && h > 0) this.fit();
     return url;
@@ -192,7 +244,33 @@ export class Stage {
       crowd.add(i, lod, { x: p.x, y: lift, z: p.z, yaw: 0, clip: this.clip, time, dye: p.seed });
     }
     crowd.end();
+    this.warm(now, wide, tall, deep);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The fire breathes, sparks rise from it, the floor is as wide as those who stand on it. */
+  private warm(now: number, wide: number, tall: number, deep: number): void {
+    const reach = Math.max(wide, deep) * 0.95 + 1.2;
+    this.floor.scale.setScalar(reach);
+    this.floor.position.z = -deep / 2;
+    // The hearth stays behind the right shoulder of whoever looks.
+    const [side, back] = [Math.cos(this.yaw), Math.sin(this.yaw)];
+    const at = { x: side * wide * 0.75 - back * wide * 0.5, z: -back * wide * 0.75 - side * wide * 0.5 - deep / 2 };
+    this.fire.position.set(at.x, tall * 0.36, at.z);
+    const breath = 1 + Math.sin(now * 9.1) * 0.05 + Math.sin(now * 5.3 + 1) * 0.07 + Math.sin(now * 23) * 0.03;
+    this.fire.intensity = 13 * (wide * 0.8) ** 1.7 * breath;
+    const place = this.sparks.geometry.getAttribute("position") as BufferAttribute;
+    for (let i = 0; i < SPARKS; i++) {
+      const seed = (i * 0.618034) % 1;
+      const life = (now * (0.13 + seed * 0.12) + seed * 9) % 1;
+      place.setXYZ(
+        i,
+        at.x + (seed - 0.5) * wide * 1.6 + Math.sin(now * 1.3 + i) * 0.14,
+        life * tall * 1.05,
+        at.z + (((i * 0.381966) % 1) - 0.5) * wide,
+      );
+    }
+    place.needsUpdate = true;
   }
 
   private listen(): void {
@@ -250,6 +328,11 @@ export class Stage {
     this.shown?.crowd.dispose();
     this.skin?.dispose();
     this.light.dispose();
+    this.floor.geometry.dispose();
+    this.floor.material.alphaMap?.dispose();
+    this.floor.material.dispose();
+    this.sparks.geometry.dispose();
+    this.sparks.material.dispose();
     this.renderer.dispose();
   }
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { sceneOf } from "../ui/art";
 import { GameNav } from "../ui/GameNav";
 import { Icon } from "./icons";
 
@@ -13,6 +14,9 @@ export function HallHead(p: {
   heading?: "h1" | "h2";
   /** What the player has, next to the title. */
   wallet?: ReactNode;
+  /** Another name and another place behind it: a lair and a siege are not the table of battles. */
+  title?: string;
+  scene?: string;
   onPage: (page: Page) => void;
   /** The way to the map of the game. */
   onMap?: () => void;
@@ -20,17 +24,19 @@ export function HallHead(p: {
   onLeave?: () => void;
 }) {
   const Title = p.heading ?? (p.onLeave ? "h2" : "h1");
+  const scene = sceneOf(p.scene ?? p.page);
   return (
     <>
-      <header>
+      {scene && <img className="ui-scene" src={scene} alt="" />}
+      <header className="ui-top">
         {p.onLeave && (
           <button type="button" className="fb-round" onClick={p.onLeave} aria-label="Назад">
             <Icon name="back" />
           </button>
         )}
-        <Title className="fb-hall-title">{pages[p.page]}</Title>
         {p.wallet}
       </header>
+      <Title className="fb-hall-title">{p.title ?? pages[p.page]}</Title>
       <GameNav
         at={p.page}
         admin={p.admin}

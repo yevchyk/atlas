@@ -5,14 +5,6 @@ import objectsJson from "../../../../content/world/objects.json";
 const kinds = new Map(objectsJson.objects.map((o) => [o.id, o]));
 export const placeName = (kind: string): string => (kind === "outpost" ? "Аванпост" : (kinds.get(kind)?.name ?? kind));
 
-const painted = import.meta.glob("../ui/art/places/*.{webp,png}", {
-  eager: true,
-  import: "default",
-  query: "?url",
-}) as Record<string, string>;
-export const placePicture = (kind: string): string | null =>
-  Object.entries(painted).find(([path]) => path.replace(/^.*\/|\.\w+$/g, "") === kind)?.[1] ?? null;
-
 /** The background of a place without a painting. */
 const colors: Record<string, string> = {
   outpost: "#2f6f8a",

@@ -5,11 +5,12 @@ import objectsJson from "../../../../content/world/objects.json";
 import outpostRules from "../../../../content/world/outposts.json";
 import { plural } from "../battle3d/band";
 import { Icon } from "../battle3d/icons";
+import { placeOf } from "../ui/art";
 import { Price } from "../ui/Resource";
 import { clock, far } from "../ui/words";
 import { type Around, besideCell } from "./around";
 import { PlaceSign } from "./PlaceSign";
-import { placeColor, placeName, placePicture } from "./places";
+import { placeColor, placeName } from "./places";
 import "./spot.css";
 
 interface Props {
@@ -41,7 +42,7 @@ function Sources({ of }: { of: OutpostSite["objects"] }) {
 export function Spot(p: Props) {
   const { item } = p;
   const kind = item.spot?.object ?? "outpost";
-  const picture = placePicture(kind);
+  const picture = placeOf(kind);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     close.current?.focus({ preventScroll: true });

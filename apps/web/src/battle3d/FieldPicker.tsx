@@ -22,8 +22,8 @@ export function Versus({ own, foe }: { own?: string; foe?: string }) {
   );
 }
 
-/** Ready battles in one row under the thumb, so that the length and the army stay in sight. */
-export function FieldPicker(p: { known: Roster; pick: string; onPick: (id: string) => void }) {
+/** Ready battles in one row under the thumb; a touch opens one. */
+export function FieldPicker(p: { known: Roster; pick: string | null; onPick: (id: string) => void }) {
   const row = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another field is the reason to move
   useEffect(() => {
@@ -33,22 +33,19 @@ export function FieldPicker(p: { known: Roster; pick: string; onPick: (id: strin
       box.scrollTo({ left: card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2, behavior: "smooth" });
   }, [p.pick]);
   return (
-    <div className="fb-scenarios" role="radiogroup" aria-label="Битва" ref={row}>
+    <div className="fb-scenarios" ref={row}>
       {scenarios.map((s) => {
         const [own, foe] = facesOf(s, p.known);
         return (
-          // biome-ignore lint/a11y/useSemanticElements: a card with a picture is chosen, not a dot
           <button
             key={s.id}
             type="button"
-            role="radio"
-            aria-checked={s.id === p.pick}
+            aria-haspopup="dialog"
             className={s.id === p.pick ? "on" : ""}
             onClick={() => p.onPick(s.id)}
           >
             <Versus {...(own ? { own } : {})} {...(foe ? { foe } : {})} />
             <b>{s.name}</b>
-            <small>{s.about}</small>
           </button>
         );
       })}

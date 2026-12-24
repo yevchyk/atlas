@@ -11,8 +11,8 @@
   grid-template-columns: 78px minmax(0, 1fr);
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid rgb(240 210 140 / 46%);
-  background: #13242a;
+  border: 1px solid rgb(234 193 127 / 46%);
+  background: #231f1b;
   box-shadow: 0 10px 34px rgb(0 0 0 / 42%);
   animation: fb-teacher-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -53,10 +53,10 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: rgb(233 217 178 / 22%);
+  background: rgb(214 196 160 / 22%);
 }
 .fb-teacher footer i.past {
-  background: rgb(240 210 140 / 60%);
+  background: rgb(234 193 127 / 60%);
 }
 .fb-teacher footer i.now {
   width: 16px;
@@ -136,12 +136,12 @@
 @keyframes fb-guide {
   0%,
   100% {
-    box-shadow: 0 0 0 2px rgb(240 210 140 / 95%);
+    box-shadow: 0 0 0 2px rgb(234 193 127 / 95%);
   }
   50% {
     box-shadow:
-      0 0 0 5px rgb(240 210 140 / 40%),
-      0 0 22px 6px rgb(240 210 140 / 34%);
+      0 0 0 5px rgb(234 193 127 / 40%),
+      0 0 22px 6px rgb(234 193 127 / 34%);
   }
 }
 @keyframes fb-guide-arrow {
@@ -177,8 +177,8 @@
   grid-template-columns: 104px minmax(0, 1fr);
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid rgb(240 210 140 / 60%);
-  background: #15272d;
+  border: 1px solid rgb(234 193 127 / 60%);
+  background: #26221d;
 }
 .fb-first > img {
   width: 100%;

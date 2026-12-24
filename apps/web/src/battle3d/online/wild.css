@@ -1,15 +1,13 @@
 /* Fighters who wait on the map: shown in the army hall and under the map, so it leans on neither of them. */
 .wild-near {
-  color: #f1ead9;
-  font:
-    500 14px / 1.35 system-ui,
-    sans-serif;
+  color: #fff3dc;
+  font: 500 14px / 1.35 var(--sans);
 }
 .page .wild-near {
   margin: 12px 0;
   padding: 14px;
   border-radius: 10px;
-  background: #15252a;
+  background: #1c1a18;
 }
 .wild-near h2 {
   margin: 0;
@@ -19,7 +17,7 @@
 }
 .wild-near.wild-near p {
   margin: 6px 0 0;
-  color: #a9b5b3;
+  color: #d1c5b2;
 }
 .wild-near.wild-near ul {
   display: grid;
@@ -46,7 +44,7 @@
   display: block;
 }
 .wild-near small {
-  color: #a9b5b3;
+  color: #d1c5b2;
 }
 .wild-near li button {
   padding: 9px 14px;
@@ -54,11 +52,11 @@
   border-radius: 8px;
   font: inherit;
   font-weight: 650;
-  color: #1d2a2c;
-  background: #f0d28c;
+  color: #211d19;
+  background: #eac17f;
 }
 .wild-near li button:disabled {
-  color: #a9b5b3;
+  color: #d1c5b2;
   background: rgb(255 255 255 / 9%);
 }
 .wild-near li a {
@@ -66,8 +64,8 @@
   border-radius: 8px;
   font-weight: 650;
   text-decoration: none;
-  color: #1d2a2c;
-  background: #f0d28c;
+  color: #211d19;
+  background: #eac17f;
 }
 .lair-mark {
   display: grid;
@@ -93,5 +91,5 @@
 }
 .lair-mark.lair-3 {
   background: #a3261c;
-  box-shadow: 0 0 0 3px rgb(240 210 140 / 55%);
+  box-shadow: 0 0 0 3px rgb(234 193 127 / 55%);
 }

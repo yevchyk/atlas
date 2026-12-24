@@ -1,30 +1,15 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
-import {
-  type Army,
-  type BandView,
-  type BattleFormatId,
-  battleFormatIds,
-  type LeaderView,
-  type NoteView,
-} from "@atlas/shared";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Army, BandView, LeaderView, NoteView } from "@atlas/shared";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
 import { type Roster, rules, scenarios } from "../data";
 import { FieldPicker } from "../FieldPicker";
 import { Icon } from "../icons";
 import { FirstCard } from "../school/FirstCard";
-import { type OwnSquad, strongest } from "../squads";
 import { time } from "../time";
 import { server } from "./api";
-import { leaderFor, OwnArmy } from "./OwnArmy";
+import { formatNames, mapSource, NewBattle } from "./NewBattle";
 import { type Push, usePush } from "./push";
-
-const formatNames: Record<BattleFormatId, string> = { quick: "Швидка", medium: "Середня", long: "Довга" };
-/** A usual battle takes about a hundred ticks. */
-const usual = (format: BattleFormatId): string => {
-  const minutes = ((rules.formats[format]?.tickSeconds ?? 0) * 100) / 60;
-  return minutes < 60 ? `≈ ${Math.round(minutes)} хв` : `≈ ${Math.round(minutes / 30) / 2} год`.replace(".", ",");
-};
 
 interface Props {
   known: Roster;
@@ -39,13 +24,8 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const [home, setHome] = useState<Army>({});
   const [bands, setBands] = useState<BandView[]>([]);
   const [nation, setNation] = useState<string | null>(null);
-  const [pick, setPick] = useState(scenarios[0]?.id ?? "");
-  const [format, setFormat] = useState<BattleFormatId>("medium");
-  const [own, setOwn] = useState(true);
-  const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
   const [leaders, setLeaders] = useState<LeaderView[]>([]);
-  const [leader, setLeader] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -57,7 +37,6 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setNation(army.nation);
       setLeaders(army.leaders);
       setNotes(news);
-      if (army.nation === null) setOwn(false);
     } catch (error) {
       setSaid(error instanceof ApiError ? error.message : "Немає зв'язку з сервером.");
     }
@@ -70,29 +49,6 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
 
   const push = usePush(load);
 
-  const squads = useMemo(() => chosen ?? strongest(home, known.troops, bands), [chosen, home, bands, known]);
-  const scenario = scenarios.find((s) => s.id === pick);
-  if (!scenario) return null;
-  const go = async () => {
-    setBusy(true);
-    setSaid(null);
-    try {
-      const leads = own ? leaderFor(leaders, leader) : null;
-      await onStarted(
-        await server.start({
-          scenario: pick,
-          army: own ? "own" : "scenario",
-          format,
-          squads: own ? squads : [],
-          ...(leads ? { leader: leads.id } : {}),
-        }),
-      );
-    } catch (error) {
-      setSaid((error as Error).message);
-      setBusy(false);
-      void load();
-    }
-  };
   const giveUp = async (id: string) => {
     try {
       await server.leave(id);
@@ -102,6 +58,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
     void load();
   };
 
+  const picked = scenarios.find((f) => f.id === pick);
   const active = battles.filter((b) => b.status === "active");
   const finished = battles.filter((b) => b.status === "finished");
   const unread = notes.filter((n) => !n.read);
@@ -149,59 +106,9 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             </div>
           </section>
         )}
-        <Alerts push={push} />
-        <h2>Нова битва</h2>
-        <FieldPicker known={known} pick={pick} onPick={setPick} />
-        <div className="fb-segment" role="radiogroup" aria-label="Скільки триває">
-          {battleFormatIds.map((f) => (
-            // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
-            <button
-              key={f}
-              type="button"
-              role="radio"
-              aria-checked={f === format}
-              className={f === format ? "on" : ""}
-              onClick={() => setFormat(f)}
-            >
-              {formatNames[f]} <small>{usual(f)}</small>
-            </button>
-          ))}
-        </div>
-        <section className="fb-army">
-          <div className="fb-segment" role="radiogroup" aria-label="Чиє військо">
-            {[true, false].map((mine) => (
-              // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
-              <button
-                key={String(mine)}
-                type="button"
-                role="radio"
-                aria-checked={mine === own}
-                className={mine === own ? "on" : ""}
-                disabled={mine && nation === null}
-                onClick={() => setOwn(mine)}
-              >
-                {mine ? "Своїм військом" : "Навчальна"}
-              </button>
-            ))}
-          </div>
-          {nation === null && <p className="fb-hint">Обери фракцію у «Війську», і матимеш своїх бійців.</p>}
-          {own ? (
-            <>
-              <OwnArmy
-                home={home}
-                bands={bands}
-                known={known}
-                squads={squads}
-                onSquads={setChosen}
-                leaders={leaders}
-                leader={leader}
-                onLeader={setLeader}
-              />
-              <p className="fb-hint">Половина поранених повертається. Перемога дає здобич і нових бійців.</p>
-            </>
-          ) : (
-            <p className="fb-hint">Військо дає сценарій. Без утрат і без здобичі.</p>
-          )}
+        <section>
+          <h2>Нова битва</h2>
+          <FieldPicker known={known} pick={pick} onPick={setPick} />
         </section>
         {finished.length > 0 && (
           <section>
@@ -222,14 +129,23 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             </ul>
           </section>
         )}
+        <Alerts push={push} />
         {said && <p role="alert">{said}</p>}
+        <small className="fb-source">{mapSource}</small>
       </div>
-      <footer>
-        <small>Карта: © OpenStreetMap contributors, Overture Maps Foundation (ODbL)</small>
-        <button type="button" className="fb-main" disabled={busy || (own && squads.length === 0)} onClick={go}>
-          На поле
-        </button>
-      </footer>
+      {picked && (
+        <NewBattle
+          scenario={picked}
+          known={known}
+          home={home}
+          bands={bands}
+          nation={nation}
+          leaders={leaders}
+          onStarted={onStarted}
+          onRefused={load}
+          onClose={() => setPick(null)}
+        />
+      )}
     </>
   );
 }

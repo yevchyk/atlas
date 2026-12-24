@@ -10,6 +10,7 @@ import {
   type Texture,
   TextureLoader,
 } from "three";
+import { noiseField } from "./grain";
 
 /**
  * Surfaces of the city. Painted textures from art/textures replace the drawn ones by name
@@ -38,22 +39,6 @@ const paintedUrl = (name: SurfaceName) => Object.entries(painted).find(([path]) 
 
 const side = 256;
 type Rgb = readonly [number, number, number];
-
-/** Noise that repeats every `period` cells, 0..1. */
-export function noiseField(seed: number, period: number): (x: number, y: number) => number {
-  const rng = createRng(seed);
-  const grid = Float32Array.from({ length: period * period }, () => rng.int(0, 1023) / 1023);
-  const wrap = (i: number) => ((i % period) + period) % period;
-  const at = (x: number, y: number) => grid[wrap(y) * period + wrap(x)] as number;
-  return (x, y) => {
-    const [x0, y0] = [Math.floor(x), Math.floor(y)];
-    const [fx, fy] = [x - x0, y - y0];
-    const [sx, sy] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
-    const top = at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx;
-    const low = at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx;
-    return top * (1 - sy) + low * sy;
-  };
-}
 
 /** Several layers of noise over a tile, 0..1. `u, v` run 0..1 across it. */
 function layered(seed: number, first: number, layers: number): (u: number, v: number) => number {

@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { Price } from "../../ui/Resource";
 import type { Roster } from "../data";
 import { Mini } from "../Mini";
+import { portraitOf } from "../portraits";
 import { Painting } from "../Result";
 import { Assault, lengths, type Target } from "./Assault";
 import { server } from "./api";
@@ -14,7 +15,7 @@ export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: Fi
     const lair = await server.lair(id);
     return {
       ...lair,
-      art: <Painting id={lair.squads.at(-1)?.troop ?? ""} />,
+      art: <Painting id={[...lair.squads].reverse().find((s) => portraitOf(s.troop))?.troop ?? "wolf"} />,
       about: (
         <>
           <div className="fb-cards">

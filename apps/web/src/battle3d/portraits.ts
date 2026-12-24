@@ -24,6 +24,8 @@ const portraitNames: Record<string, string> = { kruky: "kruky-alt" };
 
 /** The picture of a troop on its card. */
 export const portraitOf = (id: string): string | null => pick(portraitFiles, portraitNames[id] ?? id);
+/** A fighter made in the forge has no painting of its own: on the map it wears a plain cossack's face. */
+export const anyPortraitOf = (id: string): string | null => portraitOf(id) ?? portraitOf("kozak");
 export const largePortraitOf = async (id: string): Promise<string | null> =>
   (await pick(largeFiles, portraitNames[id] ?? id)?.()) ?? null;
 /** The picture of a building that gives fighters. */

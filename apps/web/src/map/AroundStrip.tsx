@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
-import { buildingOf, portraitOf } from "../battle3d/portraits";
+import { anyPortraitOf, buildingOf } from "../battle3d/portraits";
+import { placeOf } from "../ui/art";
 import { clock, far } from "../ui/words";
 import type { Around } from "./around";
 import { PlaceSign } from "./PlaceSign";
-import { placeColor, placePicture } from "./places";
+import { placeColor } from "./places";
 
 interface Props {
   list: readonly Around[];
@@ -66,10 +67,10 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
       {shown.map((a) => {
         const url =
           "card" in a.picture
-            ? portraitOf(a.picture.card)
+            ? anyPortraitOf(a.picture.card)
             : "building" in a.picture
               ? buildingOf(a.picture.building)
-              : placePicture(a.picture.place);
+              : placeOf(a.picture.place);
         const tired = a.kind === "band" && restUntil !== null;
         return (
           <li
