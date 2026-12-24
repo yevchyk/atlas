@@ -35,12 +35,10 @@ export function registerNearbyRoutes(app: FastifyInstance, pool: Pool): void {
     const stored = await getPlayerCell(pool, request.player.id);
     const ageMinutes = stored ? (Date.now() - stored.updatedAt.getTime()) / 60_000 : Number.POSITIVE_INFINITY;
     if (!stored || ageMinutes > config.location.maxAgeMinutes) {
-      return reply
-        .code(409)
-        .send({
-          error: "location_required",
-          message: "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.",
-        });
+      return reply.code(409).send({
+        error: "location_required",
+        message: "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.",
+      });
     }
     if (!withinSteps(stored.cell, cellOf(point), config.location.maxCellSteps)) {
       return reply
