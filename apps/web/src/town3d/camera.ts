@@ -54,6 +54,8 @@ export class TownCamera {
   /** Seconds without a touch until the camera begins to drift; 0 keeps it still. */
   drift = 9;
   onTap: ((x: number, y: number) => void) | null = null;
+  /** Where the eye goes when a flight is cut short: half way it may hang among the trees or behind a hill. */
+  onCut: (() => void) | null = null;
 
   constructor(
     private readonly element: HTMLElement,
@@ -91,13 +93,14 @@ export class TownCamera {
     window.addEventListener("blur", () => this.keys.clear(), { signal });
   }
 
-  /** The player has taken over: a flight ends where it is. */
+  /** The player has taken over: a flight ends at once. */
   touch(): void {
     this.touched = performance.now();
     if (!this.flight) return;
     const { done } = this.flight;
     this.flight = null;
     this.takeOver();
+    this.onCut?.();
     done?.();
   }
 
@@ -171,12 +174,14 @@ export class TownCamera {
   }
 
   private down(e: PointerEvent): void {
+    const cut = this.flying;
     this.touch();
     this.element.setPointerCapture?.(e.pointerId);
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.spin.turn = this.spin.lean = 0;
-    this.pull = 12;
-    if (this.fingers.size === 1) this.start = { x: e.clientX, y: e.clientY, moved: false, button: e.button };
+    if (!cut) this.pull = 12;
+    // The touch that ends a flight chooses nothing.
+    if (this.fingers.size === 1) this.start = { x: e.clientX, y: e.clientY, moved: cut, button: e.button };
     else this.start.moved = true;
   }
 

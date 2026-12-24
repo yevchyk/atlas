@@ -210,6 +210,7 @@ export class TownScene {
     this.shadows();
     await this.renderer.compileAsync(this.scene, this.camera.camera);
     this.camera.look(overview.x, overview.z, this.whole, true, 0);
+    this.camera.onCut = () => this.camera.look(overview.x, overview.z, this.whole, false, 0);
     onStep(1);
   }
 
