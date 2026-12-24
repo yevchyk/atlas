@@ -1,0 +1,46 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: small parts of one list, in the order they lie on it */
+/* Who leads the battles: the captain, heroes and cards that may become heroes. */
+.fb .ld ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  list-style: none;
+}
+.ld li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ld li > img,
+.ld-none {
+  width: 52px;
+  height: 58px;
+  border-radius: 7px;
+  object-fit: cover;
+  object-position: 50% 14%;
+}
+.ld-none {
+  display: grid;
+  place-items: center;
+  background: #1d3238;
+  color: var(--gold);
+}
+.ld b,
+.ld small {
+  display: block;
+}
+.ld small {
+  color: var(--dim);
+}
+.fb .ld h3 {
+  margin-top: 16px;
+  font-size: 17px;
+}
+.fb .ld button {
+  min-height: 44px;
+  padding-inline: 14px;
+}

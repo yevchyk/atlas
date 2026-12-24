@@ -107,3 +107,37 @@
 .fb-dwellings footer .ui-price {
   margin-left: auto;
 }
+.ui-crash > div {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  max-width: 340px;
+  padding: 20px;
+  font:
+    500 15px / 1.4 system-ui,
+    sans-serif;
+  text-align: center;
+}
+.ui-crash h1 {
+  margin: 0;
+  font: 700 26px / 1.15 var(--serif);
+}
+.ui-crash a {
+  padding: 8px;
+  color: var(--gold);
+}
+.ui-splash small {
+  display: block;
+  margin: 8px 0 14px;
+  color: var(--dim);
+  font:
+    500 14px / 1.4 system-ui,
+    sans-serif;
+}
+/* A way to another page that looks like the button it stands for. */
+.fb a.fb-main {
+  display: grid;
+  place-items: center;
+  color: #1d2a2c;
+  text-decoration: none;
+}

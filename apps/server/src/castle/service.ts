@@ -90,7 +90,10 @@ async function requireRoom(client: PoolClient, cell: CellId, ownId: string | nul
     [center.lng, center.lat, rules.minDistanceMeters, ownId],
   );
   if ((rows[0]?.n ?? 0) > 0) {
-    throw new CastleError("too_close", `Інший замок ближче ніж ${rules.minDistanceMeters} м.`);
+    throw new CastleError(
+      "too_close",
+      `Інший замок ближче ніж ${rules.minDistanceMeters} м. Відійди трохи далі й спробуй знову.`,
+    );
   }
 }
 

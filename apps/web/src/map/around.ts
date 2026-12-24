@@ -4,19 +4,27 @@ import {
   distanceMeters,
   type LatLng,
   type NearbyObjectView,
+  type OutpostSite,
+  type OutpostView,
   type PublicCastleView,
   type WildView,
 } from "@atlas/shared";
 import timing from "../../../../content/battle/timing.json";
 import castleRules from "../../../../content/castle/rules.json";
+import chestRules from "../../../../content/world/chests.json";
+import outpostRules from "../../../../content/world/outposts.json";
+import { placeName } from "./places";
 
-/** Something around the player worth walking to: fighters who wait, a lair, a castle. */
+/**
+ * Something around the player worth walking to: fighters who wait, a lair, a castle, a chest, an own outpost, the spot
+ * for a new one, or a place that gives resources to an outpost near it.
+ */
 export interface Around {
   key: string;
-  kind: "band" | "lair" | "castle";
+  kind: "band" | "lair" | "castle" | "chest" | "outpost" | "site" | "place";
   title: string;
   /** Picture: a troop's card, or a building. */
-  picture: { card: string } | { building: string };
+  picture: { card: string } | { building: string } | { place: string };
   at: LatLng;
   metres: number;
   /** How many fighters wait, or how strong the lair is. */
@@ -27,15 +35,26 @@ export interface Around {
   /** Where the button leads; bands are called on the spot instead. */
   href: string | null;
   band: { cell: string; name: string; troop: string } | null;
+  /** What the panel of the place tells about: an id, and the kind and level of a world object. */
+  spot: { id: string; object: string; level: number } | null;
 }
+
+/** What stands on the ground, as the server has told it. */
+export interface Spotted {
+  outposts: readonly OutpostView[];
+  site: OutpostSite | null;
+  /** Chests that are empty already. */
+  opened: ReadonlySet<string>;
+}
+const nothing: Spotted = { outposts: [], site: null, opened: new Set() };
 
 const lairNames = ["Мале лігво", "Лігво", "Велике лігво"];
 /** What the picture of a lair promises: the stronger, the larger the beast. */
 const lairFaces = ["wolf", "bear", "moss-sentinel"];
 
-function besideCell(from: LatLng, to: LatLng): boolean {
+export function besideCell(from: LatLng, to: LatLng, steps = timing.startMaxCellSteps): boolean {
   try {
-    return cellSteps(cellOf(from), cellOf(to)) <= timing.startMaxCellSteps;
+    return cellSteps(cellOf(from), cellOf(to)) <= steps;
   } catch {
     // Too far even to measure in cells.
     return false;
@@ -48,6 +67,7 @@ export function around(
   wild: WildView | null,
   objects: readonly NearbyObjectView[],
   castles: readonly PublicCastleView[],
+  { outposts, site, opened }: Spotted = nothing,
 ): Around[] {
   const bands = (wild?.bands ?? []).map<Around>((b) => ({
     key: `band:${b.cell}`,
@@ -61,6 +81,7 @@ export function around(
     mine: false,
     href: null,
     band: { cell: b.cell, name: b.name, troop: b.troop },
+    spot: null,
   }));
   const lairs = objects
     .filter((o) => o.kind === "lair")
@@ -76,6 +97,7 @@ export function around(
       mine: false,
       href: `#/battles/lair/${encodeURIComponent(o.id)}`,
       band: null,
+      spot: null,
     }));
   const keeps = castles.map<Around>((c) => ({
     key: `castle:${c.id}`,
@@ -89,6 +111,63 @@ export function around(
     mine: c.mine,
     href: c.mine ? "#/battles/fort" : `#/battles/castle/${c.id}`,
     band: null,
+    spot: null,
   }));
-  return [...bands, ...lairs, ...keeps].sort((a, b) => Number(b.open) - Number(a.open) || a.metres - b.metres);
+  const things = objects
+    .filter((o) => o.kind !== "lair" && !opened.has(o.id))
+    .map<Around>((o) => {
+      const chest = o.kind === "chest";
+      return {
+        key: `${chest ? "chest" : "place"}:${o.id}`,
+        kind: chest ? "chest" : "place",
+        title: placeName(o.kind),
+        picture: { place: o.kind },
+        at: { lat: o.lat, lng: o.lng },
+        metres: distanceMeters(position, o),
+        mark: "I".repeat(Math.min(3, o.level)),
+        open: chest && besideCell(position, o, chestRules.presence.maxCellSteps),
+        mine: false,
+        href: null,
+        band: null,
+        spot: { id: o.id, object: o.kind, level: o.level },
+      };
+    });
+  const posts = outposts.map<Around>((o) => ({
+    key: `outpost:${o.id}`,
+    kind: "outpost",
+    title: placeName("outpost"),
+    picture: { place: "outpost" },
+    at: { lat: o.lat, lng: o.lng },
+    metres: distanceMeters(position, o),
+    mark: "",
+    open:
+      Object.values(o.ready).some((n) => n > 0) && besideCell(position, o, outpostRules.presence.collectMaxCellSteps),
+    mine: true,
+    href: null,
+    band: null,
+    spot: { id: o.id, object: "outpost", level: 1 },
+  }));
+  // A free place is offered only where an outpost would bring something.
+  const free: Around[] =
+    site && site.problem === null && Object.keys(site.rates).length > 0
+      ? [
+          {
+            key: "site",
+            kind: "site",
+            title: "Аванпост тут",
+            picture: { place: "outpost" },
+            at: position,
+            metres: 0,
+            mark: "",
+            open: true,
+            mine: false,
+            href: null,
+            band: null,
+            spot: { id: "site", object: "outpost", level: 1 },
+          },
+        ]
+      : [];
+  return [...bands, ...lairs, ...keeps, ...things, ...posts, ...free].sort(
+    (a, b) => Number(b.open) - Number(a.open) || a.metres - b.metres,
+  );
 }

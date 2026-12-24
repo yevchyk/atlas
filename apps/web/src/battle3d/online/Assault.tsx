@@ -1,7 +1,7 @@
 import type { FieldBattleReply, LairAttack } from "@atlas/battle/field";
 import type { ArmyView, BattleFormatId } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import type { Roster } from "../data";
+import { type Roster, rules } from "../data";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
 import { server } from "./api";
@@ -9,10 +9,16 @@ import { leaderFor, OwnArmy } from "./OwnArmy";
 import "../battle3d.css";
 import "../result.css";
 
+/** The longest a battle can last, by the rules: "до 8 хвилин", "до 4 годин". */
+function longest(format: BattleFormatId): string {
+  const { tickSeconds = 0, maxTicks = 0 } = rules.formats[format] ?? {};
+  const minutes = Math.ceil((tickSeconds * maxTicks) / 60);
+  return minutes < 90 ? `до ${minutes} хвилин` : `до ${Math.ceil(minutes / 60)} годин`;
+}
 export const lengths: Record<BattleFormatId, string> = {
-  quick: "до 40 хвилин",
-  medium: "до 4 годин",
-  long: "до доби",
+  quick: longest("quick"),
+  medium: longest("medium"),
+  long: longest("long"),
 };
 
 /** How the armies compare, in words: the number alone says little to somebody who has not fought yet. */

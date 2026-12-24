@@ -1,0 +1,85 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: small parts of one panel, in the order they lie on it */
+/* A word from the player about a problem, and the list of them for an admin. */
+.fb-panel.rp {
+  width: min(460px, calc(100vw - 24px));
+  box-sizing: border-box;
+  margin: auto;
+  padding: 18px;
+  color: #f1ead9;
+  background: #13262c;
+  font:
+    500 15px / 1.4 system-ui,
+    sans-serif;
+}
+.rp::backdrop {
+  background: rgb(6 14 17 / 70%);
+}
+.rp form,
+.rp label {
+  display: grid;
+  gap: 10px;
+}
+.rp h2 {
+  margin: 0;
+  font:
+    700 22px / 1.15 Alegreya,
+    Georgia,
+    serif;
+}
+.rp textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgb(233 217 178 / 30%);
+  border-radius: 8px;
+  background: #0d1c22;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.rp small {
+  color: #a9b5b3;
+}
+.rp footer {
+  display: flex;
+  gap: 8px;
+}
+.rp button {
+  min-height: 44px;
+  margin-top: 6px;
+}
+.rp-page {
+  overflow-y: auto;
+  padding: 20px max(16px, calc(50% - 360px));
+  user-select: text;
+}
+.rp-page h1 {
+  margin: 0 0 6px;
+  font: 700 26px / 1.15 var(--serif);
+}
+.rp-page a {
+  color: var(--gold);
+}
+.fb.rp-page ul {
+  margin-top: 14px;
+  list-style: none;
+}
+.rp-page li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.rp-page li p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rp-page li small {
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.rp-page li.done {
+  opacity: 0.55;
+}

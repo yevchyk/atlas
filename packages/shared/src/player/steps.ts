@@ -6,7 +6,7 @@ import type { PlayerProgress } from "./levels";
 export const stepChecks = ["nation", "lair", "outpost", "castle", "dwelling", "chest", "wild", "fort", "hero"] as const;
 export type StepCheck = (typeof stepChecks)[number];
 /** The screen where the step is done. */
-export const stepPlaces = ["map", "battles", "army", "castle", "fort"] as const;
+export const stepPlaces = ["map", "army", "castle", "fort"] as const;
 export type StepPlace = (typeof stepPlaces)[number];
 
 /** content/steps.json: what a new player does first. */

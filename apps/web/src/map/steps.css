@@ -1,0 +1,74 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: small parts of one panel, in the order they lie on it */
+/* What to do next: one line over the map, the whole list on a touch. */
+.fb .st {
+  justify-self: center;
+  width: min(460px, calc(100% - 24px));
+  box-sizing: border-box;
+  margin: 0 12px 10px;
+  padding: 6px 8px 6px 14px;
+  background: rgb(13 28 34 / 94%);
+}
+/* The first battle is offered first: one thing at a time. */
+.fb-first ~ .st {
+  display: none;
+}
+.st-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fb .st-next > button:first-child {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: grid;
+  gap: 1px;
+  text-align: left;
+}
+.st-next small {
+  color: var(--gold);
+  font-size: 12px;
+}
+.st-next b {
+  font: 700 18px / 1.12 var(--serif);
+}
+.st-next span:not(.ui-price, .ui-price span) {
+  color: var(--dim);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+.fb .st .fb-main {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  text-decoration: none;
+}
+.fb .st ol {
+  max-height: 42vh;
+  overflow-y: auto;
+  margin: 6px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.st li {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.st li > span:not(.ui-price) {
+  color: var(--dim);
+  text-wrap: pretty;
+}
+.st li.past {
+  color: var(--dim);
+}
+.st li.ready b {
+  color: var(--gold);
+}
+.st li small {
+  font-weight: 500;
+}

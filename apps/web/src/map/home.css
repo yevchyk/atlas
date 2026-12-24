@@ -125,6 +125,14 @@
 .gh-menu small {
   color: var(--dim);
 }
+.gh-menu .gh-level {
+  flex-wrap: wrap;
+  padding-top: 0;
+}
+.gh-level .fb-bar {
+  order: 1;
+  width: 100%;
+}
 .fb .gh-menu > a,
 .fb .gh-menu > button {
   padding: 12px 10px;
@@ -259,14 +267,14 @@
   font: 700 14px / 1.35 var(--serif);
   font-variant-numeric: lining-nums;
 }
-.gh-card span {
+.gh-card .gh-title {
   position: absolute;
   inset: auto 0 0;
   display: grid;
   padding: 34px 10px 9px;
   background: linear-gradient(transparent, rgb(8 18 22 / 90%) 58%);
 }
-.gh-around li.open:has(.fb-main) .gh-card span {
+.gh-around li.open:has(.fb-main) .gh-card .gh-title {
   padding-bottom: 50px;
 }
 .gh-card b {

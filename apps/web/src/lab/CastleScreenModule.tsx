@@ -1,9 +1,8 @@
 import type { CastleBuildingsView, CastleView, HeroView } from "@atlas/shared";
 import { useMemo, useState } from "react";
-import { creatureName } from "../castle/CastlePage";
 import { CastleScreen } from "../castle/CastleScreen";
 import { CastleTabs } from "../castle/CastleTabs";
-import { factionName } from "../castle/PlaceCastle";
+import { creatureName } from "../castle/creatures";
 import { InFrame } from "./InFrame";
 
 const HOUR = 3_600_000;
@@ -72,8 +71,8 @@ function fixture(now: number): { castle: CastleView; view: CastleBuildingsView; 
         },
         {
           id: "grove-dwelling-1",
-          name: "Гай вартових",
-          description: "Житло першого рівня фракції «Вартові гаю».",
+          name: "Заповідний гай",
+          description: "Старий ліс за муром. Щотижня звідси приходять ті, кого можна найняти.",
           level: 1,
           maxLevel: 2,
           construction: null,
@@ -147,7 +146,7 @@ export function CastleScreenModule() {
             <CastleTabs at="household" />
             <CastleScreen
               castle={data.castle}
-              factionName={factionName(data.castle.faction)}
+              factionName="Вольниця"
               view={data.view}
               receivedAt={receivedAt}
               heroes={data.heroes}

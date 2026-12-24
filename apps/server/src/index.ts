@@ -8,7 +8,9 @@ import { loadFieldContent } from "./field/content";
 import { setNoteCarrier } from "./field/notes";
 import { startFieldTimers } from "./field/queue";
 import { loadHeroConfig } from "./heroes/config";
+import { loadPlayerConfig } from "./player/config";
 import { pushCarrier } from "./push/service";
+import { loadChestRules } from "./world/chests";
 
 const config = loadConfig();
 // Refuse to start on content the tests would reject.
@@ -16,6 +18,8 @@ loadContent();
 loadCastleRules();
 loadHeroConfig();
 loadFieldContent();
+loadPlayerConfig();
+loadChestRules();
 const pool = createPool(config.databaseUrl);
 const app = buildApp({ config, pool, logger: true });
 setNoteCarrier(pushCarrier(pool, config.pushContact, (msg) => app.log.warn(msg)));
@@ -33,6 +37,13 @@ app.addHook("onClose", async () => {
   for (const stop of stopTimers) await stop();
   await pool.end();
 });
+
+// Lets go of the port and the database when the game is stopped or updated.
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void app.close().finally(() => process.exit(0));
+  });
+}
 
 app.listen({ port: config.port, host: config.host }).catch((error) => {
   app.log.error(error);

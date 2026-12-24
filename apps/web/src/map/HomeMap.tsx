@@ -1,4 +1,4 @@
-import type { LatLng, LocationAccepted, NearbyResponse, PublicCastleView } from "@atlas/shared";
+import type { LatLng, NearbyResponse, PublicCastleView } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../api";
@@ -6,9 +6,10 @@ import type { Player } from "../auth/session";
 import { useWild } from "../battle3d/online/useWild";
 import { FirstCard } from "../battle3d/school/FirstCard";
 import { useWallet } from "../economy/wallet";
-import { getGpsStatus, restartGps, startGps, subscribeGpsStatus } from "../location/gps";
-import { type GpsStatus, type ReportedFix, shouldReport } from "../location/gps-status";
+import { getGpsStatus, restartGps, subscribeGpsStatus } from "../location/gps";
+import type { GpsStatus } from "../location/gps-status";
 import { LocationNotice } from "../location/LocationNotice";
+import { useReports } from "../location/report";
 import {
   getMode,
   getPosition,
@@ -18,14 +19,16 @@ import {
   subscribePosition,
 } from "../location/store";
 import { GameNav, hrefOf } from "../ui/GameNav";
-import { Wallet } from "../ui/Resource";
+import { Price, Wallet } from "../ui/Resource";
 import { AroundStrip } from "./AroundStrip";
 import { around } from "./around";
 import { Fronts, useFronts } from "./Fronts";
 import { GameMap } from "./GameMap";
 import { addMedallions, setMedallions } from "./medallions";
-import { addObjectsLayer, setObjects } from "./objects-layer";
 import { PlayerMenu } from "./PlayerMenu";
+import { Spot } from "./Spot";
+import { Steps, useSteps } from "./Steps";
+import { useSpots } from "./useSpots";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./home.css";
@@ -37,42 +40,25 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const [position, setPosition] = useState<PlayerPosition | null>(getPosition());
   const [status, setStatus] = useState<GpsStatus>(getGpsStatus());
   const [mode, setModeState] = useState<PositionMode>(getMode());
-  const lastReport = useRef<ReportedFix | null>(null);
   const [nearby, setNearby] = useState<NearbyResponse | null>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  const [reports, setReports] = useState(0);
-  const [refused, setRefused] = useState<string | null>(null);
+  const { count: told, refused } = useReports();
+  const [again, setAgain] = useState(0);
+  /** Grows with every reason to ask what is around: an accepted report, or the end of a window. */
+  const reports = told === 0 ? 0 : told + again;
+  const [streets, setStreets] = useState(true);
   const [castles, setCastleList] = useState<PublicCastleView[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const wild = useWild(reports);
+  const spots = useSpots(position, reports);
+  const steps = useSteps(`${reports} ${wild.said?.text} ${spots.news?.text}`);
+  const [sheet, setSheet] = useState<string | null>(null);
   const fronts = useFronts();
   const balances = useWallet();
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
   useEffect(() => subscribeMode(setModeState), []);
-  useEffect(() => startGps(), []);
-
-  useEffect(() => {
-    if (!position) return;
-    const fix = { lat: position.lat, lng: position.lng, at: Date.now() };
-    if (!shouldReport(lastReport.current, fix)) return;
-    lastReport.current = fix;
-    api<LocationAccepted>("/location", {
-      method: "POST",
-      body: { lat: position.lat, lng: position.lng, accuracy: position.accuracy, source: position.source },
-    })
-      .then(() => {
-        setRefused(null);
-        setReports((n) => n + 1);
-      })
-      .catch((error: unknown) => {
-        // Not fatal for the map; the next fix retries.
-        lastReport.current = null;
-        if (error instanceof ApiError && error.code === "impossible_movement") setRefused(error.message);
-        else console.warn("location report failed", error);
-      });
-  }, [position]);
 
   // What is around: asked after every accepted report (the server keeps the set for the window).
   // biome-ignore lint/correctness/useExhaustiveDependencies: refetch on accepted reports, not on every fix
@@ -98,33 +84,41 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   useEffect(() => {
     if (!nearby) return;
     const wait = new Date(nearby.refreshesAt).getTime() - Date.now() + 1_000;
-    const timer = setTimeout(() => setReports((n) => n + 1), Math.max(1_000, wait));
+    const timer = setTimeout(() => setAgain((n) => n + 1), Math.max(1_000, wait));
     return () => clearTimeout(timer);
   }, [nearby]);
 
   const list = useMemo(
-    () => (position ? around(position, wild.view, nearby?.objects ?? [], castles) : []),
-    [position, wild.view, nearby, castles],
+    () =>
+      position
+        ? around(position, wild.view, nearby?.objects ?? [], castles, {
+            outposts: spots.outposts,
+            site: spots.site,
+            opened: spots.opened,
+          })
+        : [],
+    [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened],
   );
 
   const onReady = useCallback((instance: MapLibreMap) => {
-    addObjectsLayer(instance);
-    addMedallions(instance, setPicked);
+    addMedallions(instance, (key) => {
+      setPicked(key);
+      setSheet(/^(place|chest|outpost):/.test(key) ? key : null);
+    });
+    // Streets come from another server than the game: without them everything else still works.
+    instance.on("error", (event) => "sourceId" in event && setStreets(false));
+    instance.on("data", (event) => "tile" in event && setStreets(true));
     // The player stands above the cards, not behind them.
     instance.setPadding({ top: 70, bottom: 230, left: 0, right: 0 });
     setMap(instance);
   }, []);
 
   useEffect(() => {
-    if (map && nearby)
-      setObjects(
+    if (map)
+      void setMedallions(
         map,
-        nearby.objects.filter((o) => o.kind !== "lair"),
+        list.filter((a) => a.kind !== "site"),
       );
-  }, [map, nearby]);
-
-  useEffect(() => {
-    if (map) void setMedallions(map, list);
   }, [map, list]);
 
   // Whatever lies at the bottom, the map's own signs stand above it.
@@ -138,12 +132,14 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
     return () => watch.disconnect();
   }, []);
 
+  const opened = sheet === null ? undefined : list.find((a) => a.key === sheet);
+  const act = (work: Promise<boolean>) => void work.then((ok) => ok && setSheet(null));
   const lost = mode !== "simulator" && !position && status.kind !== "active";
   return (
     <main className="fb gh" ref={screen}>
       <GameMap center={position ?? kyiv} player={position} follow height="100%" onReady={onReady} />
       <header className="gh-top">
-        <PlayerMenu player={player} onLeave={onLeave} />
+        <PlayerMenu player={player} progress={steps.view?.progress ?? null} onLeave={onLeave} />
         <Wallet balances={balances} />
       </header>
       <Fronts battles={fronts} />
@@ -158,6 +154,14 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             <span role="status">{wild.said.text}</span>
           </button>
         )}
+        {spots.news && (
+          <button type="button" className="gh-say" onClick={spots.forget}>
+            <span role="status">
+              {spots.news.text} {spots.news.gain && <Price of={spots.news.gain} />}
+            </span>
+          </button>
+        )}
+        {!streets && <p className="gh-say">Вулиці не вантажаться. Перевір інтернет, решта гри працює.</p>}
         {!lost && (
           <FirstCard
             home
@@ -166,18 +170,42 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             }}
           />
         )}
+        {!lost && !opened && (
+          <Steps view={steps.view} busy={steps.busy} said={steps.said} onClaim={(id) => void steps.claim(id)} />
+        )}
+        {opened && position && (
+          <Spot
+            key={opened.key}
+            item={opened}
+            position={position}
+            outposts={spots.outposts}
+            site={spots.site}
+            busy={spots.busy}
+            onPlace={() => act(spots.place())}
+            onCollect={(id) => act(spots.collect(id))}
+            onRemove={(id) => act(spots.remove(id))}
+            onOpen={(id) => act(spots.open(id))}
+            onClose={() => setSheet(null)}
+          />
+        )}
         {lost ? (
           <LocationNotice status={status} onRetry={restartGps} />
         ) : (
           <AroundStrip
             list={list}
             picked={picked}
-            busy={wild.busy}
+            busy={wild.busy || spots.busy}
             restUntil={wild.restUntil}
             asked={reports > 0}
+            onSpot={(item) => {
+              if (item.kind === "chest" && item.spot) act(spots.open(item.spot.id));
+              else if (item.kind === "outpost" && item.spot) act(spots.collect(item.spot.id));
+              else setSheet(item.key);
+            }}
             onCall={(band) => void wild.call(band)}
             onPick={(item) => {
               setPicked(item.key);
+              setSheet(item.spot ? item.key : null);
               map?.easeTo({ center: [item.at.lng, item.at.lat], duration: 600 });
             }}
           />

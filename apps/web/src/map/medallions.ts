@@ -1,6 +1,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { buildingOf, portraitOf } from "../battle3d/portraits";
 import type { Around } from "./around";
+import { placeColor, placePicture, placeSign } from "./places";
 
 /** Marks on the map drawn from the same paintings as the cards: a face in a ring says more than a dot. */
 
@@ -11,17 +12,30 @@ const SOURCE = "around";
 const ringOf = (a: Around): string => {
   if (a.kind === "lair") return "#c2452d";
   if (a.kind === "castle") return a.mine ? "#8fd3e8" : "#f1ead9";
+  if (a.kind === "outpost") return a.open ? "#f0d28c" : "#8fd3e8";
   return a.open ? "#f0d28c" : "#a9b5b3";
 };
-const nameOf = (a: Around): string =>
-  [a.kind, "card" in a.picture ? a.picture.card : a.picture.building, a.mark, ringOf(a)].join("|");
+const pictureOf = (a: Around): string =>
+  "card" in a.picture ? a.picture.card : "building" in a.picture ? a.picture.building : a.picture.place;
+/** Squares are what somebody has built, circles are who or what waits there. */
+const built = (a: Around): boolean => a.kind === "castle" || a.kind === "outpost";
+/** Mines and mills are the background of the walk: smaller than what can be acted upon. */
+const sizeOf = (a: Around): number => (a.kind === "place" ? 0.68 : a.kind === "chest" ? 0.84 : 1);
+const nameOf = (a: Around): string => [a.kind, pictureOf(a), a.mark, ringOf(a)].join("|");
 
 async function draw(a: Around): Promise<ImageData | null> {
-  const url = "card" in a.picture ? portraitOf(a.picture.card) : buildingOf(a.picture.building);
-  if (!url) return null;
+  const url =
+    "card" in a.picture
+      ? portraitOf(a.picture.card)
+      : "building" in a.picture
+        ? buildingOf(a.picture.building)
+        : placePicture(a.picture.place);
+  if (!url && !("place" in a.picture)) return null;
   const img = new Image();
-  img.src = url;
-  await img.decode();
+  if (url) {
+    img.src = url;
+    await img.decode();
+  }
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const c = canvas.getContext("2d");
@@ -29,7 +43,7 @@ async function draw(a: Around): Promise<ImageData | null> {
   const [mid, r] = [SIZE / 2, 38];
   const shape = () => {
     c.beginPath();
-    if (a.kind === "castle") c.roundRect(mid - r, mid - r, r * 2, r * 2, 16);
+    if (built(a)) c.roundRect(mid - r, mid - r, r * 2, r * 2, 16);
     else c.arc(mid, mid, r, 0, Math.PI * 2);
   };
   c.save();
@@ -37,25 +51,38 @@ async function draw(a: Around): Promise<ImageData | null> {
   c.shadowBlur = 9;
   c.shadowOffsetY = 4;
   shape();
-  c.fillStyle = "#15252a";
+  c.fillStyle = url || !("place" in a.picture) ? "#15252a" : placeColor(a.picture.place);
   c.fill();
   c.restore();
+  if (!url) {
+    // No painting yet: a line drawing on the colour of the place.
+    c.save();
+    c.translate(mid - 24, mid - 26);
+    c.scale(2, 2);
+    c.strokeStyle = "#f7ecd6";
+    c.lineWidth = 1.7;
+    c.lineCap = c.lineJoin = "round";
+    c.stroke(new Path2D(placeSign(pictureOf(a))));
+    c.restore();
+  }
   c.save();
   shape();
   c.clip();
   // Faces sit in the upper part of a card, a building fills its picture.
-  const side = a.kind === "castle" ? img.naturalHeight * 0.92 : img.naturalWidth * 0.86;
-  c.drawImage(
-    img,
-    (img.naturalWidth - side) / 2,
-    a.kind === "castle" ? img.naturalHeight * 0.05 : img.naturalHeight * 0.03,
-    side,
-    side,
-    mid - r,
-    mid - r,
-    r * 2,
-    r * 2,
-  );
+  const whole = !("card" in a.picture);
+  const side = whole ? img.naturalHeight * 0.92 : img.naturalWidth * 0.86;
+  if (url)
+    c.drawImage(
+      img,
+      (img.naturalWidth - side) / 2,
+      whole ? img.naturalHeight * 0.05 : img.naturalHeight * 0.03,
+      side,
+      side,
+      mid - r,
+      mid - r,
+      r * 2,
+      r * 2,
+    );
   c.restore();
   shape();
   c.lineWidth = 6;
@@ -88,7 +115,7 @@ export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): 
     layout: {
       "icon-image": ["get", "icon"],
       "icon-allow-overlap": true,
-      "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.6, 15, 1],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 12, ["*", 0.6, ["get", "size"]], 15, ["get", "size"]],
       "symbol-sort-key": ["get", "order"],
     },
   });
@@ -111,7 +138,7 @@ export async function setMedallions(map: MapLibreMap, list: readonly Around[]): 
     type: "FeatureCollection",
     features: list.map((a, i) => ({
       type: "Feature",
-      properties: { key: a.key, icon: nameOf(a), order: -i },
+      properties: { key: a.key, icon: nameOf(a), size: sizeOf(a), order: a.kind === "place" ? -1000 - i : -i },
       geometry: { type: "Point", coordinates: [a.at.lng, a.at.lat] },
     })),
   });

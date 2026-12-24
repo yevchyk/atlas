@@ -55,7 +55,8 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
         attributionControl: { compact: false, customAttribution: osmAttribution },
       });
       instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      instance.on("load", () => onReady?.(instance));
+      // Not "load": that one waits for the tiles, and without them the game around the player would never appear.
+      instance.once("style.load", () => onReady?.(instance));
       // Only drags by the player pause following; programmatic camera moves have no originalEvent.
       instance.on("dragstart", (event) => {
         if (event.originalEvent) setFollowing(false);
