@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { buildingOf, portraitOf } from "../battle3d/portraits";
+import { anyPortraitOf, buildingOf } from "../battle3d/portraits";
 import { clock, far } from "../ui/words";
 import type { Around } from "./around";
 
@@ -38,7 +38,7 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onCa
   return (
     <ul className="gh-around" ref={row} aria-label="Поруч">
       {shown.map((a) => {
-        const url = "card" in a.picture ? portraitOf(a.picture.card) : buildingOf(a.picture.building);
+        const url = "card" in a.picture ? anyPortraitOf(a.picture.card) : buildingOf(a.picture.building);
         const tired = a.kind === "band" && restUntil !== null;
         return (
           <li

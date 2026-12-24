@@ -106,9 +106,9 @@ export function CastleScreen(props: CastleScreenProps) {
             <i style={{ width: `${goldCap ? Math.min(100, (goldStored / goldCap) * 100) : 0}%` }} />
           </span>
           <small>
-            {view.income.fullAt
+            {view.income.fullAt && Date.parse(view.income.fullAt) > gameNow
               ? `${(view.income.perDay.gold ?? 0).toLocaleString("uk-UA")} на добу, повна за ${duration(Date.parse(view.income.fullAt) - gameNow)}`
-              : goldCap > 0 && goldStored >= goldCap
+              : goldCap > 0 && (view.income.fullAt || goldStored >= goldCap)
                 ? "Скарбниця повна"
                 : "Ратуша ще нічого не дає"}
           </small>
