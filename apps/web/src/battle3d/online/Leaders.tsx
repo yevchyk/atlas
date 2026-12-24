@@ -1,19 +1,19 @@
 import type { ArmyView, LeaderView, PlayerCard } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
-import campaignJson from "../../../../../content/battle/campaign.json";
 import heroesJson from "../../../../../content/heroes.json";
 import { api } from "../../api";
 import { creatureName } from "../../castle/creatures";
 import { Ring } from "../../ui/Ring";
 import { troubleText } from "../../ui/trouble";
 import { clock } from "../../ui/words";
+import { leaderRules } from "../data";
 import { portraitOf } from "../portraits";
 import { server } from "./api";
 import { giftBy, Skills } from "./Skills";
 import "../battle3d.css";
 import "./leaders.css";
 
-const cardsOf: Partial<Record<string, { model: string; gift: string; spells: string[] }>> = campaignJson.leaders.cards;
+const cardsOf = leaderRules.cards;
 const doing = (l: LeaderView): string =>
   l.battleId ? "веде битву" : l.outUntil ? `оговтається о ${clock(l.outUntil)}` : "вільний";
 

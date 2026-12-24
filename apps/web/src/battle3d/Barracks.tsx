@@ -27,7 +27,6 @@ import { nations, terrains } from "./words";
 
 const storageKey = "atlas.barracks";
 const hour = 3_600_000;
-const playerNations = ["volnytsia", "kniazivstvo", "zona"] as const satisfies readonly PlayerNation[];
 
 interface Saved {
   nation: PlayerNation;
@@ -91,28 +90,23 @@ export function BarracksView(p: BarracksProps) {
   const [house, setHouse] = useState<string | null>(null);
   const inside = from.dwellings.find((d) => d.id === house);
   const within = p.dwellings.find((d) => d.id === house);
-  if (p.nation === null) return <Nations known={known} from={from} busy={p.busy} onPick={p.onNation} />;
+  const [choosing, setChoosing] = useState(false);
+  if (p.nation === null || choosing) {
+    return (
+      <Nations
+        known={known}
+        from={from}
+        busy={p.busy}
+        now={p.nation}
+        onPick={(nation) => {
+          setChoosing(false);
+          if (nation !== p.nation) p.onNation(nation);
+        }}
+      />
+    );
+  }
   return (
     <div className="fb-barracks">
-      {p.canChange && (
-        <div className="fb-segment" role="radiogroup" aria-label="Твоя фракція">
-          {playerNations.map((n) => (
-            // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={n === p.nation}
-              className={n === p.nation ? "on" : ""}
-              disabled={p.busy}
-              onClick={() => p.onNation(n)}
-            >
-              {nations[n]}
-            </button>
-          ))}
-        </div>
-      )}
-
       <Tabs label="Військо" tabs={pages} at={page} badges={{ buildings: waiting }} onGo={setPage} />
       {page === "squads" && (
         <Bands bands={p.bands} fallen={p.fallen} known={known} busy={p.busy} onBreakUp={p.onBreakUp} />
@@ -138,6 +132,15 @@ export function BarracksView(p: BarracksProps) {
         </section>
       )}
       {page === "squads" && p.nearby}
+      {page === "squads" && p.canChange && (
+        <p className="fb-side-choice">
+          Твоя фракція: <b>{nations[p.nation]}</b>. Доки нічого не збудовано, можна{" "}
+          <button type="button" disabled={p.busy} onClick={() => setChoosing(true)}>
+            обрати іншу
+          </button>
+          .
+        </p>
+      )}
 
       {page === "buildings" && p.dwellings.length > 0 && (
         <section>

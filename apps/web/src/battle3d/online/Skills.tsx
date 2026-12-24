@@ -16,7 +16,7 @@ export function Skills({ of, level }: { of: Pick<LeaderView, "gift" | "spells" |
           <b>{gift.name}.</b> {giftText(gift, level)}
         </p>
       )}
-      <ul aria-label="Чари">
+      <ul className="ld-spells" aria-label="Чари">
         {of.spells.map((s) => (
           <li key={s} title={spellName(s)}>
             <Icon name={s} size={26} />

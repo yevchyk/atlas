@@ -1,5 +1,6 @@
 import type { FieldContext } from "@atlas/battle/field";
 import {
+  campaignSchema,
   type FieldMap,
   type FieldScenario,
   type ForgedFighter,
@@ -19,6 +20,7 @@ import {
   veteranRulesSchema,
   withForged,
 } from "@atlas/shared";
+import campaignJson from "../../../../content/battle/campaign.json";
 import dwellingsJson from "../../../../content/battle/dwellings.json";
 import rulesJson from "../../../../content/battle/field.json";
 import firstJson from "../../../../content/battle/first.json";
@@ -41,6 +43,8 @@ const scenarioFiles = import.meta.glob("../../../../content/battle/scenarios/*.j
 const mapFiles = import.meta.glob("../../../../content/battle/fields/*.json", { import: "default" });
 export const rules = fieldRulesSchema.parse(rulesJson);
 export const fortRules = fortRulesSchema.parse(fortJson);
+/** Who leads whom, and what they can do. */
+export const leaderRules = campaignSchema.shape.leaders.parse(campaignJson.leaders);
 export const veterans = veteranRulesSchema.parse(veteransJson);
 export const troopList: Troop[] = troopListSchema.parse(troopsJson);
 export const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(dwellingsJson);

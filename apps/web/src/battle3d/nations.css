@@ -22,7 +22,7 @@
 .fb .nt-list > button {
   display: grid;
   grid-template-columns: 38% minmax(0, 1fr);
-  height: 150px;
+  height: 138px;
   padding: 6px;
   text-align: left;
 }
@@ -69,4 +69,27 @@
 .nt > .fb-main {
   position: sticky;
   bottom: 0;
+}
+/* The captain of the chosen side and what they can do. */
+.nt-lead {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-radius: 3px;
+  background: rgb(14 12 10 / 70%);
+}
+.nt-lead > p {
+  color: var(--ink);
+  font-size: 16px;
+}
+.fb-side-choice {
+  margin-top: 18px;
+  color: var(--dim);
+  font-size: 14px;
+  text-align: center;
+}
+.fb .fb-side-choice button {
+  padding: 8px 0;
+  color: var(--gold);
+  text-decoration: underline;
 }

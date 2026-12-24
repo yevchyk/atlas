@@ -1,6 +1,7 @@
-import type { PlayerNation, TroopSources } from "@atlas/shared";
+import { type PlayerNation, spellIds, spellsKnown, type TroopSources } from "@atlas/shared";
 import { useState } from "react";
-import type { Roster } from "./data";
+import { leaderRules, type Roster } from "./data";
+import { Skills } from "./online/Skills";
 import { portraitOf } from "./portraits";
 import { nations } from "./words";
 import "./battle3d.css";
@@ -24,17 +25,28 @@ const about: Record<PlayerNation, { face: string; join: string; say: string }> =
   },
 };
 
+/** Who leads the first battles of a nation, with what they can do at once. */
+function captainOf(nation: PlayerNation) {
+  const captain = leaderRules.captains[nation];
+  if (!captain) return null;
+  const { spells, next } = spellsKnown(captain.spells ?? spellIds, 1, leaderRules.spellsByLevel);
+  return { name: captain.name, skills: { gift: captain.gift ?? null, spells, nextSpell: next } };
+}
+
 /** The first choice of a player: whose fighters will come to them. */
 export function Nations(p: {
   known: Roster;
   from: TroopSources;
   busy?: boolean | undefined;
+  /** The nation of a player who thinks of another one. */
+  now?: PlayerNation | null;
   onPick: (nation: PlayerNation) => void;
 }) {
-  const [pick, setPick] = useState<PlayerNation>("volnytsia");
+  const [pick, setPick] = useState<PlayerNation>(p.now ?? "volnytsia");
+  const captain = captainOf(pick);
   return (
     <section className="nt">
-      <p>Вони дадуть перше військо й свої будівлі. Передумати можна, доки нічого не збудовано.</p>
+      <p>Чиї бійці прийдуть до тебе? Передумати можна, доки нічого не збудовано.</p>
       <div className="nt-list" role="radiogroup" aria-label="За кого ти">
         {(Object.keys(about) as PlayerNation[]).map((nation) => {
           const troops = p.from.dwellings
@@ -66,8 +78,16 @@ export function Nations(p: {
           );
         })}
       </div>
+      {captain && (
+        <div className="nt-lead">
+          <p>
+            Веде <b>{captain.name}</b>
+          </p>
+          <Skills of={captain.skills} level={1} />
+        </div>
+      )}
       <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onPick(pick)}>
-        {about[pick].join}
+        {pick === p.now ? "Лишитися" : about[pick].join}
       </button>
     </section>
   );
