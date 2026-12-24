@@ -124,7 +124,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   }, [map, nearby]);
 
   useEffect(() => {
-    if (map) void setMedallions(map, list);
+    if (map) setMedallions(map, list);
   }, [map, list]);
 
   // Whatever lies at the bottom, the map's own signs stand above it.

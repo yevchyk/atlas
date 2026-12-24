@@ -48,11 +48,11 @@
   text-align: center;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: #1c3036;
+  background: #26231f;
 }
 .fb .fc-tools button.on {
   border-color: var(--gold);
-  background: rgb(240 210 140 / 14%);
+  background: rgb(234 193 127 / 14%);
 }
 .fb .fc-tools button:disabled {
   opacity: 0.45;
@@ -88,7 +88,7 @@
   margin-top: 14px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgb(255 143 112 / 12%);
+  background: rgb(239 137 144 / 12%);
 }
 .fb-hall .fc-foot {
   flex-wrap: wrap;

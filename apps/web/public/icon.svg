@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>Atlas</title>
-  <rect width="512" height="512" rx="96" fill="#15252a" />
+  <rect width="512" height="512" rx="96" fill="#1c1a18" />
   <g fill="none" stroke="#f0d28c" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
     <path d="M132 386V196l52 30 40-60 32-46 32 46 40 60 52-30v190z" />
     <path d="M218 386v-62a38 38 0 0 1 76 0v62" />

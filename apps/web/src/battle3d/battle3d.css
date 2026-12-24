@@ -1,26 +1,26 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go screen by screen, each block with its own states */
 /* The battle screen: the field is everything, panels are quiet dark glass at the edges. */
 .fb {
-  --glass: rgb(12 27 33 / 88%);
-  --glass-soft: rgb(12 27 33 / 64%);
-  --line: rgb(233 217 178 / 16%);
-  --ink: #f1ead9;
-  --dim: #a9b5b3;
-  --gold: #f0d28c;
-  --own: #8fd3e8;
-  --foe: #ff8f70;
+  --glass: rgb(26 24 21 / 88%);
+  --glass-soft: rgb(26 24 21 / 64%);
+  --line: rgb(214 196 160 / 16%);
+  --ink: #fff3dc;
+  --dim: #d1c5b2;
+  --gold: #eac17f;
+  --own: #94d3df;
+  --foe: #ef8990;
+  --sans: "Alegreya Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --serif: "Alegreya", "PT Serif", Georgia, "Times New Roman", serif;
   position: fixed;
   inset: 0;
   z-index: 50;
   overflow: hidden;
-  background: #1a2426;
+  background: #1a1816;
   color: var(--ink);
-  font:
-    500 14px / 1.35 system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  font: 500 14px / 1.35 var(--sans);
+  /* The face has small letters: raised to the height the sizes below were chosen for. */
+  font-size-adjust: 0.51;
+  font-variant-numeric: lining-nums;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -45,8 +45,10 @@
   margin: 0;
   padding: 0;
 }
+.fb h1,
 .fb h2,
 .fb h3 {
+  font-size-adjust: none;
   font-family: var(--serif);
   font-weight: 700;
   letter-spacing: 0;
@@ -67,7 +69,7 @@
 }
 .fb .fb-main {
   background: var(--gold);
-  color: #1d2a2c;
+  color: #211d19;
   font-weight: 650;
   padding: 11px 22px;
   border-radius: 8px;
@@ -88,8 +90,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(rgb(10 20 24 / 62%), transparent 17%, transparent 64%, rgb(10 20 24 / 66%)),
-    radial-gradient(120% 78% at 50% 44%, transparent 58%, rgb(10 20 24 / 46%));
+    linear-gradient(rgb(14 12 10 / 62%), transparent 17%, transparent 64%, rgb(14 12 10 / 66%)),
+    radial-gradient(120% 78% at 50% 44%, transparent 58%, rgb(14 12 10 / 46%));
 }
 
 /* Labels over squads */
@@ -147,7 +149,7 @@
 }
 .fb-tag.chosen b,
 .fb-tag.chosen .fb-tag-name {
-  color: #1d2a2c;
+  color: #211d19;
 }
 .fb-tag.chosen .fb-tag-name {
   display: inline;
@@ -241,7 +243,7 @@
 .fb .fb-round.on,
 .fb .fb-pill.on {
   background: var(--gold);
-  color: #1d2a2c;
+  color: #211d19;
 }
 /* Orders in stock: drops of gold over the cards. */
 .fb-points {
@@ -252,7 +254,7 @@
   text-shadow: 0 1px 4px rgb(0 0 0 / 70%);
 }
 .fb-points small {
-  color: #d7dcd5;
+  color: #e2d8c6;
   font-variant-numeric: tabular-nums;
 }
 .fb-gems {
@@ -263,9 +265,9 @@
   width: 10px;
   height: 10px;
   transform: rotate(45deg);
-  border: 1px solid rgb(240 210 140 / 60%);
+  border: 1px solid rgb(234 193 127 / 60%);
   border-radius: 2px;
-  background: rgb(10 20 24 / 55%);
+  background: rgb(14 12 10 / 55%);
   transition: background 0.3s;
 }
 .fb-gems i.full {
@@ -397,8 +399,8 @@
   height: 104px;
   border-radius: 8px;
   overflow: hidden;
-  background: #16262b;
-  border: 1px solid rgb(233 217 178 / 30%);
+  background: #1f1c19;
+  border: 1px solid rgb(214 196 160 / 30%);
   transition:
     transform 0.15s,
     border-color 0.15s;
@@ -415,7 +417,7 @@
   content: "";
   position: absolute;
   inset: 45% 0 0;
-  background: linear-gradient(transparent, rgb(8 18 22 / 92%) 62%);
+  background: linear-gradient(transparent, rgb(14 12 10 / 92%) 62%);
 }
 .fb .fb-card.chosen {
   border: 2px solid var(--gold);
@@ -437,7 +439,7 @@
   border-radius: 5px;
   display: grid;
   place-items: center;
-  background: rgb(8 18 22 / 76%);
+  background: rgb(14 12 10 / 76%);
   color: var(--ink);
 }
 .fb-card-hero {
@@ -465,7 +467,7 @@
 .fb-card-bars i {
   height: 3px;
   border-radius: 2px;
-  background: #d9e2dc;
+  background: #e9dfcd;
   transition: width 0.5s;
 }
 .fb-card-bars i.morale {
@@ -548,7 +550,7 @@
 .fb .fb-order.on,
 .fb .fb-spell.on,
 .fb-conditions .on {
-  background: rgb(240 210 140 / 20%);
+  background: rgb(234 193 127 / 20%);
   box-shadow: inset 0 0 0 1px var(--gold);
   color: var(--gold);
 }
@@ -623,7 +625,7 @@
   line-height: 1.15;
 }
 .fb-doctrines .on {
-  background: rgb(240 210 140 / 20%);
+  background: rgb(234 193 127 / 20%);
   box-shadow: inset 0 0 0 1px var(--gold);
   color: var(--gold);
 }
@@ -646,7 +648,7 @@
   width: min(420px, calc(100% - 20px));
   box-sizing: border-box;
   padding: 8px 12px 8px 8px;
-  border-color: rgb(255 143 112 / 45%);
+  border-color: rgb(239 137 144 / 45%);
 }
 .fb-peek img {
   width: 52px;
@@ -674,7 +676,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #0f1d22;
+  background: #161412;
 }
 .fb-opening img {
   position: absolute;
@@ -696,7 +698,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 36%, rgb(15 29 34 / 88%) 64%, #0f1d22 77%);
+  background: linear-gradient(transparent 36%, rgb(22 20 18 / 88%) 64%, #161412 77%);
 }
 .fb-opening > div {
   position: absolute;
@@ -714,7 +716,7 @@
 }
 .fb-opening p {
   max-width: 330px;
-  color: #d3d8d1;
+  color: #e2d8c6;
   font-size: 15px;
   text-wrap: balance;
 }
@@ -726,7 +728,7 @@
   place-content: center;
   justify-items: center;
   gap: 10px;
-  background: #15252a;
+  background: #1c1a18;
   text-align: center;
   padding: 24px;
 }
@@ -885,7 +887,7 @@
   display: grid;
 }
 .fb-big::backdrop {
-  background: rgb(7 14 17 / 86%);
+  background: rgb(8 7 6 / 86%);
 }
 .fb-big-card {
   --edge: #b99a5e;
@@ -895,11 +897,11 @@
   aspect-ratio: 0.62;
   overflow: hidden;
   border-radius: 16px;
-  background: #0f1c20;
+  background: #171512;
   border: 2px solid var(--edge);
   box-shadow:
-    inset 0 0 0 4px rgb(8 16 19 / 88%),
-    inset 0 0 0 5px rgb(233 217 178 / 30%),
+    inset 0 0 0 4px rgb(12 10 9 / 88%),
+    inset 0 0 0 5px rgb(214 196 160 / 30%),
     0 18px 60px rgb(0 0 0 / 60%);
   animation: fb-big-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -945,7 +947,7 @@
   gap: 6px;
   padding: 5px 10px 5px 7px;
   border-radius: 8px;
-  background: rgb(8 18 22 / 74%);
+  background: rgb(14 12 10 / 74%);
   font-size: 13px;
 }
 .fb-big-text {
@@ -955,7 +957,7 @@
   gap: 7px;
   padding: 58px 16px 14px;
   border-radius: 0 0 11px 11px;
-  background: linear-gradient(transparent, rgb(9 19 23 / 80%) 52px, rgb(9 19 23 / 94%) 110px);
+  background: linear-gradient(transparent, rgb(16 14 12 / 80%) 52px, rgb(16 14 12 / 94%) 110px);
   font-size: 13.5px;
   line-height: 1.35;
 }
@@ -993,11 +995,11 @@
 .fb-big-traits button {
   padding: 5px 9px;
   border-radius: 7px;
-  background: rgb(233 217 178 / 10%);
+  background: rgb(214 196 160 / 10%);
   font-size: 13px;
 }
 .fb-big-traits button[aria-pressed="true"] {
-  background: rgb(240 210 140 / 24%);
+  background: rgb(234 193 127 / 24%);
   color: var(--gold);
 }
 .fb-big-traits p {
@@ -1029,47 +1031,70 @@
   transform: scaleX(-1);
 }
 
-/* Choice of a battle */
+/* A place of the game: its painting behind everything, the purse on top, the menu under the thumb. */
 .fb-hall {
   display: grid;
-  grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
-  background: #15252a;
+  grid-template: auto auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  background: #1c1a18;
 }
-/* From top to bottom: the head, trouble, the page, what to do on it, the menu. */
 .fb-hall > header {
   grid-row: 1;
 }
-.fb-hall > .fb-hall-body {
-  grid-row: 3;
+.fb-hall > .fb-hall-title {
+  grid-row: 2;
 }
-.fb-hall > footer {
+.fb-hall > .fb-hall-body {
   grid-row: 4;
 }
-.fb-hall > .ui-nav {
+.fb-hall > footer {
   grid-row: 5;
 }
-.fb-hall > header .ui-wallet {
-  margin-left: auto;
-  overflow-x: auto;
-  scrollbar-width: none;
+.fb-hall > .ui-nav {
+  grid-row: 6;
 }
-.fb-hall > header,
+.fb-hall > :not(.ui-scene) {
+  position: relative;
+}
+.ui-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+/* Under the words the place goes darker, the sky above stays open. */
+.ui-scene + header::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(transparent 12%, rgb(18 16 14 / 44%) 34%, rgb(18 16 14 / 72%) 78%);
+  pointer-events: none;
+}
+.ui-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) 8px 0;
+}
+.ui-top .ui-wallet {
+  flex: 1;
+}
+.fb .fb-hall-title {
+  margin: 10px 16px 8px;
+  font: 800 40px / 1 var(--serif);
+  text-align: center;
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 55%),
+    0 4px 18px rgb(0 0 0 / 70%);
+}
 .fb-hall footer {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: max(12px, env(safe-area-inset-top)) 16px 10px;
-}
-.fb .fb-hall-title {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 26px;
-  font-weight: 700;
-}
-.fb-hall footer {
   justify-content: space-between;
+  gap: 12px;
   padding: 10px 16px;
-  border-top: 1px solid var(--line);
 }
 .fb-hall footer small {
   color: var(--dim);
@@ -1077,10 +1102,13 @@
 }
 .fb-hall-body {
   overflow: auto;
-  padding: 4px 16px 20px;
+  padding: 14px 16px 24px;
   width: min(1080px, 100%);
   box-sizing: border-box;
   margin: 0 auto;
+  /* What scrolls away melts under the name of the place. */
+  -webkit-mask: linear-gradient(transparent, #000 14px);
+  mask: linear-gradient(transparent, #000 14px);
 }
 .fb-army {
   margin-top: 22px;
@@ -1137,7 +1165,7 @@
   color: var(--dim);
 }
 .fb .fb-segment button.on {
-  background: rgb(240 210 140 / 20%);
+  background: rgb(234 193 127 / 20%);
   color: var(--gold);
 }
 .fb-barracks {
@@ -1179,10 +1207,10 @@
   padding: 13px 14px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: #1a2d33;
+  background: #2a2723;
 }
 .fb-dwellings article.built {
-  background: #20363d;
+  background: #2f2b26;
 }
 /* A building that is not there yet is a memory of one: no colour, no light in the windows. */
 .fb-building {
@@ -1283,21 +1311,13 @@
   margin-top: 8px;
 }
 .fb-wilds h3 {
-  font:
-    500 13.5px system-ui,
-    sans-serif;
+  font: 500 13.5px var(--sans);
   color: var(--dim);
 }
 .fb-hall-forge {
   position: relative;
-  grid-row: 3 / 5;
+  grid-row: 4 / 6;
   min-height: 0;
-}
-@media (max-width: 480px) {
-  .fb-hall > header {
-    padding-right: 8px;
-    gap: 8px;
-  }
 }
 /* Battles, army and news from the server */
 .fb-hint {
@@ -1347,7 +1367,7 @@
 }
 .fb .fb-leaders button.on {
   border-color: var(--gold);
-  background: rgb(240 210 140 / 10%);
+  background: rgb(234 193 127 / 10%);
 }
 .fb .fb-leaders button:disabled {
   opacity: 0.5;
@@ -1384,7 +1404,7 @@
   color: var(--gold);
 }
 .fb-trouble {
-  grid-row: 2;
+  grid-row: 3;
   padding: 8px 16px;
   color: var(--foe);
 }

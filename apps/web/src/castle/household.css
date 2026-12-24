@@ -9,7 +9,7 @@
   text-decoration: none;
 }
 .fb-segment a.on {
-  background: rgb(240 210 140 / 20%);
+  background: rgb(234 193 127 / 20%);
   color: var(--gold);
 }
 nav.fb-segment {
@@ -34,8 +34,8 @@ nav.fb-segment {
   top: 0;
   padding: 11px 14px;
   border-radius: 10px;
-  border: 1px solid rgb(240 210 140 / 46%);
-  background: #20343a;
+  border: 1px solid rgb(234 193 127 / 46%);
+  background: #2c2823;
   box-shadow: 0 8px 22px rgb(0 0 0 / 34%);
 }
 .hs-gold {
@@ -45,8 +45,8 @@ nav.fb-segment {
   align-items: center;
   padding: 16px;
   border-radius: 12px;
-  border: 1px solid rgb(240 210 140 / 30%);
-  background: radial-gradient(120% 160% at 0 0, rgb(240 210 140 / 16%), transparent 62%) #1c3036;
+  border: 1px solid rgb(234 193 127 / 30%);
+  background: radial-gradient(120% 160% at 0 0, rgb(234 193 127 / 16%), transparent 62%) #26231f;
 }
 .hs-gold > svg,
 .hs-gold > img {
@@ -97,7 +97,7 @@ nav.fb-segment {
   color: var(--dim);
 }
 .hs article.hs-damaged {
-  border-color: rgb(255 143 112 / 50%);
+  border-color: rgb(239 137 144 / 50%);
 }
 .fb .hs-needs {
   color: var(--ink);
@@ -179,7 +179,7 @@ nav.fb-segment {
   padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #1a2d33;
+  background: #2a2723;
 }
 .hs-choice small {
   display: block;
@@ -201,7 +201,7 @@ nav.fb-segment {
 }
 .fb .hs-choice button.on {
   border-color: var(--gold);
-  background: rgb(240 210 140 / 16%);
+  background: rgb(234 193 127 / 16%);
 }
 .fb .hs-choice button:disabled {
   opacity: 0.28;
@@ -237,9 +237,7 @@ nav.fb-segment {
   border: 0;
   background: none;
   color: var(--ink);
-  font:
-    600 16px system-ui,
-    sans-serif;
+  font: 600 16px var(--sans);
   font-variant-numeric: tabular-nums;
   text-align: center;
   user-select: text;

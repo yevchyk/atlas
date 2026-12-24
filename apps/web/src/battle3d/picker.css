@@ -26,7 +26,7 @@
   border-radius: 12px;
   overflow: hidden;
   scroll-snap-align: center;
-  background: #1c3036;
+  background: #26231f;
   border: 1px solid var(--line);
 }
 .fb .fb-scenarios button.on {
@@ -42,7 +42,7 @@
 }
 .fb-scenarios small {
   position: relative;
-  color: #ccd2cc;
+  color: #dcd2c1;
   font-size: 13px;
   text-wrap: pretty;
 }
@@ -67,7 +67,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 34%, rgb(17 32 38 / 82%) 60%, #14262c 76%);
+  background: linear-gradient(transparent 34%, rgb(29 27 24 / 82%) 60%, #1d1b18 76%);
 }
 
 /* News and battles that are over. */

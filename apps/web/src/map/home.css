@@ -20,9 +20,9 @@
   bottom: var(--gh-low, 0px);
 }
 .gh .maplibregl-ctrl-attrib {
-  background: rgb(12 27 33 / 62%);
+  background: rgb(26 24 21 / 62%);
   border-radius: 6px 0 0 6px;
-  color: #dfe4de;
+  color: #e9dfcd;
   font-size: 10px;
 }
 .gh .maplibregl-ctrl-attrib a {
@@ -32,7 +32,7 @@
   width: 20px;
   height: 20px;
   background: var(--gold);
-  border: 3px solid #14252b;
+  border: 3px solid #1a1816;
   box-shadow:
     0 0 0 2px var(--gold),
     0 3px 10px rgb(0 0 0 / 50%);
@@ -74,7 +74,7 @@
   align-items: center;
   gap: 10px;
   padding: max(10px, env(safe-area-inset-top)) 12px 26px;
-  background: linear-gradient(rgb(12 27 33 / 82%), rgb(12 27 33 / 0%));
+  background: linear-gradient(rgb(26 24 21 / 82%), rgb(26 24 21 / 0%));
   pointer-events: none;
 }
 .gh-top > * {
@@ -110,7 +110,7 @@
   width: 220px;
   padding: 8px;
   display: grid;
-  background: #13262c;
+  background: #1e1c19;
 }
 .gh-menu p {
   display: flex;
@@ -219,12 +219,12 @@
   scroll-snap-align: start;
   border-radius: 12px;
   overflow: hidden;
-  background: #15252a;
-  border: 1px solid rgb(233 217 178 / 26%);
+  background: #1c1a18;
+  border: 1px solid rgb(214 196 160 / 26%);
   box-shadow: 0 6px 18px rgb(0 0 0 / 34%);
 }
 .gh-around li.open {
-  border-color: rgb(240 210 140 / 72%);
+  border-color: rgb(234 193 127 / 72%);
 }
 .gh-around li[data-kind="lair"] {
   border-color: rgb(214 92 66 / 72%);
@@ -254,7 +254,7 @@
   right: 7px;
   padding: 2px 8px;
   border-radius: 7px;
-  background: rgb(8 18 22 / 82%);
+  background: rgb(14 12 10 / 82%);
   color: var(--gold);
   font: 700 14px / 1.35 var(--serif);
   font-variant-numeric: lining-nums;
@@ -264,7 +264,7 @@
   inset: auto 0 0;
   display: grid;
   padding: 34px 10px 9px;
-  background: linear-gradient(transparent, rgb(8 18 22 / 90%) 58%);
+  background: linear-gradient(transparent, rgb(14 12 10 / 90%) 58%);
 }
 .gh-around li.open:has(.fb-main) .gh-card span {
   padding-bottom: 50px;
@@ -273,7 +273,7 @@
   font: 700 16px / 1.08 var(--serif);
 }
 .gh-card small {
-  color: #c4ccc7;
+  color: #d1c5b2;
   font-size: 12px;
 }
 .fb .gh-around .fb-main {
@@ -294,7 +294,7 @@
   margin: 0 12px 12px;
   padding: 16px;
   border-radius: 12px;
-  background: rgb(13 28 34 / 95%);
+  background: rgb(24 22 20 / 95%);
   border: 1px solid var(--line);
 }
 .gh .notice h2 {
@@ -317,6 +317,6 @@
   padding: 12px 18px;
   border-radius: 8px;
   background: var(--gold);
-  color: #1d2a2c;
+  color: #211d19;
   font-weight: 650;
 }

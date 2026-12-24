@@ -1,6 +1,7 @@
 import type { Balances, ResourceId } from "@atlas/shared";
 import type { ReactNode } from "react";
 import { resourceNames } from "../battle3d/words";
+import { signOf } from "./art";
 import "../battle3d/battle3d.css";
 import "./ui.css";
 
@@ -58,23 +59,8 @@ const drawings: Record<ResourceId, ReactNode> = {
   ),
 };
 
-/** Paintings take over from the drawings as soon as they lie in assets/icons/resources. */
-const painted = import.meta.glob("../../../../assets/icons/resources/*.{webp,png}", {
-  eager: true,
-  import: "default",
-  query: "?url",
-}) as Record<string, string>;
-const paintedOf = (id: string) =>
-  Object.entries(painted).find(
-    ([path]) =>
-      path
-        .split("/")
-        .at(-1)
-        ?.replace(/\.\w+$/, "") === id,
-  )?.[1];
-
 export function ResourceIcon({ id }: { id: ResourceId }) {
-  const url = paintedOf(id);
+  const url = signOf(`res-${id}`);
   if (url) return <img src={url} alt="" />;
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">

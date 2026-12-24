@@ -1,91 +1,122 @@
-/* What every screen of the game shares: the heading face, quiet dark glass, the bottom menu, resources. */
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
+/* What every screen of the game shares: two faces, oak and iron, the bottom menu, resources. */
 @font-face {
   font-family: "Alegreya";
-  font-weight: 700;
+  font-weight: 700 800;
   font-display: swap;
-  src: url("./fonts/alegreya-cyrillic-700-normal.woff2") format("woff2");
+  src: url("./fonts/alegreya-cyrillic-800-normal.woff2") format("woff2");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 @font-face {
   font-family: "Alegreya";
-  font-weight: 700;
+  font-weight: 700 800;
   font-display: swap;
-  src: url("./fonts/alegreya-latin-700-normal.woff2") format("woff2");
+  src: url("./fonts/alegreya-latin-800-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 400 599;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-cyrillic-500-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 400 599;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-cyrillic-700-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-latin-700-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+2010-2027, U+2190-2193, U+2212;
 }
 
-/* The menu under the thumb. */
+/* The menu under the thumb: five bays on one oak rail, the lit one is where we are. */
 .ui-nav {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   justify-content: center;
-  gap: 2px;
-  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
-  background: rgb(13 26 31 / 94%);
-  border-top: 1px solid var(--line);
+  margin: 0 6px max(6px, env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  .ui-nav {
+    width: 600px;
+    justify-self: center;
+    margin-inline: auto;
+  }
 }
 .fb .ui-nav button {
   position: relative;
-  flex: 1 1 0;
-  max-width: 120px;
-  min-height: 50px;
+  min-width: 0;
+  height: 68px;
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 3px;
-  border-radius: 10px;
-  color: var(--dim);
-  font-size: 12px;
+  align-content: end;
+  gap: 1px;
+  padding-bottom: 5px;
+  color: var(--ink);
+  font: 700 14px / 1.1 var(--serif);
 }
-.fb .ui-nav button[aria-current="page"] {
-  color: var(--gold);
+.ui-nav img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  transition: transform 0.2s;
 }
-.ui-nav button[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  width: 34px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--gold);
+.ui-nav button:active img {
+  transform: translateY(2px);
 }
 .ui-nav i {
   position: absolute;
-  top: 3px;
-  left: calc(50% + 8px);
-  min-width: 17px;
-  height: 17px;
-  border-radius: 9px;
-  background: var(--foe);
-  color: #2a1009;
-  font:
-    700 11px / 17px system-ui,
-    sans-serif;
-  text-align: center;
+  top: 2px;
+  left: calc(50% + 10px);
 }
 
 .ui-wallet {
   display: flex;
-  gap: 4px 12px;
+  justify-content: space-around;
+  gap: 2px 6px;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
-  font-variant-numeric: tabular-nums;
+  font: 700 18px / 1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .ui-wallet li,
 .ui-price span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 600;
+  gap: 5px;
   white-space: nowrap;
 }
 .ui-wallet svg,
-.ui-wallet img,
-.ui-price svg,
-.ui-price img {
+.ui-wallet img {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+/* Five or more kinds share the bar: smaller pictures, nothing falls off the edge. */
+.ui-wallet:has(li:nth-child(5)) {
+  font-size: 15px;
+}
+.ui-wallet:has(li:nth-child(5)) :is(svg, img) {
+  width: 22px;
+  height: 22px;
 }
 .ui-price {
   display: inline-flex;
@@ -93,10 +124,16 @@
   gap: 2px 10px;
   vertical-align: middle;
 }
+.ui-price {
+  font: 700 17px / 1.1 var(--serif);
+  font-variant-numeric: lining-nums;
+}
 .ui-price svg,
 .ui-price img {
-  width: 17px;
-  height: 17px;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
 }
 
 .ui-splash {
@@ -121,9 +158,7 @@
   border-radius: 10px;
   background: #b5402b;
   color: #fff1dc;
-  font:
-    700 12px / 20px system-ui,
-    sans-serif;
+  font: 700 12px / 20px var(--sans);
   text-align: center;
 }
 .ui-tabs i {
@@ -153,7 +188,7 @@
   justify-items: center;
 }
 .ui-sheet::backdrop {
-  background: rgb(6 10 10 / 72%);
+  background: rgb(8 7 6 / 72%);
 }
 .ui-sheet-box {
   position: relative;
@@ -162,7 +197,7 @@
   width: min(520px, 100%);
   max-height: min(94dvh, 860px);
   overflow: hidden;
-  background: #17262b;
+  background: #211f1c;
   border-top: 1px solid var(--line);
   border-radius: 16px 16px 0 0;
   animation: ui-rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -193,7 +228,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 56%;
-  background: linear-gradient(transparent, #17262b);
+  background: linear-gradient(transparent, #211f1c);
 }
 .ui-sheet header {
   grid-row: 2;
@@ -250,7 +285,7 @@
   overflow: hidden;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #16242a;
+  background: #1f1c19;
   text-align: left;
 }
 .ui-house > img {
@@ -283,7 +318,7 @@
   display: grid;
   gap: 5px;
   padding: 44px 12px 12px;
-  background: linear-gradient(transparent, rgb(8 16 18 / 88%) 60%);
+  background: linear-gradient(transparent, rgb(12 10 9 / 88%) 60%);
 }
 .ui-house h3 {
   font-size: 18px;

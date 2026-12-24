@@ -4,7 +4,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "map
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
 import { dressed } from "./dress";
-import { paintLands } from "./patterns";
+import { imagesOnDemand } from "./images";
 
 // MapLibre 6 guesses its worker URL from its own module URL, which breaks once Vite bundles it.
 // Point it at the worker file that Vite copies into the build.
@@ -54,7 +54,7 @@ export function GameMap({ center, zoom = 15, onReady, height = 480, player, foll
         zoom,
         attributionControl: { compact: false, customAttribution: osmAttribution },
       });
-      paintLands(instance);
+      imagesOnDemand(instance);
       instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
       instance.on("load", () => {
         onReady?.(instance);

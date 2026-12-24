@@ -21,7 +21,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgb(13 24 28 / 0%) 26%, rgb(13 24 28 / 86%) 56%, #0d181c 74%);
+  background: linear-gradient(rgb(18 16 14 / 0%) 26%, rgb(18 16 14 / 86%) 56%, #12100e 74%);
 }
 .wl-in {
   position: relative;
@@ -37,7 +37,7 @@
 }
 .wl-in > p {
   margin-bottom: 6px;
-  color: #d3d8d1;
+  color: #e2d8c6;
   font-size: 16px;
   text-wrap: pretty;
 }
@@ -55,13 +55,11 @@
   height: 48px;
   box-sizing: border-box;
   padding: 0 14px;
-  border: 1px solid rgb(233 217 178 / 26%);
+  border: 1px solid rgb(214 196 160 / 26%);
   border-radius: 10px;
-  background: rgb(8 18 22 / 72%);
+  background: rgb(14 12 10 / 72%);
   color: var(--ink);
-  font:
-    500 16px system-ui,
-    sans-serif;
+  font: 500 16px var(--sans);
   user-select: text;
   -webkit-user-select: text;
 }

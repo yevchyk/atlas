@@ -23,7 +23,7 @@
   width: 15px;
   padding: 2px 3px 3px;
   border-radius: 5px;
-  background: rgb(8 18 22 / 76%);
+  background: rgb(14 12 10 / 76%);
   fill: none;
   stroke: var(--gold);
   stroke-width: 1.8;
@@ -41,7 +41,7 @@
 .fb .fb-band {
   width: 128px;
   height: 178px;
-  border-color: rgb(240 210 140 / 55%);
+  border-color: rgb(234 193 127 / 55%);
   border-radius: 10px;
 }
 .fb-band .fb-stripes {
@@ -53,7 +53,7 @@
   left: 6px;
   padding: 2px 7px;
   border-radius: 5px;
-  background: rgb(8 18 22 / 76%);
+  background: rgb(14 12 10 / 76%);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -110,9 +110,9 @@
   align-items: center;
   gap: 14px;
   padding: 10px 12px 10px 10px;
-  border: 1px solid rgb(240 210 140 / 34%);
+  border: 1px solid rgb(234 193 127 / 34%);
   border-radius: 12px;
-  background: linear-gradient(100deg, rgb(240 210 140 / 18%), rgb(240 210 140 / 4%)), rgb(13 26 31 / 88%);
+  background: linear-gradient(100deg, rgb(234 193 127 / 18%), rgb(234 193 127 / 4%)), rgb(24 22 20 / 88%);
 }
 .fb-result .fb-band-news li.small {
   grid-template-columns: 34px minmax(0, 1fr);
@@ -136,7 +136,7 @@
 }
 .fb-result .fb-band-news li.fallen {
   border-color: rgb(217 138 115 / 34%);
-  background: linear-gradient(rgb(120 40 28 / 22%), rgb(120 40 28 / 22%)), rgb(13 26 31 / 88%);
+  background: linear-gradient(rgb(120 40 28 / 22%), rgb(120 40 28 / 22%)), rgb(24 22 20 / 88%);
 }
 .fb-band-news strong {
   font-size: 23px;
