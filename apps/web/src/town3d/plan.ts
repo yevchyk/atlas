@@ -190,3 +190,18 @@ export const styles: Record<PlayerNation, Style> = {
     house: "shed",
   },
 };
+
+/** Where the eye flies low over the far bank, x and z: no tree grows there, or it would hide the whole town. */
+export const skyWays: ReadonlyArray<readonly Point[]> = [
+  [
+    [-168, 176],
+    [-104, 142],
+    [-34, 146],
+    [0, 110],
+  ],
+  [
+    [60, 168],
+    [19.6, 134],
+    [16, 92],
+  ],
+];

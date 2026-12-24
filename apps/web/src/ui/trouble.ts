@@ -17,8 +17,12 @@ export const amountsInWords = (amounts: Partial<Record<ResourceId, number>>): st
     .map((id) => `${(amounts[id] ?? 0).toLocaleString("uk-UA")} ${of[id]}`)
     .join(", ");
 
+/** An error the game has already put into words for the player. */
+export class Told extends Error {}
+
 /** What to tell the player when the server has said no, or has said nothing. */
 export function troubleText(error: unknown): string {
+  if (error instanceof Told) return error.message;
   if (!(error instanceof ApiError)) return "Немає зв'язку з сервером.";
   const missing = error.details.missing;
   if (error.code === "insufficient_resources" && missing && typeof missing === "object") {

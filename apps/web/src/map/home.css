@@ -258,6 +258,11 @@
   object-fit: cover;
   object-position: 50% 10%;
 }
+/* A little model stands whole on the board; a portrait fills its window. */
+.gh-card img.whole {
+  object-fit: contain;
+  object-position: center;
+}
 .gh-around li:not(.open) .gh-card img {
   filter: saturate(0.6) brightness(0.86);
 }

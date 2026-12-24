@@ -1,9 +1,10 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
 import type { Army, BandView, LeaderView, NoteView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../../api";
+import { Alarm } from "../../ui/Alarm";
 import { sceneOf } from "../../ui/art";
 import { Ring } from "../../ui/Ring";
+import { troubleText } from "../../ui/trouble";
 import { type Roster, rules, scenarios } from "../data";
 import { FieldPicker, facesOf } from "../FieldPicker";
 import { Icon } from "../icons";
@@ -28,6 +29,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const [pick, setPick] = useState<string | null>(null);
   const [leaders, setLeaders] = useState<LeaderView[]>([]);
   const [said, setSaid] = useState<string | null>(null);
+  const [lost, setLost] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -38,8 +40,9 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setNation(army.nation);
       setLeaders(army.leaders);
       setNotes(news);
+      setLost(null);
     } catch (error) {
-      setSaid(error instanceof ApiError ? error.message : "Немає зв'язку з сервером.");
+      setLost(troubleText(error));
     }
   }, []);
   useEffect(() => {
@@ -54,7 +57,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
     try {
       await server.leave(id);
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
     }
     void load();
   };
@@ -66,6 +69,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   return (
     <>
       <div className="fb-hall-body fb-table">
+        {lost && <Alarm text={lost} onRetry={() => void load()} />}
         {/* The table with the map: battles that go on lie on it. */}
         <div className="fb-going">
           {active.map((b) => (
@@ -124,7 +128,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
           </section>
         )}
         <Alerts push={push} />
-        {said && <p role="alert">{said}</p>}
+        {said && <Alarm text={said} />}
         <small className="fb-source">{mapSource}</small>
       </div>
       {picked && (

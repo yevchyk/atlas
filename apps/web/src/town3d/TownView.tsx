@@ -1,6 +1,7 @@
 import type { PlayerNation } from "@atlas/shared";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../battle3d/icons";
+import { TownWait } from "../castle/TownWait";
 import { sound } from "../sound/player";
 import { Levels } from "../ui/HouseTile";
 import { canDraw, type HouseState, type TagPlace, TownScene } from "./scene";
@@ -387,14 +388,7 @@ export function TownView(p: {
       )}
       {share === null && p.quick && <div className="town-quick">{p.quick}</div>}
       {flying && <p className="town-hint">Торкнись, щоб зупинити політ</p>}
-      {share !== null && (
-        <div className="town-wait" role="status">
-          <p>Заходимо у місто…</p>
-          <span className="fb-bar">
-            <i style={{ width: `${Math.round(share * 100)}%` }} />
-          </span>
-        </div>
-      )}
+      {share !== null && <TownWait share={share} />}
       {p.children}
     </section>
   );

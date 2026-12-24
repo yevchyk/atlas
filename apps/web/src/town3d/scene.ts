@@ -439,8 +439,8 @@ export class TownScene {
   arrive(done?: () => void): void {
     this.camera.fly(
       [
-        { eye: [-168, 26, 176], look: [-60, 14, 60] },
-        { eye: [-104, 20, 142], look: [-20, 16, 30] },
+        { eye: [-168, 40, 176], look: [-50, 16, 50] },
+        { eye: [-104, 30, 142], look: [-20, 18, 30] },
         { eye: [-34, 34, 146], look: [0, 16, 0] },
         this.end(),
       ],

@@ -14,12 +14,6 @@ export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: Fi
     const lair = await server.lair(id);
     return {
       ...lair,
-      art: (
-        <span className="ui-place">
-          <img src={sceneOf("lair") ?? ""} alt="" />
-          <i className="fb-eyes" />
-        </span>
-      ),
       about: (
         <>
           <Faces squads={lair.squads} known={known} side="foe" />
@@ -38,6 +32,12 @@ export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: Fi
   return (
     <Assault
       known={known}
+      art={
+        <span className="ui-place">
+          <img src={sceneOf("lair") ?? ""} alt="" />
+          <i className="fb-eyes" />
+        </span>
+      }
       look={look}
       attack={(attack) => server.attackLair(id, attack)}
       verb="Напасти"

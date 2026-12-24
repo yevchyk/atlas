@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import buildingsJson from "../../../../content/buildings.json";
 import { sources } from "../battle3d/data";
 import { commonMakers } from "./common";
-import { createLand, riverHalf, riverLine, roadLines, wallLine } from "./land";
+import { createLand, nearest, riverHalf, riverLine, roadLines, wallLine } from "./land";
 import { nationMakers } from "./nations";
+import { treesOf } from "./nature";
 import { Stuff } from "./paints";
-import { gate, heights, type PlotName, plotOf, plots, styles } from "./plan";
+import { gate, heights, type PlotName, plotOf, plots, skyWays, styles } from "./plan";
 import { canDraw } from "./scene";
 import { hourOf } from "./sky";
 
@@ -52,6 +53,15 @@ describe("the town in 3D", () => {
         // The crown keeps its towers at the very edge; elsewhere a fence or a cart may stick out a little.
         expect(far).toBeLessThan(plot.reach * 1.5);
       }
+    }
+  });
+
+  it("lets no tree stand in the way of the eye that flies in over the far bank", () => {
+    for (const nation of playerNations) {
+      const { far } = treesOf(createLand(nation === "volnytsia"), nation, [], 1);
+      expect(far.length).toBeGreaterThan(1000);
+      const close = far.filter((t) => skyWays.some((way) => nearest(way, t.x, t.z).away < 20));
+      expect(close).toEqual([]);
     }
   });
 

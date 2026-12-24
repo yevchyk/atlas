@@ -1,6 +1,8 @@
 import type { FieldBattleReply, LairAttack } from "@atlas/battle/field";
 import type { ArmyView, BattleFormatId } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { Alarm } from "../../ui/Alarm";
+import { troubleText } from "../../ui/trouble";
 import { type Roster, rules } from "../data";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
@@ -37,8 +39,6 @@ export interface Target {
   worth: number;
   format: BattleFormatId;
   problem: string | null;
-  /** The picture over the page. */
-  art: ReactNode;
   /** Who and what is there, and what the battle costs and brings. */
   about: ReactNode;
 }
@@ -46,6 +46,8 @@ export interface Target {
 /** A place on the map the player stands at, and the squads that go in. */
 export function Assault(p: {
   known: Roster;
+  /** The place itself, behind the page. */
+  art: ReactNode;
   /** Asks the server about the place; the same function as long as the place is the same. */
   look: () => Promise<Target>;
   attack: (attack: LairAttack) => Promise<FieldBattleReply>;
@@ -63,12 +65,13 @@ export function Assault(p: {
   const [said, setSaid] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setSaid(null);
     try {
       const [there, mine] = await Promise.all([look(), server.army()]);
       setTarget(there);
       setArmy(mine);
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
     }
   }, [look]);
   useEffect(() => {
@@ -77,7 +80,12 @@ export function Assault(p: {
 
   const squads = useMemo(() => chosen ?? strongest(army?.army ?? {}, known.troops, army?.bands), [chosen, army, known]);
   if (!target || !army) {
-    return <div className="fb-hall-body">{said ? <p role="alert">{said}</p> : <p>Розвідка йде…</p>}</div>;
+    return (
+      <>
+        <div className="ui-scene">{p.art}</div>
+        <div className="fb-hall-body">{said ? <Alarm text={said} onRetry={load} /> : <p>Розвідка йде…</p>}</div>
+      </>
+    );
   }
 
   const go = async () => {
@@ -87,14 +95,14 @@ export function Assault(p: {
       const leads = leaderFor(army.leaders, leader);
       await p.onStarted(await p.attack({ squads, ...(leads ? { leader: leads.id } : {}) }));
     } catch (error) {
-      setSaid((error as Error).message);
+      setSaid(troubleText(error));
       setBusy(false);
       void load();
     }
   };
   return (
     <>
-      <div className="ui-scene">{target.art}</div>
+      <div className="ui-scene">{p.art}</div>
       <div className="fb-hall-body fb-assault">
         <section className="ui-panel">
           <header>

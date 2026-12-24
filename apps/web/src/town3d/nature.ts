@@ -1,7 +1,7 @@
 import { createRng, type PlayerNation } from "@atlas/shared";
 import type { Place } from "../battle3d/trees";
 import { type Land, lowEdge, nearest, noise, offPlots, offRoad, riverHalf, riverLine, smooth } from "./land";
-import { plots } from "./plan";
+import { plots, skyWays } from "./plan";
 
 export interface Woods {
   /** Real trees: between the houses and under the walls. */
@@ -59,6 +59,7 @@ export function treesOf(
     const [x, z] = [Math.cos(a) * far, Math.sin(a) * far];
     if (noise(x * 0.018 + 3, z * 0.018) < 0.6 - 0.46 * smooth(125, 230, far)) continue;
     if (nearest(riverLine, x, z).away < riverHalf + 7 || offRoad(x, z) < 7) continue;
+    if (skyWays.some((way) => nearest(way, x, z).away < 24)) continue;
     add(x, z, true, 0.95 + r() * 0.8);
   }
   return { near, far: places };

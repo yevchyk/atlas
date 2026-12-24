@@ -1,5 +1,11 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
 /* Fields to choose from stand in one row; the chosen one is wider. */
+/* The table is no wider than what lies on it. */
+.fb-table > * {
+  box-sizing: border-box;
+  max-width: 780px;
+  margin-inline: auto;
+}
 .fb-fields {
   display: grid;
   gap: 12px;
