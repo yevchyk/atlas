@@ -100,6 +100,8 @@ export async function createForest(renderer: WebGLRenderer, places: readonly Pla
     const list = p.kind === "spruce" ? evergreen : autumn;
     tint
       .set(list[(i * 5 + Math.floor(Math.abs(p.x))) % list.length] as string)
+      // After the rain the woods are quiet: the evening sun over them is red enough.
+      .offsetHSL(0.012, -0.17, 0)
       .multiplyScalar(1.35 + ((i * 13) % 10) / 28);
     look.set([kinds.indexOf(p.kind) * 2 + (i % 2), tint.r, tint.g, tint.b], i * 4);
   });
@@ -112,11 +114,11 @@ export async function createForest(renderer: WebGLRenderer, places: readonly Pla
     s.vertexShader = s.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute vec4 aRoot;\nattribute vec4 aLook;\nvarying vec3 vTint;",
+        "#include <common>\nattribute vec4 aRoot;\nattribute vec4 aLook;\nvarying vec3 vTint;\nvarying float vStem;",
       )
       .replace(
         "#include <uv_vertex>",
-        `#include <uv_vertex>\nvMapUv = vec2((aLook.x + uv.x) / ${cells.toFixed(1)}, uv.y);\nvTint = aLook.yzw;`,
+        `#include <uv_vertex>\nvMapUv = vec2((aLook.x + uv.x) / ${cells.toFixed(1)}, uv.y);\nvTint = aLook.yzw;\nvStem = aLook.x > ${kinds.indexOf("spruce") * 2 - 0.5} ? 0.03 : 0.14;`,
       )
       .replace(
         "#include <beginnormal_vertex>",
@@ -130,15 +132,19 @@ export async function createForest(renderer: WebGLRenderer, places: readonly Pla
         "#include <begin_vertex>",
         `vec3 transformed = aRoot.xyz + (aside * position.x * ${wide.toFixed(1)} + upright * ((position.y + 0.5) * ${tall.toFixed(1)} - 0.4)) * aRoot.w;`,
       );
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vTint;").replace(
-      "#include <map_fragment>",
-      /* glsl */ `
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTint;\nvarying float vStem;")
+      .replace(
+        "#include <map_fragment>",
+        /* glsl */ `
         vec4 leaf = texture2D(map, vMapUv);
         // Small pictures lose their thin edges; give the crown its body back.
         float blur = length(fwidth(vMapUv * vec2(768.0, 200.0)));
         leaf.a *= 1.0 + clamp(blur * 0.22, 0.0, 0.8);
-        diffuseColor = vec4(leaf.rgb * vTint, leaf.a);`,
-    );
+        // The colour of autumn lies on the leaves; the trunk under them stays wood.
+        vec3 dye = mix(vec3(0.42, 0.44, 0.46), vTint, smoothstep(vStem, vStem + 0.1, vMapUv.y));
+        diffuseColor = vec4(leaf.rgb * dye, leaf.a);`,
+      );
   };
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;

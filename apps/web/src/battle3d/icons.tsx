@@ -120,6 +120,7 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   moon: <path d="M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z" />,
+  skip: <path d="M4 6l7 6-7 6zM12 6l7 6-7 6zM20.5 6v12" />,
   bell: (
     <>
       <path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4z" />
@@ -283,9 +284,14 @@ export type IconName = keyof typeof paths | TroopClassId;
 
 /** Which of Astra's paintings stands for a sign; the line drawing serves where there is none. */
 const painted: Record<string, string> = {
+  power: "order-attack",
+  defense: "order-hold",
+  life: signOf("stat-life") ? "stat-life" : "spell-regrowth",
+  speed: signOf("stat-speed") ? "stat-speed" : "role-cavalry",
   hold: "order-hold",
   attack: "order-attack",
   quiet: "order-shoot",
+  condition: "time",
   retreat: "order-retreat",
   rally: "order-rally",
   group: "order-group",

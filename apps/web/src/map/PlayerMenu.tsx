@@ -70,10 +70,12 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
                 setReport(true);
               }}
             >
+              <Icon name="rally" />
               Повідомити про проблему
             </button>
             {player.role === "admin" && (
               <a className="ui-row" href="#/reports">
+                <Icon name="chest" />
                 Повідомлення гравців
               </a>
             )}

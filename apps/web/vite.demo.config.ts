@@ -24,7 +24,9 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === "town" ? "../dist-demo-town" : "../dist-demo",
     emptyOutDir: true,
     // The page is shown where its files count as foreign: WebGL takes only pictures that are inside the code.
-    assetsInlineLimit: (file) => mode === "town" || file.includes("/textures/") || file.includes("/cards-large/"),
+    // Signs and frames go inside too: a hundred small files are slower than one.
+    assetsInlineLimit: (file, content) =>
+      mode === "town" || file.includes("/textures/") || file.includes("/cards-large/") || content.length < 24_000,
     chunkSizeWarningLimit: 2000,
   },
 }));

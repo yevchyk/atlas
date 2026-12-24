@@ -55,7 +55,7 @@ export interface Near {
 }
 
 /** The nearest place of a line to a point. */
-export function nearest(line: readonly number[][], x: number, z: number): Near {
+export function nearest(line: ReadonlyArray<readonly number[]>, x: number, z: number): Near {
   let best: Near = { away: Number.POSITIVE_INFINITY, at: line[0] as number[], dx: 0, dz: 1 };
   for (let i = 0; i + 1 < line.length; i++) {
     const [a, b] = [line[i], line[i + 1]] as [number[], number[]];

@@ -4,9 +4,9 @@ import campaignJson from "../../../../../content/battle/campaign.json";
 import heroesJson from "../../../../../content/heroes.json";
 import { api } from "../../api";
 import { creatureName } from "../../castle/creatures";
+import { Ring } from "../../ui/Ring";
 import { troubleText } from "../../ui/trouble";
 import { clock } from "../../ui/words";
-import { Icon } from "../icons";
 import { portraitOf } from "../portraits";
 import { server } from "./api";
 import "../battle3d.css";
@@ -90,13 +90,7 @@ export function LeadersView(p: {
 }
 
 function Face({ model }: { model: string | undefined }) {
-  const url = model ? portraitOf(model) : null;
-  if (url) return <img src={url} alt="" loading="lazy" />;
-  return (
-    <span className="ld-none">
-      <Icon name="star" size={22} />
-    </span>
-  );
+  return <Ring url={model ? portraitOf(model) : null} side="own" />;
 }
 
 /** The leaders of the player's army, as the server knows them. */

@@ -5,8 +5,9 @@ import { sources } from "../battle3d/data";
 import { commonMakers } from "./common";
 import { createLand, riverHalf, riverLine, roadLines, wallLine } from "./land";
 import { nationMakers } from "./nations";
+import { hidesTown, treesOf } from "./nature";
 import { Stuff } from "./paints";
-import { gate, heights, type PlotName, plotOf, plots, styles } from "./plan";
+import { arrival, gate, heights, type PlotName, plotOf, plots, styles } from "./plan";
 import { canDraw } from "./scene";
 import { hourOf } from "./sky";
 
@@ -53,6 +54,17 @@ describe("the town in 3D", () => {
         expect(far).toBeLessThan(plot.reach * 1.5);
       }
     }
+  });
+
+  it("leaves the forest standing where it does not hide the town from the eye that flies in", () => {
+    const land = createLand(false);
+    const [first] = arrival;
+    if (!first) throw new Error("nobody flies in");
+    const [x, z] = [(first.eye[0] * 2) / 3, (first.eye[2] * 2) / 3];
+    expect(hidesTown(x, z, land.heightAt(x, z) + 40)).toBe(true);
+    expect(hidesTown(x, z, land.heightAt(x, z))).toBe(false);
+    expect(hidesTown(0, -200, 200)).toBe(false);
+    expect(treesOf(land, "kniazivstvo", [], 1).far.length).toBeGreaterThan(2000);
   });
 
   it("keeps the places apart, inside the walls and on their terraces", () => {

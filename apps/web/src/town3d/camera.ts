@@ -171,12 +171,14 @@ export class TownCamera {
   }
 
   private down(e: PointerEvent): void {
+    // The touch that ends a flight chooses nothing: the player has only asked to stop.
+    const stops = this.flying;
     this.touch();
     this.element.setPointerCapture?.(e.pointerId);
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.spin.turn = this.spin.lean = 0;
-    this.pull = 12;
-    if (this.fingers.size === 1) this.start = { x: e.clientX, y: e.clientY, moved: false, button: e.button };
+    if (!stops) this.pull = 12;
+    if (this.fingers.size === 1) this.start = { x: e.clientX, y: e.clientY, moved: stops, button: e.button };
     else this.start.moved = true;
   }
 

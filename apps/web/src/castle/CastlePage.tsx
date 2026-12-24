@@ -6,6 +6,7 @@ import { Icon } from "../battle3d/icons";
 import { server } from "../battle3d/online/api";
 import { nations } from "../battle3d/words";
 import { refreshWallet, useWallet } from "../economy/wallet";
+import { Alarm } from "../ui/Alarm";
 import { hrefOf } from "../ui/GameNav";
 import { Wallet } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
@@ -13,6 +14,7 @@ import { CastleScreen } from "./CastleScreen";
 import { CastleTabs } from "./CastleTabs";
 import { creatureName } from "./creatures";
 import { PlaceCastle } from "./PlaceCastle";
+import { TownWait } from "./TownWait";
 
 /** The town brings the 3D engine with it: loaded only for those who look at it. */
 const CastleTown = lazy(() => import("./HomeTown").then((m) => ({ default: m.HomeTown })));
@@ -34,6 +36,13 @@ interface Loaded {
   heroes: HeroView[];
   army: ArmyView | null;
 }
+
+/** The gate, while the town is on its way. */
+const gate = (
+  <section className="town">
+    <TownWait share={0} />
+  </section>
+);
 
 /** #/castle: the household of the player's castle, or placing one where they stand. */
 export function CastlePage({ admin }: { admin: boolean }) {
@@ -67,6 +76,10 @@ export function CastlePage({ admin }: { admin: boolean }) {
     load().catch((error: unknown) => setMessage(troubleText(error)));
   }, [load]);
   useEffect(reload, [reload]);
+  const again = () => {
+    setMessage(null);
+    reload();
+  };
   // Fighters gather and gold comes in while the page is open.
   useEffect(() => {
     const timer = setInterval(() => !document.hidden && load().catch(() => undefined), 60_000);
@@ -86,10 +99,11 @@ export function CastlePage({ admin }: { admin: boolean }) {
 
   // Good news does not stay for ever.
   useEffect(() => {
-    if (!message) return;
+    // A trouble at the door stays until the door opens.
+    if (!message || !data) return;
     const timer = setTimeout(() => setMessage(null), 6000);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [message, data]);
 
   const run = async (action: () => Promise<unknown>, done?: (result: unknown) => string) => {
     setBusy(true);
@@ -128,12 +142,13 @@ export function CastlePage({ admin }: { admin: boolean }) {
   };
   const { castle, view, army } = data ?? {};
   const town = castle && view && army && !asList;
+  const opening = !data && !message && !asList;
 
   return (
     <div className="fb fb-hall">
       <HallHead
         page="castle"
-        {...(town ? { title: null } : {})}
+        {...(town || opening ? { title: null } : {})}
         admin={admin}
         heading="h1"
         wallet={<Wallet balances={balances} />}
@@ -144,8 +159,9 @@ export function CastlePage({ admin }: { admin: boolean }) {
           window.location.hash = hrefOf.map;
         }}
       />
+      {opening && gate}
       {town ? (
-        <Suspense fallback={<p role="status">Заходимо у місто…</p>}>
+        <Suspense fallback={gate}>
           <CastleTown
             name={castle.id}
             army={army}
@@ -172,9 +188,9 @@ export function CastlePage({ admin }: { admin: boolean }) {
             onFail={() => setAsList(true)}
           />
         </Suspense>
-      ) : (
+      ) : opening ? null : (
         <div className="fb-hall-body">
-          {!data && <p role="status">{message ?? "Заходимо у двір…"}</p>}
+          {!data && (message ? <Alarm text={message} onRetry={again} /> : <p role="status">Заходимо у двір…</p>)}
           {data && !castle && <PlaceCastle onPlaced={reload} />}
           {data && castle && view && (
             <>

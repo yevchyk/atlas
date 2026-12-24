@@ -1,7 +1,6 @@
 /* The first screen: a painting from edge to edge, the way in lies over its dark lower half. */
 .wl {
   display: grid;
-  align-content: end;
   justify-items: center;
   overflow: auto;
 }
@@ -26,17 +25,17 @@
   position: relative;
   width: min(100%, 420px);
   box-sizing: border-box;
-  padding: 44vh 22px max(16px, env(safe-area-inset-bottom));
+  min-height: 100%;
+  padding: max(2.4vh, env(safe-area-inset-top)) 22px max(12px, env(safe-area-inset-bottom));
   display: grid;
+  grid-template-rows: 1fr;
   gap: 10px;
   text-align: center;
 }
 .wl h1 {
+  align-self: start;
   margin: 0;
-  font: 800 76px / 0.9 var(--serif);
-  text-shadow:
-    0 3px 0 rgb(0 0 0 / 55%),
-    0 8px 30px rgb(0 0 0 / 80%);
+  font: 800 84px / 1 var(--serif);
 }
 .wl-in > p {
   margin-bottom: 14px;
@@ -70,4 +69,30 @@
   gap: 5px;
   color: var(--dim);
   font: 700 16px / 1.2 var(--serif);
+}
+/* A phone on its side: the castle at the left hand, the doors at the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .wl-art img {
+    width: 66%;
+    object-position: 50% 15%;
+    -webkit-mask: linear-gradient(90deg, #000 72%, transparent);
+    mask: linear-gradient(90deg, #000 72%, transparent);
+  }
+  .wl-art::after {
+    content: none;
+  }
+  .wl-in {
+    justify-self: end;
+    width: min(42vw, 380px);
+    margin-right: max(3vw, env(safe-area-inset-right));
+    align-content: center;
+  }
+  .wl h1 {
+    font-size: 62px;
+  }
+}
+@media (min-aspect-ratio: 1 / 1) and (min-height: 561px) {
+  .wl-art img {
+    object-position: 50% 12%;
+  }
 }

@@ -1,4 +1,5 @@
 import type { ArmyView } from "@atlas/shared";
+import { Ring } from "../../ui/Ring";
 import { clock } from "../../ui/words";
 import { anyPortraitOf } from "../portraits";
 import { useWild } from "./useWild";
@@ -19,28 +20,35 @@ export function WildNearby({ onJoined }: { onJoined?: (army: ArmyView) => void }
       {view.bands === null && <p>Відкрий мапу з увімкненою геолокацією, і тут буде видно, хто поруч.</p>}
       {view.bands?.length === 0 && <p>Поруч нікого. Пройдися далі, у кожному районі свої.</p>}
       {restUntil && <p>Новачки звикають до твоїх. Наступних можна покликати о {clock(restUntil)}.</p>}
-      <ul>
-        {bands.slice(0, SHOWN).map((b) => {
-          const here = b.steps <= view.takeSteps;
-          const url = anyPortraitOf(b.troop);
-          return (
-            <li key={b.cell}>
-              {url ? <img src={url} alt="" /> : <span />}
-              <div>
-                <b>
-                  {b.name}, {b.count}
-                </b>
-                <small>{here ? "зовсім поруч" : `приблизно ${b.steps * 300} м звідси`}</small>
-              </div>
-              {here && (
-                <button type="button" disabled={busy || restUntil !== null} onClick={() => call(b)}>
-                  Покликати
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {bands.length > 0 && (
+        <ul className="ui-panel">
+          {bands.slice(0, SHOWN).map((b) => {
+            const here = b.steps <= view.takeSteps;
+            const url = anyPortraitOf(b.troop);
+            return (
+              <li key={b.cell}>
+                <Ring url={url} />
+                <div>
+                  <b>
+                    {b.name}, {b.count}
+                  </b>
+                  <small>{here ? "зовсім поруч" : `приблизно ${b.steps * 300} м звідси`}</small>
+                </div>
+                {here && (
+                  <button
+                    type="button"
+                    className="fb-main"
+                    disabled={busy || restUntil !== null}
+                    onClick={() => call(b)}
+                  >
+                    Покликати
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {bands.length > SHOWN && <p>І ще {bands.length - SHOWN} трохи далі, їх видно на мапі.</p>}
       {said && <p role="status">{said.text}</p>}
     </section>

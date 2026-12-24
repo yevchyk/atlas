@@ -1,13 +1,38 @@
 import { createRng, type PlayerNation } from "@atlas/shared";
 import type { Place } from "../battle3d/trees";
 import { type Land, lowEdge, nearest, noise, offPlots, offRoad, riverHalf, riverLine, smooth } from "./land";
-import { plots } from "./plan";
+import { arrival, descent, plots, type Spot } from "./plan";
 
 export interface Woods {
   /** Real trees: between the houses and under the walls. */
   near: Place[];
   /** The forest on the hills around, seen from afar only. */
   far: Place[];
+}
+
+/** Metres from the root to the top of a tree of scale 1. */
+const treeHeight = 9;
+
+/** Lines from the eye on its way in to the town: along each of them the town has to be seen. */
+const views: ReadonlyArray<readonly [from: Spot, to: Spot]> = [arrival, descent].flatMap((way) =>
+  way.flatMap((from, i) => {
+    const next = way[i + 1] ?? from;
+    return [0, 0.25, 0.5, 0.75].flatMap((k) => {
+      const eye = from.eye.map((v, j) => v + ((next.eye[j] as number) - v) * k) as unknown as Spot;
+      return [-52, -26, 0, 26, 52].map((x) => [eye, [x, 12, 42]] as const);
+    });
+  }),
+);
+
+/** Whether a tree with its top at this height stands in the way of the eye that flies in. */
+export function hidesTown(x: number, z: number, top: number): boolean {
+  return views.some(([from, to]) => {
+    const [dx, dz] = [to[0] - from[0], to[2] - from[2]];
+    const t = ((x - from[0]) * dx + (z - from[2]) * dz) / (dx * dx + dz * dz);
+    if (t < -0.12 || t > 1) return false;
+    const away = Math.hypot(from[0] + dx * t - x, from[2] + dz * t - z);
+    return away < 7 && top > from[1] + (to[1] - from[1]) * Math.max(0, t) - 2;
+  });
 }
 
 /** Trees of the town: a few between the houses, brushwood under the cliffs, a forest on the hills around. */
@@ -59,7 +84,9 @@ export function treesOf(
     const [x, z] = [Math.cos(a) * far, Math.sin(a) * far];
     if (noise(x * 0.018 + 3, z * 0.018) < 0.6 - 0.46 * smooth(125, 230, far)) continue;
     if (nearest(riverLine, x, z).away < riverHalf + 7 || offRoad(x, z) < 7) continue;
-    add(x, z, true, 0.95 + r() * 0.8);
+    const scale = 0.95 + r() * 0.8;
+    if (hidesTown(x, z, land.heightAt(x, z) + treeHeight * scale)) continue;
+    add(x, z, true, scale);
   }
   return { near, far: places };
 }

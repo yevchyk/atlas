@@ -17,6 +17,8 @@ export function HallHead(p: {
   /** Another name and another place behind it. Null: the page under the menu puts up its own. */
   title?: string | null;
   scene?: string;
+  /** A place on the map has one way out: back to the map. */
+  noMenu?: boolean;
   onPage: (page: Page) => void;
   /** The way to the map of the game. */
   onMap?: () => void;
@@ -37,12 +39,14 @@ export function HallHead(p: {
         {p.wallet}
       </header>
       {p.title !== null && <Title className="fb-hall-title">{p.title ?? pages[p.page]}</Title>}
-      <GameNav
-        at={p.page}
-        admin={p.admin}
-        map={p.onMap !== undefined}
-        onGo={(place) => (place === "map" ? p.onMap?.() : p.onPage(place))}
-      />
+      {!p.noMenu && (
+        <GameNav
+          at={p.page}
+          admin={p.admin}
+          map={p.onMap !== undefined}
+          onGo={(place) => (place === "map" ? p.onMap?.() : p.onPage(place))}
+        />
+      )}
     </>
   );
 }

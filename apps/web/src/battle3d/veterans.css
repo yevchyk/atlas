@@ -22,7 +22,7 @@
   right: 5px;
   width: 15px;
   padding: 2px 3px 3px;
-  border-radius: 5px;
+  border-radius: 2px;
   background: rgb(14 12 10 / 76%);
   fill: none;
   stroke: var(--gold);
@@ -212,7 +212,7 @@
 .fb-result .fb-band-face img {
   width: 64px;
   height: 78px;
-  border-radius: 8px;
+  border-radius: 2px;
 }
 .fb-band-news .fallen img {
   filter: grayscale(1) brightness(0.55);
@@ -229,27 +229,28 @@
 
 /* The whole card. */
 .fb-big-card .fb-scars {
-  inset: 10px 10px auto;
-  width: calc(100% - 20px);
+  inset: 0 0 auto;
+  width: 100%;
   height: auto;
   aspect-ratio: 384 / 561;
 }
 .fb-big-card .fb-stripes {
   z-index: 3;
-  top: 22px;
-  right: 22px;
+  top: 54px;
+  right: auto;
+  left: 10px;
   width: 26px;
   padding: 4px 5px 5px;
 }
 .fb-big-band {
   color: var(--dim);
 }
-.fb-big-text dd i {
+.fb-big-text dt i {
   color: #a9d8a0;
-  font: 600 12px / 1 var(--sans, inherit);
+  font-style: normal;
 }
 .fb-big-text .fb-breakup {
-  justify-self: start;
+  justify-self: center;
   padding: 4px 0;
   color: var(--dim);
   text-decoration: underline;

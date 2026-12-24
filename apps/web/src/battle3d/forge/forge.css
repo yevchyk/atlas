@@ -176,7 +176,7 @@
   align-items: center;
   gap: 9px;
   padding: 5px;
-  border-radius: 8px;
+  border-radius: 2px;
   color: var(--dim);
   cursor: pointer;
 }
@@ -188,7 +188,7 @@
   height: 34px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 2px;
   background: none;
   cursor: pointer;
 }
@@ -197,7 +197,7 @@
 }
 .fg-colors input::-webkit-color-swatch {
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 2px;
 }
 .fg-row {
   display: flex;
@@ -223,7 +223,7 @@
   display: block;
   width: 100%;
   max-width: 560px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: #e9e6dd;
   user-select: auto;
   -webkit-user-select: auto;

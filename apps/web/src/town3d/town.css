@@ -232,7 +232,21 @@
   place-content: center;
   justify-items: center;
   gap: 14px;
-  background: radial-gradient(circle at 50% 40%, #3a342c, #1c1a18 70%);
+  background: #1c1a18;
+  text-shadow: 0 1px 8px #12100e;
+}
+.town-wait img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 12%;
+  filter: brightness(0.62);
+}
+.town-wait .fb-bar {
+  width: min(260px, 60vw);
 }
 .town-wait p {
   font: 800 26px / 1.2 var(--serif);
