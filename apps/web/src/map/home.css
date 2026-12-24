@@ -11,6 +11,21 @@
 .gh .maplibregl-ctrl-top-right {
   top: max(64px, calc(env(safe-area-inset-top) + 56px));
 }
+.gh .maplibregl-ctrl-group {
+  display: grid;
+  gap: 6px;
+  background: none;
+  box-shadow: none;
+}
+.gh .maplibregl-ctrl-group button {
+  width: 46px;
+  height: 46px;
+  border: 0;
+  background: var(--f-round) center / 100% 100% no-repeat;
+}
+.gh .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1) sepia(0.4);
+}
 @media (pointer: coarse) {
   .gh .maplibregl-ctrl-top-right {
     display: none;
@@ -87,12 +102,14 @@
   left: auto;
   right: 12px;
   bottom: calc(var(--gh-low, 0px) + 26px);
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--glass);
-  color: var(--gold);
+  min-height: 48px;
+  padding: 0 18px 2px;
+  border: 0 solid transparent;
+  border-image: var(--f-quiet) 70 48 74 fill / 21px 14px 22px stretch;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 17px / 1 var(--serif);
 }
 
 .gh-top {
@@ -295,6 +312,10 @@
 .gh .notice .muted {
   color: var(--dim);
   font-size: 13px;
+}
+.gh .notice .fb-main {
+  margin: 14px auto 0;
+  display: grid;
 }
 .gh .notice a {
   color: var(--gold);

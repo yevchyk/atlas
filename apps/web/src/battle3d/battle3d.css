@@ -231,11 +231,12 @@
   gap: 8px;
 }
 .fb-gems i {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   transform: rotate(45deg);
-  border: 1px solid rgb(234 193 127 / 60%);
-  border-radius: 2px;
+  border: 1px solid #0f0d0b;
+  outline: 1px solid #8d744a;
+  border-radius: 1px;
   background: rgb(14 12 10 / 55%);
   transition: background 0.3s;
 }
@@ -245,7 +246,7 @@
   box-shadow: 0 0 7px rgb(240 200 110 / 55%);
 }
 .fb-score {
-  padding: 7px 12px 9px;
+  padding: 8px 13px 10px;
 }
 .fb-score-names {
   display: flex;
@@ -274,22 +275,22 @@
 .fb-scale {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3px;
+  gap: 2px;
+  height: 15px;
+  box-sizing: border-box;
   margin-top: 6px;
-}
-.fb-scale::before,
-.fb-scale::after {
-  content: none;
+  padding: 4px 5px;
+  border: 0 solid transparent;
+  border-image: var(--f-meter) 30 34 fill / 7px 8px stretch;
 }
 .fb-scale i {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--own);
+  height: 100%;
+  background: linear-gradient(#b5e6ee, #5f9fae);
   justify-self: end;
   transition: width 0.6s;
 }
 .fb-scale i:last-child {
-  background: var(--foe);
+  background: linear-gradient(#f7aaa9, #b8545a);
   justify-self: start;
 }
 
@@ -508,14 +509,19 @@
   gap: 2px;
   font: 700 13px / 1 var(--serif);
 }
+/* What an order costs, on its seal. */
 .fb-order em,
 .fb-spell em {
   position: absolute;
-  top: 3px;
-  right: 6px;
-  font-style: normal;
-  font-size: 11px;
-  color: var(--gold);
+  top: -7px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: var(--f-badge) center / 100% 100% no-repeat;
+  color: var(--ink);
+  font: 800 13px / 1 var(--serif);
 }
 .fb-mana {
   display: inline-flex;
@@ -531,9 +537,6 @@
   height: 48px;
   display: grid;
   place-items: center;
-}
-.fb-spell em {
-  color: #a5d8ff;
 }
 .fb .fb-spell:disabled {
   opacity: 0.36;
@@ -988,6 +991,23 @@
 }
 .ui-top .ui-wallet {
   flex: 1;
+  max-width: 560px;
+  margin-inline: auto;
+}
+/* A living painting keeps its shape on a page: it must cover the page, not fit into it. */
+.ui-scene > .fb-living {
+  inset: 0 auto auto 50%;
+  width: max(100%, 69dvh);
+  height: auto;
+  aspect-ratio: 384 / 561;
+  translate: -50% 0;
+}
+/* On a wide screen the face matters, not the sky over it. */
+@media (min-aspect-ratio: 1 / 1) {
+  .ui-scene > .fb-living {
+    top: 50%;
+    translate: -50% -37%;
+  }
 }
 .fb .fb-hall-title {
   margin: 10px 16px 8px;
@@ -1305,7 +1325,11 @@
   gap: 10px;
 }
 .fb-going article {
-  padding: 12px 14px;
+  padding: 16px 18px;
+}
+.fb-going h3 {
+  font-size: 22px;
+  line-height: 1.1;
 }
 .fb-going article > small {
   display: block;

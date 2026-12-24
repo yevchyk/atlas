@@ -170,6 +170,10 @@
   border: 0 solid transparent;
   border-image: var(--f-slot) 50 fill / 13px stretch;
 }
+.fb .fb-order,
+.fb .fb-spell {
+  border-image-width: 10px;
+}
 .ui-slot.on,
 .fb .fb-order.on,
 .fb .fb-spell.on,
