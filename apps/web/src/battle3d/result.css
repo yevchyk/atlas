@@ -126,7 +126,7 @@
   flex: 1;
   min-height: 56px;
 }
-@media (min-width: 860px) {
+@media (min-width: 640px) and (orientation: landscape) {
   .fb-result {
     justify-items: end;
     padding-right: 7vw;
@@ -292,9 +292,37 @@
   text-align: center;
   text-wrap: balance;
 }
-@media (max-height: 520px) {
+/* A wide screen: the painting at the left hand, everything about the place at the right. */
+@media (min-aspect-ratio: 1 / 1) {
+  .fb-hall:has(.fb-assault) .ui-scene {
+    width: 66%;
+    -webkit-mask: linear-gradient(90deg, #000 72%, transparent);
+    mask: linear-gradient(90deg, #000 72%, transparent);
+  }
+  .fb-hall:has(.fb-assault)::before {
+    background: none;
+  }
+  .ui-scene > .ui-place {
+    top: min(0px, 42dvh - 27vw);
+    width: 100%;
+  }
   .fb-hall-body.fb-assault {
-    grid-template-rows: 8px auto;
+    grid-template-rows: auto;
+    align-content: safe center;
+    width: min(470px, 47vw);
+    margin: 0 max(3vw, env(safe-area-inset-right)) 0 auto;
+    padding-block: 14px;
+  }
+  .fb-assault::before {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .fb-result h2 {
+    font-size: 46px;
+  }
+  .fb-result-page {
+    padding-top: 10px;
   }
 }
 /* Somebody looks out of the lair, and goes back into the dark. */

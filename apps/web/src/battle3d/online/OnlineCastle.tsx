@@ -5,6 +5,7 @@ import { ApiError } from "../../api";
 import { CastleTabs } from "../../castle/CastleTabs";
 import { PlaceCastle } from "../../castle/PlaceCastle";
 import { refreshWallet, useWallet } from "../../economy/wallet";
+import { Alarm } from "../../ui/Alarm";
 import { troubleText } from "../../ui/trouble";
 import { FortEditor } from "../castle/FortEditor";
 import type { Roster } from "../data";
@@ -54,12 +55,7 @@ export function OnlineCastle({ known, onDrill }: { known: Roster; onDrill: (fort
         {none ? (
           <PlaceCastle onPlaced={load} />
         ) : said ? (
-          <>
-            <p role="alert">{said}</p>
-            <button type="button" className="fb-main" onClick={load}>
-              Спробувати ще раз
-            </button>
-          </>
+          <Alarm text={said} onRetry={load} />
         ) : (
           <p>Міряємо двір довкола замку…</p>
         )}

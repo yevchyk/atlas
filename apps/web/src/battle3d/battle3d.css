@@ -940,6 +940,10 @@
   .fb-deploy p {
     display: none;
   }
+  /* A phone on its side is low: while a condition is being chosen, the spells step aside. */
+  .fb-orders:has(.fb-conditions) :is(.fb-spells, .fb-hint) {
+    display: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .fb *,
@@ -1205,6 +1209,15 @@
   object-fit: cover;
   object-position: 50% 0;
 }
+/* Waiting for the page: one quiet line in the middle of the painting. */
+.fb-hall-body > p:only-child {
+  align-self: center;
+  justify-self: center;
+  max-width: 24ch;
+  color: var(--ink);
+  font: 700 22px / 1.25 var(--serif);
+  text-align: center;
+}
 /* Under the words the place goes darker, the sky above stays open. */
 .fb-hall:has(.ui-scene)::before {
   content: "";
@@ -1248,6 +1261,10 @@
 }
 /* On a wide screen the face matters, not the sky over it. */
 @media (min-aspect-ratio: 1 / 1) {
+  .ui-scene,
+  .ui-scene > * {
+    object-position: 50% 16%;
+  }
   .ui-scene > .fb-living {
     top: 50%;
     translate: -50% -37%;
@@ -1272,6 +1289,14 @@
 .fb-hall footer small {
   color: var(--dim);
   font-size: 11.5px;
+}
+/* Words that lie on the painting itself, with no board under them. */
+.fb-hall-body > section > p,
+.fb-hall-body > p,
+.fb-hall-body > * > .fb-hint {
+  text-shadow:
+    0 1px 2px #000,
+    0 0 8px #000;
 }
 .fb-hall-body {
   overflow: auto;
@@ -1556,15 +1581,29 @@
   color: var(--gold);
 }
 .fb-trouble {
-  grid-row: 3;
-  padding: 8px 16px;
   color: var(--foe);
 }
-.fb .fb-trouble {
-  margin: 0;
+div.fb-trouble {
+  justify-self: center;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 12px auto;
+  padding: 16px 20px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  font: 700 19px / 1.25 var(--serif);
+  text-align: center;
 }
-.fb .fb-trouble button {
-  text-decoration: underline;
+/* Over a page it stands low, by the thumb; with no page to show it takes the middle. */
+.fb-hall > .fb-trouble {
+  grid-row: 3 / 6;
+  align-self: end;
+  z-index: 1;
+}
+.fb-hall:not(:has(.fb-hall-body)) > .fb-trouble {
+  align-self: center;
 }
 /* The painted table behind the page: its map stays open, and battles are plates laid on it. */
 .fb-going {

@@ -15,6 +15,7 @@ import {
   terrainIds,
 } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { troubleText } from "../../ui/trouble";
 import { dwellings, loadFighters, type OwnFighter, portraitOf, recipeList, saveFighters, troopList } from "../data";
 import { Icon } from "../icons";
 import { nations, terrains } from "../words";
@@ -182,7 +183,7 @@ export function Forge({ onTry, store = onDevice }: { onTry: (fighter: OwnFighter
         setSaved(list);
         setSaid(done);
       },
-      (error: Error) => setSaid(error.message),
+      (error: unknown) => setSaid(troubleText(error)),
     );
   const save = () => keep(store.save(withPortrait()), "Збережено. Гравці побачать його у «Війську»");
   const drop = (id: string) => keep(store.drop(id), "Прибрано");

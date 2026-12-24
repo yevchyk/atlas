@@ -1,5 +1,6 @@
 import type { FieldMap, FieldScenario } from "@atlas/shared";
 import { useMemo, useState } from "react";
+import { Alarm } from "../ui/Alarm";
 import { Sheet } from "../ui/Sheet";
 import { Barracks } from "./Barracks";
 import { DemoCastle } from "./castle/DemoCastle";
@@ -129,16 +130,16 @@ export function BattleHall({
       )}
       {page !== "battles" ? null : (
         <>
-          <div className="fb-hall-body">
-            <FirstCard onStart={() => setFirst(true)} />
-            <h2>Нова битва</h2>
+          <div className="fb-hall-body fb-table">
+            <div className="fb-going" />
             <FieldPicker
               onPick={(id) => {
                 setPick(id);
                 setArmies({});
               }}
             />
-            {trouble && <p role="alert">Поле не завантажилось. Перевір зв'язок і спробуй ще раз.</p>}
+            <FirstCard onStart={() => setFirst(true)} />
+            {trouble && <Alarm text="Поле не завантажилось. Перевір зв'язок і спробуй ще раз." />}
             <small className="fb-source">{mapSource}</small>
           </div>
           {scenario && (

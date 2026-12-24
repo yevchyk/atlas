@@ -125,7 +125,7 @@ export function around(
     key: `castle:${c.id}`,
     kind: "castle",
     title: c.mine ? "Твій замок" : c.ownerName,
-    picture: { building: "hrydnytsia" },
+    picture: { place: c.mine ? "castle" : "castle-foe" },
     at: { lat: c.lat, lng: c.lng },
     metres: c.distance,
     mark: "",

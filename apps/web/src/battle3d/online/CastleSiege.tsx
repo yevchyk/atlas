@@ -23,7 +23,6 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
       ...castle,
       name: "Замок",
       owner,
-      art: <img src={sceneOf("siege") ?? ""} alt="" />,
       about: (
         <>
           <dl className="fb-spoils big">
@@ -55,6 +54,7 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
   return (
     <Assault
       known={known}
+      art={<img src={sceneOf("siege") ?? ""} alt="" />}
       look={look}
       attack={(attack) => server.besiege(id, attack)}
       hint="Візьмеш замок і забереш частину того, що в ньому лежить."

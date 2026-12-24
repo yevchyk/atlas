@@ -2,9 +2,10 @@ import type { FieldBattleReply, FieldStage } from "@atlas/battle/field";
 import type { FieldMap } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { refreshWallet, useWallet } from "../../economy/wallet";
+import { Alarm } from "../../ui/Alarm";
 import { hrefOf } from "../../ui/GameNav";
 import { Wallet } from "../../ui/Resource";
-import { troubleText } from "../../ui/trouble";
+import { Told, troubleText } from "../../ui/trouble";
 import { tryOutScenario } from "../BattleHall";
 import { drillOf } from "../castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
@@ -35,7 +36,7 @@ type Stored = Awaited<ReturnType<typeof server.fighters>>;
 async function stageFor({ id, kind, scenario }: FieldBattleReply): Promise<{ map: FieldMap; stage: FieldStage }> {
   if (kind !== "scenario") return server.stage(id);
   const stage = scenarios.find((s) => s.id === scenario);
-  if (!stage) throw new Error("Ця битва відбувається на полі, якого ця версія гри не знає. Онови сторінку.");
+  if (!stage) throw new Told("Ця битва відбувається на полі, якого ця версія гри не знає. Онови сторінку.");
   return { map: await loadMap(stage.map), stage };
 }
 
@@ -186,7 +187,7 @@ export function OnlineHall({
         admin={admin}
         heading="h1"
         title={lair || castle ? null : undefined}
-        menu={!(lair || castle)}
+        noMenu={Boolean(lair || castle)}
         wallet={<Wallet balances={balances} />}
         onPage={(to) => {
           window.location.hash = hrefOf[to];
@@ -203,14 +204,7 @@ export function OnlineHall({
             : undefined
         }
       />
-      {trouble && (
-        <p className="fb-trouble" role="alert">
-          {trouble}{" "}
-          <button type="button" onClick={load}>
-            Ще раз
-          </button>
-        </p>
-      )}
+      {trouble && <Alarm text={trouble} onRetry={load} />}
       {forged && page === "battles" && castle && <CastleSiege id={castle} known={known} onStarted={enter} />}
       {forged && page === "castle" && (
         <OnlineCastle

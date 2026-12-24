@@ -1,6 +1,7 @@
 import type { ArmyView, TroopSources } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { refreshWallet, useWallet } from "../../economy/wallet";
+import { Alarm } from "../../ui/Alarm";
 import { troubleText } from "../../ui/trouble";
 import { BarracksView } from "../Barracks";
 import type { Roster } from "../data";
@@ -29,14 +30,16 @@ export function OnlineArmy({ known, from }: { known: Roster; from: TroopSources 
     return () => clearInterval(t);
   }, [act]);
 
-  if (!view) return said ? <p role="alert">{said}</p> : <p className="fb-hint">Рахуємо військо…</p>;
+  if (!view) {
+    return (
+      <div className="fb-hall-body">
+        {said ? <Alarm text={said} onRetry={() => act(server.army())} /> : <p>Рахуємо військо…</p>}
+      </div>
+    );
+  }
   return (
     <>
-      {said && (
-        <p className="fb-trouble" role="alert">
-          {said}
-        </p>
-      )}
+      {said && <Alarm text={said} />}
       <BarracksView
         known={known}
         from={from}

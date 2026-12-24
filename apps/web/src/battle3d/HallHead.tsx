@@ -16,9 +16,9 @@ export function HallHead(p: {
   wallet?: ReactNode;
   /** Another name and another place behind it. Null: the page under the menu puts up its own. */
   title?: string | null;
-  /** A place on the map has one way out, back to the map: no menu there. */
-  menu?: boolean;
   scene?: string;
+  /** A place on the map has one way out: back to the map. */
+  noMenu?: boolean;
   onPage: (page: Page) => void;
   /** The way to the map of the game. */
   onMap?: () => void;
@@ -39,7 +39,7 @@ export function HallHead(p: {
         {p.wallet}
       </header>
       {p.title !== null && <Title className="fb-hall-title">{p.title ?? pages[p.page]}</Title>}
-      {(p.menu ?? true) && (
+      {!p.noMenu && (
         <GameNav
           at={p.page}
           admin={p.admin}

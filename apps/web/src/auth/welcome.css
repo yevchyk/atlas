@@ -70,3 +70,29 @@
   color: var(--dim);
   font: 700 16px / 1.2 var(--serif);
 }
+/* A phone on its side: the castle at the left hand, the doors at the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .wl-art img {
+    width: 66%;
+    object-position: 50% 15%;
+    -webkit-mask: linear-gradient(90deg, #000 72%, transparent);
+    mask: linear-gradient(90deg, #000 72%, transparent);
+  }
+  .wl-art::after {
+    content: none;
+  }
+  .wl-in {
+    justify-self: end;
+    width: min(42vw, 380px);
+    margin-right: max(3vw, env(safe-area-inset-right));
+    align-content: center;
+  }
+  .wl h1 {
+    font-size: 62px;
+  }
+}
+@media (min-aspect-ratio: 1 / 1) and (min-height: 561px) {
+  .wl-art img {
+    object-position: 50% 12%;
+  }
+}

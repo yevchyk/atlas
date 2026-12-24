@@ -80,7 +80,7 @@ export function AroundStrip({ list, picked, busy, restUntil, asked, onPick, onSp
             className={`${a.open ? "open" : ""} ${a.key === picked ? "on" : ""}`}
           >
             <button type="button" className="gh-card" onClick={() => onPick(a)}>
-              {url && <img src={url} alt="" loading="lazy" />}
+              {url && <img src={url} alt="" loading="lazy" className={"place" in a.picture ? "whole" : ""} />}
               {!url && "place" in a.picture && (
                 <span className="gh-sign" style={{ background: placeColor(a.picture.place) }}>
                   <PlaceSign kind={a.picture.place} />
