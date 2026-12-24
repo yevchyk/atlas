@@ -21,8 +21,8 @@
   gap: 3px;
   height: 236px;
   box-sizing: border-box;
-  padding: 14px;
-  text-align: left;
+  padding: 16px 14px;
+  text-align: center;
   scroll-snap-align: center;
 }
 .fb-scenarios button:not(.on) .fb-versus {
@@ -30,7 +30,7 @@
 }
 .fb-scenarios b {
   position: relative;
-  font: 700 22px / 1.1 var(--serif);
+  font: 800 24px / 1.05 var(--serif);
 }
 .fb-scenarios small {
   position: relative;
@@ -40,13 +40,14 @@
 }
 .fb-versus {
   position: absolute;
-  inset: 0;
+  inset: 5px;
+  overflow: hidden;
 }
 .fb-versus img {
   position: absolute;
   inset: 0 auto auto 0;
   width: 60%;
-  height: 76%;
+  height: 92%;
   object-fit: cover;
   object-position: 50% 14%;
   clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%);
@@ -59,14 +60,15 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 34%, rgb(29 27 24 / 82%) 60%, #1d1b18 76%);
+  background: linear-gradient(transparent 44%, rgb(24 21 18 / 80%) 72%, #181512 92%);
 }
 
 /* News and battles that are over. */
 .fb .fb-notes ul,
 .fb .fb-past {
   display: grid;
-  margin-top: 6px;
+  margin-top: 10px;
+  padding: 8px 18px;
   list-style: none;
 }
 .fb-notes li,
@@ -93,11 +95,11 @@
 .fb-notes li small,
 .fb-past li small {
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14.5px;
 }
 .fb-notes li b,
 .fb-past li b {
-  font-weight: 600;
+  font: 700 17px / 1.15 var(--serif);
 }
 .fb .fb-past button {
   padding: 8px 0 8px 12px;
