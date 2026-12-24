@@ -35,7 +35,8 @@ pnpm beta          # збирає гру, оновлює базу, відкри�
 | `content/player.json` | Досвід для рівнів, додаткові аванпости |
 | `content/world/chests.json` | Що лежить у скринях |
 | `content/world/outposts.json` | Ціна, межа й радіус аванпоста |
-| `content/battle/campaign.json` | `wild.perPeriod`: скільки загонів на добу можна покликати; `paidDrillsPerDay`: скільки тренувальних перемог на добу платять |
+| `content/battle/campaign.json` | `novice`: скільки перших битв легші й на скільки; `wild.perPeriod`: скільки загонів на добу можна покликати; `paidDrillsPerDay`: скільки тренувальних перемог на добу платять |
+| `content/world/nearby.json` | `novice`: як далеко від новачка стоїть його перше лігво |
 | `content/castle/rules.json` | `siege.minPlayerLevel`: з якого рівня відкриваються облоги |
 
 ## Чого в беті ще немає
