@@ -38,7 +38,9 @@ export async function takeFind(
   chest: { id: string; level: number },
 ): Promise<FindResult | null> {
   const rules = loadFindRules();
-  const find = findIn(chest.id, chest.level, rules);
+  // Nobody starts a collection with an empty chest: the first one always has a thing in it.
+  const beginner = Object.keys(await getFinds(client, playerId)).length === 0;
+  const find = findIn(chest.id, chest.level, beginner ? { ...rules, chance: rules.chance.map(() => 100) } : rules);
   if (!find) return null;
   const { rows } = await client.query<{ count: number }>(
     `INSERT INTO player_finds (player_id, find) VALUES ($1, $2)

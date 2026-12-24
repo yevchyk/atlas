@@ -1,6 +1,7 @@
 import { type FindsView, type FoundCounts, onShelf } from "@atlas/shared";
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { Icon } from "../battle3d/icons";
 import { dayOf, getWalked, type Walked } from "../location/walked";
 import { Price } from "../ui/Resource";
 import { Sheet } from "../ui/Sheet";
@@ -8,12 +9,14 @@ import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
 import { FindSign } from "./FindSign";
 import { findRules } from "./finds";
+import { type Landmark, type Stamp, titleOf } from "./landmarks";
+import { SealSign } from "./SealSign";
 import "./diary.css";
 
 const DAY = 86_400_000;
 
 /** The walker's diary: how far they have gone and what they have found. */
-export function Diary({ onClose }: { onClose: () => void }) {
+export function Diary({ city, onClose }: { city?: City | undefined; onClose: () => void }) {
   const [found, setFound] = useState<FoundCounts | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
@@ -24,9 +27,53 @@ export function Diary({ onClose }: { onClose: () => void }) {
   }, []);
   return (
     <Sheet title="Щоденник мандрівника" onClose={onClose}>
+      {city && <CityPage city={city} />}
       <DiaryPages walked={getWalked()} found={found} />
+      <a className="ui-row dy-beasts" href="#/battles/army/beasts">
+        <Icon name="monster" />
+        Бестіарій
+      </a>
       {said && <p role="alert">{said}</p>}
     </Sheet>
+  );
+}
+
+export interface City {
+  stamps: readonly Stamp[];
+  next: { place: Landmark; metres: number } | null;
+  /** Shows the way to it on the map. */
+  onGo: (place: Landmark) => void;
+}
+
+/** Stamps of the real sights of the city. */
+export function CityPage({ city: { stamps, next, onGo } }: { city: City }) {
+  const { name, next: goal } = titleOf(stamps.length);
+  return (
+    <section className="dy-city" aria-label="Печатки міста">
+      <h3>
+        {name ?? "Печатки міста"}{" "}
+        {stamps.length > 0 && <small>{goal === null ? stamps.length : `${stamps.length} з ${goal}`}</small>}
+      </h3>
+      {stamps.length > 0 && (
+        <ul>
+          {[...stamps].reverse().map((s) => (
+            <li key={s.id}>
+              <SealSign kind={s.kind} size={54} />
+              <small>{s.name}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {next && (
+        <button type="button" className="ui-row" onClick={() => onGo(next.place)}>
+          <SealSign kind={next.place.kind} own={false} size={38} />
+          <span>
+            {next.place.name}
+            <small>{far(next.metres)}. Підійди, і тут буде печатка</small>
+          </span>
+        </button>
+      )}
+    </section>
   );
 }
 

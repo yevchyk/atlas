@@ -94,3 +94,52 @@
 .dy-shelf.full h3 {
   color: var(--gold);
 }
+/* Stamps of the city: wax in a row, the next sight under them. */
+.dy-city {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.dy-city h3 small {
+  color: var(--dim);
+  font-size: 15px;
+}
+.dy-city ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 10px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dy-city li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  text-align: center;
+}
+.dy-city li small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.15;
+}
+.fb .dy-city .ui-row {
+  gap: 10px;
+  text-align: left;
+}
+.dy-city .ui-row svg {
+  flex: none;
+}
+.dy-city .ui-row small {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+}
+.fb .dy-beasts {
+  margin-top: 14px;
+}

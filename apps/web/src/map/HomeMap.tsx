@@ -23,16 +23,19 @@ import { Price, Wallet } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
 import { AroundStrip } from "./AroundStrip";
 import { type Around, around, cardsOf, goalOf } from "./around";
+import { Diary } from "./Diary";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
 import { LevelUp } from "./LevelUp";
 import { Morning, useMorning } from "./Morning";
 import { addMedallions, setMedallions, setWay, showBoth } from "./medallions";
+import { BookSign, NewStamp } from "./NewStamp";
 import { PlayerMenu } from "./PlayerMenu";
 import { Spot } from "./Spot";
 import { Steps, useSteps } from "./Steps";
 import { Treasure } from "./Treasure";
+import { useLandmarks } from "./useLandmarks";
 import { useSpots } from "./useSpots";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
@@ -65,6 +68,10 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const morning = useMorning();
   const balances = useWallet();
   const face = useFace();
+  const [diary, setDiary] = useState(false);
+  // The city opens after the first battle: before it there is one thing to do.
+  const ready = steps.view !== null && (steps.view.progress.level > 1 || steps.view.steps.some((s) => s.claimed));
+  const sights = useLandmarks(map, position, ready);
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -120,6 +127,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
     instance.on("data", (event) => "tile" in event && setStreets(true));
     // The player stands above the cards, not behind them.
     instance.setPadding({ top: 70, bottom: 230, left: 0, right: 0 });
+    if (import.meta.env.DEV) Object.assign(window, { atlasMap: instance });
     setMap(instance);
   }, []);
 
@@ -132,7 +140,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   }, [map, list]);
 
   // The way to what is chosen, straight as the crow flies: streets are the walker's own business.
-  const aim = list.find((a) => a.key === picked && !a.open);
+  const aim = sights.goal ?? list.find((a) => a.key === picked && !a.open);
   useEffect(() => {
     if (map) setWay(map, position, aim?.at ?? null);
   }, [map, position, aim]);
@@ -189,12 +197,37 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         onReady={onReady}
       />
       <header className="gh-top">
-        <PlayerMenu player={player} face={face} progress={steps.view?.progress ?? null} onLeave={onLeave} />
+        <PlayerMenu
+          player={player}
+          face={face}
+          progress={steps.view?.progress ?? null}
+          onDiary={() => setDiary(true)}
+          onLeave={onLeave}
+        />
         <Wallet balances={balances} />
+        <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={() => setDiary(true)}>
+          <BookSign />
+        </button>
       </header>
+      {diary && (
+        <Diary
+          city={{
+            stamps: sights.stamps,
+            next: sights.next,
+            onGo: (place) => {
+              setDiary(false);
+              sights.setGoal(place);
+              if (map && position) showBoth(map, position, place.at);
+            },
+          }}
+          onClose={() => setDiary(false)}
+        />
+      )}
       <Fronts battles={fronts} />
       {spots.trove ? (
         <Treasure trove={spots.trove} onClose={spots.closeTrove} />
+      ) : sights.fresh ? (
+        <NewStamp key={sights.fresh.id} place={sights.fresh} count={sights.stamps.length} onClose={sights.close} />
       ) : (
         <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
       )}

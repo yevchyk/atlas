@@ -203,6 +203,16 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
       expect((await who.call<{ found: object }>("GET", "/finds")).body.found).toMatchObject({ [last?.id ?? ""]: 2 });
     });
 
+    it("never gives an empty chest to somebody without a collection", async () => {
+      const who = await player();
+      const rules = loadFindRules();
+      // Chests that would be empty for everybody else.
+      const empty = Array.from({ length: 200 }, (_, i) => `none-${i}`).filter((id) => findIn(id, 1, rules) === null);
+      const take = (id: string) => withTransaction(db.pool, (client) => takeFind(client, who.id, { id, level: 1 }));
+      expect(await take(empty[0] as string)).toMatchObject({ first: true });
+      expect(await take(empty[1] as string)).toBeNull();
+    });
+
     it("teach a little, and a new level brings its gift once", async () => {
       const who = await player();
       const { levels } = loadPlayerConfig().rules;

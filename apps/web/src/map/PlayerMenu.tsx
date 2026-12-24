@@ -7,7 +7,6 @@ import { portraitOf } from "../battle3d/portraits";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { Report } from "../ui/Report";
 import { Sheet } from "../ui/Sheet";
-import { Diary } from "./Diary";
 import type { Face } from "./face";
 
 const roles = { player: "", moderator: "модератор", admin: "адмін" } as const;
@@ -20,13 +19,13 @@ interface Props {
   face: Face;
   /** Null while the server has not told yet. */
   progress: PlayerProgress | null;
+  onDiary: () => void;
   onLeave: () => void;
 }
 
-export function PlayerMenu({ player, face, progress, onLeave }: Props) {
+export function PlayerMenu({ player, face, progress, onDiary, onLeave }: Props) {
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState(false);
-  const [diary, setDiary] = useState(false);
   const [faces, setFaces] = useState(false);
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -96,7 +95,7 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
               className="ui-row"
               onClick={() => {
                 setOpen(false);
-                setDiary(true);
+                onDiary();
               }}
             >
               <Icon name="chest" />
@@ -141,7 +140,6 @@ export function PlayerMenu({ player, face, progress, onLeave }: Props) {
           </nav>
         </Sheet>
       )}
-      {diary && <Diary onClose={() => setDiary(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
     </>
   );
