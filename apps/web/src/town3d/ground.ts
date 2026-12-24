@@ -140,14 +140,16 @@ vec3 dirt = texture2D(uDirt, spot * 0.16).rgb;
 dirt = mix(vec3(lum(dirt)), dirt, 0.6) * vec3(1.35, 1.26, 1.08) * (0.86 + 0.3 * wide.b);
 float bare = smoothstep(0.3, 0.72, mask.g * 1.1 + (fine.b - 0.5) * 0.4 + (lum(dirt) - 0.35) * 0.35);
 land = mix(land, dirt, bare);
+vec3 way = normalize(vUp);
+float steep = 1.0 - way.y;
 vec3 paving = texture2D(uCobbles, spot * 0.26).rgb * (0.95 + 0.35 * wide.b);
 float paved = smoothstep(0.34, 0.6, mask.r + (fine.a - 0.5) * 0.4);
 paved *= smoothstep(-0.1, 0.25, mask.r - 0.3 + lum(paving) * 0.6);
+// Nobody paves a cliff.
+paved *= 1.0 - smoothstep(0.09, 0.2, steep);
 land = mix(land, paving, paved);
 
 // Bare rock where it is steep, in layers one over another.
-vec3 way = normalize(vUp);
-float steep = 1.0 - way.y;
 vec3 turnTo = pow(abs(way), vec3(3.0));
 float bend = turnTo.x / (turnTo.x + turnTo.z + 1e-4);
 vec2 rockUv = vec2(mix(vPlace.x, vPlace.z, step(0.5, bend)), vPlace.y);
