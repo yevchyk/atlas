@@ -10,6 +10,13 @@ import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./household.css";
 
+/** What stands under the flag of each nation. */
+const firstHouse: Record<PlayerNation, string> = {
+  volnytsia: "kurin",
+  kniazivstvo: "hrydnytsia",
+  zona: "stalker-den",
+};
+
 /** The first stone: a castle of the player's nation stands near the place where they are now. */
 export function PlaceCastle({ onPlaced }: { onPlaced: () => void }) {
   const [nation, setNation] = useState<PlayerNation | null | undefined>(undefined);
@@ -37,7 +44,7 @@ export function PlaceCastle({ onPlaced }: { onPlaced: () => void }) {
       setBusy(false);
     }
   };
-  const picture = buildingOf("hrydnytsia");
+  const picture = nation === undefined ? null : buildingOf(firstHouse[nation ?? "volnytsia"]);
   return (
     <section className="hs-place">
       {picture && <img src={picture} alt="" />}
