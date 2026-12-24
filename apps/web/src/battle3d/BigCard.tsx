@@ -82,11 +82,11 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
         if (Math.abs(went) > SWIPE) turn(went < 0 ? 1 : -1);
       }}
     >
-      <article className="fb-big-card" data-class={troop.class}>
+      <article className="fb-big-card" data-rank={1 + (face?.rank ?? (troop.class === "monster" ? 1 : 0))}>
         {url && <LivingPicture key={id} id={id} url={url} still={!come} />}
         {face && <Scars of={face} />}
         {face && <Stripes rank={face.rank} />}
-        <span className="fb-big-class">
+        <span className="ui-plate fb-big-class">
           <Icon name={troop.class} size={18} />
           {classes[troop.class]}
         </span>
@@ -123,15 +123,15 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
       </article>
       <footer>
         {among.length > 1 && (
-          <button type="button" aria-label="Попередня картка" onClick={() => turn(-1)}>
+          <button type="button" className="fb-round" aria-label="Попередня картка" onClick={() => turn(-1)}>
             <Icon name="back" size={22} />
           </button>
         )}
-        <button type="button" className="fb-big-close" onClick={() => box.current?.close()}>
+        <button type="button" className="fb-quiet" onClick={() => box.current?.close()}>
           Закрити
         </button>
         {among.length > 1 && (
-          <button type="button" aria-label="Наступна картка" className="next" onClick={() => turn(1)}>
+          <button type="button" aria-label="Наступна картка" className="fb-round next" onClick={() => turn(1)}>
             <Icon name="back" size={22} />
           </button>
         )}

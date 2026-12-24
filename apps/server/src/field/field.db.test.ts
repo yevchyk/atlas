@@ -181,7 +181,9 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
 
   it("does not pay for practice beyond the limit of the day", async () => {
     const { id } = await player();
-    const { paidDrillsPerDay } = loadFieldContent().campaign;
+    const { paidDrillsPerDay, leaders } = loadFieldContent().campaign;
+    // As after a lost battle, whoever won. The captain may be out after a rout; the player learns all the same.
+    const lesson = Math.round((leaders.xp.medium * leaders.xpLost) / 100);
     const today = Math.floor(Date.now() / 86_400_000);
     const xpOf = async () => (await db.pool.query("SELECT xp FROM players WHERE id = $1", [id])).rows[0].xp as number;
     let won: Awaited<ReturnType<typeof refreshFieldBattle>> | undefined;
@@ -196,7 +198,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       const battle = await startFieldBattle(db.pool, id, own, now);
       await setFieldAuto(db.pool, id, battle.id, true, now);
       const done = await refreshFieldBattle(db.pool, battle.id, now + 250 * MINUTE);
-      expect(await xpOf()).toBe(before + (done.result?.leader?.xp ?? Number.NaN));
+      expect(await xpOf()).toBe(before + lesson);
       if (done.winner === done.side) won = done;
     }
     expect(won?.result).toMatchObject({ unpaid: true, joined: {}, loot: {}, card: null });

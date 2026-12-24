@@ -89,14 +89,19 @@ export function Assault(p: {
   };
   return (
     <>
-      <div className="fb-hall-body">
-        <header className="fb-banner">
-          {target.art}
-          <h2>{target.name}</h2>
-          <span>сила {target.worth}</span>
-        </header>
-        <section>{target.about}</section>
-        <section className="fb-army">
+      <div className="ui-scene">{target.art}</div>
+      <h1 className="fb-hall-title">{target.name}</h1>
+      <div className="fb-hall-body fb-assault">
+        <section className="ui-panel">
+          <p className="fb-odds">
+            <span>
+              сила <b>{target.worth}</b>
+            </span>
+            {squads.length > 0 && <em>{chances(worthOf(squads, known), target.worth)}</em>}
+          </p>
+          {target.about}
+        </section>
+        <section className="ui-panel fb-army">
           {army.nation === null ? (
             <p>Спершу обери фракцію у «Війську», і матимеш своїх бійців.</p>
           ) : (
@@ -115,10 +120,9 @@ export function Assault(p: {
         {(said ?? target.problem) && <p role="alert">{said ?? target.problem}</p>}
       </div>
       <footer>
-        <small>{squads.length > 0 && chances(worthOf(squads, known), target.worth)}</small>
         <button
           type="button"
-          className="fb-main"
+          className="fb-main wide"
           disabled={busy || target.problem !== null || squads.length === 0}
           onClick={go}
         >

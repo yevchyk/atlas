@@ -14,8 +14,8 @@ export function HallHead(p: {
   heading?: "h1" | "h2";
   /** What the player has, next to the title. */
   wallet?: ReactNode;
-  /** Another name and another place behind it: a lair and a siege are not the table of battles. */
-  title?: string;
+  /** Another name and another place behind it. Null: the page under the menu puts up its own. */
+  title?: string | null;
   scene?: string;
   onPage: (page: Page) => void;
   /** The way to the map of the game. */
@@ -24,7 +24,7 @@ export function HallHead(p: {
   onLeave?: () => void;
 }) {
   const Title = p.heading ?? (p.onLeave ? "h2" : "h1");
-  const scene = sceneOf(p.scene ?? p.page);
+  const scene = p.title === null ? null : sceneOf(p.scene ?? p.page);
   return (
     <>
       {scene && <img className="ui-scene" src={scene} alt="" />}
@@ -36,7 +36,7 @@ export function HallHead(p: {
         )}
         {p.wallet}
       </header>
-      <Title className="fb-hall-title">{p.title ?? pages[p.page]}</Title>
+      {p.title !== null && <Title className="fb-hall-title">{p.title ?? pages[p.page]}</Title>}
       <GameNav
         at={p.page}
         admin={p.admin}

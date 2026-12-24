@@ -23,6 +23,7 @@ import { Price, Wallet } from "../ui/Resource";
 import { AroundStrip } from "./AroundStrip";
 import { around } from "./around";
 import { Fronts, useFronts } from "./Fronts";
+import { useFace } from "./face";
 import { GameMap } from "./GameMap";
 import { addMedallions, setMedallions } from "./medallions";
 import { PlayerMenu } from "./PlayerMenu";
@@ -55,6 +56,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const [sheet, setSheet] = useState<string | null>(null);
   const fronts = useFronts();
   const balances = useWallet();
+  const face = useFace();
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -140,6 +142,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
       <GameMap
         center={position ?? kyiv}
         player={position}
+        face={face}
         follow
         height="100%"
         zoom={16.2}
@@ -147,7 +150,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         onReady={onReady}
       />
       <header className="gh-top">
-        <PlayerMenu player={player} progress={steps.view?.progress ?? null} onLeave={onLeave} />
+        <PlayerMenu player={player} face={face} progress={steps.view?.progress ?? null} onLeave={onLeave} />
         <Wallet balances={balances} />
       </header>
       <Fronts battles={fronts} />
@@ -170,7 +173,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
           </button>
         )}
         {!streets && <p className="gh-say">Вулиці не вантажаться. Перевір інтернет, решта гри працює.</p>}
-        {!lost && (
+        {!lost && !opened && (
           <FirstCard
             home
             onStart={() => {

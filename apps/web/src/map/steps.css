@@ -5,8 +5,7 @@
   width: min(460px, calc(100% - 24px));
   box-sizing: border-box;
   margin: 0 12px 10px;
-  padding: 6px 8px 6px 14px;
-  background: rgb(13 28 34 / 94%);
+  padding: 10px 12px 10px 18px;
 }
 /* The first battle is offered first: one thing at a time. */
 .fb-first ~ .st {
@@ -39,11 +38,6 @@
 }
 .fb .st .fb-main {
   flex: none;
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  text-decoration: none;
 }
 .fb .st ol {
   max-height: 42vh;

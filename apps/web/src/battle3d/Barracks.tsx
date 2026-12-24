@@ -125,7 +125,7 @@ export function BarracksView(p: BarracksProps) {
       )}
       {page === "squads" && army.length > 0 && (
         <section>
-          <h2>У казармі</h2>
+          <h2>Казарма</h2>
           <div className="fb-cards fb-rank">
             {army.map(([id, n]) => (
               <Fighter key={id} id={id} known={known} foot={`${n}`} onOpen={look(army.map(([a]) => a))} />
@@ -147,11 +147,7 @@ export function BarracksView(p: BarracksProps) {
 
       {(page === "buildings" || p.nation === null) && p.dwellings.length > 0 && (
         <section>
-          <div className="fb-army-head">
-            <h2>Будівлі фракції</h2>
-            <span />
-            {p.tool}
-          </div>
+          {p.tool && <div className="fb-army-head">{p.tool}</div>}
           <div className="ui-houses">
             {p.dwellings.map((d) => {
               const about = from.dwellings.find((x) => x.id === d.id);
@@ -198,12 +194,11 @@ export function BarracksView(p: BarracksProps) {
 
       {page === "beasts" && (
         <section>
-          <h2>Кого зустрінеш на мапі</h2>
           <div className="fb-wilds">
             {terrainIds.map((t) => (
               <div key={t}>
                 <h3>{terrains[t].replace(/^./, (c) => c.toUpperCase())}</h3>
-                <div className="fb-cards">
+                <div className="fb-beasts">
                   {(from.wilds.byTerrain[t] ?? []).map((w) => (
                     <Fighter
                       key={w.troop}
@@ -301,7 +296,13 @@ export function Fighter(p: { id: string; known: Roster; foot: string; onOpen: (i
   const url = p.known.portraits[p.id];
   if (!troop) return null;
   return (
-    <button type="button" className="fb-card" title={troop.name} onClick={() => p.onOpen(p.id)}>
+    <button
+      type="button"
+      className="fb-card"
+      title={troop.name}
+      aria-label={`${troop.name}, ${p.foot}`}
+      onClick={() => p.onOpen(p.id)}
+    >
       {url && <img src={url} alt="" loading="lazy" />}
       <span className="fb-card-class">
         <Icon name={troop.class} size={14} />

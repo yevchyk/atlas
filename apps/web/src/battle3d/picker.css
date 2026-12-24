@@ -23,15 +23,7 @@
   box-sizing: border-box;
   padding: 14px;
   text-align: left;
-  border-radius: 12px;
-  overflow: hidden;
   scroll-snap-align: center;
-  background: #26231f;
-  border: 1px solid var(--line);
-}
-.fb .fb-scenarios button.on {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 1px var(--gold);
 }
 .fb-scenarios button:not(.on) .fb-versus {
   filter: saturate(0.55) brightness(0.8);

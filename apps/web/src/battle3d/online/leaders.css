@@ -11,9 +11,7 @@
   grid-template-columns: 52px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 6px 10px 6px 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  padding: 9px 12px 9px 9px;
 }
 .ld li > img,
 .ld-none {
@@ -26,7 +24,7 @@
 .ld-none {
   display: grid;
   place-items: center;
-  background: #1d3238;
+  background: #2c2823;
   color: var(--gold);
 }
 .ld b,
@@ -39,8 +37,4 @@
 .fb .ld h3 {
   margin-top: 16px;
   font-size: 17px;
-}
-.fb .ld button {
-  min-height: 44px;
-  padding-inline: 14px;
 }

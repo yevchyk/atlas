@@ -42,7 +42,7 @@ export function LeadersView(p: {
       </p>
       <ul>
         {p.leaders.map((l) => (
-          <li key={l.id}>
+          <li key={l.id} className="ui-slot">
             <Face model={l.model} />
             <div>
               <b>{l.name}</b>
@@ -64,7 +64,7 @@ export function LeadersView(p: {
           {room && (
             <ul>
               {[...best.values()].map((c) => (
-                <li key={c.id}>
+                <li key={c.id} className="ui-slot">
                   <Face model={models[c.creatureId]} />
                   <div>
                     <b>{creatureName(c.creatureId)}</b>

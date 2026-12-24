@@ -59,7 +59,7 @@ export function Result(p: {
         </p>
         {spoils?.bands && <BandNewsList news={spoils.bands} known={roster} />}
         {spoils && <Spoils spoils={spoils} roster={roster} />}
-        <ul>
+        <ul className="ui-panel">
           {list.map((s) => (
             <Line key={s.id} squad={s} roster={roster} most={most} />
           ))}
@@ -139,7 +139,7 @@ function Spoils({ spoils, roster }: { spoils: FieldResult; roster: Roster }) {
   ).filter(([, what]) => what);
   if (rows.length === 0) return null;
   return (
-    <dl className="fb-spoils">
+    <dl className="ui-panel fb-spoils">
       {rows.map(([name, what]) => (
         <div key={name}>
           <dt>{name}</dt>

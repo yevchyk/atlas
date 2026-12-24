@@ -8,11 +8,10 @@
   overflow-y: auto;
   box-sizing: border-box;
   margin: 0 12px 12px;
-  padding: 12px;
+  padding: 16px;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) 44px;
   gap: 2px 12px;
-  background: rgb(13 28 34 / 96%);
   user-select: text;
 }
 .sp-art {
@@ -57,7 +56,7 @@
   padding-top: 8px;
 }
 .sp-body p {
-  color: #d4dad4;
+  color: var(--dim);
   text-wrap: pretty;
 }
 .sp-body b {
@@ -73,8 +72,8 @@
 .sp-body .fb-main {
   min-height: 44px;
 }
-.sp-body .fb-main:disabled {
-  opacity: 0.55;
+.fb .sp-body .fb-main:disabled {
+  color: #d1c5b2;
 }
 .sp-body footer {
   display: flex;
@@ -85,15 +84,12 @@
   flex: 1 1 auto;
 }
 .gh-sign {
-  position: absolute;
-  inset: 0;
   display: grid;
   place-items: center;
-  padding-bottom: 46px;
   color: #f7ecd6;
 }
 .gh-sign svg {
-  width: 62px;
+  width: 54px;
 }
 .gh-around li:not(.open) .gh-sign {
   filter: saturate(0.6) brightness(0.8);

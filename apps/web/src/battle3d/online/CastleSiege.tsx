@@ -29,7 +29,7 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
             <div>
               <dt>Ціна облоги</dt>
               <dd>
-                <Price of={cost} /> за турів-таранів
+                <Price of={cost} />
               </dd>
             </div>
           </dl>
