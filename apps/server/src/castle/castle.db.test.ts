@@ -75,6 +75,10 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("castles (needs TEST_DA
   it("keeps out of forbidden zones and away from other castles", async () => {
     const onRails = await newPlayer("На коліях", railway);
     await expectError(placeCastle(db.pool, onRails, railway, "aether-forge", T0), "forbidden_zone");
+    // It says why and where to go, not just "no".
+    await expect(placeCastle(db.pool, onRails, railway, "aether-forge", T0)).rejects.toThrow(
+      /^Тут залізниця, замок не стане\. Можна за \d+ м на /,
+    );
     const neighbour = await newPlayer("Сусід", schaan);
     await expectError(placeCastle(db.pool, neighbour, schaan, "aether-forge", T0), "too_close");
     expect(await getCastle(db.pool, neighbour)).toBeNull();

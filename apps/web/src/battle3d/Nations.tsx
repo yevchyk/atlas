@@ -1,5 +1,6 @@
 import { type PlayerNation, spellIds, spellsKnown, type TroopSources } from "@atlas/shared";
 import { useState } from "react";
+import { faces, wearFace } from "../map/face";
 import { leaderRules, type Roster } from "./data";
 import { Skills } from "./online/Skills";
 import { portraitOf } from "./portraits";
@@ -44,6 +45,9 @@ export function Nations(p: {
 }) {
   const [pick, setPick] = useState<PlayerNation>(p.now ?? "volnytsia");
   const captain = captainOf(pick);
+  const [face, setFace] = useState<string | null>(null);
+  const own = faces[pick].filter((id) => portraitOf(id));
+  const worn = face && own.includes(face) ? face : own[0];
   return (
     <section className="nt">
       <p>Чиї бійці прийдуть до тебе? Передумати можна, доки нічого не збудовано.</p>
@@ -86,8 +90,37 @@ export function Nations(p: {
           <Skills of={captain.skills} level={1} />
         </div>
       )}
+      {pick !== p.now && (
+        <div className="nt-lead">
+          <p>А ти хто?</p>
+          <div className="nt-faces" role="radiogroup" aria-label="Твоє обличчя">
+            {own.map((id) => (
+              // biome-ignore lint/a11y/useSemanticElements: a face is chosen by its picture, not by a dot
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={id === worn}
+                aria-label={p.known.troops[id]?.name}
+                className={id === worn ? "on" : undefined}
+                onClick={() => setFace(id)}
+              >
+                <img src={portraitOf(id) ?? ""} alt="" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="nt-go">
-        <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onPick(pick)}>
+        <button
+          type="button"
+          className="fb-main"
+          disabled={p.busy}
+          onClick={() => {
+            if (worn && pick !== p.now) wearFace(worn);
+            p.onPick(pick);
+          }}
+        >
           {pick === p.now ? "Лишитися" : about[pick].join}
         </button>
       </div>

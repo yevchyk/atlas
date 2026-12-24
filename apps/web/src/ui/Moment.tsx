@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { useBack } from "./back";
 import "../battle3d/battle3d.css";
 import "./ui.css";
 import "./moment.css";
@@ -14,6 +15,7 @@ export function Moment(p: {
   onClose: () => void;
 }) {
   const box = useRef<HTMLDialogElement>(null);
+  useBack(() => box.current?.close());
   useEffect(() => {
     if (!box.current?.open) box.current?.showModal();
   }, []);

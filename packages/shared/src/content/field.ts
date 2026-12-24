@@ -67,6 +67,8 @@ export const troopSchema = z
     /** Room one fighter needs on the screen, centimetres. */
     spacing: whole.min(60).max(1500).default(140),
     lore: z.string().default(""),
+    /** Two or three sentences for the card: who they are when nobody fights. */
+    tale: z.string().max(220).optional(),
   })
   .strict();
 export type Troop = z.infer<typeof troopSchema>;

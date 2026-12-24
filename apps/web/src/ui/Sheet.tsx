@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Icon } from "../battle3d/icons";
+import { useBack } from "./back";
 import "../battle3d/battle3d.css";
 import "./ui.css";
 
@@ -18,6 +19,7 @@ export function Sheet(p: {
   onClose: () => void;
 }) {
   const box = useRef<HTMLDialogElement>(null);
+  useBack(() => box.current?.close());
   useEffect(() => {
     if (!box.current?.open) box.current?.showModal();
   }, []);

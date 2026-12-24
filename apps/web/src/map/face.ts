@@ -4,7 +4,7 @@ import { server } from "../battle3d/online/api";
 import { portraitOf } from "../battle3d/portraits";
 
 /** Faces a player can wear from the first day, by the nation they fight for; the first one is worn until another is chosen. */
-const faces: Record<PlayerNation, readonly string[]> = {
+export const faces: Record<PlayerNation, readonly string[]> = {
   volnytsia: ["kozak", "strilchynia", "kharakternyk", "strilets", "vershnyk", "vidma", "mavka"],
   kniazivstvo: ["druzhynnyk", "polianytsia", "luchnytsia", "vytiaz", "voievodynia"],
   zona: ["stalker", "shukachka", "pes", "vepr"],
@@ -32,6 +32,9 @@ export function facesOf(army: Pick<ArmyView, "nation" | "bestiary">): string[] {
   const beaten = Object.entries(army.bestiary).flatMap(([id, met]) => (met.won > 0 ? [id] : []));
   return [...new Set([...faces[army.nation ?? "volnytsia"], ...beaten])].filter((id) => portraitOf(id) !== null);
 }
+
+/** The face chosen together with the nation, before the map has opened. */
+export const wearFace = (id: string): void => write(faceKey, id);
 
 export interface Face {
   url: string | null;

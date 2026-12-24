@@ -1,5 +1,6 @@
 import type { BandView, Drill } from "@atlas/shared";
 import { useEffect, useRef, useState } from "react";
+import { useBack } from "../ui/back";
 import { bonusOf, drillText, faceOfBand, Scars, Stripes, storyOf, traitOf } from "./band";
 import { type Roster, veterans } from "./data";
 import { Icon } from "./icons";
@@ -26,6 +27,7 @@ const SWIPE = 48;
 /** A fighter's card in full: the living painting, what the squad can do and what is said about it. */
 export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakUp, busy }: BigCardProps) {
   const box = useRef<HTMLDialogElement>(null);
+  useBack(() => box.current?.close());
   const from = useRef<number | null>(null);
   const troop = known.troops[id];
   const mark = band?.id ?? id;
@@ -138,7 +140,7 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
             ))}
           </dl>
           {abilities.length > 0 && <Traits key={`can-${mark}`} list={abilities} />}
-          <p className="fb-big-lore">{band ? sentence(storyOf(band)) : troop.lore}</p>
+          <p className="fb-big-lore">{band ? sentence(storyOf(band)) : (troop.tale ?? troop.lore)}</p>
           {onBreakUp && <BreakUp key={`end-${mark}`} busy={busy} onSure={onBreakUp} />}
         </div>
       </article>

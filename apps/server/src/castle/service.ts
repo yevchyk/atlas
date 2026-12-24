@@ -5,6 +5,7 @@ import {
   cellCenter,
   cellOf,
   type LatLng,
+  offsetMeters,
   type PlayerNation,
   type PublicCastleView,
   parentCell,
@@ -15,6 +16,7 @@ import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { presenceProblem } from "../location/presence";
 import { forbiddenZonesAt, placeInCell } from "../world/forbidden";
+import { loadForbiddenConfig } from "../world/forbidden-config";
 import { grantStartingBuildings } from "./buildings";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
@@ -62,9 +64,42 @@ async function checkSpot(pool: Pool, playerId: string, point: LatLng): Promise<C
   if (problem === "too_far") throw new CastleError(problem, "Замок ставлять там, де стоїш.");
   const zones = await forbiddenZonesAt(pool, point);
   if (zones.length > 0) {
-    throw new CastleError("forbidden_zone", "Тут не можна ставити замок.", { zones });
+    const free = await freeNear(pool, point);
+    throw new CastleError("forbidden_zone", `${reasonOf(zones)}. ${free ?? "Відійди далі й спробуй знову"}.`, {
+      zones,
+    });
   }
   return cell;
+}
+
+/** Why a castle cannot stand here. Some reasons are not told: the game does not point at army bases. */
+function reasonOf(zones: readonly string[]): string {
+  const all = loadForbiddenConfig().zones.filter((z) => zones.includes(z.id));
+  const told = all.every((z) => z.here) ? all[0]?.here : undefined;
+  return told ? `${told}, замок не стане` : "Тут замок не стане";
+}
+
+const SIDES = [
+  "північ",
+  "північний схід",
+  "схід",
+  "південний схід",
+  "південь",
+  "південний захід",
+  "захід",
+  "північний захід",
+];
+const NEAR = [40, 80, 150, 250, 400];
+
+/** The closest place to try, in words: how far and which way. */
+async function freeNear(pool: Pool, point: LatLng): Promise<string | null> {
+  for (const metres of NEAR) {
+    const around = SIDES.map((side, i) => ({ side, at: offsetMeters(point, metres, i * 45) }));
+    const zones = await Promise.all(around.map(({ at }) => forbiddenZonesAt(pool, at)));
+    const free = around.find((_, i) => zones[i]?.length === 0);
+    if (free) return `Можна за ${metres} м на ${free.side}`;
+  }
+  return null;
 }
 
 /**
@@ -76,7 +111,7 @@ async function publicPoint(pool: Pool, cell: CellId, seedKey: string): Promise<L
   const coarse = parentCell(cell, rules.publicResolution);
   const spot = await placeInCell(pool, coarse, { count: 1, seed: seedFromString(seedKey) });
   const point = spot.points[0];
-  if (!point) throw new CastleError("forbidden_zone", "Тут не можна ставити замок.");
+  if (!point) throw new CastleError("forbidden_zone", "Поруч немає вільного місця. Спробуй в іншому кварталі.");
   return point;
 }
 

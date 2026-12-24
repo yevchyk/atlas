@@ -1,5 +1,5 @@
 {
-  "note": "Real sights of a city that give a stamp in the walker's diary. `classes` are classes and subclasses of points on the OpenMapTiles map: culture only, nothing of the state, the army, transport or energy. The names come from the map; `lines` are what the diary says, without a word about facts we do not know. Stamps live on the phone only.",
+  "note": "Real sights of a city that give a stamp in the walker's diary. `classes` are classes and subclasses of points on the OpenMapTiles map: culture only, nothing of the state, the army, transport or energy. The names come from the map; `lines` are what the diary says, without a word about facts we do not know. Stamps live on the phone only. Lines for monuments stay quiet: among them are memorials to people who died.",
   "reachMetres": 70,
   "titles": [
     {
@@ -49,9 +49,9 @@
       "name": "Пам'ятник",
       "classes": ["monument", "memorial", "statue", "sculpture"],
       "lines": [
-        "Стоїть у будь-яку погоду. Чорти його обходять.",
-        "Голуби знають про нього більше, ніж скажуть.",
-        "Зупинись на хвилину. Він тут довше за всіх."
+        "Зупинись на хвилину. Він тут довше за всіх.",
+        "Прочитай напис. Заради цього й варто було прийти.",
+        "Місто пам'ятає. Тепер і твій щоденник теж."
       ]
     },
     {

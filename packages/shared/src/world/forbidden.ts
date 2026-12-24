@@ -14,6 +14,8 @@ export const forbiddenZoneSchema = z.object({
   sources: z.array(osmSourceSchema).min(1),
   match: z.array(tagMatchSchema).min(1),
   bufferMeters: z.number().min(0).max(1000),
+  /** What a player hears when a castle cannot stand here. Without it the reason is not told: an army base. */
+  here: z.string().min(1).optional(),
 });
 export type ForbiddenZone = z.infer<typeof forbiddenZoneSchema>;
 
