@@ -22,7 +22,7 @@ pnpm dev          # база, Redis, сервер :3000, клієнт :5173
 
 Гра для людей, з окремими акаунтами й без режиму розробника: `pnpm beta`, подробиці в [docs/beta.md](docs/beta.md).
 
-Дані карти для типів місцевості: `pnpm world:import <файл.osm.pbf>` (потрібен `osm2pgsql`: `apt install osm2pgsql` або `brew install osm2pgsql`). Для пробі є маленький справжній витяг Ліхтенштейну: `pnpm world:import apps/server/test/fixtures/osm/liechtenstein-2013-08-03.osm.pbf`. Україна цілком — з https://download.geofabrik.de/europe/ukraine.html (≈1,5 ГБ, імпорт кілька хвилин).
+Типи місцевості гра бере з тих самих тайлів, з яких намальована мапа (раз на тайл, далі з бази). Точніші дані, разом із меморіалами й приватними територіями: `pnpm world:import <файл.osm.pbf>` (потрібен `osm2pgsql`: `apt install osm2pgsql` або `brew install osm2pgsql`). Для пробі є маленький справжній витяг Ліхтенштейну: `pnpm world:import apps/server/test/fixtures/osm/liechtenstein-2013-08-03.osm.pbf`. Україна цілком — з https://download.geofabrik.de/europe/ukraine.html (≈1,5 ГБ, імпорт кілька хвилин).
 
 Тести з базою даних запускаються, якщо задано `TEST_DATABASE_URL` — адмін-підключення до PostgreSQL з PostGIS (кожен тестовий файл створює й видаляє власну базу):
 

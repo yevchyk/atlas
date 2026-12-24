@@ -31,6 +31,11 @@ export const terrainConfigSchema = z
         minPoints: z.number().int().positive(),
         notOver: z.array(idSchema),
       }),
+      /**
+       * In a town, a cell with this much of a class has the character of that class, in this order: people go to the
+       * river, not to the houses beside it.
+       */
+      character: z.array(z.object({ class: idSchema, from: z.number().min(0).max(1) })).default([]),
       center: z.object({
         /** A cell within this distance of a place node of that type is the town centre. */
         placeRadiusMeters: z.record(z.string(), z.number().positive()),
@@ -58,6 +63,10 @@ export const terrainConfigSchema = z
     });
     config.rules.center.notOver.forEach((id, i) => {
       check(id, ["rules", "center", "notOver", i]);
+    });
+    config.rules.character.forEach((c, i) => {
+      if (config.areaClasses.some((a) => a.id === c.class)) return;
+      ctx.addIssue({ code: "custom", message: `unknown area class "${c.class}"`, path: ["rules", "character", i] });
     });
     for (const id of ["mountains", "center"]) check(id, ["kinds"]);
     if (config.areaClasses.every((c) => c.id !== "water")) {
@@ -100,7 +109,7 @@ export interface TerrainResult {
   /** The area class covering most of the cell, or null when almost nothing is mapped. */
   dominant: string | null;
   /** Why this terrain was chosen. */
-  reason: "water" | "dominant" | "fallback" | "center" | "mountains" | "settlement";
+  reason: "water" | "dominant" | "fallback" | "character" | "center" | "mountains" | "settlement";
 }
 
 /** Decides a cell's terrain from what was measured in it. Pure and deterministic. */
@@ -135,6 +144,10 @@ export function classifyTerrain(measurement: CellMeasurement, config: TerrainCon
     });
 
   const inCenter = near(rules.center.placeRadiusMeters);
+  if (inCenter || base === rules.settlement.terrain) {
+    const own = rules.character.find((c) => (measurement.coverage[c.class] ?? 0) >= c.from);
+    if (own) return { terrain: terrainOfClass.get(own.class) ?? base, dominant, reason: "character" };
+  }
   if (inCenter && !rules.center.notOver.includes(base)) {
     return { terrain: "center", dominant, reason: "center" };
   }

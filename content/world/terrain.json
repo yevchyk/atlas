@@ -82,8 +82,14 @@
       "minPoints": 2,
       "notOver": ["water", "residential", "industrial", "center"]
     },
+    "character": [
+      { "class": "water", "from": 0.05 },
+      { "class": "forest", "from": 0.2 },
+      { "class": "industrial", "from": 0.2 },
+      { "class": "meadow", "from": 0.35 }
+    ],
     "center": {
-      "placeRadiusMeters": { "city": 1500, "town": 600 },
+      "placeRadiusMeters": { "city": 1000, "town": 600 },
       "notOver": ["water", "forest"]
     },
     "settlement": {

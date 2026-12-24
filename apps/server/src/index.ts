@@ -13,6 +13,7 @@ import { loadHeroConfig } from "./heroes/config";
 import { loadPlayerConfig } from "./player/config";
 import { pushCarrier } from "./push/service";
 import { loadChestRules } from "./world/chests";
+import { learnGround } from "./world/ground";
 
 const config = loadConfig();
 // Refuse to start on content the tests would reject.
@@ -25,6 +26,7 @@ loadChestRules();
 const pool = createPool(config.databaseUrl);
 const tiles = httpTiles(config.tilesUrl);
 const app = buildApp({ config, pool, tiles, logger: true });
+learnGround(pool, tiles, (msg) => app.log.warn(msg));
 setNoteCarrier(pushCarrier(pool, config.pushContact, (msg) => app.log.warn(msg)));
 
 const stopTimers: Array<() => Promise<void>> = [];

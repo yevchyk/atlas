@@ -61,8 +61,21 @@ describe("classifyTerrain", () => {
   it("turns cells near a town or city node into the centre, but not its rivers and woods", () => {
     expect(classify({ coverage: { residential: 0.8 }, placeDistances: { town: 400 } }).terrain).toBe("center");
     expect(classify({ coverage: { residential: 0.8 }, placeDistances: { town: 900 } }).terrain).toBe("residential");
-    expect(classify({ coverage: { residential: 0.8 }, placeDistances: { city: 1400 } }).terrain).toBe("center");
+    expect(classify({ coverage: { residential: 0.8 }, placeDistances: { city: 900 } }).terrain).toBe("center");
     expect(classify({ coverage: { forest: 0.9 }, placeDistances: { city: 100 } }).terrain).toBe("forest");
+  });
+
+  it("lets a river, a park and a factory in a town be what they are", () => {
+    const city = { city: 300 };
+    expect(classify({ coverage: { residential: 0.8, water: 0.1 }, placeDistances: city })).toMatchObject({
+      terrain: "water",
+      reason: "character",
+    });
+    expect(classify({ coverage: { residential: 0.5, meadow: 0.4 }, placeDistances: city }).terrain).toBe("meadow");
+    expect(classify({ coverage: { residential: 0.6, industrial: 0.3 } }).terrain).toBe("industrial");
+    expect(classify({ coverage: { residential: 0.9, water: 0.01 }, placeDistances: city }).terrain).toBe("center");
+    // A brook does not make a field a river.
+    expect(classify({ coverage: { meadow: 0.8, water: 0.1 } }).terrain).toBe("meadow");
   });
 
   it("makes forest and open land with several peaks nearby mountains, but keeps villages", () => {

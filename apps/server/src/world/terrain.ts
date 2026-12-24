@@ -8,6 +8,7 @@ import {
   type TerrainResult,
 } from "@atlas/shared";
 import type { Pool } from "../db/pool";
+import { type Ground, groundAt } from "./ground";
 import { expandDegrees } from "./sql";
 import { type LoadedTerrainConfig, loadTerrainConfig } from "./terrain-config";
 
@@ -16,13 +17,8 @@ export interface CellTerrain extends TerrainResult {
   measurement: CellMeasurement;
 }
 
-/** True once `world:import` has created the OSM tables in this database. */
-export async function hasOsmData(pool: Pool): Promise<boolean> {
-  const { rows } = await pool.query<{ ok: boolean }>(
-    "SELECT to_regclass('public.osm_areas') IS NOT NULL AND to_regclass('public.osm_points') IS NOT NULL AS ok",
-  );
-  return rows[0]?.ok ?? false;
-}
+/** Of a cell and a bit more, metres: what lies there decides what the cell is. */
+const CELL_REACH = 400;
 
 function cellWkt(cell: string): string {
   const ring = cellBoundary(cell);
@@ -54,14 +50,14 @@ function ruleArrays(config: TerrainConfig) {
  * (a wood inside a park counts as forest, not twice). Areas are measured in degrees², which is fine
  * for shares inside a 200 m cell.
  */
-const coverageSql = `
+const coverageSql = (ground: Ground) => `
 WITH cell AS (SELECT ST_GeomFromText($1, 4326) AS g),
 rules AS (
   SELECT * FROM unnest($2::text[], $3::text[], $4::text[], $5::int[]) AS r(key, value, class, rank)
 ),
 classified AS (
   SELECT DISTINCT ON (a.osm_id) r.class, r.rank, ST_Intersection(a.geom, cell.g) AS g
-  FROM osm_areas a
+  FROM ${ground}_areas a
   JOIN cell ON a.geom && cell.g AND ST_Intersects(a.geom, cell.g)
   JOIN rules r ON (r.value = '*' AND a.tags ? r.key) OR a.tags ->> r.key = r.value
   ORDER BY a.osm_id, r.rank
@@ -77,25 +73,30 @@ SELECT b.class,
   ))) / ST_Area(cell.g) AS share
 FROM by_class b, cell`;
 
-const placesSql = `
+const placesSql = (ground: Ground) => `
 SELECT tags ->> 'place' AS place,
   min(ST_Distance(geom::geography, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography)) AS distance
-FROM osm_points
+FROM ${ground}_points
 WHERE tags ->> 'place' = ANY($3::text[])
   AND geom && ST_Expand(ST_SetSRID(ST_MakePoint($2, $1), 4326), $5)
   AND ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $4)
 GROUP BY 1`;
 
-const mountainPointsSql = `
+const mountainPointsSql = (ground: Ground) => `
 WITH rules AS (SELECT * FROM unnest($3::text[], $4::text[]) AS r(key, value))
 SELECT count(DISTINCT p.osm_id)::int AS count
-FROM osm_points p
+FROM ${ground}_points p
 JOIN rules r ON (r.value = '*' AND p.tags ? r.key) OR p.tags ->> r.key = r.value
 WHERE p.geom && ST_Expand(ST_SetSRID(ST_MakePoint($2, $1), 4326), $6)
   AND ST_DWithin(p.geom::geography, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $5)`;
 
-/** Measures a cell against the imported OSM data. Requires `world:import` to have run. */
-export async function measureCell(pool: Pool, cell: string, config: TerrainConfig): Promise<CellMeasurement> {
+/** Measures a cell against what is known of the ground. */
+export async function measureCell(
+  pool: Pool,
+  cell: string,
+  config: TerrainConfig,
+  ground: Ground = "osm",
+): Promise<CellMeasurement> {
   const center = cellCenter(cell);
   const rules = ruleArrays(config);
   const places = placeSearch(config);
@@ -103,21 +104,21 @@ export async function measureCell(pool: Pool, cell: string, config: TerrainConfi
   const mountainValues = config.rules.mountains.points.flatMap((m) => m.values);
 
   const [coverageRows, placeRows, mountainRows] = await Promise.all([
-    pool.query<{ class: string; share: number }>(coverageSql, [
+    pool.query<{ class: string; share: number }>(coverageSql(ground), [
       cellWkt(cell),
       rules.keys,
       rules.values,
       rules.classes,
       rules.ranks,
     ]),
-    pool.query<{ place: string; distance: number }>(placesSql, [
+    pool.query<{ place: string; distance: number }>(placesSql(ground), [
       center.lat,
       center.lng,
       places.types,
       places.radiusMeters,
       expandDegrees(center.lat, places.radiusMeters),
     ]),
-    pool.query<{ count: number }>(mountainPointsSql, [
+    pool.query<{ count: number }>(mountainPointsSql(ground), [
       center.lat,
       center.lng,
       mountainKeys,
@@ -140,7 +141,7 @@ export async function measureCell(pool: Pool, cell: string, config: TerrainConfi
 
 /**
  * Terrain of a cell: from the cache when the rules have not changed, otherwise measured and stored.
- * Without imported OSM data every cell is the fallback terrain and nothing is cached.
+ * Where nothing is known of the ground every cell is the fallback terrain and nothing is cached.
  */
 export async function getCellTerrain(
   pool: Pool,
@@ -160,12 +161,14 @@ export async function getCellTerrain(
   if (row)
     return { cell, terrain: row.terrain, dominant: row.dominant, reason: row.reason, measurement: row.measurement };
 
-  if (!(await hasOsmData(pool))) {
+  const { radiusMeters } = placeSearch(terrain.config);
+  const ground = await groundAt(pool, cellCenter(cell), Math.max(CELL_REACH, radiusMeters));
+  if (!ground) {
     const measurement: CellMeasurement = { coverage: {}, mountainPoints: 0, placeDistances: {} };
     return { cell, ...classifyTerrain(measurement, terrain.config), measurement };
   }
 
-  const measurement = await measureCell(pool, cell, terrain.config);
+  const measurement = await measureCell(pool, cell, terrain.config, ground);
   const result = classifyTerrain(measurement, terrain.config);
   await pool.query(
     `INSERT INTO world_cells (cell, terrain, dominant, reason, measurement, rules_hash)

@@ -37,7 +37,10 @@ export function registerNearbyRoutes(app: FastifyInstance, pool: Pool): void {
     if (!stored || ageMinutes > config.location.maxAgeMinutes) {
       return reply
         .code(409)
-        .send({ error: "location_required", message: "Спершу надішли своє місцезнаходження (POST /location)." });
+        .send({
+          error: "location_required",
+          message: "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.",
+        });
     }
     if (!withinSteps(stored.cell, cellOf(point), config.location.maxCellSteps)) {
       return reply

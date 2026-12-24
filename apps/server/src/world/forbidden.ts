@@ -1,8 +1,11 @@
 import { type CellId, cellBoundary, cellCenter, type ForbiddenConfig, type LatLng } from "@atlas/shared";
 import type { Pool } from "../db/pool";
 import { loadForbiddenConfig } from "./forbidden-config";
+import { type Ground, groundAt } from "./ground";
 import { expandDegrees, tagMatchSql } from "./sql";
-import { hasOsmData } from "./terrain";
+
+/** Of a cell and the widest forbidden zone around it, metres. */
+const REACH = 400;
 
 /**
  * Placement never comes closer than this to a forbidden feature: the configured buffer is widened a bit,
@@ -41,11 +44,11 @@ const rulesCte = `rules AS (
 )`;
 
 /** Features matching a rule near `near` (a geometry expression), as (zone, buffer, geom). */
-function featuresSql(near: string, expandParam: string): string {
+function featuresSql(ground: Ground, near: string, expandParam: string): string {
   const part = (table: string, source: string) => `
     SELECT r.zone, r.buffer, f.geom FROM ${table} f JOIN rules r ON r.source = '${source}' AND ${tagMatchSql}
     WHERE f.geom && ST_Expand(${near}, ${expandParam})`;
-  return `${part("osm_areas", "area")} UNION ALL ${part("osm_lines", "line")} UNION ALL ${part("osm_points", "point")}`;
+  return `${part(`${ground}_areas`, "area")} UNION ALL ${part(`${ground}_lines`, "line")} UNION ALL ${part(`${ground}_points`, "point")}`;
 }
 
 /** Ids of the forbidden zones covering a point (exact, using each zone's own buffer). Empty: the point is fine. */
@@ -54,11 +57,12 @@ export async function forbiddenZonesAt(
   point: LatLng,
   config: ForbiddenConfig = loadForbiddenConfig(),
 ): Promise<string[]> {
-  if (!(await hasOsmData(pool))) return [];
+  const ground = await groundAt(pool, point, REACH);
+  if (!ground) return [];
   const rules = ruleArrays(config);
   const sql = `
     WITH ${rulesCte}, pt AS (SELECT ST_SetSRID(ST_MakePoint($7, $6), 4326) AS g),
-    feats AS (${featuresSql("(SELECT g FROM pt)", "$8")})
+    feats AS (${featuresSql(ground, "(SELECT g FROM pt)", "$8")})
     SELECT DISTINCT zone FROM feats, pt
     WHERE ST_DWithin(feats.geom::geography, pt.g::geography, feats.buffer)
     ORDER BY zone`;
@@ -84,10 +88,10 @@ function cellWkt(cell: CellId): string {
  * Forbidden shapes inside a cell, per zone, already widened by the placement buffer.
  * Features are clipped near the cell before buffering, so a long river costs no more than a short one.
  */
-function forbiddenShapesSql(): string {
+function forbiddenShapesSql(ground: Ground): string {
   return `
     WITH ${rulesCte}, cell AS (SELECT ST_GeomFromText($6, 4326) AS g),
-    feats AS (${featuresSql("(SELECT g FROM cell)", "$7")}),
+    feats AS (${featuresSql(ground, "(SELECT g FROM cell)", "$7")}),
     clipped AS (
       SELECT zone, buffer, ST_Intersection(feats.geom, ST_Expand(cell.g, $7)) AS geom FROM feats, cell
     ),
@@ -122,7 +126,8 @@ export async function placeInCell(
   const count = Math.max(0, Math.trunc(options.count));
   const wkt = cellWkt(cell);
 
-  if (!(await hasOsmData(pool))) {
+  const ground = await groundAt(pool, cellCenter(cell), REACH);
+  if (!ground) {
     if (count === 0) return { cell, allowedShare: 1, points: [] };
     const { rows } = await pool.query<{ lat: number; lng: number }>(
       `SELECT ST_Y(p.geom) AS lat, ST_X(p.geom) AS lng
@@ -143,7 +148,7 @@ export async function placeInCell(
     expandDegrees(cellCenter(cell).lat, placementBuffer(rules.maxBuffer) + 300),
   ];
   const { rows } = await pool.query<{ share: number; points: Array<{ lat: number; lng: number }> | null }>(
-    `${forbiddenShapesSql()},
+    `${forbiddenShapesSql(ground)},
     allowed AS (
       SELECT ST_CollectionExtract(ST_Difference(cell.g, coalesce(
         (SELECT ST_UnaryUnion(ST_Collect(g)) FROM by_zone), ST_GeomFromText('POLYGON EMPTY', 4326)
@@ -173,10 +178,11 @@ export async function forbiddenShapes(
   cell: CellId,
   config: ForbiddenConfig = loadForbiddenConfig(),
 ): Promise<ForbiddenShape[]> {
-  if (!(await hasOsmData(pool))) return [];
+  const ground = await groundAt(pool, cellCenter(cell), REACH);
+  if (!ground) return [];
   const rules = ruleArrays(config);
   const { rows } = await pool.query<{ zone: string; geometry: string }>(
-    `${forbiddenShapesSql()}
+    `${forbiddenShapesSql(ground)}
     SELECT zone, ST_AsGeoJSON(g, 7) AS geometry FROM by_zone WHERE NOT ST_IsEmpty(g) ORDER BY zone`,
     [
       rules.zones,

@@ -26,8 +26,9 @@ try {
   const { rows } = await pool.query<{ known: boolean }>("SELECT to_regclass('public.osm_areas') IS NOT NULL AS known");
   if (!rows[0]?.known) {
     console.warn(
-      "Увага: дані OpenStreetMap не імпортовані. Гра не знає кладовищ, меморіалів і військових об'єктів, тож може" +
-        " поставити щось і там. Зроби `pnpm world:import <файл.osm.pbf>` (README).",
+      "Увага: дані OpenStreetMap не імпортовані. Воду, ліс, колії, кладовища й військові території гра бере з мапи," +
+        " а меморіалів і приватних територій там майже немає, тож може поставити щось і там." +
+        " Перед чужими людьми зроби `pnpm world:import <файл.osm.pbf>` (README).",
     );
   }
 } catch (error) {
