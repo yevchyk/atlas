@@ -1,16 +1,10 @@
-import type {
-  Balances,
-  BuildingStatus,
-  CastleBuildingsView,
-  CastleView,
-  HeroView,
-  Rarity,
-  ResourceId,
-} from "@atlas/shared";
+import type { Balances, CastleBuildingsView, CastleView, HeroView, Rarity, ResourceId } from "@atlas/shared";
 import { useEffect, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
+import { HouseTile } from "../ui/HouseTile";
 import { Price, ResourceIcon } from "../ui/Resource";
+import { BuildingSheet, duration, emblems, shareDone } from "./BuildingSheet";
 import { Market, type Trade } from "./Market";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
@@ -23,21 +17,6 @@ const rarityNames: Record<Rarity, string> = {
   legendary: "легендарна",
 };
 
-const problemText: Record<NonNullable<BuildingStatus["problem"]>, string> = {
-  unknown_building: "Недоступна",
-  max_level: "Найвищий рівень",
-  requirements: "Потрібні інші будівлі",
-  busy: "Будівельники зайняті",
-  already_building: "Будується",
-};
-
-const emblems: Record<string, string> = {
-  "town-hall": "castle",
-  storage: "chest",
-  market: "scales",
-  infirmary: "regrowth",
-};
-
 /** Ticks every `ms` so countdowns move without asking the server. */
 function useNow(ms = 1000): number {
   const [now, setNow] = useState(Date.now());
@@ -46,15 +25,6 @@ function useNow(ms = 1000): number {
     return () => clearInterval(timer);
   }, [ms]);
   return now;
-}
-
-function duration(ms: number): string {
-  if (ms <= 0) return "готово";
-  const minutes = Math.ceil(ms / 60_000);
-  if (minutes < 60) return `${minutes} хв`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return minutes % 60 === 0 ? `${hours} год` : `${hours} год ${minutes % 60} хв`;
-  return `${Math.round(hours / 24)} дн`;
 }
 
 const day = (iso: string) =>
@@ -88,6 +58,8 @@ export function CastleScreen(props: CastleScreenProps) {
   const gold = view.income.ready.gold ?? 0;
   const goldCap = view.income.caps.gold ?? 0;
   const goldStored = view.income.stored.gold ?? 0;
+  const [open, setOpen] = useState<string | null>(null);
+  const shown = view.buildings.find((b) => b.id === open);
   const nameOf = (id: string) => view.buildings.find((b) => b.id === id)?.name ?? id;
 
   return (
@@ -132,20 +104,44 @@ export function CastleScreen(props: CastleScreenProps) {
 
       <section>
         <h2>Будівлі</h2>
-        <div className="fb-dwellings">
-          {view.buildings.map((building) => (
-            <Building
-              key={building.id}
-              building={building}
-              now={gameNow}
-              nameOf={nameOf}
-              busy={props.busy}
-              onBuild={props.onBuild}
-              onCancel={props.onCancel}
-              onRepair={props.onRepair}
+        <div className="ui-houses">
+          {view.buildings.map((b) => (
+            <HouseTile
+              key={b.id}
+              name={b.name}
+              picture={buildingOf(b.id)}
+              sign={<Icon name={emblems[b.id] ?? "house"} size={40} />}
+              level={b.level}
+              most={b.maxLevel}
+              bad={b.damaged}
+              now={
+                b.construction
+                  ? `Будується рівень ${b.construction.level}: ${duration(Date.parse(b.construction.finishesAt) - gameNow)}`
+                  : b.damaged
+                    ? "Пошкоджена"
+                    : b.next && b.problem === null
+                      ? b.level === 0
+                        ? "Можна збудувати"
+                        : "Можна покращити"
+                      : null
+              }
+              part={b.construction ? shareDone(b.construction, gameNow) : null}
+              onOpen={() => setOpen(b.id)}
             />
           ))}
         </div>
+        {shown && (
+          <BuildingSheet
+            building={shown}
+            now={gameNow}
+            nameOf={nameOf}
+            busy={props.busy}
+            onBuild={props.onBuild}
+            onCancel={props.onCancel}
+            onRepair={props.onRepair}
+            onClose={() => setOpen(null)}
+          />
+        )}
       </section>
 
       <section>
@@ -223,86 +219,5 @@ export function CastleScreen(props: CastleScreenProps) {
         {new Date(castle.relocateAfter).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}.
       </p>
     </div>
-  );
-}
-
-function Building(p: {
-  building: BuildingStatus;
-  now: number;
-  nameOf: (id: string) => string;
-  busy?: boolean;
-  onBuild: (building: string) => void;
-  onCancel: (building: string) => void;
-  onRepair: (building: string) => void;
-}) {
-  const { building, now, busy } = p;
-  const { construction, next, damaged } = building;
-  const picture = buildingOf(building.id);
-  const left = construction ? Date.parse(construction.finishesAt) - now : 0;
-  const total = construction ? Date.parse(construction.finishesAt) - Date.parse(construction.startedAt) : 1;
-  const missing = Object.entries(building.missing);
-  return (
-    <article className={`${building.level > 0 ? "built" : ""} ${damaged ? "hs-damaged" : ""}`}>
-      {picture && <img className="fb-building" src={picture} alt="" loading="lazy" />}
-      <header>
-        <h3>
-          {!picture && <Icon name={emblems[building.id] ?? "house"} size={22} />}
-          {building.name}
-        </h3>
-        <span className="fb-levels" role="img" aria-label={`Рівень ${building.level} з ${building.maxLevel}`}>
-          {Array.from({ length: building.maxLevel }, (_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: dots of a level never change places
-            <i key={i} className={i < building.level ? "full" : ""} />
-          ))}
-        </span>
-      </header>
-      <p>{building.description}</p>
-      {damaged && <p className="hs-bad">Пошкоджена, не працює до ремонту.</p>}
-      {missing.length > 0 && (
-        <p className="hs-needs">Потрібно: {missing.map(([id, level]) => `${p.nameOf(id)} ${level}`).join(", ")}</p>
-      )}
-      {construction && (
-        <div className="hs-works">
-          <b>
-            Будується рівень {construction.level}: {duration(left)}
-          </b>
-          <span className="fb-bar">
-            <i style={{ width: `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%` }} />
-          </span>
-        </div>
-      )}
-      <footer>
-        {damaged && (
-          <>
-            <button type="button" className="fb-main" disabled={busy} onClick={() => p.onRepair(building.id)}>
-              Відремонтувати
-            </button>
-            <Price of={building.repairCost ?? {}} />
-          </>
-        )}
-        {construction ? (
-          <button type="button" className="fb-quiet" disabled={busy} onClick={() => p.onCancel(building.id)}>
-            Скасувати
-          </button>
-        ) : next && !damaged ? (
-          <>
-            <button
-              type="button"
-              className="fb-main"
-              disabled={busy || building.problem !== null}
-              onClick={() => p.onBuild(building.id)}
-            >
-              {building.problem ? problemText[building.problem] : building.level === 0 ? "Збудувати" : "Покращити"}
-            </button>
-            <span className="hs-cost">
-              <Price of={next.cost} />
-              <small>{duration(next.minutes * 60_000)}</small>
-            </span>
-          </>
-        ) : (
-          !next && <small className="fb-hint">Найвищий рівень</small>
-        )}
-      </footer>
-    </article>
   );
 }

@@ -107,3 +107,240 @@
 .fb-dwellings footer .ui-price {
   margin-left: auto;
 }
+
+/* Sides of one page. */
+.fb .ui-tabs button {
+  position: relative;
+}
+.ui-tabs i,
+.ui-seal {
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #b5402b;
+  color: #fff1dc;
+  font:
+    700 12px / 20px system-ui,
+    sans-serif;
+  text-align: center;
+}
+.ui-tabs i {
+  position: absolute;
+  top: -6px;
+  right: 4px;
+}
+
+/* A panel from below: one thing in full. */
+.ui-sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: hidden;
+}
+.ui-sheet[open] {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+}
+.ui-sheet::backdrop {
+  background: rgb(6 10 10 / 72%);
+}
+.ui-sheet-box {
+  position: relative;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  width: min(520px, 100%);
+  max-height: min(94dvh, 860px);
+  overflow: hidden;
+  background: #17262b;
+  border-top: 1px solid var(--line);
+  border-radius: 16px 16px 0 0;
+  animation: ui-rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes ui-rise {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+.ui-sheet-art {
+  position: relative;
+  grid-row: 1;
+  height: min(34dvh, 280px);
+  overflow: hidden;
+}
+.ui-sheet-art > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+}
+.ui-sheet-art > .unbuilt {
+  filter: grayscale(0.8) brightness(0.72);
+}
+.ui-sheet-art::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 56%;
+  background: linear-gradient(transparent, #17262b);
+}
+.ui-sheet header {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 6px;
+}
+.ui-sheet-art + header {
+  margin-top: -46px;
+  position: relative;
+}
+.ui-sheet header h2 {
+  flex: 1;
+  font-size: 28px;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.ui-sheet-body {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  padding: 4px 16px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ui-sheet-body .fb-army {
+  margin-top: 0;
+}
+.ui-sheet footer {
+  grid-row: 4;
+  display: flex;
+  gap: 10px;
+  padding: 10px 16px max(14px, env(safe-area-inset-bottom));
+}
+.fb .wide {
+  flex: 1 1 0;
+}
+
+/* Buildings of a yard. */
+.ui-houses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.fb .ui-house {
+  position: relative;
+  display: grid;
+  align-content: end;
+  aspect-ratio: 1 / 1.12;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #16242a;
+  text-align: left;
+}
+.ui-house > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.ui-house:not(.built) > img {
+  filter: grayscale(0.85) brightness(0.62);
+}
+.ui-house-sign {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding-bottom: 30%;
+  color: var(--gold);
+}
+.ui-sheet-art .ui-house-sign {
+  padding-bottom: 6%;
+}
+.ui-house:not(.built) .ui-house-sign {
+  color: var(--dim);
+}
+.ui-house-foot {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  padding: 44px 12px 12px;
+  background: linear-gradient(transparent, rgb(8 16 18 / 88%) 60%);
+}
+.ui-house h3 {
+  font-size: 18px;
+  line-height: 1.05;
+}
+.ui-house small {
+  color: #d3d3c6;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.ui-house .fb-bar {
+  width: 100%;
+}
+.ui-house > .ui-seal {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  font: 700 17px / 34px var(--serif);
+}
+.ui-bill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+.ui-bill b {
+  font-family: var(--serif);
+  font-size: 17px;
+}
+.ui-bill > span:last-child:not(.ui-price) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+/* The barracks: every kind of fighters in its own place, nothing hides behind the edge. */
+.fb .fb-rank {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+  overflow: visible;
+}
+.fb .fb-rank .fb-card {
+  width: auto;
+  height: auto;
+  aspect-ratio: 0.74;
+}
+.fb-source {
+  display: block;
+  margin-top: 26px;
+  color: var(--dim);
+  font-size: 11px;
+}

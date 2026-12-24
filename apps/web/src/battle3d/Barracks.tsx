@@ -8,15 +8,16 @@ import {
   type FallenBand,
   type PlayerNation,
   raiseDwelling,
-  type TroopDwelling,
   type TroopSources,
   takeFromDwelling,
   terrainIds,
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Price } from "../ui/Resource";
+import { HouseTile } from "../ui/HouseTile";
+import { Tabs } from "../ui/Tabs";
 import { Bands } from "./Bands";
 import { BigCard } from "./BigCard";
+import { DwellingSheet, readyIn } from "./DwellingSheet";
 import { loadFighters, type Roster, sources } from "./data";
 import { Icon } from "./icons";
 import { buildingOf } from "./portraits";
@@ -46,12 +47,6 @@ function load(): Saved {
   }
 }
 
-function wait(ms: number): string {
-  const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  const h = Math.floor(minutes / 60);
-  return h > 0 ? `${h} год ${minutes % 60} хв` : `${minutes} хв`;
-}
-
 interface BarracksProps {
   known: Roster;
   from: TroopSources;
@@ -77,6 +72,9 @@ interface BarracksProps {
   onTake: (id: string) => void;
 }
 
+const pages = { squads: "Загони", buildings: "Будівлі", beasts: "Бестіарій" } as const;
+type Page = keyof typeof pages;
+
 /** How a player gets fighters: buildings of the own nation send them little by little, others are met on the map. */
 export function BarracksView(p: BarracksProps) {
   const { known, from } = p;
@@ -85,6 +83,13 @@ export function BarracksView(p: BarracksProps) {
   /** The card on the whole screen and those it lies among. */
   const [open, setOpen] = useState<{ id: string; among: readonly string[] } | null>(null);
   const look = (among: readonly string[]) => (id: string) => setOpen({ id, among });
+  const [page, setPage] = useState<Page>("squads");
+  /** Fighters who have come to the buildings and wait to be taken. */
+  const waiting = p.dwellings.reduce((sum, d) => sum + readyIn(d), 0);
+  /** The building whose doors are open. */
+  const [house, setHouse] = useState<string | null>(null);
+  const inside = from.dwellings.find((d) => d.id === house);
+  const within = p.dwellings.find((d) => d.id === house);
   return (
     <div className="fb-barracks">
       {p.nation === null && (
@@ -113,152 +118,111 @@ export function BarracksView(p: BarracksProps) {
       )}
 
       {p.nation !== null && (
+        <Tabs label="Військо" tabs={pages} at={page} badges={{ buildings: waiting }} onGo={setPage} />
+      )}
+      {p.nation !== null && page === "squads" && (
         <Bands bands={p.bands} fallen={p.fallen} known={known} busy={p.busy} onBreakUp={p.onBreakUp} />
       )}
-      {army.length > 0 && (
+      {page === "squads" && army.length > 0 && (
         <section>
           <h2>У казармі</h2>
-          <div className="fb-cards">
+          <div className="fb-cards fb-rank">
             {army.map(([id, n]) => (
               <Fighter key={id} id={id} known={known} foot={`${n}`} onOpen={look(army.map(([a]) => a))} />
             ))}
           </div>
         </section>
       )}
-      {away.length > 0 && (
+      {page === "squads" && away.length > 0 && (
         <section>
           <h2>У битвах</h2>
-          <div className="fb-cards">
+          <div className="fb-cards fb-rank">
             {away.map(([id, n]) => (
               <Fighter key={id} id={id} known={known} foot={`${n}`} onOpen={look(away.map(([a]) => a))} />
             ))}
           </div>
         </section>
       )}
-      {p.nearby}
+      {page === "squads" && p.nearby}
 
-      {p.dwellings.length > 0 && (
+      {(page === "buildings" || p.nation === null) && p.dwellings.length > 0 && (
         <section>
           <div className="fb-army-head">
             <h2>Будівлі фракції</h2>
             <span />
             {p.tool}
           </div>
-          <div className="fb-dwellings">
+          <div className="ui-houses">
             {p.dwellings.map((d) => {
               const about = from.dwellings.find((x) => x.id === d.id);
-              return about ? (
-                <Dwelling key={d.id} about={about} state={d} onOpen={look(about.fighters.map((f) => f.troop))} {...p} />
-              ) : null;
+              if (!about) return null;
+              const [ready, most] = [readyIn(d), d.stock.reduce((sum, s) => sum + s.most, 0)];
+              return (
+                <HouseTile
+                  key={d.id}
+                  name={about.name}
+                  picture={buildingOf(d.id)}
+                  level={d.level}
+                  most={about.cost.length}
+                  ready={ready}
+                  now={
+                    d.level > 0
+                      ? about.fighters
+                          .filter((f) => (f.perDay[d.level - 1] ?? 0) > 0)
+                          .map((f) => known.troops[f.troop]?.name)
+                          .join(", ")
+                      : d.open
+                        ? "Можна збудувати"
+                        : "Потрібна картка"
+                  }
+                  part={d.level > 0 && most > 0 ? ready / most : null}
+                  onOpen={() => setHouse(d.id)}
+                />
+              );
             })}
           </div>
+          {inside && within && (
+            <DwellingSheet
+              about={inside}
+              state={within}
+              known={known}
+              busy={p.busy}
+              onRaise={p.onRaise}
+              onTake={p.onTake}
+              onFighter={look(inside.fighters.map((f) => f.troop))}
+              onClose={() => setHouse(null)}
+            />
+          )}
         </section>
       )}
 
-      <section>
-        <h2>Зустрінеш на мапі</h2>
-        <div className="fb-wilds">
-          {terrainIds.map((t) => (
-            <div key={t}>
-              <h3>{terrains[t].replace(/^./, (c) => c.toUpperCase())}</h3>
-              <div className="fb-cards">
-                {(from.wilds.byTerrain[t] ?? []).map((w) => (
-                  <Fighter
-                    key={w.troop}
-                    id={w.troop}
-                    known={known}
-                    foot={w.joins[0] === w.joins[1] ? `+${w.joins[0]}` : `${w.joins[0]}–${w.joins[1]}`}
-                    onOpen={look((from.wilds.byTerrain[t] ?? []).map((x) => x.troop))}
-                  />
-                ))}
+      {page === "beasts" && (
+        <section>
+          <h2>Кого зустрінеш на мапі</h2>
+          <div className="fb-wilds">
+            {terrainIds.map((t) => (
+              <div key={t}>
+                <h3>{terrains[t].replace(/^./, (c) => c.toUpperCase())}</h3>
+                <div className="fb-cards">
+                  {(from.wilds.byTerrain[t] ?? []).map((w) => (
+                    <Fighter
+                      key={w.troop}
+                      id={w.troop}
+                      known={known}
+                      foot={w.joins[0] === w.joins[1] ? `+${w.joins[0]}` : `${w.joins[0]}–${w.joins[1]}`}
+                      onOpen={look((from.wilds.byTerrain[t] ?? []).map((x) => x.troop))}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
       {open && (
         <BigCard {...open} known={known} onTurn={(id) => setOpen({ ...open, id })} onClose={() => setOpen(null)} />
       )}
     </div>
-  );
-}
-
-function Dwelling(p: BarracksProps & { about: TroopDwelling; state: DwellingView; onOpen: (troop: string) => void }) {
-  const { about, state, known } = p;
-  const built = state.level > 0;
-  const levels = about.cost.length;
-  const ready = built ? state.stock.reduce((sum, s) => sum + s.ready, 0) : 0;
-  const picture = buildingOf(about.id);
-  return (
-    <article className={built ? "built" : ""}>
-      {picture && <img className="fb-building" src={picture} alt="" loading="lazy" />}
-      <header>
-        <h3>{about.name}</h3>
-        <span className="fb-levels" role="img" aria-label={`Рівень ${state.level} з ${levels}`}>
-          {about.cost.map((_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: dots of a level never change places
-            <i key={i} className={i < state.level ? "full" : ""} />
-          ))}
-        </span>
-      </header>
-      <p>{about.about}</p>
-      {state.stock.map((s) => {
-        const url = known.portraits[s.troop];
-        const later = about.fighters.find((f) => f.troop === s.troop)?.perDay.findIndex((n) => n > 0) ?? 0;
-        return (
-          <div key={s.troop} className="fb-coming">
-            <button type="button" aria-label={known.troops[s.troop]?.name} onClick={() => p.onOpen(s.troop)}>
-              {url && <img src={url} alt="" loading="lazy" />}
-            </button>
-            <div>
-              <b>{known.troops[s.troop]?.name}</b>
-              <small>
-                {s.perDay === 0
-                  ? `з ${later + 1} рівня`
-                  : !built
-                    ? `${s.perDay} на день`
-                    : s.next === null
-                      ? "повно, забирай"
-                      : `${s.perDay} на день, наступний за ${wait(s.next)}`}
-              </small>
-              <span className="fb-bar">
-                <i style={{ width: `${built && s.most > 0 ? (100 * s.ready) / s.most : 0}%` }} />
-              </span>
-            </div>
-            <strong>{built ? s.ready : ""}</strong>
-          </div>
-        );
-      })}
-      {!state.open && <small className="fb-hint">Відкриває картка. Її можна здобути в битві.</small>}
-      <footer>
-        {!built && (
-          <button
-            type="button"
-            className="fb-main"
-            disabled={p.busy || !state.open}
-            onClick={() => p.onRaise(state.id, 1)}
-          >
-            {state.open ? "Збудувати" : "Потрібна картка"}
-          </button>
-        )}
-        {built && (
-          <button type="button" className="fb-main" disabled={p.busy || ready === 0} onClick={() => p.onTake(state.id)}>
-            {ready === 0 ? "Ще нікого" : `Забрати ${ready}`}
-          </button>
-        )}
-        {built && state.cost && (
-          <button
-            type="button"
-            className="fb-quiet"
-            disabled={p.busy}
-            onClick={() => p.onRaise(state.id, state.level + 1)}
-          >
-            До {state.level + 1} рівня
-          </button>
-        )}
-        {state.open && state.cost && <Price of={state.cost} />}
-      </footer>
-    </article>
   );
 }
 
