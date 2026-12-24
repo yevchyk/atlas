@@ -115,15 +115,15 @@ const save = (client: PoolClient, id: string, b: Band) =>
 export async function settleBands(
   client: PoolClient,
   playerId: string,
-  battle: { id: string; name: string; won: boolean; squads: readonly Squad[] },
+  battle: { id: string; name: string; won: boolean; squads: readonly Squad[]; returnShare: number },
   troops: FieldContext["troops"],
 ): Promise<{ news: BandNews[]; inBands: Army }> {
-  const { campaign, veterans: rules } = loadFieldContent();
+  const { veterans: rules } = loadFieldContent();
   const news: BandNews[] = [];
   let inBands: Army = {};
   const tales = battle.squads.flatMap((squad) => {
     const troop = troops[squad.troop];
-    const tale = troop && taleOf(squad, troop, { won: battle.won, returnShare: campaign.returnShare });
+    const tale = troop && taleOf(squad, troop, { won: battle.won, returnShare: battle.returnShare });
     return tale && !squad.temporary ? [{ squad, troop, tale }] : [];
   });
 

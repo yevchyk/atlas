@@ -35,6 +35,8 @@ import {
   comeHome,
   createRng,
   lairLevel,
+  nextBattle,
+  type PlayerNation,
   seedFromString,
   takeFromArmy,
   type WalletChanges,
@@ -42,7 +44,7 @@ import {
 import { settleBands } from "../army/bands";
 import { gameSources } from "../army/forge";
 import { releaseLeader } from "../army/leaders";
-import { type ArmyRow, lockArmy, saveArmy } from "../army/service";
+import { type ArmyRow, battlesFought, lockArmy, saveArmy } from "../army/service";
 import { applySiegeLoss } from "../castle/buildings";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
@@ -54,7 +56,7 @@ import { FieldError } from "./errors";
 import { breakFort } from "./fort";
 import { carryNote, type NoteText, noteOf, saveNote } from "./notes";
 import { gridOf, mapOf, type StageRow, scenarioOf } from "./stage";
-import { contextOf, lockArmies } from "./start";
+import { contextOf, lockArmies, nationNames } from "./start";
 
 interface LoggedEvent {
   tick: number;
@@ -404,7 +406,8 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   if (row.army !== "own") return;
   const { campaign } = loadFieldContent();
   const mine = row.state.squads.filter((s) => s.side === row.side);
-  const { home, lost } = comeHome(row.sent, alive(mine, context), campaign.returnShare);
+  const { returnShare } = nextBattle(campaign, await battlesFought(client, row.player_id));
+  const { home, lost } = comeHome(row.sent, alive(mine, context), returnShare);
   row.result = { ...row.result, home, lost };
   // Two players may besiege each other at once: their armies are always locked in the same order.
   if (row.owner_id !== null) await lockArmies(client, [row.player_id, row.owner_id]);
@@ -419,7 +422,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   const { news, inBands } = await settleBands(
     client,
     row.player_id,
-    { id: row.id, name: scenarioOf(row).name, won, squads: mine },
+    { id: row.id, name: scenarioOf(row).name, won, squads: mine, returnShare },
     context.troops,
   );
   if (news.length > 0) row.result.bands = news;
@@ -616,14 +619,24 @@ export function summaryOf(row: FieldBattleRow, viewer = row.player_id): FieldBat
 
 /** The ground of a battle and what the player may know about it. */
 export async function stageReply(pool: Pool, playerId: string, battleId: string): Promise<FieldStageReply> {
-  const { rows } = await pool.query<StageRow & Pick<FieldBattleRow, "player_id" | "side">>(
-    `SELECT id, scenario, plan, place_id, player_id, side FROM field_battles
-     WHERE id = $1 AND (player_id = $2 OR owner_id = $2)`,
+  const { rows } = await pool.query<
+    StageRow & Pick<FieldBattleRow, "player_id" | "side" | "army"> & { nation: PlayerNation | null }
+  >(
+    `SELECT b.id, b.scenario, b.plan, b.place_id, b.player_id, b.side, b.army, a.nation
+     FROM field_battles b LEFT JOIN army_players a ON a.player_id = b.player_id
+     WHERE b.id = $1 AND (b.player_id = $2 OR b.owner_id = $2)`,
     [battleId, playerId],
   );
   const row = rows[0];
   if (!row) throw new FieldError("not_found", "Такої битви немає.");
-  return { map: await mapOf(pool, row), stage: { ...stageOf(scenarioOf(row)), player: sideFor(row, playerId) } };
+  const scenario = scenarioOf(row);
+  const stage = { ...stageOf(scenario), player: sideFor(row, playerId) };
+  if (row.army === "own" && !row.plan && row.nation) {
+    // A scenario tells of its own army; here somebody else has come.
+    stage[row.side] = { ...stage[row.side], name: nationNames[row.nation] };
+    stage.about = scenario.ground ?? stage.about;
+  }
+  return { map: await mapOf(pool, row), stage };
 }
 
 /** The battle for its player: no random generator, no enemy plans. Events after the tick `since`. */

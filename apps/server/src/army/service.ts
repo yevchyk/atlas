@@ -9,6 +9,7 @@ import {
   dwellingStock,
   type LatLng,
   nearbyCells,
+  nextBattle,
   type PlayerNation,
   raiseDwelling,
   seedFromString,
@@ -102,8 +103,18 @@ async function fightersAway(db: Pool | PoolClient, playerId: string): Promise<Ar
   return rows.reduce<Army>((all, r) => addToArmy(all, r.sent), {});
 }
 
+/** Battles the player has fought to the end with fighters of their own. */
+export async function battlesFought(db: Pool | PoolClient, playerId: string): Promise<number> {
+  const { rows } = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM field_battles WHERE player_id = $1 AND army = 'own' AND status = 'finished'",
+    [playerId],
+  );
+  return rows[0]?.n ?? 0;
+}
+
 /** The player's fighters and buildings as of `now`. Nothing is written: what has gathered is computed. */
 export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Promise<ArmyView> {
+  const { campaign } = loadFieldContent();
   const row = await findArmy(pool, playerId, false);
   const at = new Date(now).toISOString();
   if (!row) {
@@ -117,14 +128,16 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
       leaders: [],
       bands: [],
       fallen: [],
+      next: nextBattle(campaign, 0),
     };
   }
-  const [{ dwellings }, built, sent, leaders, { bands, fallen }] = await Promise.all([
+  const [{ dwellings }, built, sent, leaders, { bands, fallen }, fought] = await Promise.all([
     gameSources(pool),
     readDwellings(pool, playerId),
     fightersAway(pool, playerId),
     listLeaders(pool, playerId, now),
     listBands(pool, playerId),
+    battlesFought(pool, playerId),
   ]);
   // Those who are away in a band are shown with it.
   const inBands = bands.reduce<Army>((all, b) => (b.battleId ? addToArmy(all, { [b.troop]: b.count }) : all), {});
@@ -144,6 +157,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
     leaders,
     bands,
     fallen,
+    next: nextBattle(campaign, fought),
   };
 }
 

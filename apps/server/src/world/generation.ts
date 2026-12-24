@@ -66,7 +66,7 @@ async function readCached(pool: Pool, cell: CellId, period: number, hash: string
   if (!row) return null;
   const objects = await pool.query<WorldObject>(
     `SELECT id, cell, period, kind, level, ST_Y(location) AS lat, ST_X(location) AS lng
-     FROM world_objects WHERE cell = $1 AND period = $2 ORDER BY id`,
+     FROM world_objects WHERE cell = $1 AND period = $2 AND player_id IS NULL ORDER BY id`,
     [cell, period],
   );
   return { cell, period, terrain: row.terrain, allowedShare: Number(row.allowed_share), objects: objects.rows };

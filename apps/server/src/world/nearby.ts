@@ -1,14 +1,20 @@
 import {
+  type CellId,
   cellCenter,
   cellOf,
+  cellSeed,
+  cellSteps,
   distanceMeters,
   type LatLng,
   type NearbyObjectView,
   type NearbyResponse,
+  nearbyCells,
+  seedFromString,
   windowOf,
 } from "@atlas/shared";
 import type { Pool } from "../db/pool";
-import { currentPeriod, getObjectsAround, type WorldObject } from "./generation";
+import { placeInCell } from "./forbidden";
+import { currentPeriod, getCellObjects, getObjectsAround, type WorldObject } from "./generation";
 import { clearedObjectIds } from "./lairs";
 import { loadNearbyConfig } from "./nearby-config";
 
@@ -39,10 +45,84 @@ async function nearestObjects(pool: Pool, point: LatLng, period: number, count: 
   for (;;) {
     const { objects } = await getObjectsAround(pool, point, radius, period);
     if (objects.length >= count || radius >= config.maxSearchRadiusMeters) {
-      return objects.slice(0, count);
+      return withAlways(objects, count, config.always);
     }
     radius = Math.min(config.maxSearchRadiusMeters, radius * 2);
   }
+}
+
+/** The first `count` of a list, with the nearest one of every kind in `always` in it, however far down it stands. */
+export function withAlways<T extends { kind: string }>(
+  nearest: readonly T[],
+  count: number,
+  always: readonly string[],
+): T[] {
+  const chosen = nearest.slice(0, count);
+  const missing = always
+    .filter((kind) => !chosen.some((o) => o.kind === kind))
+    .flatMap((kind) => nearest.find((o) => o.kind === kind) ?? []);
+  // Those of a kind that is asked for stay; the farthest of the others make room.
+  for (let i = chosen.length - 1; i >= 0 && chosen.length + missing.length > count; i--) {
+    if (!always.includes(chosen[i]?.kind ?? "")) chosen.splice(i, 1);
+  }
+  return [...chosen, ...missing].slice(0, count);
+}
+
+/** The lair that was put here for this player alone, or a new one when they need it. Null when they do not. */
+async function noviceLair(
+  pool: Pool,
+  playerId: string,
+  point: LatLng,
+  period: number,
+  around: readonly WorldObject[],
+): Promise<WorldObject | null> {
+  const { novice } = loadNearbyConfig();
+  const { rows } = await pool.query<WorldObject & { cleared: boolean }>(
+    `SELECT o.id, o.cell, o.period, o.kind, o.level, ST_Y(o.location) AS lat, ST_X(o.location) AS lng,
+            s.cleared_at IS NOT NULL AS cleared
+     FROM world_objects o LEFT JOIN world_object_state s ON s.object_id = o.id
+     WHERE o.player_id = $1 AND o.period = $2 LIMIT 1`,
+    [playerId, period],
+  );
+  if (rows[0]) return rows[0].cleared ? null : rows[0];
+  const near = (o: LatLng) => distanceMeters(point, o) <= novice.maxMeters;
+  if (around.some((o) => o.kind === novice.kind && o.level === novice.level && near(o))) return null;
+  const beaten = await pool.query(
+    "SELECT 1 FROM field_battles WHERE player_id = $1 AND kind = 'lair' AND winner = side LIMIT 1",
+    [playerId],
+  );
+  if (beaten.rows.length > 0) return null;
+
+  // The place is drawn anew for every player and period, never at a cemetery or a military object. It is a short walk
+  // away, not at the door: two cells off if there is room, else in the next one.
+  const seed = seedFromString(`novice:${playerId}:${period}`);
+  const here = cellOf(point);
+  const order = (cell: CellId) => cellSeed(cell, period, `novice:${playerId}`);
+  const cells = nearbyCells(here, 2)
+    .filter((cell) => cell !== here)
+    .sort((a, b) => cellSteps(here, b) - cellSteps(here, a) || order(a) - order(b));
+  for (const cell of cells) {
+    const { points } = await placeInCell(pool, cell, { count: 6, seed });
+    const spot = points.find((p) => near(p) && distanceMeters(point, p) >= novice.minMeters);
+    if (!spot) continue;
+    // The cell must be drawn first: a lair looks up the terrain of its place there.
+    await getCellObjects(pool, cell, period);
+    const lair: WorldObject = {
+      id: `${cell}-${period}-n${seed.toString(36)}`,
+      cell,
+      period,
+      kind: novice.kind,
+      level: novice.level,
+      ...spot,
+    };
+    await pool.query(
+      `INSERT INTO world_objects (id, cell, period, kind, level, location, player_id)
+       VALUES ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($6, $7), 4326), $8) ON CONFLICT (id) DO NOTHING`,
+      [lair.id, cell, period, lair.kind, lair.level, spot.lng, spot.lat, playerId],
+    );
+    return lair;
+  }
+  return null;
 }
 
 /**
@@ -91,8 +171,8 @@ export async function getNearby(
     );
   }
 
-  const views: NearbyObjectView[] = objects
-    .slice(0, count)
+  const own = await noviceLair(pool, playerId, point, period, objects);
+  const views: NearbyObjectView[] = [...objects.slice(0, count), ...(own ? [own] : [])]
     .map((o) => ({
       id: o.id,
       kind: o.kind,

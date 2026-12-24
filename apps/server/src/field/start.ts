@@ -22,6 +22,7 @@ import {
   type FieldScenario,
   lairArmy,
   lairLevel,
+  nextBattle,
   type PlayerNation,
   type SquadBand,
   type Terrain,
@@ -32,7 +33,7 @@ import { takeBands } from "../army/bands";
 import { ArmyError } from "../army/errors";
 import { gameSources } from "../army/forge";
 import { takeLeader } from "../army/leaders";
-import { type ArmyRow, lockArmy, saveArmy } from "../army/service";
+import { type ArmyRow, battlesFought, lockArmy, saveArmy } from "../army/service";
 import { loadBattleConfig } from "../battles/config";
 import { previewSiege, siegeMessages } from "../battles/service";
 import { gameNow } from "../clock";
@@ -52,7 +53,7 @@ import type { TileSource } from "./tiles";
 
 const MOST_SQUADS = 12;
 
-const nationNames: Record<PlayerNation, string> = {
+export const nationNames: Record<PlayerNation, string> = {
   volnytsia: "Вольниця",
   kniazivstvo: "Князівство",
   zona: "Зона",
@@ -220,7 +221,8 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
   if (start.army === "own") {
     const foe = otherSide(scenario.player);
     const spread = createRng(seed).int(-campaign.foeSpread, campaign.foeSpread);
-    const worth = (worthOf(start.squads, context.troops) * base.foeShare * (100 + spread)) / 10_000;
+    const { foeShare } = nextBattle(campaign, await battlesFought(pool, playerId));
+    const worth = (worthOf(start.squads, context.troops) * base.foeShare * foeShare * (100 + spread)) / 1_000_000;
     scenario = {
       ...scenario,
       [foe]: { ...scenario[foe], squads: enemyOfWorth(scenario[foe].squads, context.troops, worth) },

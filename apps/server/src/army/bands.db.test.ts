@@ -12,6 +12,7 @@ import {
   leaveFieldBattle,
   refreshFieldBattle,
   setFieldAuto,
+  stageReply,
 } from "../field/service";
 import { startFieldBattle } from "../field/start";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
@@ -56,6 +57,17 @@ describe.skipIf(!hasTestDatabase)("squads with a name", () => {
     );
     return b.id;
   };
+  /** The first battles forgive more than the rest: this player has them behind. */
+  const seasoned = async () => {
+    const id = await player();
+    await db.pool.query(
+      `INSERT INTO field_battles (id, player_id, kind, scenario, side, army, sent, state, status, winner)
+       SELECT gen_random_uuid(), $1, 'scenario', 'rynok-streets', 'attacker', 'own', '{}', '{}', 'finished', 'defender'
+       FROM generate_series(1, $2)`,
+      [id, loadFieldContent().campaign.novice.battles],
+    );
+    return id;
+  };
   /** Changes the field as if it had gone that way, then gives the battle up. */
   const endAs = async (player: string, battle: FieldBattleRow, change: (state: FieldBattle) => void) => {
     const row = await beginFieldBattle(db.pool, player, battle.id, { doctrine: "defensive", places: [] });
@@ -93,7 +105,7 @@ describe.skipIf(!hasTestDatabase)("squads with a name", () => {
   });
 
   it("go to a battle with recruits, and to one battle at a time", async () => {
-    const id = await player();
+    const id = await seasoned();
     const veterans = await band(id);
     const squads: SentSquads = [
       { troop: "kozak", count: 40, band: veterans },
@@ -137,8 +149,26 @@ describe.skipIf(!hasTestDatabase)("squads with a name", () => {
     });
   });
 
-  it("are gone for good with their last fighter; only the healed come home, without a name", async () => {
+  it("lose fewer people in the first battles of a player", async () => {
     const id = await player();
+    expect((await getArmy(db.pool, id)).next).toEqual({ returnShare: 90, foeShare: 80, novice: 3 });
+    const battle = await start(id, [
+      { troop: "kozak", count: 40 },
+      { troop: "vershnyk", count: 20 },
+    ]);
+    const done = await endAs(id, battle, (state) => {
+      for (const s of state.squads) if (s.troop === "kozak") Object.assign(s, { hp: 0, status: "dead" });
+    });
+    expect(done.result?.lost).toMatchObject({ kozak: 4 });
+    expect((await getArmy(db.pool, id)).next.novice).toBe(2);
+    // The scenario is about cossacks, whoever comes is called by their own name.
+    const { stage } = await stageReply(db.pool, id, battle.id);
+    expect(stage.attacker.name).toBe("Вольниця");
+    expect(stage.about).toContain("Потвори");
+  });
+
+  it("are gone for good with their last fighter; only the healed come home, without a name", async () => {
+    const id = await seasoned();
     const veterans = await band(id);
     const battle = await start(id, [
       { troop: "kozak", count: 30, band: veterans },

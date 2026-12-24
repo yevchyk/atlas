@@ -58,6 +58,25 @@ export function enemyOfWorth(
   return chosen;
 }
 
+/** Of the fallen, how many come back, and how strong the enemy of a scenario is; both in percent. */
+export interface NextBattle {
+  returnShare: number;
+  foeShare: number;
+  /** So many battles are still easier than usual, the next one included. */
+  novice: number;
+}
+
+/** What a battle is like for somebody who has fought `fought` of their own before: the first ones forgive. */
+export function nextBattle(
+  rules: { returnShare: number; novice: { battles: number; returnShare: number; foeShare: number } },
+  fought: number,
+): NextBattle {
+  const left = Math.max(0, rules.novice.battles - fought);
+  return left > 0
+    ? { returnShare: rules.novice.returnShare, foeShare: rules.novice.foeShare, novice: left }
+    : { returnShare: rules.returnShare, foeShare: 100, novice: 0 };
+}
+
 /** Who comes home: the living, and `returnShare` percent of the fallen. */
 export function comeHome(sent: Army, alive: Army, returnShare: number): { home: Army; lost: Army } {
   const home: Army = {};

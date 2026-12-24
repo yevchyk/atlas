@@ -4,7 +4,7 @@ import { campaignSchema, forgedFighterSchema, withForged } from "../content/camp
 import { troopDwellingListSchema, troopWildsSchema } from "../content/dwellings";
 import { fieldScenarioSchema, troopListSchema } from "../content/field";
 import { cellOf, nearbyCells } from "../geo/cells";
-import { addToArmy, comeHome, enemyOfWorth, takeFromArmy, troopWorth } from "./army";
+import { addToArmy, comeHome, enemyOfWorth, nextBattle, takeFromArmy, troopWorth } from "./army";
 import { wildBandAt } from "./wilds";
 
 const read = (path: string) =>
@@ -109,5 +109,19 @@ describe("fighters from the forge", () => {
     expect(forgedFighterSchema.safeParse(bad).success).toBe(false);
     expect(forgedFighterSchema.safeParse({ ...bad, skin: "https://example.com/a.png" }).success).toBe(false);
     expect(forgedFighterSchema.safeParse({ ...bad, skin: "data:image/webp;base64,AAAA" }).success).toBe(true);
+  });
+});
+
+describe("nextBattle", () => {
+  const rules = { returnShare: 50, novice: { battles: 3, returnShare: 90, foeShare: 80 } };
+
+  it("forgives the first battles and counts them down", () => {
+    expect(nextBattle(rules, 0)).toEqual({ returnShare: 90, foeShare: 80, novice: 3 });
+    expect(nextBattle(rules, 2)).toEqual({ returnShare: 90, foeShare: 80, novice: 1 });
+  });
+
+  it("is like for everybody else after them", () => {
+    expect(nextBattle(rules, 3)).toEqual({ returnShare: 50, foeShare: 100, novice: 0 });
+    expect(nextBattle(rules, 40).novice).toBe(0);
   });
 });

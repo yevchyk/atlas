@@ -11,6 +11,20 @@ export const nearbyConfigSchema = z.object({
   maxSearchRadiusMeters: z.number().positive().max(10_000),
   /** Travelling this far from where the set was chosen rebuilds it before the window ends. */
   maxDriftMeters: z.number().positive(),
+  /** Kinds that are always in the set, if the search finds any: the nearest one takes the last place. */
+  always: z.array(z.string().min(1)).default([]),
+  /**
+   * Until a player has beaten their first lair, one of this kind and level stands within reach. Where none does by
+   * itself, the server puts one there for this player alone.
+   */
+  novice: z
+    .object({
+      kind: z.literal("lair"),
+      level: z.number().int().min(1).max(3),
+      minMeters: z.number().positive(),
+      maxMeters: z.number().positive(),
+    })
+    .refine((n) => n.minMeters < n.maxMeters),
   location: z.object({
     /** The server only trusts a reported position this fresh. */
     maxAgeMinutes: z.number().positive(),

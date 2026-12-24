@@ -539,10 +539,10 @@ function keepStep(view: Snapshot, goals: ReadonlyMap<Squad, Goal>): void {
   }
 }
 
-/** A careful army still walks forward together until it meets the enemy; besieged ones wait. */
+/** A careful army lets the enemy come. If nobody does, it walks forward together until they meet; besieged ones wait. */
 function advance(battle: FieldBattle, view: Snapshot, line: readonly Squad[]): void {
   for (const side of fieldSides) {
-    if (battle.siege && side === "defender") continue;
+    if ((battle.siege && side === "defender") || battle.tick < view.context.rules.move.wait) continue;
     const own = line.filter((s) => s.side === side && s.stance === "defend" && s.order.kind === "none");
     const foes = line.filter((s) => s.side !== side);
     if (own.length === 0 || foes.length === 0) continue;

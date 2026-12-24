@@ -5,6 +5,8 @@
   "searchRadiusMeters": 1500,
   "maxSearchRadiusMeters": 3000,
   "maxDriftMeters": 3000,
+  "always": ["lair", "chest"],
+  "novice": { "kind": "lair", "level": 1, "minMeters": 200, "maxMeters": 450 },
   "location": {
     "maxAgeMinutes": 15,
     "maxCellSteps": 2

@@ -191,6 +191,8 @@ export const fieldRulesSchema = z
         crowd: percent,
         /** Facing steps (of 16) a marching squad can turn in one tick. */
         turn: whole.min(1).max(8),
+        /** Ticks a careful army stands and lets the enemy come; after them it walks forward itself. */
+        wait: whole,
         /** Who is `lead` closer to the enemy than the middle of its army slows to `pace`, until `free` is left. */
         early: z.object({ lead: whole, free: whole, pace: percent }).strict(),
       })
@@ -387,6 +389,8 @@ export const fieldScenarioSchema = z
     id: idSchema,
     name: z.string().min(1),
     about: z.string().min(1),
+    /** The same told to somebody who comes with an army of their own: who stands there and what the ground is like. */
+    ground: z.string().min(1).optional(),
     /** Field in content/battle/fields. */
     map: idSchema,
     format: z.enum(battleFormatIds).default("quick"),

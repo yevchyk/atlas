@@ -33,6 +33,7 @@
     "fleeing": 130,
     "crowd": 60,
     "turn": 4,
+    "wait": 45,
     "early": { "lead": 2500, "free": 4500, "pace": 40 }
   },
   "body": { "contact": 900, "gap": 1050 },
