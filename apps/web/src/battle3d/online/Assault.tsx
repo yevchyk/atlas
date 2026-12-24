@@ -32,7 +32,10 @@ function chances(own: number, foe: number): string {
 
 export interface Target {
   name: string;
+  level?: number;
+  owner?: string;
   worth: number;
+  format: BattleFormatId;
   problem: string | null;
   /** The picture over the page. */
   art: ReactNode;
@@ -47,6 +50,8 @@ export function Assault(p: {
   look: () => Promise<Target>;
   attack: (attack: LairAttack) => Promise<FieldBattleReply>;
   verb: string;
+  /** What a victory brings, when nothing stands in the way. */
+  hint?: string;
   onStarted: (reply: FieldBattleReply) => Promise<void>;
 }) {
   const { known, look } = p;
@@ -90,45 +95,54 @@ export function Assault(p: {
   return (
     <>
       <div className="ui-scene">{target.art}</div>
-      <h1 className="fb-hall-title">{target.name}</h1>
       <div className="fb-hall-body fb-assault">
         <section className="ui-panel">
-          <p className="fb-odds">
-            <span>
+          <header>
+            <h1>
+              {target.name}
+              {target.level && <i className="ui-seal">{target.level}</i>}
+            </h1>
+            {target.owner && <span>{target.owner}</span>}
+            <p className="fb-odds">
               сила <b>{target.worth}</b>
-            </span>
-            {squads.length > 0 && <em>{chances(worthOf(squads, known), target.worth)}</em>}
-          </p>
+              {squads.length > 0 && <em>{chances(worthOf(squads, known), target.worth)}</em>}
+              <em>{lengths[target.format]}</em>
+            </p>
+          </header>
           {target.about}
-        </section>
-        <section className="ui-panel fb-army">
           {army.nation === null ? (
             <p>Спершу обери фракцію у «Війську», і матимеш своїх бійців.</p>
           ) : (
-            <OwnArmy
-              home={army.army}
-              bands={army.bands}
-              known={known}
-              squads={squads}
-              onSquads={setChosen}
-              leaders={army.leaders}
-              leader={leader}
-              onLeader={setLeader}
-            />
+            <div className="fb-army">
+              <OwnArmy
+                home={army.army}
+                bands={army.bands}
+                known={known}
+                squads={squads}
+                onSquads={setChosen}
+                leaders={army.leaders}
+                leader={leader}
+                onLeader={setLeader}
+              />
+            </div>
           )}
+          <footer>
+            {said || target.problem ? (
+              <p role="alert">{said ?? target.problem}</p>
+            ) : (
+              p.hint && <p className="fb-hint">{p.hint}</p>
+            )}
+            <button
+              type="button"
+              className="fb-main wide"
+              disabled={busy || target.problem !== null || squads.length === 0}
+              onClick={go}
+            >
+              {busy ? "Шукаємо поле…" : p.verb}
+            </button>
+          </footer>
         </section>
       </div>
-      <footer>
-        {(said ?? target.problem) && <p role="alert">{said ?? target.problem}</p>}
-        <button
-          type="button"
-          className="fb-main wide"
-          disabled={busy || target.problem !== null || squads.length === 0}
-          onClick={go}
-        >
-          {busy ? "Шукаємо поле…" : p.verb}
-        </button>
-      </footer>
     </>
   );
 }

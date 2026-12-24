@@ -1,7 +1,6 @@
 /* The first screen: a painting from edge to edge, the way in lies over its dark lower half. */
 .wl {
   display: grid;
-  align-content: end;
   justify-items: center;
   overflow: auto;
 }
@@ -26,17 +25,17 @@
   position: relative;
   width: min(100%, 420px);
   box-sizing: border-box;
-  padding: 44vh 22px max(16px, env(safe-area-inset-bottom));
+  min-height: 100%;
+  padding: max(2.4vh, env(safe-area-inset-top)) 22px max(12px, env(safe-area-inset-bottom));
   display: grid;
+  grid-template-rows: 1fr;
   gap: 10px;
   text-align: center;
 }
 .wl h1 {
+  align-self: start;
   margin: 0;
-  font: 800 76px / 0.9 var(--serif);
-  text-shadow:
-    0 3px 0 rgb(0 0 0 / 55%),
-    0 8px 30px rgb(0 0 0 / 80%);
+  font: 800 84px / 1 var(--serif);
 }
 .wl-in > p {
   margin-bottom: 14px;

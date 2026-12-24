@@ -30,7 +30,7 @@ export const doctrines: Record<StrategyId, { name: string; about: string }> = {
 
 export const stances: Record<Stance, { name: string; icon: string }> = {
   attack: { name: "Наступ", icon: "attack" },
-  defend: { name: "Оборона", icon: "hold" },
+  defend: { name: "Оборона", icon: "spears" },
   "hold-fire": { name: "Не стріляти", icon: "quiet" },
 };
 

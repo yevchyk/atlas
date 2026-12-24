@@ -133,8 +133,6 @@ export function BattleHall({
             <FirstCard onStart={() => setFirst(true)} />
             <h2>Нова битва</h2>
             <FieldPicker
-              known={known}
-              pick={pick}
               onPick={(id) => {
                 setPick(id);
                 setArmies({});

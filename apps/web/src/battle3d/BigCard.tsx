@@ -83,36 +83,57 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
       }}
     >
       <article className="fb-big-card" data-rank={1 + (face?.rank ?? (troop.class === "monster" ? 1 : 0))}>
-        {url && <LivingPicture key={id} id={id} url={url} still={!come} />}
-        {face && <Scars of={face} />}
-        {face && <Stripes rank={face.rank} />}
-        <span className="ui-plate fb-big-class">
-          <Icon name={troop.class} size={18} />
-          {classes[troop.class]}
-        </span>
-        <div className="fb-big-text">
+        <div className="fb-big-art">
+          {url && <LivingPicture key={id} id={id} url={url} still={!come} />}
+          {face && <Scars of={face} />}
+          {face && <Stripes rank={face.rank} />}
+          <span className="ui-plate fb-big-class">
+            <Icon name={troop.class} size={18} />
+            {classes[troop.class]}
+          </span>
+          <button type="button" className="fb-round" aria-label="Закрити" onClick={() => box.current?.close()}>
+            <Icon name="close" size={18} />
+          </button>
+          {among.length > 1 && (
+            <>
+              <button type="button" className="fb-round past" aria-label="Попередня картка" onClick={() => turn(-1)}>
+                <Icon name="back" />
+              </button>
+              <button type="button" className="fb-round next" aria-label="Наступна картка" onClick={() => turn(1)}>
+                <Icon name="back" />
+              </button>
+            </>
+          )}
+        </div>
+        <div className="ui-panel fb-big-text">
           <h2>{band?.name ?? troop.name}</h2>
           {band && face && (
             <p className="fb-big-band">
               {troop.name}, {veterans.ranks[face.rank]?.name.toLowerCase()}
             </p>
           )}
+          <div className="fb-big-count">
+            <span className="fb-bar">
+              <i style={{ width: `${Math.min(100, (100 * (band?.count ?? troop.count)) / troop.count)}%` }} />
+            </span>
+            <b>{band ? `${band.count}/${troop.count}` : troop.count}</b>
+          </div>
           <dl>
             {(
               [
-                ["бійців", band?.count ?? troop.count, ""],
-                ["життя", troop.hp, ""],
-                ["удар", troop.power, bonus.power ? `+${bonus.power}%` : ""],
-                ["захист", troop.defense, bonus.defense ? `+${bonus.defense}` : ""],
-                ["хід", troop.speed, bonus.speed ? `+${bonus.speed}` : ""],
+                ["life", "життя", troop.hp, ""],
+                ["power", "удар", troop.power, bonus.power ? `+${bonus.power}%` : ""],
+                ["defense", "захист", troop.defense, bonus.defense ? `+${bonus.defense}` : ""],
+                ["speed", "хід", troop.speed, bonus.speed ? `+${bonus.speed}` : ""],
               ] as const
-            ).map(([name, value, more]) => (
-              <div key={name}>
-                <dd>
-                  {value}
-                  {more && <i>{more}</i>}
-                </dd>
-                <dt>{name}</dt>
+            ).map(([sign, name, value, more]) => (
+              <div key={name} className="ui-slot">
+                <Icon name={sign} size={24} />
+                <dd>{value}</dd>
+                <dt>
+                  {name}
+                  {more && <i> {more}</i>}
+                </dt>
               </div>
             ))}
           </dl>
@@ -121,21 +142,6 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
           {onBreakUp && <BreakUp key={`end-${mark}`} busy={busy} onSure={onBreakUp} />}
         </div>
       </article>
-      <footer>
-        {among.length > 1 && (
-          <button type="button" className="fb-round" aria-label="Попередня картка" onClick={() => turn(-1)}>
-            <Icon name="back" size={22} />
-          </button>
-        )}
-        <button type="button" className="fb-quiet" onClick={() => box.current?.close()}>
-          Закрити
-        </button>
-        {among.length > 1 && (
-          <button type="button" aria-label="Наступна картка" className="fb-round next" onClick={() => turn(1)}>
-            <Icon name="back" size={22} />
-          </button>
-        )}
-      </footer>
     </dialog>
   );
 }

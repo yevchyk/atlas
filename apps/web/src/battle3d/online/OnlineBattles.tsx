@@ -2,13 +2,14 @@ import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
 import type { Army, BandView, LeaderView, NoteView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
+import { sceneOf } from "../../ui/art";
+import { Ring } from "../../ui/Ring";
 import { type Roster, rules, scenarios } from "../data";
-import { FieldPicker } from "../FieldPicker";
+import { FieldPicker, facesOf } from "../FieldPicker";
 import { Icon } from "../icons";
 import { FirstCard } from "../school/FirstCard";
-import { time } from "../time";
 import { server } from "./api";
-import { formatNames, mapSource, NewBattle } from "./NewBattle";
+import { mapSource, NewBattle } from "./NewBattle";
 import { type Push, usePush } from "./push";
 
 interface Props {
@@ -64,7 +65,14 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const unread = notes.filter((n) => !n.read);
   return (
     <>
-      <div className="fb-hall-body">
+      <div className="fb-hall-body fb-table">
+        {/* The table with the map: battles that go on lie on it. */}
+        <div className="fb-going">
+          {active.map((b) => (
+            <Going key={b.id} battle={b} known={known} onOpen={() => onOpen(b.id)} onGiveUp={() => giveUp(b.id)} />
+          ))}
+        </div>
+        <FieldPicker onPick={setPick} />
         <FirstCard
           home
           onStart={() => {
@@ -96,20 +104,6 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             </ul>
           </section>
         )}
-        {active.length > 0 && (
-          <section>
-            <h2>Твої битви</h2>
-            <div className="fb-going">
-              {active.map((b) => (
-                <Going key={b.id} battle={b} onOpen={() => onOpen(b.id)} onGiveUp={() => giveUp(b.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-        <section>
-          <h2>Нова битва</h2>
-          <FieldPicker known={known} pick={pick} onPick={setPick} />
-        </section>
         {finished.length > 0 && (
           <section>
             <h2>Минулі</h2>
@@ -150,36 +144,55 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   );
 }
 
-function Going(p: { battle: FieldBattleSummary; onOpen: () => void; onGiveUp: () => void }) {
-  const { battle: b } = p;
+/** How a battle goes, in words: the bar alone does not say whose it is. */
+function goes(b: FieldBattleSummary): string {
+  if (b.nextTickAt === null) return b.mine ? "Розстав загони" : "Ворог шикується";
+  if (b.own > b.foe + 8) return "Ти береш гору";
+  return b.foe > b.own + 8 ? "Ворог тисне" : "Сили рівні";
+}
+
+const left = (seconds: number): string =>
+  seconds >= 5400 ? `${Math.round(seconds / 3600)} год` : `${Math.max(1, Math.round(seconds / 60))} хв`;
+
+/** One battle as a plate on the map: whom it is with, how it goes and how long it may last. */
+function Going(p: { battle: FieldBattleSummary; known: Roster; onOpen: () => void; onGiveUp: () => void }) {
+  const { battle: b, known } = p;
   const [sure, setSure] = useState(false);
   const total = rules.formats[b.format]?.maxTicks ?? 240;
+  const field = scenarios.find((s) => s.id === b.scenario);
+  const face = b.kind === "siege" ? sceneOf("siege") : field ? facesOf(field, known)[1] : known.portraits.wolf;
   return (
     <article>
-      <h3>{b.name}</h3>
-      <small>
-        {b.nextTickAt === null
-          ? b.mine
-            ? "Загони чекають, доки ти їх розставиш"
-            : "Ворог шикується під стінами"
-          : `${formatNames[b.format]}, ще до ${time((total - b.tick) * b.tickSeconds)}. ${
-              b.mine ? `Наказів ${b.points}` : "Залога б'ється сама"
-            }`}
-      </small>
-      <span className="fb-scale">
-        <i style={{ width: `${b.own}%` }} />
-        <i style={{ width: `${b.foe}%` }} />
-      </span>
-      <footer>
-        <button type="button" className="fb-main" onClick={p.onOpen}>
-          {!b.mine ? "Дивитись" : b.nextTickAt === null ? "Розставити" : "До бою"}
+      <button type="button" className="fb-going-open" onClick={p.onOpen}>
+        <Ring url={face} side={b.mine ? "foe" : "own"} />
+        <span>
+          <b>{b.name}</b>
+          <small>{goes(b)}</small>
+          <span className="fb-bar">
+            <i style={{ width: `${(100 * b.own) / Math.max(1, b.own + b.foe)}%` }} />
+          </span>
+        </span>
+        <em>
+          <Icon name="time" size={18} />
+          {left((total - b.tick) * b.tickSeconds)}
+        </em>
+      </button>
+      {b.mine && !sure && (
+        <button type="button" className="fb-going-flag" aria-label="Здатися" onClick={() => setSure(true)}>
+          <Icon name="retreat" size={20} />
         </button>
-        {b.mine && (
-          <button type="button" className="fb-quiet" onClick={() => (sure ? p.onGiveUp() : setSure(true))}>
-            {sure ? "Точно здатися?" : "Здатися"}
+      )}
+      {sure && (
+        <footer>
+          <span>Здати бій?</span>
+          <button type="button" className="fb-quiet" onClick={p.onGiveUp}>
+            Здатися
           </button>
-        )}
-      </footer>
+          <button type="button" className="fb-quiet" onClick={() => setSure(false)}>
+            Ні
+          </button>
+        </footer>
+      )}
     </article>
   );
 }

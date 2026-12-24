@@ -4,6 +4,11 @@
   background: #f4efe3;
 }
 
+/* A phone must not blow up single lines of text by its own taste: sizes are chosen for it already. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 body {
   margin: 0;
 }

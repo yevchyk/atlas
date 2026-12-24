@@ -1,5 +1,6 @@
 import type { FieldScenario } from "@atlas/shared";
-import { useEffect, useRef } from "react";
+import { useState } from "react";
+import { fieldOf } from "../ui/art";
 import { type Roster, scenarios } from "./data";
 import "./battle3d.css";
 import "./picker.css";
@@ -22,33 +23,30 @@ export function Versus({ own, foe }: { own?: string; foe?: string }) {
   );
 }
 
-/** Ready battles in one row under the thumb; a touch opens one. */
-export function FieldPicker(p: { known: Roster; pick: string | null; onPick: (id: string) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another field is the reason to move
-  useEffect(() => {
-    const box = row.current;
-    const card = box?.querySelector<HTMLElement>(".on");
-    if (box && card)
-      box.scrollTo({ left: card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2, behavior: "smooth" });
-  }, [p.pick]);
+/** Ready battles on the table: one of them comes forward, the button leads to its field. */
+export function FieldPicker(p: { onPick: (id: string) => void }) {
+  const [at, setAt] = useState(scenarios[0]?.id ?? "");
   return (
-    <div className="fb-scenarios" ref={row}>
-      {scenarios.map((s) => {
-        const [own, foe] = facesOf(s, p.known);
-        return (
+    <div className="fb-fields">
+      <div className="fb-scenarios" role="radiogroup" aria-label="Поле бою">
+        {scenarios.map((s) => (
+          // biome-ignore lint/a11y/useSemanticElements: a field is chosen by its picture, not by a dot
           <button
             key={s.id}
             type="button"
-            aria-haspopup="dialog"
-            className={s.id === p.pick ? "on" : ""}
-            onClick={() => p.onPick(s.id)}
+            role="radio"
+            aria-checked={s.id === at}
+            className={s.id === at ? "on" : ""}
+            onClick={() => (s.id === at ? p.onPick(at) : setAt(s.id))}
           >
-            <Versus {...(own ? { own } : {})} {...(foe ? { foe } : {})} />
+            <img src={fieldOf(s.id) ?? ""} alt="" draggable={false} />
             <b>{s.name}</b>
           </button>
-        );
-      })}
+        ))}
+      </div>
+      <button type="button" className="fb-main wide" aria-haspopup="dialog" onClick={() => p.onPick(at)}>
+        На поле
+      </button>
     </div>
   );
 }

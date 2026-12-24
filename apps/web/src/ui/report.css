@@ -18,23 +18,29 @@
   padding: 20px max(16px, calc(50% - 360px));
   user-select: text;
 }
-.rp-page h1 {
-  margin: 0 0 6px;
-  font: 700 26px / 1.15 var(--serif);
+.rp-page header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 14px;
 }
-.rp-page a {
-  color: var(--gold);
+.rp-page h1 {
+  margin: 0;
+  font: 800 28px / 1.05 var(--serif);
+}
+.fb.rp-page > .ui-panel {
+  padding: 16px 20px;
 }
 .fb.rp-page ul {
-  margin-top: 14px;
+  display: grid;
+  gap: 10px;
   list-style: none;
 }
 .rp-page li {
   display: grid;
   gap: 6px;
   justify-items: start;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+  padding: 16px 20px;
 }
 .rp-page li p {
   white-space: pre-wrap;

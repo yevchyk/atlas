@@ -1,42 +1,47 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
-/* Fields to choose from lie in one row that a thumb moves. */
-.fb-scenarios {
-  position: relative;
-  display: flex;
-  gap: 10px;
-  margin: 0 -16px;
-  padding: 2px 16px 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-snap-type: x mandatory;
+/* Fields to choose from stand in one row; the chosen one is wider. */
+.fb-fields {
+  display: grid;
+  gap: 12px;
 }
-.fb-scenarios::-webkit-scrollbar {
-  display: none;
+.fb-scenarios {
+  display: flex;
+  gap: 8px;
 }
 .fb .fb-scenarios button {
-  position: relative;
-  flex: 0 0 min(82%, 330px);
+  flex: 1 1 0;
+  min-width: 0;
   display: grid;
-  align-content: end;
-  gap: 3px;
-  height: 236px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: clamp(160px, 24dvh, 230px);
   box-sizing: border-box;
-  padding: 16px 14px;
+  padding: 5px;
   text-align: center;
-  scroll-snap-align: center;
+  transition: flex-grow 0.25s;
 }
-.fb-scenarios button:not(.on) .fb-versus {
-  filter: saturate(0.55) brightness(0.8);
+.fb .fb-scenarios button.on {
+  flex-grow: 1.7;
+}
+.fb-scenarios img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.fb-scenarios button:not(.on) img {
+  filter: brightness(0.75);
 }
 .fb-scenarios b {
-  position: relative;
-  font: 800 24px / 1.05 var(--serif);
+  display: grid;
+  place-content: center;
+  min-height: 46px;
+  padding: 2px 5px 5px;
+  background: #1c1815;
+  font: 700 15px / 1.08 var(--serif);
+  text-wrap: balance;
 }
-.fb-scenarios small {
-  position: relative;
-  color: #dcd2c1;
-  font-size: 13px;
-  text-wrap: pretty;
+.fb-scenarios .on b {
+  font-size: 18px;
 }
 .fb-versus {
   position: absolute;

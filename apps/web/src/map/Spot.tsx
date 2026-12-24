@@ -52,16 +52,20 @@ export function Spot(p: Props) {
   }, [p.onClose]);
   return (
     <section className="fb-panel sp" aria-label={item.title}>
-      <span className="sp-art" style={{ background: placeColor(kind) }}>
-        {picture ? <img src={picture} alt="" /> : <PlaceSign kind={kind} />}
-      </span>
+      {picture ? (
+        <img className="sp-art" src={picture} alt="" />
+      ) : (
+        <span className="sp-art" style={{ background: placeColor(kind) }}>
+          <PlaceSign kind={kind} />
+        </span>
+      )}
       <header>
         <h2>
           {item.title} {item.kind === "place" || item.kind === "chest" ? item.mark : ""}
         </h2>
         {item.kind !== "site" && <small>{far(item.metres)}</small>}
       </header>
-      <button type="button" className="sp-off" aria-label="Закрити" ref={close} onClick={p.onClose}>
+      <button type="button" className="fb-round sp-off" aria-label="Закрити" ref={close} onClick={p.onClose}>
         <Icon name="close" size={16} />
       </button>
       <div className="sp-body">{bodyOf(p)}</div>

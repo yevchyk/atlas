@@ -26,6 +26,7 @@ import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
 import { Opening } from "./Opening";
 import { Result } from "./Result";
+import { Strength } from "./Scale";
 import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
 import { Teacher } from "./school/Teacher";
 import { Tags } from "./tags";
@@ -759,15 +760,15 @@ function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush
         <Icon name="back" />
       </button>
       <div className="fb-panel fb-score">
-        <div className="fb-score-names">
+        <span>
           <b>{scenario[side].name}</b>
-          <span>{view.phase === "deploy" ? "розстановка" : <Clock game={game} total={total} tick={view.tick} />}</span>
+          <Strength side="own" left={a} />
+        </span>
+        <strong>{view.phase === "deploy" ? "стрій" : <Clock game={game} total={total} tick={view.tick} />}</strong>
+        <span>
           <b>{scenario[foe].name}</b>
-        </div>
-        <div className="fb-scale">
-          <i style={{ width: `${a}%` }} />
-          <i style={{ width: `${b}%` }} />
-        </div>
+          <Strength side="foe" left={b} />
+        </span>
       </div>
       {view.phase === "fight" && !game.watching && !teaching && (
         <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
@@ -789,7 +790,7 @@ function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush
               onClick={on.onRush}
               aria-label="До важливої події"
             >
-              <Icon name="bell" />
+              <Icon name="skip" />
             </button>
           </>
         )}
@@ -902,67 +903,16 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
   const [terms, setTerms] = useState(false);
   const next: Stance[] = shoots ? ["attack", "defend", "hold-fire"] : ["attack", "defend"];
   return (
-    <div className="fb-panel fb-orders">
-      <div className="fb-orders-head">
-        <div>
-          <h3>{many ? `Разом: ${squads.length} загони` : (first.hero?.name ?? first.name)}</h3>
-          <p>
-            {many ? squads.map((s) => s.name).join(", ") : doing(first, foe)}
-            {!many && first.band && <small> · {first.hero ? first.band.name : troops[first.troop]?.name}</small>}
-          </p>
-        </div>
-        <button type="button" className="fb-round small" onClick={on.onClose} aria-label="Зняти вибір">
-          <Icon name="close" size={16} />
-        </button>
-      </div>
-      <div className="fb-buttons">
-        {fleeing ? (
-          <button type="button" className="fb-order" onClick={() => on.onOrder({ type: "rally", squads: ids })}>
-            <Icon name="rally" />
-            <span>Зібрати</span>
-            <em>{costs.rally}</em>
-          </button>
-        ) : (
-          <>
-            <button type="button" className="fb-order" onClick={() => on.onOrder({ type: "hold", squads: ids })}>
-              <Icon name="hold" />
-              <span>Стояти</span>
-              <em>{many ? costs.group : costs.hold}</em>
-            </button>
-            {next.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={`fb-order ${squads.every((x) => x.stance === s) ? "on" : ""}`}
-                onClick={() => on.onOrder({ type: "stance", squads: ids, stance: s })}
-              >
-                <Icon name={stances[s].icon} />
-                <span>{stances[s].name}</span>
-                <em>{many ? costs.group : costs.stance}</em>
-              </button>
-            ))}
-          </>
-        )}
-        <button type="button" className={`fb-order ${group ? "on" : ""}`} onClick={on.onGroup} aria-pressed={group}>
-          <Icon name="group" />
-          <span>Разом</span>
-        </button>
-        {!fleeing && (
-          <button
-            type="button"
-            className={`fb-order ${terms || condition ? "on" : ""}`}
-            onClick={() => setTerms((t) => !t)}
-            aria-expanded={terms}
-          >
-            <Icon name="condition" />
-            <span>Умова</span>
-          </button>
-        )}
-      </div>
+    <div className="fb-orders">
+      <button type="button" className="ui-plate fb-orders-head" onClick={on.onClose} aria-label="Зняти вибір">
+        <b>{many ? `Разом: ${squads.length} загони` : (first.hero?.name ?? first.name)}</b>
+        <small>{many ? squads.map((s) => s.name).join(", ") : doing(first, foe)}</small>
+        <Icon name="close" size={12} />
+      </button>
       {first.hero && !many && (
         <div className="fb-spells">
           <span className="fb-mana">
-            <Icon name="mana" size={15} />
+            <span className="ui-unseen">Мана </span>
             {own.mana}
           </span>
           {(Object.entries(rules.spells) as Array<[SpellId, { name: string; mana: number; aim: string }]>).map(
@@ -976,7 +926,7 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
                 aria-label={`${s.name}, ${s.mana} мани`}
                 title={s.name}
               >
-                <Icon name={id} />
+                <Icon name={id} size={32} />
                 <em>{s.mana}</em>
               </button>
             ),
@@ -1001,8 +951,54 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
           </button>
         </div>
       )}
+      <div className="fb-buttons">
+        {fleeing ? (
+          <Order
+            icon="rally"
+            name="Зібрати"
+            cost={costs.rally}
+            onTap={() => on.onOrder({ type: "rally", squads: ids })}
+          />
+        ) : (
+          <>
+            <Order
+              icon="hold"
+              name="Стояти"
+              cost={many ? costs.group : costs.hold}
+              onTap={() => on.onOrder({ type: "hold", squads: ids })}
+            />
+            {next.map((s) => (
+              <Order
+                key={s}
+                icon={stances[s].icon}
+                name={stances[s].name}
+                cost={many ? costs.group : costs.stance}
+                on={squads.every((x) => x.stance === s)}
+                onTap={() => on.onOrder({ type: "stance", squads: ids, stance: s })}
+              />
+            ))}
+          </>
+        )}
+        <Order icon="group" name="Разом" on={group} onTap={on.onGroup} />
+        {!fleeing && (
+          <Order icon="condition" name="Умова" on={terms || condition !== null} onTap={() => setTerms((t) => !t)} />
+        )}
+      </div>
       {!taught && <small className="fb-hint">{hint}</small>}
     </div>
+  );
+}
+
+/** An order: a sign on a round iron plate, its price on the seal. */
+function Order(p: { icon: string; name: string; cost?: number; on?: boolean; onTap: () => void }) {
+  return (
+    <button type="button" className={`fb-order ${p.on ? "on" : ""}`} onClick={p.onTap} aria-pressed={p.on}>
+      <i>
+        <Icon name={p.icon} size={27} />
+      </i>
+      <span>{p.name}</span>
+      {p.cost !== undefined && <em>{p.cost}</em>}
+    </button>
   );
 }
 
