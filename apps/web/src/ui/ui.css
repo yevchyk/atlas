@@ -528,9 +528,14 @@
   color: var(--dim);
   font-size: 11px;
 }
-.ui-sign {
+.fb img.ui-sign {
   flex: none;
   object-fit: contain;
+  border: 0;
+  outline: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 60%));
 }
 /* Who made what the game is made of. */
 .cr {

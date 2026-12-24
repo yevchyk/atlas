@@ -86,7 +86,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             <ul className="ui-panel">
               {unread.slice(0, 3).map((n) => (
                 <li key={n.id}>
-                  <Icon name="rally" size={18} />
+                  <Icon name="rally" size={24} />
                   <span>
                     <b>{n.title}</b>
                     <small>{n.text}</small>
@@ -116,7 +116,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             <ul className="ui-panel fb-past">
               {finished.map((b) => (
                 <li key={b.id}>
-                  <Icon name={b.winner === b.side ? "star" : b.winner === "draw" ? "pause" : "skull"} size={18} />
+                  <Icon name={b.winner === b.side ? "star" : b.winner === "draw" ? "pause" : "skull"} size={22} />
                   <span>
                     <b>{b.name}</b>
                     <small>{b.winner === "draw" ? "Нічия" : b.winner === b.side ? "Перемога" : "Поразка"}</small>

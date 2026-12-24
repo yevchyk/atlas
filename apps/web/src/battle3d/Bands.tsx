@@ -32,7 +32,7 @@ export function Bands(p: {
       <div className="fb-army-head">
         <h2>Іменні загони</h2>
         <span>
-          {bands.length} з {veterans.most}
+          {bands.length}/{veterans.most}
         </span>
       </div>
       {bands.length > 0 && (

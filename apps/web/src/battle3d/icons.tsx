@@ -316,7 +316,8 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const url = signOf(painted[name] ?? (alike.includes(name) ? name : ""));
   // A painting needs more room than a line to be read.
   const wide = Math.round(size * 1.35);
-  if (url) return <img className="ui-sign" src={url} width={wide} height={wide} alt="" draggable={false} />;
+  // The size goes into the style: lists style their portraits by the tag, a sign among them keeps its own.
+  if (url) return <img className="ui-sign" src={url} style={{ width: wide, height: wide }} alt="" draggable={false} />;
   return (
     <svg
       viewBox="0 0 24 24"
