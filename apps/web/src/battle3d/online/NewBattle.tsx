@@ -6,13 +6,16 @@ import {
   battleFormatIds,
   type FieldScenario,
   type LeaderView,
+  type NextBattle,
 } from "@atlas/shared";
 import { useMemo, useState } from "react";
 import { Sheet } from "../../ui/Sheet";
 import { troubleText } from "../../ui/trouble";
 import { type Roster, rules } from "../data";
 import { facesOf, Versus } from "../FieldPicker";
+import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
+import { chances, comesBack } from "./Assault";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
 
@@ -32,19 +35,23 @@ export function NewBattle(p: {
   bands: readonly BandView[];
   nation: string | null;
   leaders: LeaderView[];
+  next: NextBattle;
   onStarted: (reply: FieldBattleReply) => Promise<void>;
   /** The server has said no: what it knows may have changed. */
   onRefused: () => void;
   onClose: () => void;
 }) {
   const { scenario, known, home, bands, nation, leaders } = p;
-  const [format, setFormat] = useState<BattleFormatId>("medium");
+  const [format, setFormat] = useState<BattleFormatId>(scenario.format);
   const [own, setOwn] = useState(nation !== null);
   const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
   const [leader, setLeader] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const squads = useMemo(() => chosen ?? strongest(home, known.troops, bands), [chosen, home, bands, known]);
+  const worth = worthOf(squads, known);
+  /** The server makes the enemy about this strong; the last word is its own. */
+  const foeWorth = Math.round((worth * scenario.foeShare * p.next.foeShare) / 100_000) * 10;
   const go = async () => {
     setBusy(true);
     setSaid(null);
@@ -77,7 +84,7 @@ export function NewBattle(p: {
       }
       onClose={p.onClose}
     >
-      <p>{scenario.about}</p>
+      <p>{(own && scenario.ground) || scenario.about}</p>
       <div className="fb-segment" role="radiogroup" aria-label="Скільки триває">
         {battleFormatIds.map((f) => (
           // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
@@ -122,7 +129,13 @@ export function NewBattle(p: {
             leader={leader}
             onLeader={setLeader}
           />
-          <p className="fb-hint">Половина поранених повертається. Перемога дає здобич і нових бійців.</p>
+          {squads.length > 0 && (
+            <p className="fb-odds">
+              Ворог: сила близько <b>{foeWorth}</b>
+              <em>{chances(worth, foeWorth)}</em>
+            </p>
+          )}
+          <p className="fb-hint">{comesBack(p.next)} Перемога дає здобич і нових бійців.</p>
         </section>
       ) : (
         <p className="fb-hint">Військо дає сценарій. Без утрат і без здобичі.</p>

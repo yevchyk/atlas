@@ -47,6 +47,13 @@
   text-align: center;
   text-shadow: 0 1px 5px #000;
 }
+.fb .fb-result .fb-why {
+  margin: 8px auto 0;
+  max-width: 34ch;
+  color: var(--gold);
+  font-size: 15.5px;
+  text-wrap: balance;
+}
 /* The flag over the field is seen first, the count of the squads lies under it. */
 .fb-result h2 + p {
   margin-top: 20vh;

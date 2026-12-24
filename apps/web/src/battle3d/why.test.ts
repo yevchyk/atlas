@@ -1,0 +1,55 @@
+import type { FieldView, Squad } from "@atlas/battle/field";
+import type { FieldRules } from "@atlas/shared";
+import { describe, expect, it } from "vitest";
+import { leftToBreak, whyLost } from "./why";
+
+const formats = { quick: { maxTicks: 240 } } as FieldRules["formats"];
+const rules = { defeatPercent: 30, formats };
+const squad = (name: string, more: Partial<Squad> = {}) =>
+  ({ id: name, name, side: "attacker", status: "line", hp: 50, maxHp: 100, kills: 3, ...more }) as Squad;
+const field = (squads: Squad[], points = 0, tick = 240) =>
+  ({
+    squads,
+    tick,
+    format: "quick",
+    sides: { attacker: { squads: squads.length, points, cap: 10 }, defender: { squads: 0, points: 0, cap: 10 } },
+  }) as unknown as FieldView;
+
+describe("leftToBreak", () => {
+  it("counts the squads that may still go before the army leaves", () => {
+    const seven = ["a", "b", "c", "d", "e", "f", "g"].map((id) => squad(id));
+    expect(leftToBreak(field(seven), "attacker", rules)).toBe(5);
+    const three = seven.map((s, i) => (i < 4 ? { ...s, status: "gone" as const } : s));
+    expect(leftToBreak(field(three), "attacker", rules)).toBe(1);
+    expect(leftToBreak(field(three.map((s) => ({ ...s, status: "dead" as const }))), "attacker", rules)).toBe(0);
+  });
+});
+
+describe("whyLost", () => {
+  const gone = (name: string) => squad(name, { status: "gone" });
+
+  it("names the squads that never fought", () => {
+    const [what, next] = whyLost(
+      field([gone("Козаки"), gone("Стрільці"), squad("Вершники", { hp: 100, kills: 0 })]),
+      "attacker",
+      { ...rules, defeatPercent: 34 },
+    );
+    expect(what).toContain("лишилось 1 з 3");
+    expect(next).toContain("Вершники так і не вступили в бій");
+  });
+
+  it("speaks of fear when squads ran, of orders when they were left, of tactics otherwise", () => {
+    expect(whyLost(field([gone("А"), gone("Б"), gone("В")]), "attacker", rules)[1]).toContain("3 загони утекли");
+    const dead = ["А", "Б", "В"].map((id) => squad(id, { status: "dead", hp: 0 }));
+    expect(whyLost(field(dead, 9), "attacker", rules)[1]).toContain("9 невикористаних наказів");
+    expect(whyLost(field(dead), "attacker", rules)[1]).toContain("разом");
+  });
+
+  it("says that the time was over when the army still stood", () => {
+    expect(whyLost(field([squad("А"), squad("Б")]), "attacker", rules)[0]).toContain("Час вийшов");
+  });
+
+  it("does not teach a player who has led the army away", () => {
+    expect(whyLost(field([squad("А"), squad("Б")], 0, 30), "attacker", rules)[1]).toBeNull();
+  });
+});

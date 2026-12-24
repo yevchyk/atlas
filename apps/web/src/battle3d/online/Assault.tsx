@@ -1,5 +1,5 @@
 import type { FieldBattleReply, LairAttack } from "@atlas/battle/field";
-import type { ArmyView, BattleFormatId } from "@atlas/shared";
+import type { ArmyView, BattleFormatId, NextBattle } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { troubleText } from "../../ui/trouble";
 import { type Roster, rules } from "../data";
@@ -23,13 +23,21 @@ export const lengths: Record<BattleFormatId, string> = {
 };
 
 /** How the armies compare, in words: the number alone says little to somebody who has not fought yet. */
-function chances(own: number, foe: number): string {
+export function chances(own: number, foe: number): string {
   const share = own / Math.max(1, foe);
   if (share >= 1.6) return "Легка здобич";
   if (share >= 1.1) return "Ти сильніший";
   if (share >= 0.85) return "Сили рівні";
   return share >= 0.6 ? "Вони сильніші" : "Надто сильні для тебе";
 }
+
+/** What a defeat costs: said before the battle, not after it. */
+export const comesBack = ({ novice, returnShare }: NextBattle): string =>
+  novice > 0
+    ? `Перші битви прощають: вернеться ${returnShare} зі 100 полеглих. Таких битв лишилось ${novice}.`
+    : returnShare === 50
+      ? "Половина полеглих вернеться пораненими, решта ні."
+      : `Вернеться ${returnShare} зі 100 полеглих.`;
 
 export interface Target {
   name: string;
@@ -131,7 +139,10 @@ export function Assault(p: {
             {said || target.problem ? (
               <p role="alert">{said ?? target.problem}</p>
             ) : (
-              p.hint && <p className="fb-hint">{p.hint}</p>
+              <p className="fb-hint">
+                {p.hint && `${p.hint} `}
+                {comesBack(army.next)}
+              </p>
             )}
             <button
               type="button"

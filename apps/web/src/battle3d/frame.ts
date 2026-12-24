@@ -1,0 +1,60 @@
+/** A place on the ground, metres from the middle of the field. */
+export interface Spot {
+  x: number;
+  z: number;
+}
+
+/** What the eye sees the field through. */
+export interface Lens {
+  /** Where the camera looks, radians. */
+  turn: number;
+  /** The angle from the top of the screen to its bottom, radians. */
+  tall: number;
+  /** Width of the screen by its height. */
+  aspect: number;
+  /** The share of the height that no panel covers. */
+  free: number;
+}
+
+const margin = { near: 60, alone: 74, apart: 92, along: 26, across: 26 };
+
+/**
+ * Where the eye goes to see a squad together with whom it has to fear: close enough to tell faces of friends from
+ * those of enemies, never higher than `most`. When the two do not fit even from there, the eye stays low, the own
+ * squad stands at one edge of the screen and the enemy is somewhere behind the other.
+ */
+export function frameOf(own: Spot, foe: Spot | null, lens: Lens, most = 180): Spot & { far: number } {
+  if (!foe) return { ...own, far: margin.alone };
+  const [dx, dz] = [foe.x - own.x, foe.z - own.z];
+  const [sin, cos] = [Math.sin(lens.turn), Math.cos(lens.turn)];
+  const across = Math.abs(dx * cos - dz * sin);
+  const along = Math.abs(dx * sin + dz * cos);
+  /** Metres of ground on the screen for every metre the camera is away. */
+  // It looks down at a slant, so a little more fits along than across.
+  const high = 2 * Math.tan(lens.tall / 2) * lens.free * 1.12;
+  const wide = 2 * Math.tan(lens.tall / 2) * lens.aspect;
+  const wanted = Math.max((along + margin.along) / high, (across + margin.across) / wide);
+  const far = wanted > most ? margin.apart : Math.max(margin.near, wanted);
+  // How much of the way between the two the screen holds when the own squad stands at its edge.
+  const fits = Math.min(
+    1,
+    along > 0 ? Math.max(0, high * far - margin.along) / along : 1,
+    across > 0 ? Math.max(0, wide * far - margin.across) / across : 1,
+  );
+  return { x: own.x + (dx * fits) / 2, z: own.z + (dz * fits) / 2, far };
+}
+
+/** Where a sign stands that shows the way to something out of sight: at the edge of the free part of the screen. */
+export function edgeOf(
+  from: Spot,
+  to: Spot,
+  turn: number,
+  box: { left: number; right: number; top: number; bottom: number },
+): { x: number; y: number; angle: number } {
+  const [dx, dz] = [to.x - from.x, to.z - from.z];
+  const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+  const [right, down] = [dx * cos - dz * sin, dx * sin + dz * cos];
+  const [w, h] = [(box.right - box.left) / 2, (box.bottom - box.top) / 2];
+  const k = Math.min(w / Math.max(1e-6, Math.abs(right)), h / Math.max(1e-6, Math.abs(down)));
+  return { x: box.left + w + right * k, y: box.top + h + down * k, angle: Math.atan2(down, right) };
+}

@@ -1,5 +1,5 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
-import type { Army, BandView, LeaderView, NoteView } from "@atlas/shared";
+import type { Army, BandView, LeaderView, NextBattle, NoteView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { sceneOf } from "../../ui/art";
 import { Ring } from "../../ui/Ring";
@@ -27,6 +27,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const [nation, setNation] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [leaders, setLeaders] = useState<LeaderView[]>([]);
+  const [next, setNext] = useState<NextBattle>({ returnShare: 50, foeShare: 100, novice: 0 });
   const [said, setSaid] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -37,6 +38,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setBands(army.bands);
       setNation(army.nation);
       setLeaders(army.leaders);
+      setNext(army.next);
       setNotes(news);
     } catch (error) {
       setSaid(troubleText(error));
@@ -135,6 +137,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
           bands={bands}
           nation={nation}
           leaders={leaders}
+          next={next}
           onStarted={onStarted}
           onRefused={load}
           onClose={() => setPick(null)}

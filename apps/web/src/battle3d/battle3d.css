@@ -136,6 +136,41 @@
   display: inline;
   font-weight: 600;
 }
+.fb .fb-far {
+  position: absolute;
+  z-index: 3000;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 6px 8px;
+  border-radius: 2px;
+  background: linear-gradient(#7c2f22, #521c14);
+  box-shadow:
+    0 0 0 1px #0f0d0b,
+    0 0 0 2px #7d6a48,
+    0 3px 8px rgb(0 0 0 / 60%);
+  color: #ffe0d4;
+  font: 700 13.5px / 1 var(--serif);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.fb .fb-far[hidden] {
+  display: none;
+}
+.fb .fb-far::after {
+  content: "";
+  position: absolute;
+  inset: -10px -6px;
+}
+.fb-far i {
+  width: 0;
+  height: 0;
+  border: 6px solid transparent;
+  border-left: 10px solid var(--gold);
+  border-right-width: 0;
+}
 .fb-tag-morale {
   display: block;
   height: 2px;
@@ -156,10 +191,27 @@
 .fb-tag[data-mood="fleeing"] {
   opacity: 0.6;
 }
+/* Fear is a yellow edge: the ground of a label always says whose squad it is. */
 @keyframes fb-shake {
   50% {
-    background: rgb(196 74 44 / 95%);
+    box-shadow:
+      0 0 0 1px #0f0d0b,
+      0 0 0 4px #ffd36b,
+      0 3px 6px rgb(0 0 0 / 50%);
   }
+}
+/* Two fingers move the camera, never the page; rows and lists under one finger still slide. */
+.fb-field,
+.fb-field button {
+  touch-action: none;
+}
+.fb-field .fb-cards,
+.fb-field .fb-cards button {
+  touch-action: pan-x;
+}
+.fb-field .fb-result,
+.fb-field .fb-result * {
+  touch-action: pan-y;
 }
 
 /* Top row */
@@ -306,6 +358,25 @@
 }
 .fb .fb-new.bad {
   border-color: var(--foe);
+}
+.fb .fb-new.brink {
+  margin: 0;
+  pointer-events: none;
+  animation:
+    fb-in 0.25s,
+    fb-brink 1.4s infinite;
+}
+.fb .fb-new.brink.bad {
+  color: #ffc9b8;
+}
+@keyframes fb-brink {
+  50% {
+    border-color: #ffd36b;
+  }
+}
+/* While a spell looks for its place, a word about the battle must not catch the finger. */
+.fb-field[data-aim] .fb-new {
+  pointer-events: none;
 }
 .fb-toast {
   padding: 8px 20px 10px;
@@ -456,6 +527,50 @@
 }
 .fb-card[data-mood="lost"] img {
   filter: grayscale(1);
+}
+
+.fb-card-idle {
+  position: absolute;
+  z-index: 3;
+  left: 9px;
+  bottom: 20px;
+  color: var(--gold);
+  filter: drop-shadow(0 1px 2px #000);
+  animation: fb-brink 1.4s infinite;
+}
+/* The whole army stays in sight: many squads stand closer together instead of going off the screen. */
+.fb-bottom .fb-cards .fb-card {
+  flex: 0 1 84px;
+  min-width: 33px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(6)) {
+  gap: 3px;
+  padding-inline: 6px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(6)) :is(.fb-card-class, .fb-card-hero) {
+  width: 17px;
+  height: 17px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(6)) :is(.fb-card-class, .fb-card-hero) :is(svg, img) {
+  position: static;
+  width: 14px;
+  height: 14px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(6)) .fb-card-foot {
+  inset-inline: 6px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(6)) .fb-card-foot b {
+  font-size: 18px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(9)) {
+  gap: 2px;
+  padding-inline: 4px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(9)) .fb-card-foot b {
+  font-size: 15px;
+}
+.fb-bottom .fb-cards:has(.fb-card:nth-child(6)) .fb-card-idle {
+  left: 5px;
 }
 
 /* Orders float over the field with no board under them: the field is what one looks at. */

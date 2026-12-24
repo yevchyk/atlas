@@ -20,6 +20,7 @@ import {
 } from "../location/store";
 import { GameNav, hrefOf } from "../ui/GameNav";
 import { Price, Wallet } from "../ui/Resource";
+import { usePageStill } from "../ui/still";
 import { AroundStrip } from "./AroundStrip";
 import { around } from "./around";
 import { Fronts, useFronts } from "./Fronts";
@@ -38,6 +39,7 @@ const kyiv: LatLng = { lat: 50.4501, lng: 30.5234 };
 
 /** The game itself: the city on the whole screen, what is around under the thumb. */
 export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => void }) {
+  usePageStill();
   const [position, setPosition] = useState<PlayerPosition | null>(getPosition());
   const [status, setStatus] = useState<GpsStatus>(getGpsStatus());
   const [mode, setModeState] = useState<PositionMode>(getMode());

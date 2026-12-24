@@ -135,8 +135,7 @@ export function BandNewsList({ news, known }: { news: readonly BandNews[]; known
                 {n.what === "fallen" && <Icon name="skull" size={20} />}
               </span>
               <span>
-                <strong>{n.name}</strong>
-                {told && <small>{told}</small>}
+                <strong>{n.name}</strong> {told && <small>{told}</small>}
                 {traits.map((t) => (
                   <small key={t.id} className="trait">
                     <b>{t.name}</b>: {drillText(t.gives)}

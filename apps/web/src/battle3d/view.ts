@@ -14,6 +14,7 @@ import { Armies, type Body } from "./armies";
 import { FieldCamera, type TapInfo } from "./camera";
 import { Puffs, Shots } from "./effects";
 import { Fort } from "./fort";
+import { edgeOf } from "./frame";
 import { createGround, type Ground } from "./ground";
 import { type Daylight, daylight, haze, skyDome } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
@@ -47,6 +48,16 @@ export interface TagPlace {
   /** Metres from the camera. */
   away: number;
   shown: boolean;
+}
+
+/** The way to the closest enemy while none is on the screen. */
+export interface FarPlace {
+  id: string;
+  x: number;
+  y: number;
+  /** Radians, 0 is to the right, a quarter of the circle is down. */
+  angle: number;
+  metres: number;
 }
 
 /** Square centimetres inside a flat list of corners. */
@@ -92,7 +103,7 @@ export class FieldScene {
   lines: Way[] = [];
   zone: { x: number; y: number; w: number; h: number } | null = null;
   private zoneFrame = new Frame();
-  onTags: ((tags: TagPlace[]) => void) | null = null;
+  onTags: ((tags: TagPlace[], far: FarPlace | null) => void) | null = null;
 
   constructor(private readonly o: ViewOptions) {
     this.half = o.map.size / 200;
@@ -417,7 +428,24 @@ export class FieldScene {
         shown: b.count > 0 && !b.gone && z < 1 && Math.abs(x) < 1.08 && y < 1 - roof && y > floor,
       });
     }
-    this.onTags(list);
+    this.onTags(list, this.farFoe(list));
+  }
+
+  private farFoe(list: readonly TagPlace[]): FarPlace | null {
+    const from = this.camera.middle;
+    let best: Body | null = null;
+    let least = Number.POSITIVE_INFINITY;
+    for (const p of list) {
+      const b = this.armies.bodies.get(p.id);
+      if (!b || b.side === this.o.side || b.count === 0 || b.gone) continue;
+      if (p.shown && p.x > 0 && p.x < this.width) return null;
+      const away = Math.hypot(b.x - from.x, b.z - from.z);
+      if (away < least) [best, least] = [b, away];
+    }
+    if (!best) return null;
+    const { roof, covered } = this.camera;
+    const box = { left: 46, right: this.width - 46, top: roof + 34, bottom: this.height - Math.max(covered, 60) - 30 };
+    return { id: best.id, metres: Math.round(least / 10) * 10, ...edgeOf(from, best, this.camera.turn, box) };
   }
 
   /** Too few frames for a while: draw fewer pixels, then plainer figures. The battle stays smooth. */

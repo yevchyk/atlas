@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { edgeOf, frameOf, type Lens } from "./frame";
+
+const phone: Lens = { turn: 0, tall: (46 * Math.PI) / 180, aspect: 390 / 844, free: 0.5 };
+const seen = (lens: Lens, far: number) => {
+  const high = 2 * Math.tan(lens.tall / 2) * far;
+  return { along: high * lens.free, across: high * lens.aspect };
+};
+
+describe("frameOf", () => {
+  it("shows a lone squad close", () => {
+    expect(frameOf({ x: 5, z: 7 }, null, phone)).toEqual({ x: 5, z: 7, far: 74 });
+  });
+
+  it("holds both the squad and the enemy in front of it", () => {
+    const eye = frameOf({ x: 0, z: 0 }, { x: 0, z: -24 }, phone);
+    expect(eye.x).toBe(0);
+    expect(eye.z).toBeCloseTo(-12);
+    expect(seen(phone, eye.far).along).toBeGreaterThan(24);
+  });
+
+  it("goes higher for an enemy at the side of a narrow screen", () => {
+    const front = frameOf({ x: 0, z: 0 }, { x: 0, z: -20 }, phone);
+    const side = frameOf({ x: 0, z: 0 }, { x: 20, z: 0 }, phone);
+    expect(side.far).toBeGreaterThan(front.far);
+    // The same enemy is in front again once the camera has turned to them.
+    expect(frameOf({ x: 0, z: 0 }, { x: 20, z: 0 }, { ...phone, turn: Math.PI / 2 }).far).toBeCloseTo(front.far);
+  });
+
+  it("never loses the own squad for an enemy far away", () => {
+    const eye = frameOf({ x: 0, z: 0 }, { x: 0, z: -400 }, phone);
+    expect(eye.far).toBeLessThan(180);
+    expect(Math.abs(eye.z)).toBeLessThan(seen(phone, eye.far).along / 2);
+  });
+});
+
+describe("edgeOf", () => {
+  const box = { left: 0, right: 300, top: 100, bottom: 500 };
+  const here = { x: 10, z: 10 };
+
+  it("points up at what is ahead and to the side at what is there", () => {
+    expect(edgeOf(here, { x: 10, z: -90 }, 0, box)).toMatchObject({ x: 150, y: 100 });
+    expect(edgeOf(here, { x: 200, z: 10 }, 0, box)).toEqual({ x: 300, y: 300, angle: 0 });
+  });
+
+  it("turns with the camera", () => {
+    const sign = edgeOf(here, { x: 200, z: 10 }, -Math.PI / 2, box);
+    expect(sign.x).toBeCloseTo(150);
+    expect(sign.y).toBeCloseTo(100);
+  });
+});

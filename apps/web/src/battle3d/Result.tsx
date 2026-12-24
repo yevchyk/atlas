@@ -14,6 +14,7 @@ import { BandNewsList } from "./Bands";
 import { dwellings, type Roster, rules } from "./data";
 import { Icon } from "./icons";
 import { time } from "./time";
+import { whyLost } from "./why";
 import "./battle3d.css";
 import "./result.css";
 
@@ -31,6 +32,7 @@ export function Result(p: {
   const { view, side, roster, tickSeconds, spoils } = p;
   const won = view.winner === side;
   const draw = view.winner === "draw";
+  const why = won || draw ? null : whyLost(view, side, rules);
   const list = view.squads.filter((s) => s.side === side).sort((a, b) => b.kills - a.kills);
   const most = Math.max(1, ...list.map((s) => s.kills));
   return (
@@ -39,9 +41,10 @@ export function Result(p: {
       <div className="fb-result-page">
         <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
         <p>
-          {won ? "Поле твоє." : draw ? "Обидва війська розійшлися." : "Військо відступило."} Бій тривав{" "}
+          {won ? "Поле твоє." : draw ? "Обидва війська розійшлися." : why?.[0]} Бій тривав{" "}
           {time(view.tick * tickSeconds)}.
         </p>
+        {why?.[1] && <p className="fb-why">{why[1]}</p>}
         <section className="ui-panel fb-count">
           <ul>
             {list.map((s) => (

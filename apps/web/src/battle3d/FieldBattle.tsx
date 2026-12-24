@@ -21,6 +21,7 @@ import { type FieldMap, giftText, type SpellId, type Troop, troopClassIds } from
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
+import { usePageStill } from "../ui/still";
 import { Scars, Stripes, traitOf } from "./band";
 import type { TapInfo } from "./camera";
 import { type Roster, veterans } from "./data";
@@ -36,6 +37,7 @@ import { Teacher } from "./school/Teacher";
 import { Tags } from "./tags";
 import { span, time } from "./time";
 import { FieldScene, sideColors } from "./view";
+import { leftToBreak } from "./why";
 import { doctrines, doing, type News, newsOf, problems, stances } from "./words";
 import "./battle3d.css";
 
@@ -70,6 +72,7 @@ interface Props {
 
 export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, school = false, next }: Props) {
   const { rules, troops } = roster.context;
+  usePageStill();
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   /** Icons for the labels on the field, which live outside React. */
@@ -207,6 +210,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     [game, map, rules, give, say],
   );
 
+  const flyTo = useRef<(id: string) => void>(() => {});
   const handlers = useRef({ touchSquad, touchGround });
   handlers.current = { touchSquad, touchGround };
 
@@ -281,9 +285,16 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     }
     scene.current = made;
     if (import.meta.env.DEV) Object.assign(window, { battle: game });
-    const marks = new Tags(labels, (id) => handlers.current.touchSquad(id));
+    const marks = new Tags(
+      labels,
+      (id) => handlers.current.touchSquad(id),
+      (id) => flyTo.current(id),
+    );
     tags.current = marks;
-    made.onTags = (list) => marks.place(list);
+    made.onTags = (list, far) => {
+      marks.place(list);
+      marks.point(game.phase === "over" ? null : far);
+    };
     const fit = () => made.resize(board.clientWidth, board.clientHeight, window.devicePixelRatio);
     fit();
     const watcher = new ResizeObserver(fit);
@@ -534,12 +545,22 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   const first = picked[0];
   // While somebody teaches, only what the words are about: the fire, then everything at the end.
   const orders = !lesson || lesson.id === "alone" || (lesson.id === "spell" && first?.hero !== null);
-  const fly = (id: string) => {
-    const body = scene.current?.armies.bodies.get(id);
-    const eye = scene.current?.camera;
-    if (!body || !eye) return;
-    eye.look(body.x, body.z, Math.min(52, eye.distance));
-  };
+  /** Leads the eye to a squad and to the closest enemy of it: an order needs both on the screen. */
+  const fly = useCallback(
+    (id: string, most?: number) => {
+      const bodies = scene.current?.armies.bodies;
+      const squad = game.view.squads.find((s) => s.id === id);
+      const body = bodies?.get(id);
+      if (!body || !squad) return;
+      const near = game.view.squads
+        .filter((s) => s.side !== squad.side && s.status === "line")
+        .map((s) => ({ s, away: Math.hypot(s.x - squad.x, s.y - squad.y) / 100 }))
+        .sort((a, b) => a.away - b.away)[0];
+      scene.current?.camera.frame(body, (near && bodies?.get(near.s.id)) ?? null, most);
+    },
+    [game],
+  );
+  flyTo.current = fly;
   const total = rules.formats[view.format]?.maxTicks ?? 240;
 
   if (failed) {
@@ -557,7 +578,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   }
 
   return (
-    <div className="fb" data-phase={view.phase} data-lesson={lesson?.id}>
+    <div className="fb fb-field" data-phase={view.phase} data-lesson={lesson?.id} data-aim={aim ?? undefined}>
       <canvas ref={canvas} className="fb-canvas" />
       <div className="fb-shade" />
       <div ref={layer} className="fb-tags" />
@@ -617,6 +638,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
           )}
           <MiniMap map={game.grid.map} view={view} side={side} chosen={chosen} scene={getScene} />
           <div className="fb-news" aria-live="polite">
+            {view.phase === "fight" && !teaching && <Brink view={view} side={side} rules={rules} />}
             {news.map((n) => (
               <button key={n.key} type="button" className={`fb-new ${n.tone}`} onClick={() => n.squad && fly(n.squad)}>
                 {n.text}
@@ -661,6 +683,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                 onStart={() => {
                   setChosen([]);
                   game.start();
+                  // Both armies on one screen: the first thing to see is where the enemy comes from.
+                  const middle = mine[Math.floor(mine.length / 2)];
+                  if (middle) fly(middle.id, 225);
                 }}
               />
             )}
@@ -699,6 +724,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                     squad={s}
                     gifted={mine.some((h) => h !== s && isGifted(h, s, troops[s.troop] as Troop, rules))}
                     roster={roster}
+                    fight={view.phase === "fight" && !auto && !game.watching && !teaching}
                     chosen={chosen.includes(s.id)}
                     guide={pointed === s.id}
                     onTap={() => {
@@ -728,6 +754,19 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       )}
     </div>
   );
+}
+
+/** The last warning: an army leaves the field when few squads stand, and the bars of strength do not show it. */
+function Brink({ view, side, rules }: { view: FieldView; side: FieldSide; rules: Roster["context"]["rules"] }) {
+  const lost = view.squads.some((s) => s.side === side && s.status !== "line");
+  if (lost && leftToBreak(view, side, rules) === 1) {
+    return <p className="fb-new bad brink">Ще один загін, і військо відступить!</p>;
+  }
+  const foe = otherSide(side);
+  const broken = view.squads.some((s) => s.side === foe && s.status !== "line");
+  return broken && leftToBreak(view, foe, rules) === 1 ? (
+    <p className="fb-new good brink">Ворог от-от зламається</p>
+  ) : null;
 }
 
 function Points(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
@@ -937,11 +976,37 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
   const next: Stance[] = shoots ? ["attack", "defend", "hold-fire"] : ["attack", "defend"];
   return (
     <div className="fb-orders">
+      {/* What comes and goes stands above the buttons: they never move from under a thumb. */}
+      {!taught && <small className="fb-hint">{hint}</small>}
       <button type="button" className="ui-plate fb-orders-head" onClick={on.onClose} aria-label="Зняти вибір">
         <b>{many ? `Разом: ${squads.length} загони` : (first.hero?.name ?? first.name)}</b>
         <small>{many ? squads.map((s) => s.name).join(", ") : doing(first, foe)}</small>
         <Icon name="close" size={12} />
       </button>
+      {first.hero && !many && (aim || (gift && gifted)) && (
+        <p className="fb-tells" role="status">
+          <b>{aim ? rules.spells[aim]?.name : gift?.name}.</b>{" "}
+          {aim ? rules.spells[aim]?.about.replace("{t}", span(lasts)) : gift && giftText(gift, first.hero.level ?? 1)}
+        </p>
+      )}
+      {terms && !fleeing && (
+        <div className="fb-conditions">
+          <button
+            type="button"
+            className={condition === "enemy-near" ? "on" : ""}
+            onClick={() => on.onCondition("enemy-near")}
+          >
+            Ворог ближче 50 м: бий <em>+1</em>
+          </button>
+          <button
+            type="button"
+            className={condition === "morale-low" ? "on" : ""}
+            onClick={() => on.onCondition("morale-low")}
+          >
+            Дух нижче 30: відійди <em>+1</em>
+          </button>
+        </div>
+      )}
       {first.hero && !many && (
         <div className="fb-spells">
           <span className="fb-mana">
@@ -979,30 +1044,6 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
           )}
         </div>
       )}
-      {first.hero && !many && (aim || (gift && gifted)) && (
-        <p className="fb-tells" role="status">
-          <b>{aim ? rules.spells[aim]?.name : gift?.name}.</b>{" "}
-          {aim ? rules.spells[aim]?.about.replace("{t}", span(lasts)) : gift && giftText(gift, first.hero.level ?? 1)}
-        </p>
-      )}
-      {terms && !fleeing && (
-        <div className="fb-conditions">
-          <button
-            type="button"
-            className={condition === "enemy-near" ? "on" : ""}
-            onClick={() => on.onCondition("enemy-near")}
-          >
-            Ворог ближче 50 м: бий <em>+1</em>
-          </button>
-          <button
-            type="button"
-            className={condition === "morale-low" ? "on" : ""}
-            onClick={() => on.onCondition("morale-low")}
-          >
-            Дух нижче 30: відійди <em>+1</em>
-          </button>
-        </div>
-      )}
       <div className="fb-buttons">
         {fleeing ? (
           <Order
@@ -1036,7 +1077,6 @@ function Orders({ squads, view, roster, group, aim, guide, condition, ...on }: O
           <Order icon="condition" name="Умова" on={terms || condition !== null} onTap={() => setTerms((t) => !t)} />
         )}
       </div>
-      {!taught && <small className="fb-hint">{hint}</small>}
     </div>
   );
 }
@@ -1059,6 +1099,8 @@ function SquadCard(p: {
   roster: Roster;
   /** The gift of a hero nearby works for this squad. */
   gifted: boolean;
+  /** The battle goes on, and the player leads it. */
+  fight: boolean;
   chosen: boolean;
   guide: boolean;
   onTap: () => void;
@@ -1068,6 +1110,15 @@ function SquadCard(p: {
   const troop = roster.troops[squad.troop];
   const picture = roster.portraits[squad.hero?.model ?? squad.troop] ?? roster.portraits[squad.troop];
   const lost = squad.status === "dead" || squad.status === "gone";
+  /** Stands with nothing to do: with many squads one is easily forgotten. */
+  const idle =
+    p.fight &&
+    squad.status === "line" &&
+    squad.order.kind === "none" &&
+    !squad.moving &&
+    !squad.fighting &&
+    !squad.shooting &&
+    !squad.breaking;
   const count = lost || !troop ? 0 : fightersOf(squad, troop);
   const mood = lost
     ? "lost"
@@ -1097,6 +1148,11 @@ function SquadCard(p: {
       {squad.hero && (
         <span className="fb-card-hero">
           <Icon name="star" size={12} />
+        </span>
+      )}
+      {idle && (
+        <span className="fb-card-idle" title="Чекає наказу">
+          <Icon name="condition" size={15} />
         </span>
       )}
       <span className="fb-card-foot">

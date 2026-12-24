@@ -1,4 +1,5 @@
 import { MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { frameOf, type Spot } from "./frame";
 
 const floor = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -112,6 +113,21 @@ export class FieldCamera {
     this.speed.x = this.speed.z = 0;
     this.limit();
     if (jump) this.now = { ...this.goal };
+  }
+
+  /** Shows a squad together with the enemy in front of it, from as high as `most`; without one, just the squad. */
+  frame(own: Spot, foe: Spot | null, most?: number): void {
+    const { w, h } = this.size;
+    // The board with orders opens at the same moment: the place for it is kept free.
+    const under = h > w ? Math.max(this.covered, h * 0.4) + this.roof : this.roof;
+    const lens = {
+      turn: this.goal.turn,
+      tall: MathUtils.degToRad(this.camera.fov),
+      aspect: w / Math.max(1, h),
+      free: Math.max(0.3, 1 - under / Math.max(1, h)),
+    };
+    const eye = frameOf(own, foe, lens, most);
+    this.look(eye.x, eye.z, eye.far);
   }
 
   /** From one place to another as in a film: the eye glides, the player may take over at any moment. */

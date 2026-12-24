@@ -1,5 +1,5 @@
 import type { FieldView, Squad } from "@atlas/battle/field";
-import type { TagPlace } from "./view";
+import type { FarPlace, TagPlace } from "./view";
 
 export interface TagInfo {
   squad: Squad;
@@ -32,10 +32,39 @@ export class Tags {
   /** The one a lesson is about. */
   guide: string | null = null;
 
+  private far: { root: HTMLButtonElement; arrow: HTMLElement; text: HTMLElement; id: string } | null = null;
+
   constructor(
     private readonly layer: HTMLElement,
     private readonly onTap: (id: string) => void,
+    private readonly onFar: (id: string) => void,
   ) {}
+
+  /** The sign that shows where the enemy is while none of them is on the screen. */
+  point(place: FarPlace | null): void {
+    if (!this.far) {
+      if (!place) return;
+      const root = document.createElement("button");
+      root.type = "button";
+      root.className = "fb-far";
+      root.innerHTML = "<i></i><span></span>";
+      root.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (this.far) this.onFar(this.far.id);
+      });
+      this.layer.append(root);
+      const [arrow, text] = [root.querySelector("i") as HTMLElement, root.querySelector("span") as HTMLElement];
+      this.far = { root, arrow, text, id: place.id };
+    }
+    const { far } = this;
+    far.root.hidden = !place;
+    if (!place) return;
+    far.id = place.id;
+    const text = `Ворог ${place.metres} м`;
+    if (far.text.textContent !== text) far.text.textContent = text;
+    far.arrow.style.transform = `rotate(${place.angle.toFixed(2)}rad)`;
+    far.root.style.transform = `translate(${place.x.toFixed(1)}px, ${place.y.toFixed(1)}px) translate(-50%, -50%)`;
+  }
 
   private make(id: string, info: TagInfo): Tag {
     const root = document.createElement("button");
@@ -105,6 +134,7 @@ export class Tags {
 
   dispose(): void {
     for (const t of this.tags.values()) t.root.remove();
+    this.far?.root.remove();
     this.tags.clear();
   }
 }
