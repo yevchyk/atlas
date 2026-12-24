@@ -87,7 +87,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   const [aim, setAim] = useState<SpellId | null>(null);
   const [condition, setCondition] = useState<SquadCondition["when"] | null>(null);
   const [speed, setSpeed] = useState<number>(1);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(game.paused);
   const [auto, setAuto] = useState(game.auto);
   const [rush, setRush] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad: boolean; key: number } | null>(null);
@@ -837,11 +837,14 @@ function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush
       <div className="fb-time">
         {view.phase === "fight" && game.canHurry && !teaching && (
           <>
-            {!game.online && (
-              <button type="button" className="fb-round" onClick={on.onPause} aria-label={paused ? "Далі" : "Пауза"}>
-                <Icon name={paused ? "play" : "pause"} />
-              </button>
-            )}
+            <button
+              type="button"
+              className={`fb-round ${paused ? "on" : ""}`}
+              onClick={on.onPause}
+              aria-label={paused ? "Далі" : "Пауза"}
+            >
+              <Icon name={paused ? "play" : "pause"} />
+            </button>
             <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
               ×{speed}
             </button>

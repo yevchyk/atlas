@@ -55,7 +55,7 @@ export function shotsOf({ film, view, events }: Pick<FieldBattleReply, "film" | 
 }
 
 /** The part of the server this game talks to, so that tests can stand in for it. */
-export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "auto" | "hurry">;
+export type BattleServer = Pick<typeof server, "battle" | "begin" | "order" | "auto" | "hurry" | "pause">;
 
 /**
  * A battle that lives on the server. The screen shows orders at once and asks for the new state after every
@@ -65,6 +65,7 @@ export class RemoteFieldGame implements FieldGame {
   readonly online = true;
   readonly watching: boolean;
   readonly canHurry: boolean;
+  readonly paused: boolean;
   readonly side: FieldSide;
   readonly grid: FieldGrid;
   readonly tickSeconds: number;
@@ -81,7 +82,7 @@ export class RemoteFieldGame implements FieldGame {
   onSeen: ((tick: number) => void) | null = null;
 
   private led: boolean;
-  private hurries = 1;
+  private hurries: number;
   private nextTickAt: number | null;
   /** How far the clock of the server is ahead of this device, milliseconds. */
   private ahead: number;
@@ -101,6 +102,8 @@ export class RemoteFieldGame implements FieldGame {
     this.side = reply.side;
     this.watching = !reply.mine;
     this.canHurry = reply.mine && reply.kind !== "siege";
+    this.paused = reply.paused;
+    this.hurries = reply.paused ? 0 : 1;
     this.grid = prepareField(scenarioMap(map, scenario));
     this.tickSeconds = reply.tickSeconds;
     this.view = reply.view;
@@ -140,7 +143,9 @@ export class RemoteFieldGame implements FieldGame {
 
   set pace(times: number) {
     if (times === this.hurries || !this.canHurry) return;
+    const turned = (times === 0) !== (this.hurries === 0);
     this.hurries = times;
+    if (turned) this.send(() => this.from.pause(this.id, times === 0, this.view.tick));
     this.plan();
   }
 
@@ -172,7 +177,8 @@ export class RemoteFieldGame implements FieldGame {
 
   /** Whether the server will have something new without this player doing anything. */
   private get goesOn(): boolean {
-    return this.view.phase === "fight" || (this.watching && this.view.phase === "deploy");
+    if (this.view.phase === "fight") return this.hurries > 0;
+    return this.watching && this.view.phase === "deploy";
   }
 
   private plan(wait?: number): void {

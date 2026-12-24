@@ -26,7 +26,13 @@ const { context, troops } = roster([], []);
 /** A server in a box: the same engine, a clock of its own and a wire that can break. */
 function box() {
   const { battle, grid } = startScenario(map, { ...scenario, format: "medium" }, context, "b", 5);
-  const state = { battle: battle as FieldBattle, from: null as number | null, broken: false, auto: false };
+  const state = {
+    battle: battle as FieldBattle,
+    from: null as number | null,
+    still: null as number | null,
+    broken: false,
+    auto: false,
+  };
   const events: FieldBattleReply["events"] = [];
   const film: FieldFrame[] = [];
   const play = (ticks: number) =>
@@ -53,7 +59,8 @@ function box() {
     }) as unknown as FieldBattleReply;
   const catchUp = () => {
     if (state.broken) throw new TypeError("no connection");
-    if (state.from !== null) play(Math.floor((Date.now() - state.from) / 60_000) - state.battle.tick);
+    if (state.from !== null && state.still === null)
+      play(Math.floor((Date.now() - state.from) / 60_000) - state.battle.tick);
   };
   const calls = { battle: 0 };
   const server: BattleServer = {
@@ -81,6 +88,16 @@ function box() {
     async hurry(_id, ticks, since) {
       if (state.from !== null) state.from = Date.now() - (state.battle.tick + ticks) * 60_000;
       catchUp();
+      return reply(since);
+    },
+    async pause(_id, on, since) {
+      if (on) {
+        catchUp();
+        state.still = Date.now();
+      } else if (state.from !== null && state.still !== null) {
+        state.from += Date.now() - state.still;
+        state.still = null;
+      }
       return reply(since);
     },
   };
@@ -121,6 +138,30 @@ describe("a battle on the server, seen from the phone", () => {
     game.close();
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(calls.battle).toBe(5);
+  });
+
+  it("stands still while the player thinks, takes orders meanwhile, and goes on from there", async () => {
+    const { game, calls, state, server, reply } = await started();
+    await vi.advanceTimersByTimeAsync(30_000);
+    game.pace = 0;
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(game.view.tick).toBe(1);
+    expect(calls.battle).toBe(0);
+    const squad = game.view.squads.find((s) => s.side === "attacker")?.id as string;
+    expect(game.order({ type: "hold", squads: [squad] })).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(state.battle.waiting).toHaveLength(1);
+    game.pace = 1;
+    await vi.advanceTimersByTimeAsync(60_500);
+    expect(game.view.tick).toBe(2);
+    // Whoever comes back to a battle that stands still finds it so.
+    game.pace = 0;
+    await vi.advanceTimersByTimeAsync(10);
+    const later = new RemoteFieldGame(map, scenario, context, { ...reply(), paused: true }, server);
+    later.open();
+    expect(later).toMatchObject({ paused: true, pace: 0 });
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(later.view.tick).toBe(2);
   });
 
   it("goes faster when the player cannot wait", async () => {

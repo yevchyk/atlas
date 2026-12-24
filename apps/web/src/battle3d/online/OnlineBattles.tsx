@@ -153,6 +153,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
 
 /** How a battle goes, in words: the bar alone does not say whose it is. */
 function goes(b: FieldBattleSummary): string {
+  if (b.paused) return "Стоїть на паузі";
   if (b.nextTickAt === null) return b.mine ? "Розстав загони" : "Ворог шикується";
   if (b.own > b.foe + 8) return "Ти береш гору";
   return b.foe > b.own + 8 ? "Ворог тисне" : "Сили рівні";

@@ -86,6 +86,8 @@ export interface FieldBattleRow extends StageRow {
   auto: boolean;
   /** Null while the squads take places. */
   clock_from: Date | null;
+  /** The battle stands still since then. */
+  paused_at: Date | null;
   seen_at: Date;
   noted_at: Date | null;
   winner: FieldSide | "draw" | null;
@@ -190,12 +192,16 @@ async function withBattle(
     // A besieger who does not begin holds the castle's owner up, so the battle begins without them.
     const begins = lineUpEnds(row);
     if (begins !== null && now >= begins) row.clock_from = new Date(begins);
+    // Nobody holds an army on the field for ever.
+    if (row.paused_at && now >= pauseEnds(row.paused_at)) goOn(row, pauseEnds(row.paused_at));
     if (hurry > 0 && row.clock_from && row.kind !== "siege") {
+      goOn(row, now);
       const from = now - (row.state.tick + hurry) * tickMs(row);
       row.clock_from = new Date(Math.min(row.clock_from.getTime(), from));
     }
-    const before = JSON.stringify([row.state.tick, row.auto]);
-    const due = row.clock_from ? ticksDue(row.state, row.clock_from.getTime(), now, tickMs(row) / 1000) : 0;
+    const before = JSON.stringify([row.state.tick, row.auto, row.paused_at]);
+    const clock = row.paused_at ? Math.min(now, row.paused_at.getTime()) : now;
+    const due = row.clock_from ? ticksDue(row.state, row.clock_from.getTime(), clock, tickMs(row) / 1000) : 0;
     let fresh: LoggedEvent[] = [];
     if (due > 0) {
       const played = playTicks(row, due, context, grid);
@@ -210,7 +216,8 @@ async function withBattle(
       if ((row.state.phase as FieldBattle["phase"]) === "over") fresh.push(...row.events.slice(-1));
     }
     if (playerId !== null) row.seen_at = new Date();
-    changed = before !== JSON.stringify([row.state.tick, row.auto]) || waiting !== row.state.waiting.length;
+    changed =
+      before !== JSON.stringify([row.state.tick, row.auto, row.paused_at]) || waiting !== row.state.waiting.length;
 
     const note = noteFor(row, fresh, playerId !== null);
     if (note) {
@@ -228,7 +235,7 @@ async function withBattle(
     }
     await client.query(
       `UPDATE field_battles SET state = $2, events = $3, auto = $4, seen_at = $5, noted_at = $6, status = $7,
-         winner = $8, result = $9, clock_from = $10, owner_result = $11, film = $12, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
+         winner = $8, result = $9, clock_from = $10, owner_result = $11, film = $12, paused_at = $13, finished_at = CASE WHEN $7 = 'finished' THEN now() ELSE NULL END
        WHERE id = $1`,
       [
         row.id,
@@ -243,6 +250,7 @@ async function withBattle(
         row.clock_from,
         row.owner_result === null ? null : JSON.stringify(row.owner_result),
         JSON.stringify(row.film),
+        row.paused_at,
       ],
     );
     return row;
@@ -250,6 +258,15 @@ async function withBattle(
   for (const { to, note } of notes) carryNote(to, { ...note, ref: row.id });
   if (changed && row.status === "active") watch(row.id);
   return row;
+}
+
+const pauseEnds = (from: Date): number => from.getTime() + loadFieldContent().campaign.pauseHours * 3_600_000;
+
+/** The battle goes on at `at`, as if the time it stood still had not been. */
+function goOn(row: FieldBattleRow, at: number): void {
+  if (!row.paused_at || !row.clock_from) return;
+  row.clock_from = new Date(row.clock_from.getTime() + Math.max(0, at - row.paused_at.getTime()));
+  row.paused_at = null;
 }
 
 /** When a siege begins without its besieger's word (milliseconds); null when there is nothing to wait for. */
@@ -288,6 +305,7 @@ export async function nextLook(pool: Pool, battleId: string): Promise<{ at: numb
   const begins = lineUpEnds(row);
   if (begins !== null) return { at: begins, tick: 0 };
   if (!row.clock_from) return null;
+  if (row.paused_at) return { at: pauseEnds(row.paused_at), tick: row.state.tick };
   const length = tickMs(row);
   // Notes that would not be sent anyway are not worth a timer: a quick battle is only told about at its end.
   const { quietSeconds, gapMinutes } = loadFieldContent().campaign.notify;
@@ -566,6 +584,21 @@ export async function hurryFieldBattle(
   return withBattle(pool, battleId, playerId, now, undefined, ticks);
 }
 
+/** Stops the clock or lets it go on. Orders can be given meanwhile. Somebody else's castle does not wait. */
+export async function pauseFieldBattle(
+  pool: Pool,
+  playerId: string,
+  battleId: string,
+  on: boolean,
+  now = gameNow(),
+): Promise<FieldBattleRow> {
+  return withBattle(pool, battleId, playerId, now, (row) => {
+    if (row.status === "finished" || row.kind === "siege" || row.state.phase !== "fight") return;
+    if (!on) goOn(row, now);
+    else row.paused_at ??= new Date(now);
+  });
+}
+
 /** Gives the field up: a defeat, but those who still live come home. */
 export async function leaveFieldBattle(
   pool: Pool,
@@ -642,9 +675,10 @@ export function summaryOf(row: FieldBattleRow, viewer = row.player_id): FieldBat
     tick: state.tick,
     tickSeconds: length / 1000,
     nextTickAt:
-      row.status === "active" && row.clock_from
+      row.status === "active" && row.clock_from && !row.paused_at
         ? new Date(row.clock_from.getTime() + (state.tick + 1) * length).toISOString()
         : null,
+    paused: row.status === "active" && row.paused_at !== null,
     winner: row.winner,
     points: state.sides[side].points,
     own: Math.round(strengthLeft(state, side) / 10),

@@ -22,6 +22,8 @@ export const campaignSchema = z
     note: z.string().optional(),
     /** Battles one player can lead at the same time. */
     parallel: z.number().int().min(1).max(20),
+    /** A battle nobody else waits for can stand still for so long; then it goes on by itself. */
+    pauseHours: z.number().int().min(1).max(48),
     /** The fewest squads that may go to a battle. */
     squadsMin: z.number().int().min(1).max(12),
     /** Fighters a new player starts with. */

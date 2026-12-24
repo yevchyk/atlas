@@ -31,13 +31,15 @@ export function Fronts({ battles }: { battles: readonly FieldBattleSummary[] }) 
           <a href={`#/battles/${b.id}`}>
             <b>{b.name}</b>
             <small>
-              {b.nextTickAt === null
-                ? b.mine
-                  ? "розстав загони"
-                  : "ворог шикується"
-                : b.mine
-                  ? `наказів ${b.points}`
-                  : "залога б'ється"}
+              {b.paused
+                ? "на паузі"
+                : b.nextTickAt === null
+                  ? b.mine
+                    ? "розстав загони"
+                    : "ворог шикується"
+                  : b.mine
+                    ? `наказів ${b.points}`
+                    : "залога б'ється"}
             </small>
             <Scale own={b.own} foe={b.foe} />
           </a>

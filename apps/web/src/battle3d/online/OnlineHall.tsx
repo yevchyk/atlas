@@ -30,6 +30,8 @@ interface Running {
   scenario: FieldStage;
   roster: Roster;
   game: FieldGame;
+  /** It began at a place on the map, so the way out leads there. */
+  outside?: boolean;
 }
 
 type Stored = Awaited<ReturnType<typeof server.fighters>>;
@@ -102,7 +104,9 @@ export function OnlineHall({
       const { map, stage } = await stageFor(reply);
       const game = new RemoteFieldGame(map, stage, known.context, reply);
       game.onSeen = (tick) => setSeenTick(reply.id, game.phase === "over" ? null : tick);
-      setRunning({ map, scenario: stage, roster: known, game });
+      // The address becomes that of the battle: a page that is loaded again comes back to it.
+      window.history.replaceState(null, "", `#/battles/${reply.id}`);
+      setRunning({ map, scenario: stage, roster: known, game, outside: reply.kind !== "scenario" && reply.mine });
     },
     [known],
   );
@@ -172,15 +176,16 @@ export function OnlineHall({
   }
 
   if (running) {
+    const { outside, ...battle } = running;
     return (
       <FieldBattle
-        key={running.game.id}
-        {...running}
-        next={night || page === "castle" ? "До замку" : lair || castle ? "На мапу" : undefined}
+        key={battle.game.id}
+        {...battle}
+        next={night || page === "castle" ? "До замку" : outside ? "На мапу" : undefined}
         onLeave={() => {
           setRunning(null);
-          if (lair || castle) window.location.hash = hrefOf.map;
-          else if (open) window.location.hash = hrefOf.battles;
+          if (outside) window.location.hash = hrefOf.map;
+          else if (battle.game.online) window.location.hash = hrefOf.battles;
         }}
       />
     );

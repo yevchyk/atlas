@@ -63,6 +63,8 @@ export const server = {
     (await post<Battle>(`/field/battles/${id}/auto?since=${since}`, { on })).battle,
   hurry: async (id: string, ticks: number, since: number) =>
     (await post<Battle>(`/field/battles/${id}/hurry?since=${since}`, { ticks })).battle,
+  pause: async (id: string, on: boolean, since: number) =>
+    (await post<Battle>(`/field/battles/${id}/pause?since=${since}`, { on })).battle,
   leave: async (id: string) => (await post<Battle>(`/field/battles/${id}/leave`)).battle,
 
   notes: async () => (await api<{ notes: NoteView[] }>("/notes")).notes,

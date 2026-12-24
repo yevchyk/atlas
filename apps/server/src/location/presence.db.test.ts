@@ -207,7 +207,8 @@ describe.skipIf(!hasTestDatabase)("player location: presence and privacy (needs 
     it("points are stored only for places, never in a per-player table", async () => {
       // A new table with a geometry/geography column must be a place that other players may see
       // (or the castle's cell centre, see migration 0014). Add it here only after checking rule 7.
-      const places = new Set(["castles", "outposts", "world_objects"]);
+      // The ground itself (migration 0037) tells of rivers and railways, a whole map tile at a time.
+      const places = new Set(["castles", "outposts", "world_objects", "map_areas", "map_lines", "map_points"]);
       const { rows } = await db.pool.query<{ table_name: string; column_name: string }>(
         `SELECT table_name, column_name FROM information_schema.columns
          WHERE table_schema = 'public' AND udt_name IN ('geometry', 'geography')

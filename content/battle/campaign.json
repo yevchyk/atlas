@@ -1,6 +1,7 @@
 {
   "note": "What a battle costs and brings a player, and how fighters are met on the map. Shares in percent. First numbers; tune them here, never in code.",
   "parallel": 4,
+  "pauseHours": 8,
   "squadsMin": 2,
   "starter": {
     "volnytsia": { "kozak": 80, "strilets": 72, "vershnyk": 20, "kharakternyk": 24 },

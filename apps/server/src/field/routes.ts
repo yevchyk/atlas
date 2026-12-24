@@ -14,6 +14,7 @@ import {
   listFieldBattles,
   lookAtFieldBattle,
   orderFieldBattle,
+  pauseFieldBattle,
   replyOf,
   setFieldAuto,
   settleSieges,
@@ -132,6 +133,7 @@ const MOST_HURRY = 3;
  * GET /field/battles/:id?since= — the field as I may see it, with events after the tick `since`.
  * POST /field/battles/:id/orders {order} — an order for command points, from the next tick.
  * POST /field/battles/:id/auto {on} — let the game's commander lead my side, or take it back.
+ * POST /field/battles/:id/pause {on} — the clock stands still, where nobody else is on the field.
  * POST /field/battles/:id/hurry {ticks} — the next ticks at once, where nobody else is on the field.
  * POST /field/battles/:id/leave — give up the field: a defeat, the living come home.
  * GET /notes, POST /notes/read {last} — what happened while I was not looking.
@@ -352,6 +354,21 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     if (!body.success || !query.success) return reply.code(400).send(invalid("Потрібно on: true або false."));
     try {
       const row = await setFieldAuto(pool, request.player.id, id.data.id, body.data.on);
+      return { battle: replyOf(row, query.data.since) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/battles/:id/pause", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    const body = z.object({ on: z.boolean() }).safeParse(request.body);
+    const query = sinceQuery.safeParse(request.query);
+    if (!body.success || !query.success) return reply.code(400).send(invalid("Потрібно on: true або false."));
+    try {
+      const row = await pauseFieldBattle(pool, request.player.id, id.data.id, body.data.on);
       return { battle: replyOf(row, query.data.since) };
     } catch (error) {
       return sendError(reply, error);

@@ -399,6 +399,44 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       expect((await other.call("POST", `${url}/hurry`, { ticks: 1 })).statusCode).toBe(404);
     });
 
+    it("stands still for a player who has to think, but not for ever", async () => {
+      const [{ id, call }, other] = [await player(), await player()];
+      const { battle } = (await call("POST", "/field/battles", tryout)).json<{ battle: FieldBattleReply }>();
+      const url = `/field/battles/${battle.id}`;
+      const ask = async (method: "GET" | "POST", path = "", body?: object) =>
+        (await call(method, `${url}${path}`, body)).json<{ battle: FieldBattleReply }>().battle;
+      expect(await ask("POST", "/pause", { on: true })).toMatchObject({ paused: false, tick: 0 });
+      const begun = await ask("POST", "/begin", { doctrine: "aggressive" });
+      const still = await ask("POST", "/pause", { on: true });
+      expect(still).toMatchObject({ paused: true, nextTickAt: null, tick: begun.tick });
+
+      // Two hours later it is the same minute, and an order is taken.
+      const age = (hours: number) =>
+        db.pool.query(
+          `UPDATE field_battles SET clock_from = clock_from - make_interval(hours => $2),
+             paused_at = paused_at - make_interval(hours => $2) WHERE id = $1`,
+          [battle.id, hours],
+        );
+      await age(2);
+      expect(await ask("GET")).toMatchObject({ paused: true, tick: begun.tick });
+      const squad = still.view.squads.find((s) => s.side === still.side)?.id as string;
+      const told = await ask("POST", "/orders", { order: { type: "hold", squads: [squad] } });
+      expect(told).toMatchObject({ paused: true, tick: begun.tick, points: still.points - 1 });
+      expect((await other.call("POST", `${url}/pause`, { on: false })).statusCode).toBe(404);
+      const on = await ask("POST", "/pause", { on: false });
+      expect(on).toMatchObject({ paused: false, tick: begun.tick });
+      expect(Date.parse(on.nextTickAt as string)).toBeGreaterThan(Date.parse(on.now));
+
+      // Nobody keeps an army on the field for ever.
+      await ask("POST", "/pause", { on: true });
+      const { pauseHours } = loadFieldContent().campaign;
+      expect((await nextLook(db.pool, battle.id))?.at).toBeGreaterThan(Date.now() + (pauseHours - 1) * 3_600_000);
+      await age(pauseHours + 1);
+      const late = await lookAtFieldBattle(db.pool, id, battle.id);
+      expect(late.paused_at).toBeNull();
+      expect(late.state.tick).toBeGreaterThan(begun.tick);
+    });
+
     it("belongs to its player only", async () => {
       const [first, second] = [await player(), await player()];
       const { battle } = (await first.call("POST", "/field/battles", tryout)).json<{ battle: FieldBattleReply }>();

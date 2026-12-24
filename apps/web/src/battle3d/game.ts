@@ -41,7 +41,7 @@ export interface FieldGame {
   readonly tickSeconds: number;
   /** Ticks between two command points. */
   readonly pointEvery: number;
-  /** Goes by the clock of the server: no pause, no hurry, and it does not stop when the screen is closed. */
+  /** Goes by the clock of the server and does not stop when the screen is closed. */
   readonly online: boolean;
   /** The player only looks on: the garrison of their castle fights by its doctrine. */
   readonly watching: boolean;
@@ -49,8 +49,10 @@ export interface FieldGame {
   readonly phase: FieldView["phase"];
   /** Whether the battle can go faster than its clock: nobody else is on the field. */
   readonly canHurry: boolean;
-  /** How many times faster it should go now. */
+  /** How many times faster it should go now; 0 stops it. */
   pace: number;
+  /** It stood still when it was opened. */
+  readonly paused: boolean;
   /** The commander gives orders for the player's side too. */
   auto: boolean;
   /** What has happened while the player was away. */
@@ -89,6 +91,7 @@ export class LocalFieldGame implements FieldGame {
   readonly canHurry = true;
   /** Its time is told to it by `advance`, already at the right pace. */
   pace = 1;
+  readonly paused = false;
   readonly missed = [];
   readonly replay = [];
   readonly result = null;

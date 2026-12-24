@@ -205,8 +205,10 @@ export interface FieldBattleSummary {
   status: "active" | "finished";
   tick: number;
   tickSeconds: number;
-  /** Null while the squads take places and when the battle is over. */
+  /** Null while the squads take places, while the battle stands still and when it is over. */
   nextTickAt: string | null;
+  /** The player has stopped the clock. */
+  paused: boolean;
   winner: FieldSide | "draw" | null;
   /** Command points now, and what is left of both armies, in percent. */
   points: number;
