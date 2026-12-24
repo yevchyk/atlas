@@ -113,11 +113,12 @@ export function createLand(withPond: boolean): Land {
     const meadow = 3.4 + noise(x * 0.02, z * 0.02) * 5 + smooth(18, 70, water) * 3.5;
     const hills = smooth(170, 420, far) * (18 + noise(x * 0.008 + 9, z * 0.008) * 62);
     const north = smooth(-70, -210, z) * (10 + noise(x * 0.013, z * 0.013 + 5) * 26);
-    return meadow + hills + north;
+    // The valley stays wide: hills step back from the water.
+    return meadow + (hills + north) * smooth(14, 150, water);
   };
   const heightAt = (x: number, z: number): number => {
     const far = Math.hypot(x, z);
-    const water = far < 620 ? nearest(riverLine, x, z).away : 999;
+    const water = nearest(riverLine, x, z).away;
     let h = wild(x, z, water);
     if (far < 130) {
       const [a, b, c] = [lowEdge(x, z), middleEdge(x, z), crownEdge(x, z)];

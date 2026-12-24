@@ -18,8 +18,10 @@ import {
   TextureLoader,
 } from "three";
 import { Shape, type Vec } from "../battle3d/shape";
-import { noiseField, type SurfaceName, surface, windowPictures } from "../battle3d/tiles";
+import { noiseField } from "../battle3d/grain";
+import { type SurfaceName, surface, windowPictures } from "../battle3d/tiles";
 import { Stock } from "../battle3d/town";
+import { type LampLight, lampColor, lampHead } from "./lamps";
 
 /** Surfaces only the town has. A painting with the same name in battle3d/art/textures takes over. */
 export const townSurfaces = ["thatch", "log", "roof-shingles", "rock", "rust-sheet", "concrete"] as const;
@@ -68,10 +70,10 @@ const drawers: Record<TownSurface, () => Texture> = {
       const sway = (wide(u * 24, v * 6) - 0.5) * 0.03;
       const blade = straw((u + sway) * 128, v * 10);
       const fine = straw((u - sway) * 128 + 40, v * 26 + 9);
-      const row = fract(v * 4 + (wide(u * 24, 3) - 0.5) * 0.34);
-      const under = 1 - 0.42 * step(0.84, 0.99, row) - 0.14 * step(0.3, 0, row);
-      const c = mix([116, 92, 58], [214, 184, 128], blade * 0.62 + fine * 0.46 - 0.04);
-      const old = mix(c, [120, 116, 98], step(0.45, 0.8, body(u * 6, v * 6)) * 0.5);
+      const row = fract(v * 4 + (wide(u * 24, 3) - 0.5) * 0.16);
+      const under = 1 - 0.34 * step(0.84, 0.99, row) - 0.14 * step(0.3, 0, row);
+      const c = mix([112, 98, 74], [206, 190, 154], blade * 0.6 + fine * 0.5 - 0.04);
+      const old = mix(c, [124, 122, 108], step(0.35, 0.75, body(u * 6, v * 6)) * 0.62);
       return [old[0] * under, old[1] * under, old[2] * under];
     });
   },
@@ -82,7 +84,7 @@ const drawers: Record<TownSurface, () => Texture> = {
       const wave = (body(u * 8, v * 8) - 0.5) * 0.08;
       const g = grain(u * 5, (v + wave) * 64);
       const split = step(0.8, 0.9, crack(u * 3, (v + wave) * 32));
-      const c = mix([112, 84, 58], [188, 152, 112], g * 0.75 + body(u * 8, v * 8) * 0.3);
+      const c = mix([118, 98, 76], [196, 172, 138], g * 0.75 + body(u * 8, v * 8) * 0.3);
       return mix(c, [58, 42, 30], split * 0.75);
     });
   },
@@ -104,28 +106,37 @@ const drawers: Record<TownSurface, () => Texture> = {
   },
   /** Layers of limestone over a river. */
   rock: () => {
-    const [big, mid, fine, cut] = [noiseField(231, 5), noiseField(233, 14), noiseField(235, 48), noiseField(237, 20)];
+    const [big, mid, fine, block] = [noiseField(231, 5), noiseField(233, 14), noiseField(235, 48), noiseField(239, 16)];
+    const beds = 7;
     return draw((u, v) => {
-      const body = big(u * 5, v * 5) * 0.5 + mid(u * 14, v * 14) * 0.32 + fine(u * 48, v * 48) * 0.22;
-      const layer = fract(v * 6 + big(u * 5, v * 5) * 1.5);
-      const crack = 1 - step(0, 0.07, Math.abs(cut(u * 20, v * 5) - 0.5));
-      const c = mix([108, 100, 88], [196, 186, 166], body * 1.1);
-      const shaded = 1 - 0.38 * step(0.82, 0.98, layer) - 0.4 * crack;
-      return [c[0] * shaded, c[1] * shaded, c[2] * shaded];
+      // Beds of stone of different height, each broken into blocks of its own.
+      const sway = v * beds + (big(u * 5, v * 5) - 0.5) * 0.9 + (mid(u * 14, 3) - 0.5) * 0.25;
+      const [bed, fy] = [((Math.floor(sway) % beds) + beds) % beds, fract(sway)];
+      const along = u * (3 + (bed % 3)) + block(bed * 2.3 + 0.5, 1.5) * 3 + (fine(u * 48, v * 48) - 0.5) * 0.1;
+      const fx = fract(along);
+      const face = block((Math.floor(along) % (3 + (bed % 3))) * 1.9 + bed * 3.1, 4.5);
+      const grain = mid(u * 14, v * 14) * 0.45 + fine(u * 48, v * 48) * 0.55;
+      const c = mix([122, 114, 101], [198, 189, 171], face * 0.5 + grain * 0.55);
+      // Light on the upper edge, shade under the ledge.
+      const ledge = 1 + 0.14 * step(0.3, 0.02, fy) - 0.36 * step(0.8, 0.98, fy);
+      const joint = 1 - 0.3 * step(0.05, 0, Math.min(fx, 1 - fx)) * step(0.35, 0.6, grain + 0.1);
+      const damp = 1 - 0.22 * step(0.5, 0.8, big(u * 5 + 2.5, v * 2.5));
+      const k = ledge * joint * damp;
+      return [c[0] * k, c[1] * k, c[2] * k];
     });
   },
   "rust-sheet": () => {
     const [body, spots, streak] = [noiseField(241, 8), noiseField(243, 20), noiseField(245, 64)];
     return draw((u, v) => {
-      const wave = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 14);
+      const wave = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 16);
       const rust = step(
         0.32,
         0.72,
         body(u * 8, v * 8) * 0.6 + spots(u * 20, v * 20) * 0.25 + streak(u * 64, v * 4) * 0.2,
       );
-      const c = mix([134, 138, 134], mix([128, 70, 42], [92, 50, 34], spots(u * 20, v * 20)), rust);
+      const c = mix([128, 126, 118], mix([126, 86, 62], [98, 66, 50], spots(u * 20, v * 20)), rust);
       const seam = fract(v * 2) < 0.02 ? 0.55 : 1;
-      const light = (0.62 + 0.48 * wave) * seam;
+      const light = (0.74 + 0.34 * wave) * seam;
       return [c[0] * light, c[1] * light, c[2] * light];
     });
   },
@@ -165,7 +176,8 @@ export function tile(name: SurfaceName | TownSurface): Promise<Texture> {
 
 /** Things of a building that live: they are drawn by others, the building only says where. */
 export interface Extras {
-  smokes: Array<{ at: Vec; big: number }>;
+  /** `dark`: not a chimney, something burns. */
+  smokes: Array<{ at: Vec; big: number; dark?: boolean }>;
   fires: Array<{ at: Vec; big: number }>;
   lamps: Array<{ at: Vec; big: number }>;
   flags: Array<{ at: Vec; high: number; color: string; edge: string; big: number }>;
@@ -175,9 +187,11 @@ export interface Extras {
   folk: Array<{ at: Vec; yaw: number; who: string; clip: "idle" | "walk" | "attack" | "shoot" | "cheer" }>;
   /** Hanging branches of the great willow. */
   strands: Array<{ at: Vec; long: number }>;
+  /** Crowns of oaks over a trunk the building has drawn itself. */
+  trees: Array<{ at: Vec; big: number }>;
 }
 
-const nothing = (): Extras => ({ smokes: [], fires: [], lamps: [], flags: [], wheels: [], folk: [], strands: [] });
+const nothing = (): Extras => ({ smokes: [], fires: [], lamps: [], flags: [], wheels: [], folk: [], strands: [], trees: [] });
 
 /** Everything a building of the town is made of, sorted by material. */
 export class Stuff extends Stock {
@@ -204,7 +218,7 @@ const makeUp: ReadonlyArray<[part: Part, picture: SurfaceName | TownSurface | nu
   ["red", "roof-tiles-red", 3.4, 1.6],
   ["slate", "roof-slate-blue", 3.4, 1.6],
   ["planks", "planks", 1.8, 1.6],
-  ["thatch", "thatch", 2.6, 3],
+  ["thatch", "thatch", 2.4, 2.4],
   ["logs", "log", 1.9, 1.6],
   ["shingle", "roof-shingles", 2.6, 2.2],
   ["rock", "rock", 5, 3],
@@ -259,28 +273,37 @@ export class Paints {
     private readonly tiles: Map<string, Texture>,
     private readonly shared: { face: Texture; light: Texture; leaves: Texture },
     private lamps: number,
+    private readonly light: LampLight,
     private readonly cut: Cut | null,
   ) {
     for (const [part, picture, , relief] of makeUp) this.made.set(part, this.make(part, picture, relief));
     if (cut) {
       this.shade = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-      this.shade.onBeforeCompile = (s) => cutBy(s, cut);
+      this.shade.onBeforeCompile = (s) => {
+        s.uniforms.uTop = cut.top;
+        s.vertexShader = s.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying float vHigh;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvHigh = (modelMatrix * vec4(position, 1.0)).y;");
+        s.fragmentShader = s.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying float vHigh;\nuniform float uTop;")
+          .replace("#include <clipping_planes_fragment>", "if (vHigh > uTop) discard;");
+      };
       this.shade.customProgramCacheKey = () => "town-cut-shade";
     }
   }
 
-  static async load(lamps: number): Promise<Paints> {
+  static async load(lamps: number, light: LampLight): Promise<Paints> {
     const names = [...new Set(makeUp.flatMap(([, picture]) => (picture ? [picture] : [])))];
     const tiles = new Map(await Promise.all(names.map(async (n) => [n, await tile(n)] as const)));
     const shared = { ...windowPictures(), leaves: leafPatch() };
-    const paints = new Paints(tiles, shared, lamps, null);
+    const paints = new Paints(tiles, shared, lamps, light, null);
     paints.pictures.push(shared.face, shared.light, shared.leaves);
     return paints;
   }
 
   /** The same materials, but only up to a height. */
   rising(cut: Cut): Paints {
-    return new Paints(this.tiles, this.shared, this.lamps, cut);
+    return new Paints(this.tiles, this.shared, this.lamps, this.light, cut);
   }
 
   private make(part: Part, picture: string | null, relief: number): MeshStandardMaterial {
@@ -306,16 +329,6 @@ export class Paints {
     } else if (part === "glow") {
       m.emissive = new Color("#ffffff");
       m.emissiveIntensity = 0.7 + this.lamps * 0.8;
-      // The colour of the face is the colour of its light.
-      m.onBeforeCompile = (s) => {
-        s.fragmentShader = s.fragmentShader.replace(
-          "#include <emissivemap_fragment>",
-          "totalEmissiveRadiance *= vColor.rgb;",
-        );
-        if (this.cut) cutBy(s, this.cut);
-      };
-      m.customProgramCacheKey = () => `town-glow-${this.cut ? 1 : 0}`;
-      return m;
     } else if (part === "cloth") {
       m.side = DoubleSide;
       m.roughness = 0.95;
@@ -327,12 +340,38 @@ export class Paints {
       m.metalness = 0.85;
       m.roughness = 0.4;
     }
-    const { cut } = this;
-    if (cut) {
-      m.onBeforeCompile = (s) => cutBy(s, cut);
-      m.customProgramCacheKey = () => "town-cut";
-    }
+    const { cut, light } = this;
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uLampMap = light.map;
+      s.uniforms.uLampPower = light.power;
+      if (cut) s.uniforms.uTop = cut.top;
+      s.vertexShader = s.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWorld = (modelMatrix * vec4(position, 1.0)).xyz;");
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>\nvarying vec3 vWorld;\n${cut ? "uniform float uTop;" : ""}\n${lampHead}`,
+        )
+        .replace("#include <clipping_planes_fragment>", cut ? "if (vWorld.y > uTop) discard;" : "")
+        .replace(
+          "#include <emissivemap_fragment>",
+          // A glowing face shines with its own colour.
+          part === "glow"
+            ? "totalEmissiveRadiance *= vColor.rgb;"
+            : `#include <emissivemap_fragment>\n${lampColor("vWorld")}`,
+        );
+    };
+    m.customProgramCacheKey = () => `town-${part === "glow" ? "glow" : "wall"}-${cut ? "cut" : "whole"}`;
     return m;
+  }
+
+  /** Another hour: windows and lanterns shine more or less. */
+  relight(lamps: number): void {
+    this.lamps = lamps;
+    const [window, glow] = [this.made.get("window"), this.made.get("glow")];
+    if (window) window.emissiveIntensity = lamps;
+    if (glow) glow.emissiveIntensity = 0.7 + lamps * 0.8;
   }
 
   /** Meshes out of faces. */
@@ -370,16 +409,6 @@ export class Paints {
     this.shade?.dispose();
     for (const t of this.pictures) t.dispose();
   }
-}
-
-function cutBy(s: { uniforms: Record<string, IUniform>; vertexShader: string; fragmentShader: string }, cut: Cut) {
-  s.uniforms.uTop = cut.top;
-  s.vertexShader = s.vertexShader
-    .replace("#include <common>", "#include <common>\nvarying float vHigh;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvHigh = (modelMatrix * vec4(position, 1.0)).y;");
-  s.fragmentShader = s.fragmentShader
-    .replace("#include <common>", "#include <common>\nvarying float vHigh;\nuniform float uTop;")
-    .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (vHigh > uTop) discard;");
 }
 
 /** Frees the shapes of a building; its materials belong to the town. */

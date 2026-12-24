@@ -506,7 +506,7 @@ const market: Maker = (s, level, style) => {
     ],
     18,
   );
-  s.metal.dye("#5d7f8c").turned(
+  s.metal.dye("#8b9793").turned(
     0,
     0.5,
     9.6,
@@ -683,9 +683,12 @@ const grove: Maker = (s, level) => {
       0.09,
       6,
     );
-    s.extras.strands.push({ at: [Math.sin(a) * reach, top + 1.3 + (i % 2) * 0.9, Math.cos(a) * reach], long: 1.7 });
-    s.extras.strands.push({ at: [Math.sin(a) * reach * 0.55, top + 1.9, Math.cos(a) * reach * 0.55], long: 1.9 });
   }
+  s.extras.trees.push(
+    { at: [0, top - 6.6, 0], big: 1.28 },
+    { at: [1.5, top - 5.6, -0.8], big: 0.95 },
+    { at: [-1.6, top - 5.4, 0.4], big: 0.9 },
+  );
   s.extras.lamps.push({ at: [0, 1.6, 2], big: 2 });
 };
 

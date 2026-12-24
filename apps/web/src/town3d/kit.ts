@@ -14,8 +14,8 @@ export const rect = (x: number, z: number, a: number, b: number): Box => ({ x, y
 export const across = (x: number, z: number, a: number, b: number): Box => ({ x, y: z, a, b, dx: 0, dy: 1 });
 
 const TAU = Math.PI * 2;
-const wood = "#8a7156";
-const darkWood = "#6b543f";
+const wood = "#8f7b62";
+const darkWood = "#6f5d4a";
 const stoneTone = "#a89d8b";
 
 /** A vertical picture of a window or a glass pane on a wall. `yaw` is where it looks. */
@@ -69,7 +69,7 @@ export function pillar(
 }
 
 /** A box of logs laid one on another, the ends crossed at the corners. */
-export function logBox(s: Stuff, b: Box, y0: number, y1: number, color = "#9a7c5c", r = 0.19): void {
+export function logBox(s: Stuff, b: Box, y0: number, y1: number, color = "#a48c6e", r = 0.19): void {
   const [cx, cz] = [b.x, b.y];
   const at = (u: number, v: number, y: number): Vec => [cx + b.dx * u - b.dy * v, y, cz + b.dy * u + b.dx * v];
   const n = Math.max(1, Math.round((y1 - y0) / (r * 1.78)));
@@ -128,7 +128,7 @@ function softRect(b: Box, a: number, d: number, y: number, round: number): Vec[]
 }
 
 /** A thick roof of straw: rounded edges, a soft hump, bundles tied along the ridge. */
-export function thatched(s: Stuff, b: Box, y: number, high: number, eave = 0.85, tone = "#d8c49c"): void {
+export function thatched(s: Stuff, b: Box, y: number, high: number, eave = 0.85, tone = "#d6cbb0"): void {
   const ridge = Math.max(0.4, b.a - b.b * 0.72);
   const at = (t: number, lift = 0) => {
     // From the eaves (0) to the ridge (1), a little bulging.
@@ -175,7 +175,7 @@ export function thatched(s: Stuff, b: Box, y: number, high: number, eave = 0.85,
 }
 
 const roofTone: Record<Style["roof"], string> = {
-  thatch: "#d8c49c",
+  thatch: "#d6cbb0",
   shingle: "#cbb79c",
   slate: "#ffffff",
   rust: "#e8d8c8",
@@ -319,7 +319,7 @@ export function crate(s: Stuff, x: number, z: number, y = 0, w = 0.9, yaw = 0): 
     .box(x, y, z, w * 1.06, w * 0.08, w * 1.06, yaw);
 }
 
-export function sack(s: Stuff, x: number, z: number, y = 0, big = 1, tone = "#c9b48a"): void {
+export function sack(s: Stuff, x: number, z: number, y = 0, big = 1, tone = "#a8946c"): void {
   s.cloth.dye(tone).turned(
     x,
     y,

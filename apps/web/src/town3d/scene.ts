@@ -1,80 +1,636 @@
 import type { PlayerNation } from "@atlas/shared";
-import { ACESFilmicToneMapping, Group, PCFShadowMap, Scene, WebGLRenderer } from "three";
+import {
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  Color,
+  type Group,
+  type IUniform,
+  Mesh,
+  PCFShadowMap,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import { seeThrough } from "../battle3d/sight";
 import { createTrees, type Trees } from "../battle3d/trees";
-import { TownCamera } from "./camera";
+import { type Frame, TownCamera } from "./camera";
 import { commonMakers, cottage } from "./common";
+import { createForest, type Forest } from "./forest";
 import { createEarth, type Earth } from "./ground";
+import { LampLight } from "./lamps";
 import { createLand, type Land } from "./land";
+import { Life } from "./life";
 import { nationMakers } from "./nations";
 import { housePlaces, treesOf } from "./nature";
-import { Paints, Stuff } from "./paints";
-import { overview, plotOf, plots, styles } from "./plan";
+import { type Cut, drop, Paints, Stuff } from "./paints";
+import { gate, heights, mill as millPlace, overview, type PlotName, plotOf, plots, styles } from "./plan";
 import { createSky, type Hour, type Sky } from "./sky";
 import { buildBridge, buildWalls } from "./walls";
+import { emptyPlot, mill, scaffold, wreck } from "./works";
 
+/** What the town has to know about one building. */
+export interface HouseState {
+  id: string;
+  /** 0: the place is empty. */
+  level: number;
+  /** The next level is being built: from when to when, milliseconds of the game. */
+  works: { from: number; until: number } | null;
+  /** Broken in a siege. */
+  hurt: boolean;
+}
+
+export interface TagPlace {
+  id: string;
+  /** Pixels on the canvas; the tag hangs over this point. */
+  x: number;
+  y: number;
+  /** Metres from the eye. */
+  away: number;
+  shown: boolean;
+}
+
+export interface TownOptions {
+  canvas: HTMLCanvasElement;
+  nation: PlayerNation;
+  hour: Hour;
+  /** Fewer trees and smaller shadows: phones and computers without a graphics card. */
+  plain: boolean;
+  /** The time of the game, milliseconds. */
+  now: () => number;
+}
+
+interface House {
+  state: HouseState;
+  plot: PlotName;
+  at: Vector3;
+  /** The house itself, whole or cut at the height the work has reached. */
+  body: Group | null;
+  /** Scaffolding, or the stakes of an empty place. */
+  around: Group | null;
+  step: number;
+  rising: { cut: Cut; paints: Paints } | null;
+  /** The way of a finished house out of the ground: seconds gone. */
+  birth: number | null;
+}
+
+const makers = { ...commonMakers, ...nationMakers };
+/** Buildings this town knows how to draw. */
+export const canDraw = (id: string): boolean => plotOf[id] !== undefined && makers[id] !== undefined;
+
+/** The work is drawn in this many steps; the walls between them rise smoothly. */
+const steps = 14;
+const birthSeconds = 3.4;
+const houseCounts = [0, 9, 19, 30];
+const walkerCounts = [3, 6, 11, 17];
+
+const tallOf = (plot: PlotName, level: number): number => {
+  const { tall } = plots[plot];
+  return tall[Math.min(level, tall.length - 1)] as number;
+};
+
+/** A ring of light on the ground around the chosen place. */
+function chosenRing(): Mesh<PlaneGeometry, ShaderMaterial> {
+  const ring = new Mesh(
+    new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2),
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uColor: { value: new Color("#e8b866") } },
+      vertexShader: "varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: /* glsl */ `
+        uniform float uTime; uniform float uShow; uniform vec3 uColor; varying vec2 vAt;
+        void main() {
+          float d = length(vAt);
+          float a = atan(vAt.y, vAt.x);
+          float line = smoothstep(0.03, 0.0, abs(d - 1.0));
+          float dashes = smoothstep(0.02, 0.0, abs(d - 1.09)) * step(0.35, fract(a * 5.09 + uTime * 0.12));
+          float glow = smoothstep(0.35, 0.0, abs(d - 1.0)) * 0.16 * step(d, 1.3);
+          gl_FragColor = vec4(uColor * (line * 0.75 + dashes * 0.5 + glow) * uShow, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  ring.renderOrder = 4;
+  ring.visible = false;
+  return ring;
+}
+
+/**
+ * The town of a player: a hill over a river with walls around it. Buildings appear on their places, grow with
+ * every level and stand in scaffolding while the masons work. It knows nothing of the server: the page gives it
+ * the state of the buildings and gets back what the player has touched.
+ */
 export class TownScene {
   readonly camera: TownCamera;
   readonly land: Land;
-  renderer: WebGLRenderer;
-  scene = new Scene();
-  sky!: Sky;
-  earth!: Earth;
-  trees!: Trees;
-  paints!: Paints;
-  clock = 0;
-  constructor(private readonly o: { canvas: HTMLCanvasElement; nation: PlayerNation; hour: Hour; plain: boolean }) {
+  /** The player touched a building, an empty place or the walls. */
+  onPick: ((id: string | "walls" | null) => void) | null = null;
+  onTags: ((tags: TagPlace[]) => void) | null = null;
+  /** A house has just come out of the ground. */
+  onBorn: ((id: string) => void) | null = null;
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private sky: Sky;
+  private light: LampLight;
+  private earth!: Earth;
+  private trees!: Trees;
+  private forest!: Forest;
+  private paints!: Paints;
+  private life!: Life;
+  private houses = new Map<string, House>();
+  /** Walls, the houses of townspeople and the bridge: they follow the town hall. */
+  private rest: { walls: Group | null; homes: Group | null; level: number } = { walls: null, homes: null, level: -1 };
+  private homes: ReturnType<typeof housePlaces>;
+  private ring = chosenRing();
+  private chosen: string | null = null;
+  private size = { w: 1, h: 1 };
+  private sharpness = 1;
+  private slow = 0;
+  private clock = 0;
+  private shadowIn = 0;
+  private point = new Vector3();
+  private gone = false;
+
+  constructor(private readonly o: TownOptions) {
     this.land = createLand(o.nation === "volnytsia");
-    this.renderer = new WebGLRenderer({ canvas: o.canvas, antialias: true });
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
+    const renderer = new WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer = renderer;
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
     this.camera = new TownCamera(o.canvas, this.land.heightAt);
+    this.camera.onTap = (x, y) => this.onPick?.(this.pick(x, y));
+    // Trees of the battlefield open up in front of squads; here is nobody to look for.
     for (const s of seeThrough.spots.value) s.w = 0;
+    this.sky = this.makeSky(o.hour);
+    this.light = new LampLight(this.sky.look.lamps);
+    this.homes = housePlaces(this.land, houseCounts[3] as number);
+    this.scene.add(this.ring);
   }
-  async prepare(levels: Record<string, number> | null) {
-    const { nation, hour, plain } = this.o;
-    const style = styles[nation];
-    this.sky = createSky(this.renderer, this.scene, hour, { reach: 118, shadowPixels: plain ? 2048 : 4096 });
-    this.earth = await createEarth(this.land, plain);
+
+  private makeSky(hour: Hour): Sky {
+    return createSky(this.renderer, this.scene, hour, { reach: 118, shadowPixels: this.o.plain ? 2048 : 4096 });
+  }
+
+  /** Builds the land and the town. `onStep` gets 0..1. */
+  async prepare(states: readonly HouseState[], onStep: (share: number) => void = () => undefined): Promise<void> {
+    const { nation, plain } = this.o;
+    const breath = () => new Promise((r) => setTimeout(r));
+    onStep(0.05);
+    await breath();
+    this.earth = await createEarth(this.land, this.light, plain);
     this.scene.add(this.earth.group);
-    this.paints = await Paints.load(this.sky.look.lamps);
-    const all: Record<string, number> = levels ?? { "town-hall": 3, storage: 3, market: 3, infirmary: 2, "grove-dwelling-1": 2, kurin: 3, "strilets-yard": 3, "steppe-stable": 3, "mavka-grove": 3, hrydnytsia: 3, "archer-gallery": 3, "prince-stable": 3, "falcon-tower": 3, "stalker-den": 3, "dog-yard": 3 };
-    const own: Record<PlayerNation, string[]> = { volnytsia: ["kurin", "strilets-yard", "steppe-stable", "mavka-grove"], kniazivstvo: ["hrydnytsia", "archer-gallery", "prince-stable", "falcon-tower"], zona: ["stalker-den", "dog-yard"] };
-    for (const id of ["town-hall", "storage", "market", "infirmary", nation === "volnytsia" ? "grove-dwelling-1" : "iron-workshop-1", ...own[nation]]) {
-      const plot = plots[plotOf[id]!]!;
-      const stuff = new Stuff();
-      const make = commonMakers[id] ?? nationMakers[id]!;
-      const level = all[id] ?? 1;
-      if (level === 0) continue;
-      make(stuff, level, style);
-      const g = this.paints.build(stuff);
-      g.position.set(plot.x, this.land.heightAt(plot.x, plot.z), plot.z);
-      g.rotation.y = plot.yaw;
-      this.scene.add(g);
-    }
-    const homes = housePlaces(this.land, 30);
-    const town = new Stuff();
-    homes.slice(0, [0, 8, 18, 30][all["town-hall"] ?? 1]).forEach((h, i) => cottage(town, style, h, i));
-    buildWalls(town, this.land, all["town-hall"] ?? 1, style);
-    buildBridge(town, this.land, style);
-    this.scene.add(this.paints.build(town));
-    this.trees = await createTrees(treesOf(this.land, nation, homes.map((h) => [h.x, h.z, h.size * 4.6] as const), plain ? 0.6 : 1));
+    onStep(0.35);
+    await breath();
+    this.paints = await Paints.load(this.sky.look.lamps, this.light);
+    this.life = new Life({ ...this.o, land: this.land, paints: this.paints, light: this.light });
+    this.life.onPlanted = () => this.shadows();
+    this.scene.add(this.life.group);
+    const taken = this.homes.map((h) => [h.x, h.z, h.size * 4.6] as const);
+    const woods = treesOf(this.land, nation, taken, plain ? 0.6 : 1);
+    this.trees = await createTrees(woods.near);
     this.scene.add(this.trees.group);
+    onStep(0.5);
+    await breath();
+    this.forest = await createForest(this.renderer, woods.far);
+    this.scene.add(this.forest.mesh);
+    this.scenery();
+    onStep(0.6);
+    await breath();
+    for (const s of states) this.settle(s, false);
+    this.follow(false);
+    this.life.settle();
+    onStep(0.85);
+    await breath();
+    if (this.gone) return;
+    this.shadows();
+    await this.renderer.compileAsync(this.scene, this.camera.camera);
     this.camera.look(overview.x, overview.z, overview, true, 0);
+    onStep(1);
   }
-  resize(w: number, h: number, d: number) {
-    this.renderer.setPixelRatio(d);
-    this.renderer.setSize(w, h, false);
-    this.camera.resize(w, h);
+
+  /** Things that never change: the bridge and the mill. */
+  private scenery(): void {
+    const style = styles[this.o.nation];
+    const s = new Stuff();
+    buildBridge(s, this.land, style);
+    this.scene.add(this.paints.build(s));
+    this.life.set("bridge", s.extras);
+    const m = new Stuff();
+    mill(m, style);
+    const body = this.paints.build(m);
+    const y = this.land.heightAt(millPlace.x, millPlace.z);
+    body.position.set(millPlace.x, y, millPlace.z);
+    body.rotation.y = millPlace.yaw;
+    this.scene.add(body);
+    this.life.set("mill", m.extras, { x: millPlace.x, y, z: millPlace.z, yaw: millPlace.yaw });
   }
-  frame(dt: number) {
+
+  /**
+   * The new state of the buildings. What has grown since the last time comes out of the ground before your eyes;
+   * the answer names it.
+   */
+  sync(states: readonly HouseState[]): string[] {
+    let changed = false;
+    const born: string[] = [];
+    for (const s of states) {
+      const old = this.houses.get(s.id)?.state.level;
+      if (old !== undefined && s.level > old) born.push(s.id);
+      changed = this.settle(s, true) || changed;
+    }
+    changed = this.follow(true) || changed;
+    if (changed) {
+      this.life.settle();
+      this.shadows();
+    }
+    return born;
+  }
+
+  /** Brings one building to its state. Says whether anything has changed. */
+  private settle(state: HouseState, live: boolean): boolean {
+    if (!canDraw(state.id)) return false;
+    let house = this.houses.get(state.id);
+    const before = house?.state;
+    const step = this.stepOf(state);
+    const same =
+      before &&
+      before.level === state.level &&
+      before.hurt === state.hurt &&
+      (before.works === null) === (state.works === null) &&
+      house?.step === step;
+    if (house && same) {
+      house.state = state;
+      return false;
+    }
+    if (!house) {
+      const plot = plotOf[state.id] as PlotName;
+      const { x, z } = plots[plot];
+      const at = new Vector3(x, this.land.heightAt(x, z), z);
+      house = { state, plot, at, body: null, around: null, step: -1, rising: null, birth: null };
+      this.houses.set(state.id, house);
+    }
+    const grown = live && before !== undefined && state.level > before.level;
+    house.state = state;
+    house.step = step;
+    this.raise(house, grown);
+    return true;
+  }
+
+  private stepOf({ works }: HouseState): number {
+    return works ? Math.floor(this.shareOf(works) * steps) : -1;
+  }
+  private shareOf(works: { from: number; until: number }): number {
+    return Math.min(1, Math.max(0, (this.o.now() - works.from) / Math.max(1, works.until - works.from)));
+  }
+
+  /** Metres of the new house that already stand. */
+  private grownTo(house: House): number {
+    const { works, level } = house.state;
+    if (!works) return tallOf(house.plot, level);
+    return 0.7 + (tallOf(house.plot, level + 1) - 1) * this.shareOf(works) * 0.92;
+  }
+
+  /** Draws a building anew. */
+  private raise(house: House, grown: boolean): void {
+    const { state, plot } = house;
+    const style = styles[this.o.nation];
+    const place = plots[plot];
+    const { at } = house;
+    for (const g of [house.body, house.around]) if (g) drop(g);
+    house.body = house.around = null;
+    house.rising?.paints.dispose();
+    house.rising = null;
+    house.birth = null;
+    const stand = (stuff: Stuff, paints: Paints): Group => {
+      const g = paints.build(stuff);
+      g.position.copy(at);
+      g.rotation.y = place.yaw;
+      this.scene.add(g);
+      return g;
+    };
+    const where = { x: at.x, y: at.y, z: at.z, yaw: place.yaw };
+    const coming = state.level === 0 && state.works !== null;
+    const extras = new Stuff().extras;
+    if (state.level > 0 || coming) {
+      const stuff = new Stuff();
+      (makers[state.id] as (typeof makers)[string])(stuff, Math.max(1, state.level), style);
+      if (state.hurt) wreck(stuff, place);
+      if (coming || grown) {
+        const cut: Cut = { top: { value: at.y + (coming ? this.grownTo(house) : 0) } };
+        house.rising = { cut, paints: this.paints.rising(cut) };
+      }
+      house.body = stand(stuff, house.rising?.paints ?? this.paints);
+      if (!coming) mergeExtras(extras, stuff.extras);
+      if (grown) {
+        house.birth = 0;
+        this.life.thud(at.x, at.y, at.z, place.reach);
+      }
+    }
+    if (state.works) {
+      const stuff = new Stuff();
+      const share = this.shareOf(state.works);
+      const high = coming ? this.grownTo(house) : Math.max(2, tallOf(plot, state.level) * (0.15 + 0.35 * share));
+      scaffold(stuff, place, Math.min(high, coming ? 17 : 8), style);
+      house.around = stand(stuff, this.paints);
+      mergeExtras(extras, stuff.extras);
+    } else if (state.level === 0) {
+      const stuff = new Stuff();
+      emptyPlot(stuff, place, style);
+      house.around = stand(stuff, this.paints);
+      mergeExtras(extras, stuff.extras);
+    }
+    this.life.set(state.id, extras, where);
+  }
+
+  /** Walls, townspeople and their houses follow the town hall. */
+  private follow(live: boolean): boolean {
+    const level = Math.max(0, Math.min(3, this.houses.get("town-hall")?.state.level ?? 1));
+    if (level === this.rest.level) return false;
+    const style = styles[this.o.nation];
+    for (const g of [this.rest.walls, this.rest.homes]) if (g) drop(g);
+    const walls = new Stuff();
+    buildWalls(walls, this.land, Math.max(1, level), style);
+    const homes = new Stuff();
+    this.homes.slice(0, houseCounts[level]).forEach((h, i) => {
+      cottage(homes, style, h, i);
+    });
+    this.rest = { walls: this.paints.build(walls), homes: this.paints.build(homes), level };
+    this.scene.add(this.rest.walls as Group, this.rest.homes as Group);
+    this.life.set("walls", walls.extras);
+    this.life.set("homes", homes.extras);
+    this.life.crowd(Math.round((walkerCounts[level] as number) * (this.o.plain ? 0.7 : 1)));
+    if (live) this.life.thud(gate.x, heights.low, gate.z, 9);
+    return true;
+  }
+
+  /** Another hour of the day over the same town. */
+  setHour(hour: Hour): void {
+    if (hour === this.sky.hour) return;
+    this.o.hour = hour;
+    this.sky.dispose();
+    this.sky = this.makeSky(hour);
+    this.light.relight(this.sky.look.lamps);
+    this.paints.relight(this.sky.look.lamps);
+    this.life.setHour(hour);
+    this.life.settle();
+    this.shadows();
+  }
+  get hour(): Hour {
+    return this.sky.hour;
+  }
+
+  private shadows(): void {
+    this.sky.sun.shadow.needsUpdate = true;
+  }
+
+  // ---------- The eye ----------
+
+  /** Hangs over one building, or over the whole town. */
+  focus(id: string | null): void {
+    this.chosen = id;
+    const plot = id ? plots[plotOf[id] as PlotName] : null;
+    if (!plot) {
+      this.camera.look(overview.x, overview.z, overview, false, 0);
+      return;
+    }
+    this.ring.position.set(plot.x, this.land.heightAt(plot.x, plot.z) + 0.22, plot.z);
+    this.ring.scale.setScalar(plot.reach * 0.98);
+    const level = this.houses.get(id as string)?.state.level ?? 0;
+    this.camera.look(plot.x, plot.z, plot.look, false, Math.min(9, tallOf(plotOf[id as string] as PlotName, level) * 0.36));
+  }
+
+  /** The building is no longer looked at; the eye stays where it is. */
+  release(): void {
+    this.chosen = null;
+  }
+
+  /** Looks at the gate: the way to the fortifications. */
+  toGate(): void {
+    this.chosen = null;
+    this.camera.look(gate.x, gate.z - 4, { far: 62, turn: 0.18, lean: 0.3 }, false, 5);
+  }
+
+  private end(): Frame {
+    const { far, turn, lean } = this.camera.framed(overview);
+    const y = this.land.heightAt(overview.x, overview.z);
+    return {
+      eye: [Math.sin(turn) * Math.cos(lean) * far, y + Math.sin(lean) * far, Math.cos(turn) * Math.cos(lean) * far],
+      look: [overview.x, y, overview.z],
+    };
+  }
+
+  /** The first look at the town: from the far bank over the river. */
+  arrive(done?: () => void): void {
+    this.camera.fly(
+      [
+        { eye: [-168, 26, 176], look: [-60, 14, 60] },
+        { eye: [-104, 20, 142], look: [-20, 16, 30] },
+        { eye: [-34, 34, 146], look: [0, 16, 0] },
+        this.end(),
+      ],
+      7,
+      done,
+    );
+  }
+
+  /** A flight round and through the town, as a falcon sees it. */
+  tour(done?: () => void): void {
+    const { low, middle, crown } = heights;
+    this.chosen = null;
+    this.camera.fly(
+      [
+        this.camera.here(),
+        { eye: [60, 34, 168], look: [18, 10, 80] },
+        { eye: [19.6, 12.4, 134], look: [15, low + 3, 72] },
+        { eye: [16.2, low + 3.6, 92], look: [13.6, low + 2.6, 56] },
+        { eye: [14.2, low + 2.5, 70], look: [13.4, low + 3, 46] },
+        { eye: [13.4, low + 3.6, 52], look: [24, low + 5, 26] },
+        { eye: [25, low + 9, 34], look: [14, middle + 3, 6] },
+        { eye: [30, middle + 7, 16], look: [2, middle + 5, -6] },
+        { eye: [20, middle + 12, -4], look: [0, crown + 6, -30] },
+        { eye: [27, crown + 14, -34], look: [0, crown + 9, -32] },
+        { eye: [4, crown + 24, -62], look: [-4, crown + 6, -24] },
+        { eye: [-36, crown + 14, -50], look: [-22, middle + 4, -8] },
+        { eye: [-50, middle + 12, -18], look: [-46, low + 3, 14] },
+        { eye: [-62, low + 15, 24], look: [-38, low + 3, 34] },
+        { eye: [-50, low + 14, 62], look: [-10, low + 3, 40] },
+        { eye: [-6, low + 20, 66], look: [38, low + 3, 34] },
+        { eye: [34, low + 26, 72], look: [44, low + 3, 24] },
+        { eye: [88, low + 34, 78], look: [20, middle, 6] },
+        this.end(),
+      ],
+      46,
+      done,
+    );
+  }
+
+  /** What is under a finger: a building, its place, or the walls. */
+  private pick(x: number, y: number): string | "walls" | null {
+    const ray = this.camera.rayAt(x, y);
+    let [best, near] = [null as string | null, Number.POSITIVE_INFINITY];
+    for (const [id, h] of this.houses) {
+      for (const g of [h.body, h.around]) {
+        const hit = g && ray.intersectObject(g, true)[0];
+        if (hit && hit.distance < near) [best, near] = [id, hit.distance];
+      }
+    }
+    for (const g of [this.rest.homes, this.rest.walls]) {
+      const hit = g && ray.intersectObject(g, true)[0];
+      if (hit && hit.distance < near) [best, near] = [g === this.rest.walls ? "walls" : null, hit.distance];
+    }
+    // Down along the ray to the ground: a place is chosen by its soil too, and a finger is thick.
+    const { origin, direction } = ray.ray;
+    for (let d = 4; d < Math.min(near, 420); d += 1.2) {
+      this.point.copy(direction).multiplyScalar(d).add(origin);
+      if (this.point.y > this.land.heightAt(this.point.x, this.point.z)) continue;
+      best = null;
+      break;
+    }
+    if (best) return best;
+    if (near < Number.POSITIVE_INFINITY) this.point.copy(direction).multiplyScalar(near).add(origin);
+    let gap = 1.5;
+    for (const [id, h] of this.houses) {
+      const p = plots[h.plot];
+      const away = Math.hypot(this.point.x - p.x, this.point.z - p.z) - p.reach;
+      if (away < gap && Math.abs(this.point.y - h.at.y) < 5) [best, gap] = [id, away];
+    }
+    return best;
+  }
+
+  resize(width: number, height: number, density: number): void {
+    this.size = { w: width, h: height };
+    this.sharpness = Math.min(density, 2);
+    this.renderer.setPixelRatio(this.sharpness);
+    this.renderer.setSize(width, height, false);
+    this.camera.resize(width, height);
+  }
+
+  // ---------- Every frame ----------
+
+  frame(dt: number): void {
     this.clock += dt;
+    this.adapt(dt);
     this.camera.update(dt);
     this.sky.follow(this.camera.camera.position, this.clock);
     this.earth.setTime(this.clock);
     this.trees.setTime(this.clock);
+    this.grow(dt);
+    this.life.update(dt, this.clock, this.camera, this.size.h);
+    const ring = this.ring.material.uniforms as { uTime: IUniform<number>; uShow: IUniform<number> };
+    ring.uTime.value = this.clock;
+    ring.uShow.value += ((this.chosen ? 1 : 0) - ring.uShow.value) * Math.min(1, dt * 5);
+    this.ring.visible = ring.uShow.value > 0.01;
+    this.tags();
     this.renderer.render(this.scene, this.camera.camera);
   }
+
+  /** Walls that rise: by the minute while the masons work, at once when they are done. */
+  private grow(dt: number): void {
+    this.shadowIn -= dt;
+    let [again, moving] = [false, false];
+    for (const h of this.houses.values()) {
+      if (h.state.works && this.stepOf(h.state) !== h.step) {
+        h.step = this.stepOf(h.state);
+        this.raise(h, false);
+        again = true;
+      }
+      if (!h.rising) continue;
+      if (h.birth === null) {
+        h.rising.cut.top.value = h.at.y + this.grownTo(h);
+        continue;
+      }
+      h.birth += dt;
+      moving = true;
+      const t = Math.min(1, h.birth / birthSeconds);
+      const tall = tallOf(h.plot, h.state.level) + 3;
+      h.rising.cut.top.value = h.at.y + tall * (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+      if (t < 0.8 && Math.floor(h.birth * 5) !== Math.floor((h.birth - dt) * 5)) {
+        const a = h.birth * 9;
+        const r = plots[h.plot].reach * 0.6;
+        const [x, z] = [h.at.x + Math.sin(a) * r, h.at.z + Math.cos(a) * r];
+        this.life.puffs.burst("dust", 3, x, h.rising.cut.top.value - 0.6, z, 1.6, 1.1);
+        this.life.puffs.burst("splinter", 2, x, h.rising.cut.top.value, z, 2.4, 1);
+      }
+      if (t < 1) continue;
+      // It stands. From now on it wears the common materials.
+      if (h.body) this.paints.dress(h.body, h.rising.paints);
+      h.rising.paints.dispose();
+      h.rising = null;
+      h.birth = null;
+      this.life.puffs.burst("spark", 26, h.at.x, h.at.y + tall * 0.8, h.at.z, 5, 1.6);
+      this.shadows();
+      this.onBorn?.(h.state.id);
+    }
+    if (again) this.life.settle();
+    // Shadows cost as much as the picture: while something moves, twice a second is enough.
+    if (again || (moving && this.shadowIn <= 0)) {
+      this.shadowIn = 0.5;
+      this.shadows();
+    }
+  }
+
+  private tags(): void {
+    if (!this.onTags) return;
+    const list: TagPlace[] = [];
+    const eye = this.camera.camera.position;
+    for (const [id, h] of this.houses) {
+      const { level, works } = h.state;
+      const high = works && level === 0 ? this.grownTo(h) + 3 : tallOf(h.plot, level);
+      this.point.set(h.at.x, h.at.y + high + 1.2, h.at.z);
+      const away = this.point.distanceTo(eye);
+      this.point.project(this.camera.camera);
+      const { x, y, z } = this.point;
+      list.push({
+        id,
+        x: ((x + 1) / 2) * this.size.w,
+        y: ((1 - y) / 2) * this.size.h,
+        away,
+        shown: z < 1 && Math.abs(x) < 1.05 && Math.abs(y) < 1.05,
+      });
+    }
+    this.onTags(list);
+  }
+
+  /** Too few frames for a while: draw fewer pixels. The flight stays smooth. */
+  private adapt(dt: number): void {
+    this.slow = Math.max(-2, Math.min(3, this.slow + (dt > 1 / 26 ? dt : -dt * 0.7)));
+    if (this.slow < 2.4 || this.sharpness <= 0.8) return;
+    this.slow = 0;
+    this.sharpness = Math.max(0.8, this.sharpness * 0.82);
+    this.renderer.setPixelRatio(this.sharpness);
+    this.renderer.setSize(this.size.w, this.size.h, false);
+  }
+
+  get info(): { triangles: number; calls: number; sharpness: number } {
+    const { triangles, calls } = this.renderer.info.render;
+    return { triangles, calls, sharpness: this.sharpness };
+  }
+
+  dispose(): void {
+    this.gone = true;
+    this.onTags = this.onPick = this.onBorn = null;
+    this.camera.dispose();
+    for (const h of this.houses.values()) {
+      for (const g of [h.body, h.around]) if (g) drop(g);
+      h.rising?.paints.dispose();
+    }
+    this.life?.dispose();
+    this.earth?.dispose();
+    this.trees?.dispose();
+    this.forest?.dispose();
+    this.paints?.dispose();
+    this.light.dispose();
+    this.sky.dispose();
+    this.ring.geometry.dispose();
+    this.ring.material.dispose();
+    this.scene.traverse((x) => (x as Mesh).geometry?.dispose());
+    this.renderer.dispose();
+  }
 }
-void Group;
+
+function mergeExtras(to: Stuff["extras"], from: Stuff["extras"]): void {
+  for (const key of Object.keys(from) as Array<keyof Stuff["extras"]>) (to[key] as unknown[]).push(...from[key]);
+}

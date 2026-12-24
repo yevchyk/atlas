@@ -1,0 +1,294 @@
+/* The town fills the page from edge to edge; the head and the menu lie over it like dark glass. */
+.fb-hall > .town {
+  grid-row: 1 / 5;
+  grid-column: 1;
+}
+.fb-hall:has(> .town) > header {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(rgb(10 20 24 / 72%), transparent);
+  text-shadow: 0 1px 5px rgb(0 0 0 / 60%);
+}
+.fb-hall:has(> .town) > header > * {
+  pointer-events: auto;
+}
+.town {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #22343a;
+}
+.town-scene,
+.town-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.town-scene canvas {
+  cursor: grab;
+}
+.town-scene canvas:active {
+  cursor: grabbing;
+}
+.town-labels {
+  pointer-events: none;
+}
+.fb .town-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: auto;
+  transition: opacity 0.25s;
+}
+.town-label-full {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 5px 11px 7px;
+  border-radius: 9px;
+  background: rgb(12 25 30 / 74%);
+  box-shadow: 0 1px 8px rgb(0 0 0 / 30%);
+  white-space: nowrap;
+  transition:
+    opacity 0.2s,
+    scale 0.2s;
+  transform-origin: 50% 100%;
+}
+.town-label-full::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top-color: rgb(12 25 30 / 74%);
+  border-bottom: 0;
+}
+.town-label b {
+  font: 700 15px / 1.05 var(--serif);
+}
+.town-label-full > span:not(.fb-bar) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 11px;
+}
+.town-label .fb-levels {
+  gap: 3px;
+}
+.town-label .fb-levels i {
+  width: 6px;
+  height: 6px;
+}
+.town-label small {
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.town-label .fb-bar {
+  width: 100%;
+}
+.town-label.bad small {
+  color: var(--foe);
+}
+.town-label.empty b {
+  color: var(--dim);
+}
+.town-can {
+  min-width: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--gold);
+  color: #1d2a2c;
+  font: 700 11px / 13px system-ui, sans-serif;
+  text-align: center;
+}
+.town-label .ui-seal {
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  translate: calc(var(--half, 34px)) 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 40%);
+}
+/* No room for words: a stud of gold stays, and it can still be touched. */
+.town-label-mini {
+  position: absolute;
+  bottom: -14px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  display: none;
+}
+.town-label-mini::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  rotate: 45deg;
+  border: 1.5px solid var(--gold);
+  border-radius: 2px;
+  background: rgb(12 25 30 / 80%);
+}
+.town-label.mini .town-label-mini {
+  display: block;
+}
+.town-label.mini .town-label-full {
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+}
+.town-label.mini .ui-seal {
+  bottom: 6px;
+  translate: 2px 0;
+}
+.town-label.off,
+.town.flying .town-label,
+.town.loading .town-label {
+  opacity: 0;
+  pointer-events: none;
+}
+.town-tools {
+  position: absolute;
+  z-index: 2;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: 12px;
+  display: grid;
+  gap: 6px;
+  transition: opacity 0.4s;
+}
+.fb .town-tools button {
+  width: 62px;
+  min-height: 52px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  border-radius: 12px;
+  background: rgb(12 25 30 / 72%);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.1;
+}
+.fb .town-tools button:active {
+  background: rgb(12 25 30 / 92%);
+}
+.town.flying .town-tools {
+  opacity: 0;
+  pointer-events: none;
+}
+.fb .town-hint {
+  position: absolute;
+  z-index: 2;
+  bottom: 18px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 13px;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 80%);
+  pointer-events: none;
+  animation: town-in 0.8s 1.2s both;
+}
+.fb .town-news {
+  position: absolute;
+  z-index: 4;
+  top: 84px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 12px 26px 13px;
+  border-radius: 10px;
+  border: 1px solid rgb(240 210 140 / 46%);
+  background: rgb(18 34 40 / 92%);
+  font: 700 21px / 1.15 var(--serif);
+  text-align: center;
+  color: var(--gold);
+  pointer-events: none;
+  animation: town-in 0.5s both;
+}
+@keyframes town-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.town-wait {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: radial-gradient(circle at 50% 40%, #2b4047, #15252a 70%);
+}
+.town-wait p {
+  font: 700 22px / 1.2 var(--serif);
+}
+/* Over the town a panel needs no painting: the building itself stands above it. */
+.town .ui-sheet::backdrop {
+  background: none;
+}
+.town .ui-sheet-art {
+  display: none;
+}
+.town .ui-sheet-art + header {
+  margin-top: 0;
+}
+.town .ui-sheet-box {
+  max-height: min(58dvh, 560px);
+  background: rgb(18 34 40 / 95%);
+}
+.town .ui-sheet:not([open]) {
+  display: none;
+}
+@media (min-width: 861px) {
+  .town .ui-sheet[open] {
+    align-items: stretch;
+    justify-items: end;
+  }
+  .town .ui-sheet-box {
+    width: 400px;
+    max-height: none;
+    margin: 76px 16px 76px 0;
+    height: max-content;
+    max-height: calc(100dvh - 152px);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .town-tools {
+    bottom: 18px;
+    right: auto;
+    left: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb .town-news,
+  .fb .town-hint {
+    animation: none;
+  }
+}
+.fb .town-said {
+  position: fixed;
+  z-index: 60;
+  top: 78px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid rgb(240 210 140 / 46%);
+  background: rgb(18 34 40 / 94%);
+  text-align: center;
+}

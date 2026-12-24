@@ -15,7 +15,7 @@ import {
   UniformsUtils,
 } from "three";
 
-export type PuffKind = "dust" | "smoke" | "powder" | "fire" | "spark" | "magic" | "blood" | "heal" | "splinter" | "fog";
+export type PuffKind = "dust" | "smoke" | "hearth" | "powder" | "fire" | "spark" | "magic" | "blood" | "heal" | "splinter" | "fog";
 
 interface PuffLook {
   color: string;
@@ -52,6 +52,18 @@ const looks: Record<PuffKind, PuffLook> = {
     alpha: 0.34,
     rise: 1.7,
     drag: 0.6,
+    glow: 0,
+  },
+  /** Smoke of a chimney: pale and slow. */
+  hearth: {
+    color: "#8f8c86",
+    color2: "#c3c2bd",
+    from: 0.45,
+    to: 3.4,
+    life: 5.2,
+    alpha: 0.2,
+    rise: 0.42,
+    drag: 0.35,
     glow: 0,
   },
   powder: {
@@ -193,7 +205,7 @@ export class Puffs {
     g.setAttribute("iColor", new InterleavedBufferAttribute(this.buffer, 4, 4));
     g.setAttribute("iMore", new InterleavedBufferAttribute(this.buffer, 2, 8));
     this.material = new ShaderMaterial({
-      uniforms: UniformsUtils.merge([UniformsLib.fog, { uMap: { value: null } }]),
+      uniforms: UniformsUtils.merge([UniformsLib.fog, { uMap: { value: null }, uTint: { value: new Color(1, 1, 1) } }]),
       transparent: true,
       depthWrite: false,
       fog: true,
@@ -213,12 +225,12 @@ export class Puffs {
           #include <fog_vertex>
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uMap;
+        uniform sampler2D uMap; uniform vec3 uTint;
         varying vec2 vUv; varying vec4 vColor; varying float vGlow;
         #include <fog_pars_fragment>
         void main() {
           float a = texture2D(uMap, vUv).a * vColor.a;
-          gl_FragColor = vec4(vColor.rgb * (1.0 + vGlow * 1.4), 1.0);
+          gl_FragColor = vec4(vColor.rgb * mix(uTint, vec3(1.0), vGlow) * (1.0 + vGlow * 1.4), 1.0);
           #include <fog_fragment>
           // Shining things add their light, the rest covers what is behind.
           gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vGlow * 0.75));
@@ -230,6 +242,11 @@ export class Puffs {
     this.mesh = new Mesh(g, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
+  }
+
+  /** The light of the hour on dust and smoke; fire shines by itself. */
+  tint(color: string): void {
+    (this.material.uniforms.uTint as { value: Color }).value.set(color);
   }
 
   add(

@@ -381,9 +381,11 @@ const willow: Maker = (s, level) => {
       last = next;
       r *= 0.88;
     }
+    // Roots, but none before the door.
+    const root = a + 0.62;
     s.logs.rod(
-      [Math.sin(a) * 1.5 * big, 0.5, Math.cos(a) * 1.5 * big],
-      [Math.sin(a + 0.3) * 4.2 * big, -0.5, Math.cos(a + 0.3) * 4.2 * big],
+      [Math.sin(root) * 1.5 * big, 0.5, Math.cos(root) * 1.5 * big],
+      [Math.sin(root + 0.2) * 4 * big, -0.5, Math.cos(root + 0.2) * 4 * big],
       0.42 * big,
       0.12,
       6,
@@ -404,10 +406,16 @@ const willow: Maker = (s, level) => {
       const t = 0.15 + k * 0.17;
       const p: Vec = [
         knee[0] + (end[0] - knee[0]) * t + (rng.next() - 0.5) * 1.7 * big,
-        knee[1] + (end[1] - knee[1]) * t + 0.25 * big + rng.next() * 0.5,
+        knee[1] + (end[1] - knee[1]) * t + (0.9 - 1.3 * t + rng.next() * 0.7) * big,
         knee[2] + (end[2] - knee[2]) * t + (rng.next() - 0.5) * 1.7 * big,
       ];
-      s.extras.strands.push({ at: p, long: (2.3 + rng.next() * 2.2) * big });
+      s.extras.strands.push({ at: p, long: (1.5 + rng.next() * 3.1 + t * 0.9) * big });
+    }
+    // The top of the crown is round.
+    for (let k = 0; k < 3; k++) {
+      const far = reach * (0.08 + k * 0.16);
+      const p: Vec = [Math.sin(a + k) * far, top * (1.34 - k * 0.06) + rng.next() * 0.5, Math.cos(a + k) * far];
+      s.extras.strands.push({ at: p, long: (1.6 + rng.next() * 1.3) * big });
     }
     if (i % 3 === 0) {
       // Red ribbons: every one is a wish.

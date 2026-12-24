@@ -1,7 +1,14 @@
 import { createRng, type PlayerNation } from "@atlas/shared";
 import type { Place } from "../battle3d/trees";
-import { type Land, lowEdge, nearest, offPlots, offRoad, riverHalf, riverLine } from "./land";
+import { type Land, lowEdge, nearest, noise, offPlots, offRoad, riverHalf, riverLine, smooth } from "./land";
 import { plots } from "./plan";
+
+export interface Woods {
+  /** Real trees: between the houses and under the walls. */
+  near: Place[];
+  /** The forest on the hills around, seen from afar only. */
+  far: Place[];
+}
 
 /** Trees of the town: a few between the houses, brushwood under the cliffs, a forest on the hills around. */
 export function treesOf(
@@ -9,10 +16,10 @@ export function treesOf(
   nation: PlayerNation,
   taken: ReadonlyArray<readonly [number, number, number]>,
   share: number,
-): Place[] {
+): Woods {
   const rng = createRng(911);
   const r = () => rng.next();
-  const places: Place[] = [];
+  let places: Place[] = [];
   const kindOf = (wild: boolean): Place["kind"] => {
     const roll = r();
     if (nation === "zona") return roll < 0.55 ? "spruce" : "poplar";
@@ -35,23 +42,26 @@ export function treesOf(
     add(x, z, false, 0.48 + r() * 0.32);
   }
   // Under the walls and along the river.
-  for (let i = 0; i < 520 * share; i++) {
+  for (let i = 0; i < 300 * share; i++) {
     const a = r() * Math.PI * 2;
-    const far = 78 + r() * 72;
+    const far = 78 + r() * 44;
     const [x, z] = [Math.cos(a) * far, Math.sin(a) * far];
     if (lowEdge(x, z) < 7 || offRoad(x, z) < 5) continue;
     if (nearest(riverLine, x, z).away < riverHalf + 5) continue;
     add(x, z, true, 0.6 + r() * 0.45);
   }
-  // The forest: thick ahead, thinner towards the mountains.
-  for (let i = 0; i < 1500 * share; i++) {
+  const near = places;
+  places = [];
+  // Beyond the river: groves first, then a thick forest up to the mountains.
+  for (let i = 0; i < 9500 * share; i++) {
     const a = r() * Math.PI * 2;
-    const far = 140 + r() ** 1.5 * 260;
+    const far = 118 + r() ** 1.25 * 330;
     const [x, z] = [Math.cos(a) * far, Math.sin(a) * far];
-    if (nearest(riverLine, x, z).away < riverHalf + 8 || offRoad(x, z) < 7) continue;
-    add(x, z, true, 0.95 + r() * 0.75);
+    if (noise(x * 0.018 + 3, z * 0.018) < 0.6 - 0.46 * smooth(125, 230, far)) continue;
+    if (nearest(riverLine, x, z).away < riverHalf + 7 || offRoad(x, z) < 7) continue;
+    add(x, z, true, 0.95 + r() * 0.8);
   }
-  return places;
+  return { near, far: places };
 }
 
 /** Places for the houses of townspeople, the best ones first: the town fills them as it grows. */

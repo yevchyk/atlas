@@ -1,4 +1,5 @@
 import type { BuildingStatus } from "@atlas/shared";
+import type { ReactNode } from "react";
 import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
 import { Levels } from "../ui/HouseTile";
@@ -46,6 +47,8 @@ export function BuildingSheet(p: {
   onCancel: (building: string) => void;
   onRepair: (building: string) => void;
   onClose: () => void;
+  /** What this building does right now: the treasury, the market, those who wait to be hired. */
+  children?: ReactNode;
 }) {
   const { building, now, busy } = p;
   const { construction, next, damaged } = building;
@@ -85,6 +88,7 @@ export function BuildingSheet(p: {
       actions={actions}
       onClose={p.onClose}
     >
+      {p.children}
       <p>{building.description}</p>
       {damaged && <p className="hs-bad">Пошкоджена, не працює до ремонту.</p>}
       {missing.length > 0 && (

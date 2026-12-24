@@ -31,12 +31,12 @@ export const plots: Record<PlotName, Plot> = {
   crown: { x: 0, z: -29, yaw: 0, reach: 14, tall: [4, 18, 24, 33], look: { far: 50, turn: 0.3, lean: 0.24 } },
   "west-yard": { x: -29, z: -9, yaw: 0.75, reach: 10, tall: [4, 9, 12, 14], look: { far: 34, turn: 0.95, lean: 0.34 } },
   square: { x: 5, z: 7, yaw: 0, reach: 11, tall: [4, 9, 9, 12], look: { far: 38, turn: -0.35, lean: 0.36 } },
-  "east-yard": { x: 27, z: -13, yaw: -0.6, reach: 10, tall: [4, 8, 10], look: { far: 33, turn: -0.85, lean: 0.34 } },
-  "kin-1": { x: -36, z: 38, yaw: 0.25, reach: 12, tall: [4, 9, 10, 14], look: { far: 38, turn: 0.55, lean: 0.33 } },
-  "kin-2": { x: 41, z: 38, yaw: -0.35, reach: 12, tall: [4, 8, 11, 13], look: { far: 38, turn: -0.5, lean: 0.34 } },
+  "east-yard": { x: 27, z: -13, yaw: -0.6, reach: 10, tall: [4, 8, 10], look: { far: 36, turn: 0.28, lean: 0.5 } },
+  "kin-1": { x: -36, z: 38, yaw: 0.25, reach: 12, tall: [4, 9, 10, 14], look: { far: 42, turn: 0.2, lean: 0.62 } },
+  "kin-2": { x: 41, z: 38, yaw: -0.35, reach: 12, tall: [4, 8, 11, 13], look: { far: 42, turn: -0.62, lean: 0.62 } },
   "kin-3": { x: 58, z: 0, yaw: -1.1, reach: 11, tall: [4, 8, 9, 12], look: { far: 36, turn: -1.15, lean: 0.36 } },
-  "kin-4": { x: -58, z: 4, yaw: 1.2, reach: 12, tall: [4, 13, 17, 22], look: { far: 42, turn: 1.35, lean: 0.26 } },
-  guest: { x: 45, z: -36, yaw: -1.4, reach: 10, tall: [4, 10, 12], look: { far: 36, turn: -1.5, lean: 0.34 } },
+  "kin-4": { x: -58, z: 4, yaw: 1.2, reach: 12, tall: [4, 13, 17, 22], look: { far: 48, turn: 1.35, lean: 0.26 } },
+  guest: { x: 49, z: -27, yaw: -0.5, reach: 9, tall: [4, 10, 12], look: { far: 38, turn: -0.3, lean: 0.5 } },
 };
 
 /** Buildings every castle can have, and the ones a nation or an old faction brings. */
@@ -64,7 +64,10 @@ export const gate = { x: 14, z: 67, yaw: 0.07 } as const;
 export const bridge = { from: [14.6, 70], to: [19, 128], wide: 6.4 } as const;
 
 /** One look at the whole town: where the camera hangs when nothing is chosen. */
-export const overview = { x: 0, z: 0, ...({ far: 142, turn: 0.32, lean: 0.4 } satisfies Look) } as const;
+export const overview = { x: 0, z: 0, ...({ far: 146, turn: 0.32, lean: 0.33 } satisfies Look) } as const;
+
+/** A windmill on the hill behind the town: something turns there in any wind. */
+export const mill = { x: 78, z: -112, yaw: -0.25 } as const;
 
 export interface Road {
   /** East, south and height above the river. */
@@ -113,8 +116,8 @@ export const roads: readonly Road[] = [
       [43, 27, low],
       [49, 12, low],
       [50, -4, low],
-      [49, -20, low],
-      [40, -30, low],
+      [47, -16, low],
+      [45, -23, low],
     ],
     wide: 3.4,
     paved: false,

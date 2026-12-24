@@ -12,8 +12,9 @@ import {
   RepeatWrapping,
   RGBAFormat,
 } from "three";
-import { noiseField } from "../battle3d/tiles";
-import { type Land, pondLevel, roadLines, smooth } from "./land";
+import { noiseField } from "../battle3d/grain";
+import { type LampLight, lampColor, lampHead } from "./lamps";
+import { type Land, pondLevel, roadLines } from "./land";
 import { tile } from "./paints";
 import { plots } from "./plan";
 
@@ -156,8 +157,8 @@ float cliff = smoothstep(0.16, 0.34, steep + (fine.r - 0.5) * 0.22 + (lum(rock) 
 // Moss and grass hang over every ledge.
 land = mix(land, mix(rock, land * 0.8, smoothstep(0.62, 0.8, fine.g + way.y * 0.25) * 0.6), cliff);
 
-float forest = smoothstep(150.0, 260.0, length(spot));
-land = mix(land, vec3(0.062, 0.078, 0.036) * (0.7 + 0.9 * wide.g) + vec3(0.035, 0.018, 0.0) * wide.r, forest * 0.8 * (1.0 - cliff));
+float forest = smoothstep(140.0, 235.0, length(spot));
+land = mix(land, vec3(0.062, 0.078, 0.036) * (0.7 + 0.9 * wide.g) + vec3(0.035, 0.018, 0.0) * wide.r, forest * 0.88 * (1.0 - cliff));
 
 // Wet stones at the waterline, puddles on the roads.
 float shore = 1.0 - smoothstep(0.1, 1.6, vPlace.y + (fine.b - 0.5) * 0.9);
@@ -225,7 +226,7 @@ export interface Earth {
 }
 
 /** The hill, the river around it and the land to the end of the world. */
-export async function createEarth(land: Land, plain: boolean): Promise<Earth> {
+export async function createEarth(land: Land, light: LampLight, plain: boolean): Promise<Earth> {
   const [grass, dry, dirt, cobbles, rock] = await Promise.all([
     tile("grass"),
     tile("meadow-dry"),
@@ -279,14 +280,17 @@ export async function createEarth(land: Land, plain: boolean): Promise<Earth> {
       uDirt: { value: dirt },
       uCobbles: { value: cobbles },
       uRock: { value: rock },
+      uLampMap: light.map,
+      uLampPower: light.power,
     });
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;\nvarying vec3 vUp;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = position;\nvUp = normal;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", `#include <common>\n${landHead}`)
+      .replace("#include <common>", `#include <common>\n${landHead}\n${lampHead}`)
       .replace("#include <color_fragment>", landColor)
       .replace("#include <roughnessmap_fragment>", landRough)
+      .replace("#include <emissivemap_fragment>", lampColor("vPlace"))
       .replace("#include <normal_fragment_maps>", landRelief)
       .replace("#include <aomap_fragment>", "reflectedLight.indirectSpecular *= mix(1.0, 0.75, gWet);");
   };
@@ -384,5 +388,3 @@ export async function createEarth(land: Land, plain: boolean): Promise<Earth> {
     },
   };
 }
-
-export { smooth };

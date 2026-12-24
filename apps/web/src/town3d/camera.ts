@@ -101,6 +101,10 @@ export class TownCamera {
     done?.();
   }
 
+  /** Nobody has touched it for a while and nothing is being flown to. */
+  get quiet(): boolean {
+    return !this.flight && this.fingers.size === 0 && performance.now() - this.touched > 4000;
+  }
   get flying(): boolean {
     return this.flight !== null;
   }
@@ -119,12 +123,16 @@ export class TownCamera {
     this.camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height);
   }
 
-  /** Goes to hang over a place. A tall screen needs more distance for the same picture. */
+  /** The same picture on this screen: a tall one needs more distance. */
+  framed(look: Look): Look {
+    return { ...look, far: look.far * (this.camera.aspect < 0.8 ? 1.12 : 1) };
+  }
+
+  /** Goes to hang over a place. */
   look(x: number, z: number, look: Look, jump = false, up = 2.5): void {
-    const wide = this.camera.aspect < 0.8 ? 1.12 : 1;
     this.flight = null;
     const turn = this.now.turn + MathUtils.euclideanModulo(look.turn - this.now.turn + Math.PI, Math.PI * 2) - Math.PI;
-    this.goal = { x, y: this.heightAt(x, z) + up, z, far: look.far * wide, turn, lean: look.lean };
+    this.goal = { x, y: this.heightAt(x, z) + up, z, far: this.framed(look).far, turn, lean: look.lean };
     this.spin.turn = this.spin.lean = 0;
     this.pull = 2.4;
     if (jump) {
