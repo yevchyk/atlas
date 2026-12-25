@@ -38,6 +38,7 @@ import { Now } from "./Now";
 import { Opening } from "./Opening";
 import { Orders } from "./Orders";
 import { type Gift, Result, type Way as WayOn } from "./Result";
+import { Roads } from "./road";
 import { SquadCard } from "./SquadCard";
 import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
 import { Teacher } from "./school/Teacher";
@@ -641,6 +642,7 @@ export function FieldBattle(props: Props) {
 
   /** What has just been said is seen at once, also while the battle stands still. */
   const told = useMemo(() => afterOrders(view, rules), [view, rules]);
+  const roads = useMemo(() => new Roads(game.grid), [game]);
   /** Where the spell in the hand could fall, the best place first. */
   const targets = useMemo(
     () => (aim ? marksOf(view, side, roster.context, aim) : []),
@@ -698,9 +700,15 @@ export function FieldBattle(props: Props) {
       const target = path.length > 0 ? null : s.order.kind === "attack" ? s.order.target : (s.fighting ?? s.shooting);
       const foe = target ? view.squads.find((x) => x.id === target) : undefined;
       if (chosen.length === 1) made.leads = { squad: id, foe: foe?.id ?? null };
-      if (foe) lines.push({ points: [m(s), m(foe)], color: sideColors.foe, dashed: false, arrow: true });
-      else if (path.length > 0)
-        lines.push({ points: [m(s), ...path.map(m)], color: sideColors.chosen, dashed: true, arrow: true });
+      // Whoever walks goes around the houses, and so does the line; those who fly and shoot need no road.
+      const walks = !troops[s.troop]?.traits.includes("flies");
+      if (foe) {
+        const road = walks && s.fighting !== foe.id && s.shooting !== foe.id ? roads.to(s, foe) : [];
+        lines.push({ points: [s, ...road, foe].map(m), color: sideColors.foe, dashed: false, arrow: true });
+      } else if (path[0]) {
+        const road = walks && s.way.length === 0 ? roads.to(s, path[0]) : [];
+        lines.push({ points: [s, ...road, ...path].map(m), color: sideColors.chosen, dashed: true, arrow: true });
+      }
     }
     // Where the gift of the chosen hero works.
     const lead = view.squads.find((s) => s.id === chosen[0] && s.side === side && s.status === "line");
@@ -715,7 +723,7 @@ export function FieldBattle(props: Props) {
     if (rule && best)
       lines.push({ points: circle(m(best.at), rule.size / 100), color: fireColor, dashed: false, arrow: false });
     made.lines = lines;
-  }, [view, told, chosen, peek, progress, troops, rules, side, map, game, pointed, caller, aim, targets]);
+  }, [view, told, chosen, peek, progress, troops, rules, side, map, game, pointed, caller, aim, targets, roads]);
 
   /** The battle goes on and it is the player who leads. */
   const leads = view.phase === "fight" && !game.watching && !auto;
