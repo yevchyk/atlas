@@ -7,7 +7,6 @@ import {
   fightersOf,
   ground,
   type Squad,
-  solid,
   zealOf,
 } from "@atlas/battle/field";
 import {
@@ -17,11 +16,12 @@ import {
   Crowd,
   type Lod,
   lodFor,
+  nationPalettes,
   type Palette,
   paletteOf,
   pixelsTall,
 } from "@atlas/models";
-import type { ModelRecipe, Troop } from "@atlas/shared";
+import type { ModelRecipe, NationId, Troop } from "@atlas/shared";
 import {
   type Camera,
   CanvasTexture,
@@ -40,6 +40,7 @@ import {
   TextureLoader,
   Vector3,
 } from "three";
+import { type Footing, type Ranks, type Squeeze, squeeze } from "./footing";
 import { mood } from "./light";
 import type { Puffs } from "./puffs";
 import type { Shots } from "./shots";
@@ -117,6 +118,8 @@ export interface Body {
   gone: boolean;
   /** Strikes with zeal now. */
   lit: boolean;
+  /** How walls narrow the ranks, and for which ranks that was measured. */
+  fit: { ranks: Ranks; squeeze: Squeeze } | null;
 }
 
 interface Place {
@@ -147,8 +150,16 @@ const widths: Record<Troop["class"], number> = {
 
 const maxFallen = 320;
 
-/** The same clothes, washed out and darkened: nobody takes the enemy's squad for their own. */
-function foreign(own: Palette): Palette {
+/** What enemies of one's own nation wear: nobody takes their squad for their own. */
+const rivals: Partial<Record<NationId, Partial<Palette>>> = {
+  volnytsia: { cloth: "#262b29", cloth2: "#7a7462", trim: "#5f6a58", hide: "#3b3a34", metal2: "#8d8671" },
+  kniazivstvo: { cloth: "#4b1c1b", cloth2: "#8a7a68", trim: "#80592f", hide: "#432b24", metal2: "#94683a" },
+  zona: { cloth: "#29262a", cloth2: "#5f564c", trim: "#93392b", hide: "#3a2f2b", metal2: "#7d6a4e" },
+};
+
+/** Their own clothes for a nation; beasts are only darker. */
+function foreign(own: Palette, nation: NationId): Palette {
+  if (rivals[nation]) return { ...own, ...rivals[nation] };
   const next = { ...own };
   const ash = new Color("#2d2f2c");
   for (const [slot, much] of [
@@ -183,10 +194,12 @@ export class Armies {
   thrift = 1;
   /** Somebody has fallen here, metres. */
   onFall: ((x: number, z: number) => void) | null = null;
+  /** Where men can stand. Set once the town is built; until then they stand anywhere. */
+  footing: Footing | null = null;
   private crowds = new Map<string, Crowd>();
   private fallen: Array<{ crowd: Crowd; soldier: Soldier; body: Body }> = [];
   private skins: Texture[] = [];
-  /** Models that stand on both sides: enemies wear the second palette. */
+  /** Enemies who look like our own people wear the second palette. */
   private twins = new Set<string>();
   private shadows: InstancedMesh;
   private shadowTurn = new Quaternion();
@@ -242,7 +255,7 @@ export class Armies {
       crowd = new Crowd(modelOf(recipe));
       crowd.castShadow = false;
       const own = paletteOf(recipe);
-      crowd.setPalettes([own, foreign(own)]);
+      crowd.setPalettes([own, foreign(own, recipe.nation)]);
       const skin = this.o.skins[model];
       if (skin) this.wear(crowd, skin);
       this.crowds.set(model, crowd);
@@ -269,16 +282,17 @@ export class Armies {
   async prepare(battle: FieldView, onStep: (done: number, all: number) => void): Promise<void> {
     const need = new Set<string>();
     const ours = new Set<string>();
+    const nationOf = (model: string): NationId => this.o.recipes[model]?.nation ?? "wild";
     for (const s of battle.squads) {
       for (const model of [this.o.troops[s.troop]?.model ?? s.troop, ...(s.hero ? [s.hero.model] : [])]) {
         need.add(model);
         if (s.side === this.o.side) ours.add(model);
       }
     }
-    for (const s of battle.squads) {
-      const model = this.o.troops[s.troop]?.model ?? s.troop;
-      if (s.side !== this.o.side && ours.has(model)) this.twins.add(model);
-    }
+    const nations = new Set([...ours].map(nationOf));
+    // Everybody has beasts, and a beast looks like itself.
+    nations.delete("wild");
+    for (const model of need) if (ours.has(model) || nations.has(nationOf(model))) this.twins.add(model);
     let done = 0;
     for (const id of need) {
       this.crowdOf(id);
@@ -320,6 +334,7 @@ export class Armies {
       seen: true,
       gone: false,
       lit: false,
+      fit: null,
     };
     const loose = troop.class === "swarm" ? 0.34 : troop.class === "flyer" ? 0.25 : 0.15;
     const spacing = troop.spacing / 100;
@@ -368,38 +383,63 @@ export class Armies {
     return Math.max(2, Math.min(wide, Math.floor((metres * 100) / troop.spacing)));
   }
 
+  /** How walls narrow the ranks right now; null in the air. */
+  private fitOf(b: Body, ranks: Ranks): Squeeze | null {
+    if (!this.footing || (b.troop.traits.includes("flies") && !b.foe)) return null;
+    const old = b.fit?.ranks;
+    // Asked for every man of every frame, measured only when the squad has moved.
+    if (
+      !b.fit ||
+      !old ||
+      Math.hypot(old.x - ranks.x, old.z - ranks.z) > 0.4 ||
+      Math.abs(old.angle - ranks.angle) > 0.08 ||
+      old.count !== ranks.count ||
+      old.columns !== ranks.columns ||
+      old.spacing !== ranks.spacing
+    )
+      b.fit = { ranks, squeeze: squeeze(this.footing, ranks) };
+    return b.fit.squeeze;
+  }
+
   /** Where a fighter belongs right now. */
   private spot(b: Body, s: Soldier): [number, number] {
     const spacing = (b.troop.spacing / 100) * (b.squad.status === "fleeing" ? 1.9 : 1);
-    const rows = Math.ceil(b.count / b.columns);
-    let across: number;
-    let along: number;
-    if (s.hero) {
-      across = 0;
-      along = (rows / 2) * spacing + 1.2;
-    } else {
-      const row = Math.floor(s.slot / b.columns);
-      const inRow = Math.min(b.columns, b.count - row * b.columns);
-      const column = s.slot % b.columns;
+    // Riders and flocks go as a wedge.
+    const slant = b.troop.class === "cavalry" || b.troop.class === "flyer" ? 0.42 : 0;
+    const { angle, count, columns } = b;
+    const middle = { x: b.x + b.pressX, z: b.z + b.pressZ };
+    const fit = this.fitOf(b, { ...middle, angle, count, columns, spacing, slant });
+    const { x, z } = fit ?? middle;
+    const rows = Math.ceil(count / columns);
+    let across = 0;
+    let along = (rows / 2) * spacing + 1.2;
+    if (s.hero) along = Math.min(along, fit?.ahead ?? along);
+    else {
+      const row = Math.floor(s.slot / columns);
+      const inRow = Math.min(columns, count - row * columns);
       const shift = b.troop.class === "swarm" && row % 2 ? 0.5 : 0;
-      across = (column - (inRow - 1) / 2 + shift) * spacing;
+      across = ((s.slot % columns) - (inRow - 1) / 2 + shift) * spacing;
+      const narrow = fit?.sides[row * 2 + (across > 0 ? 1 : 0)] ?? 1;
+      across = (across + s.dx) * narrow;
       along = ((rows - 1) / 2 - row) * spacing;
-      // Riders and flocks fly as a wedge.
-      if (b.troop.class === "cavalry" || b.troop.class === "flyer") along -= Math.abs(across) * 0.42;
+      along = along * (along > 0 ? (fit?.front ?? 1) : (fit?.back ?? 1)) + s.dz * narrow - Math.abs(across) * slant;
     }
-    across += s.dx;
-    along += s.dz;
-    const [sin, cos] = [Math.sin(b.angle), Math.cos(b.angle)];
-    const x = b.x + b.pressX + cos * across + sin * along;
-    const z = b.z + b.pressZ + sin * across - cos * along;
-    if (b.troop.traits.includes("flies")) return [x, z];
-    // Nobody stands inside a house or in the river: step towards the middle of the squad.
-    for (const t of [1, 0.72, 0.45, 0.2]) {
-      const [px, pz] = [b.x + (x - b.x) * t, b.z + (z - b.z) * t];
-      if (!solid(this.o.grid, cellAt(this.o.grid, { x: (px + this.half) * 100, y: (pz + this.half) * 100 })))
-        return [px, pz];
-    }
-    return [b.x, b.z];
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    return [x + cos * across + sin * along, z + sin * across - cos * along];
+  }
+
+  /** How high a squad with wings goes: over roofs, over heads, or down among those it fights with. */
+  private heightOf(b: Body): number {
+    if (!b.troop.traits.includes("flies")) return 0;
+    const small = b.crowd.model.height < 1.5;
+    if (b.foe) return small ? 1.7 : 0.7;
+    const { grid } = this.o;
+    const roofs = b.soldiers.some(
+      (s) =>
+        s.state === "alive" &&
+        grid.ground[cellAt(grid, { x: (s.x + this.half) * 100, y: (s.z + this.half) * 100 })] === ground.building,
+    );
+    return roofs ? 15 : small ? 5.5 : 6.5;
   }
 
   /** Half the depth of the formation, metres. */
@@ -446,6 +486,7 @@ export class Armies {
       if (Math.abs(columns - b.columns) > (b.squad.fighting ? 3 : 0)) b.columns = columns;
       if (seconds === 0) {
         for (const x of b.soldiers) if (x.state === "alive") [x.x, x.z] = this.spot(b, x);
+        b.lift = this.heightOf(b);
       }
     }
     for (const b of this.bodies.values()) {
@@ -599,12 +640,7 @@ export class Armies {
     const ease = 1 - Math.exp(-dt * 2.4);
     b.pressX += (px - b.pressX) * ease;
     b.pressZ += (pz - b.pressZ) * ease;
-    const { grid } = this.o;
-    if (!b.troop.traits.includes("flies")) return;
-    const cell = grid.ground[cellAt(grid, { x: (b.x + this.half) * 100, y: (b.z + this.half) * 100 })];
-    const small = b.crowd.model.height < 1.5;
-    const target = b.foe ? (small ? 1.7 : 0.7) : cell === ground.building ? 15 : small ? 5.5 : 6.5;
-    b.lift += (target - b.lift) * (1 - Math.exp(-dt * 1.1));
+    if (b.troop.traits.includes("flies")) b.lift += (this.heightOf(b) - b.lift) * (1 - Math.exp(-dt * 1.1));
   }
 
   private march(b: Body, dt: number, clock: number): void {
@@ -804,9 +840,22 @@ export class Armies {
     return drawn;
   }
 
+  /** Whether a squad of the enemy looks like our own people and wears the second palette. */
+  private rival(b: Body): boolean {
+    return b.side !== this.o.side && this.twins.has(b.crowd.model.recipe.id);
+  }
+
+  /** The colours of a squad's flag. */
+  flagOf(b: Body): { cloth: string; edge: string } {
+    const { nation } = b.crowd.model.recipe;
+    const own = nationPalettes[nation];
+    const { cloth, metal2 } = this.rival(b) ? foreign(own, nation) : own;
+    return { cloth: nation === "wild" ? "#6b4a2a" : cloth, edge: metal2 };
+  }
+
   private item(s: Soldier, b: Body) {
     return {
-      palette: b.side !== this.o.side && this.twins.has(b.crowd.model.recipe.id) ? 1 : 0,
+      palette: this.rival(b) ? 1 : 0,
       x: s.x,
       y: s.state === "alive" ? s.y : Math.max(0, s.y - s.time * s.time * 6),
       z: s.z,

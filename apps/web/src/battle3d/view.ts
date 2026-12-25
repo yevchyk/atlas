@@ -7,11 +7,11 @@ import {
   ground,
   solid,
 } from "@atlas/battle/field";
-import { nationPalettes } from "@atlas/models";
 import type { FieldMap, ModelRecipe, Troop } from "@atlas/shared";
 import { ACESFilmicToneMapping, Color, type Material, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
 import { Armies, type Body } from "./armies";
 import { FieldCamera, type TapInfo } from "./camera";
+import { Footing } from "./footing";
 import { Fort } from "./fort";
 import { edgeOf } from "./frame";
 import { createGround, type Ground } from "./ground";
@@ -42,6 +42,8 @@ export interface ViewOptions {
 }
 
 export const sideColors = { own: "#7fb6ff", foe: "#ff6f5a", chosen: "#ffd98a" } as const;
+
+const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** A label over a squad: where it is on the screen this frame. */
 export interface TagPlace {
@@ -102,6 +104,8 @@ export class FieldScene {
   private height = 1;
   private sharpness = 1;
   private slow = 0;
+  /** Seconds until the next search for houses in the way. */
+  private peek = 0;
   private point = new Vector3();
   /** Squads with a bright frame, squads aimed at, and lines to draw. The screen sets them. */
   chosen = new Set<string>();
@@ -170,8 +174,15 @@ export class FieldScene {
     this.scene.add(this.ground.mesh);
     onStep(0.2, "city");
     await breath();
-    this.town = await createTown(map);
+    this.town = await createTown(map, plain);
     this.scene.add(this.town.group);
+    const wet = (x: number, z: number) =>
+      grid.ground[cellAt(grid, { x: (x + this.half) * 100, y: (z + this.half) * 100 })] === ground.water;
+    this.armies.footing = new Footing(
+      this.half * 2,
+      this.town.cutaway.units.flatMap((u) => u.rings),
+      wet,
+    );
     onStep(0.34, "city");
     await breath();
     const walls = battle.structures;
@@ -345,28 +356,42 @@ export class FieldScene {
     this.standards.begin(this.clock);
     for (const b of this.armies.bodies.values()) {
       if (b.count === 0 || b.gone) continue;
-      const nation = b.crowd.model.recipe.nation;
-      const cloth = nationPalettes[nation];
+      const flag = this.armies.flagOf(b);
       const { deep } = this.armies.sizeOf(b);
       const [sin, cos] = [Math.sin(b.angle), Math.cos(b.angle)];
       const [x, z] = [b.x + b.pressX - sin * deep * 0.4, b.z + b.pressZ + cos * deep * 0.4];
-      const flag = nation === "wild" ? "#6b4a2a" : cloth.cloth;
       this.standards.show(
         b.id,
         x,
         b.lift,
         z,
         this.camera.turn * 0.6 + 0.25,
-        flag,
-        cloth.metal2,
+        flag.cloth,
+        flag.edge,
         Math.max(1, Math.min(2.6, far / 62)),
       );
     }
   }
 
-  /** Opens the walls between the camera and the squads: own ones first, then the nearest enemies. */
-  private lookThrough(): void {
+  /** Opens houses and crowns between the camera and the squads. */
+  private lookThrough(dt: number): void {
     const eye = this.camera.camera.position;
+    const walls = [...(this.town ? [this.town.cutaway] : []), ...this.fort.cutaways()];
+    this.peek -= dt;
+    if (this.peek <= 0 || dt === 0) {
+      this.peek = 0.1;
+      const squads = [...this.armies.bodies.values()]
+        // Nobody looks for enemies who run away.
+        .filter((b) => b.count > 0 && !b.gone && (b.squad.status !== "fleeing" || b.side === this.o.side))
+        .map((b) => {
+          const men = b.soldiers.filter((s) => s.state === "alive");
+          const step = Math.max(1, Math.floor(men.length / 7));
+          return men.filter((_, i) => i % step === 0).map((s) => [s.x, s.z, s.y + 0.8] as const);
+        });
+      for (const w of walls) w.look(eye, squads);
+    }
+    for (const w of walls) w.update(dt === 0 || still ? Number.POSITIVE_INFINITY : dt);
+    // Leaves have room for a few openings only: the led ones first, then the nearest.
     const seen = [...this.armies.bodies.values()]
       .filter((b) => b.count > 0 && !b.gone && b.lift < 6)
       .map((b) => ({ b, away: eye.distanceTo(this.point.set(b.x, 1, b.z)) - (this.chosen.has(b.id) ? 1000 : 0) }))
@@ -413,7 +438,7 @@ export class FieldScene {
     this.scatter?.setTime(this.clock);
     this.sky.position.copy(this.camera.camera.position);
     this.marks();
-    this.lookThrough();
+    this.lookThrough(dt);
     this.armies.draw(this.camera.camera, this.height * this.sharpness);
     this.tags();
     this.renderer.render(this.scene, this.camera.camera);

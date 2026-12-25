@@ -1,6 +1,7 @@
 import type { FieldStructure, FieldView } from "@atlas/battle/field";
 import { createRng } from "@atlas/shared";
 import { Group } from "three";
+import type { Cutaway } from "./cutaway";
 import { finish, Stock, type Town } from "./town";
 
 type Flat = readonly [number, number];
@@ -214,6 +215,16 @@ function trap(stock: Stock, at: Flat): void {
 const draw = (stock: Stock, s: FieldStructure, half: number, seed: number, broken: boolean) => {
   const a: Flat = [s.a.x / 100 - half, s.a.y / 100 - half];
   const b: Flat = [s.b.x / 100 - half, s.b.y / 100 - half];
+  if (s.kind === "archer-tower" && !broken) {
+    const [w, [x, z]] = [2.2, a];
+    const ring: Flat[] = [
+      [x - w, z - w],
+      [x - w, z + w],
+      [x + w, z + w],
+      [x + w, z - w],
+    ];
+    stock.unit([ring], { rooms: false, left: 2.6 });
+  }
   if (s.kind === "fence") palisade(stock, seed, a, b, broken);
   else if (s.kind === "gate") gate(stock, seed, a, b, broken);
   else if (s.kind === "archer-tower") archerTower(stock, a, broken);
@@ -257,6 +268,11 @@ export class Fort {
       if (ruin) ruin.group.visible = s !== undefined && !stands;
     }
     return changed;
+  }
+
+  /** The towers that can be opened. */
+  *cutaways(): Generator<Cutaway> {
+    for (const t of this.whole.values()) if (t.group.visible) yield t.cutaway;
   }
 
   dispose(): void {

@@ -14,6 +14,7 @@ import {
   type SentSquads,
   type SquadHero,
   startScenario,
+  visited,
 } from "@atlas/battle/field";
 import {
   type Army,
@@ -231,6 +232,11 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
   const stake = stakeOf(campaign, start.stake);
   let scenario: FieldScenario = { ...base, format: start.format ?? base.format };
   if (start.army === "own") {
+    const { rows } = await pool.query<{ nation: PlayerNation }>(
+      "SELECT nation FROM army_players WHERE player_id = $1",
+      [playerId],
+    );
+    if (rows[0]) scenario = visited(scenario, nationNames[rows[0].nation]);
     const foe = otherSide(scenario.player);
     const spread = createRng(seed).int(-campaign.foeSpread, campaign.foeSpread);
     const share = foeAt(stake, nextBattle(campaign, await battlesFought(pool, playerId)).foeShare);

@@ -66,9 +66,18 @@ export function everybody(army: Army, troops: Record<string, Troop>, bands: read
     .map(({ worth: _, ...squad }) => squad);
 }
 
-/** The strongest army that can be sent at once. */
-export const strongest = (army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] =>
-  everybody(army, troops, bands).slice(0, mostSquads);
+/** Less than this share of a full squad is a handful, percent. */
+const handful = 35;
+
+/**
+ * The strongest army that can be sent at once. A handful waits at home until the player asks for it: on a field a
+ * few fighters who have only just come would die first. A very small army goes as it is.
+ */
+export function strongest(army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] {
+  const all = everybody(army, troops, bands);
+  const firm = all.filter((s) => s.count * 100 >= (troops[s.troop]?.count ?? 0) * handful);
+  return (firm.length > 2 ? firm : all).slice(0, mostSquads);
+}
 
 /**
  * All squads in their places, with a mark on the chosen ones: a place never moves while others are called or left.

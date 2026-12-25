@@ -36,9 +36,9 @@ interface Running {
 }
 
 type Stored = Awaited<ReturnType<typeof server.fighters>>;
-/** Ready battles travel with the game; the field of any other comes from the server once. */
-async function stageFor({ id, kind, scenario }: FieldBattleReply): Promise<{ map: FieldMap; stage: FieldStage }> {
-  if (kind !== "scenario") return server.stage(id);
+/** Lent armies travel with the game; the field of any other battle, and who meets whom, comes from the server once. */
+async function stageFor({ id, kind, scenario, army }: FieldBattleReply): Promise<{ map: FieldMap; stage: FieldStage }> {
+  if (kind !== "scenario" || army === "own") return server.stage(id);
   const stage = scenarios.find((s) => s.id === scenario);
   if (!stage) throw new Told("Ця битва відбувається на полі, якого ця версія гри не знає. Онови сторінку.");
   return { map: await loadMap(stage.map), stage };

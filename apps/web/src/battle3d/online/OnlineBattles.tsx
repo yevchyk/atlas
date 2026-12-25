@@ -1,5 +1,5 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
-import type { Army, BandView, LeaderView, NextBattle, NoteView } from "@atlas/shared";
+import type { Army, BandView, LeaderView, NationId, NextBattle, NoteView } from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alarm } from "../../ui/Alarm";
 import { sceneOf } from "../../ui/art";
@@ -30,7 +30,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const [notes, setNotes] = useState<NoteView[]>([]);
   const [home, setHome] = useState<Army>({});
   const [bands, setBands] = useState<BandView[]>([]);
-  const [nation, setNation] = useState<string | null>(null);
+  const [nation, setNation] = useState<NationId | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   /** What the army is now is known: before that a new battle would be offered to nobody. */
   const [met, setMet] = useState(false);

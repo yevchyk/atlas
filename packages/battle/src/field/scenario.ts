@@ -28,6 +28,22 @@ export function scenarioMap(map: FieldMap, scenario: Pick<FieldScenario, "castle
   };
 }
 
+/**
+ * A ready battle for somebody who comes with an army of their own: it is their name on their side, and the words
+ * speak of the ground only. Nobody meets their own nation there: the army that the scenario lends to its player
+ * stands up against them instead.
+ */
+export function visited(scenario: FieldScenario, nation: string): FieldScenario {
+  const { player } = scenario;
+  const foe: FieldSide = player === "attacker" ? "defender" : "attacker";
+  const [lent, enemy] = [scenario[player], scenario[foe]];
+  const against =
+    enemy.name === nation
+      ? { ...enemy, name: lent.name, squads: lent.squads.map(({ at: _, ...squad }) => squad) }
+      : enemy;
+  return { ...scenario, about: scenario.ground ?? scenario.about, [player]: { ...lent, name: nation }, [foe]: against };
+}
+
 /** What a player may know about a scenario before the battle: names and the ground, not the enemy's plans. */
 export type FieldStage = Pick<FieldScenario, "id" | "name" | "about" | "player" | "castle" | "zones"> &
   Record<FieldSide, { name: string }>;

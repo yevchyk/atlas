@@ -23,6 +23,21 @@ describe("a small army", () => {
   });
 });
 
+describe("the army a page offers to send", () => {
+  const { troops } = roster();
+
+  it("leaves a handful at home, though it stays on the list", () => {
+    const army = { kozak: 80, strilets: 36, vershnyk: 20, vedmid: 1, kruky: 3 };
+    const sent = strongest(army, troops);
+    expect(sent.some((s) => s.troop === "kruky")).toBe(false);
+    expect(everybody(army, troops).some((s) => s.troop === "kruky")).toBe(true);
+  });
+
+  it("is everybody when there are only a few", () => {
+    expect(strongest({ kozak: 40, kruky: 3 }, troops)).toHaveLength(2);
+  });
+});
+
 describe("the places of a march", () => {
   const { troops } = roster();
   const army = { kozak: 95, strilets: 36, vershnyk: 20 };

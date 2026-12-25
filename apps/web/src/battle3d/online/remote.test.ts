@@ -263,7 +263,7 @@ describe("a battle on the server, seen from the phone", () => {
 
 describe("choosing squads", () => {
   it("sends full squads first and never more fighters than there are", () => {
-    const army = { kozak: 100, strilets: 10, nobody: 5 };
+    const army = { kozak: 100, strilets: 20, nobody: 5 };
     const squads = strongest(army, troops);
     expect(squads[0]).toEqual({ troop: "kozak", count: 40 });
     expect(squads.filter((s) => s.troop === "kozak").map((s) => s.count)).toEqual([40, 40, 20]);

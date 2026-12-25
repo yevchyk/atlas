@@ -35,7 +35,7 @@ export function OwnArmy(p: {
     <>
       <SquadPicker
         title="У похід"
-        say="Торкнись загону, щоб лишити його вдома"
+        say="Торкнись загону, щоб узяти його чи лишити вдома"
         home={p.home}
         bands={p.bands}
         known={known}

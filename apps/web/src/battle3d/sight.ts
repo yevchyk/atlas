@@ -1,6 +1,7 @@
 import { type IUniform, Vector4 } from "three";
+import { WHOLE } from "./cutaway";
 
-/** Squads that must stay in sight: whatever hides them from the camera is cut open. */
+/** Squads that must stay in sight: crowns of trees grow thin over them. Houses are opened by `Cutaway`. */
 export const seeThrough = {
   spots: { value: Array.from({ length: 14 }, () => new Vector4(0, 0, 0, 0)) },
   /** Samples of every pixel; without them the edge of a cut is not smoothed. */
@@ -31,32 +32,44 @@ float openAt(vec3 place) {
   return min(deep + torn, place.y - 1.2);
 }`;
 
-// A clean cut with a dark rim, as in a drawing of a house without its roof: men are seen as well as in the open.
 // No sorting and no blending, cheap on a phone. Samples soften the edge; the material needs `alphaToCoverage`.
-const holes = (open: string, rim: boolean) => /* glsl */ `
+const cut = (deep: string) => /* glsl */ `
 {
-  float deep = ${open};
-  float soft = max(fwidth(deep), 0.001);
-  float keep = 1.0 - smoothstep(-soft, soft, deep);
+  float soft = max(fwidth(${deep}), 0.001);
+  float keep = 1.0 - smoothstep(-soft, soft, ${deep});
   if (keep < (uSamples > 1.0 ? 0.02 : 0.5)) discard;
   if (uSamples > 1.0) diffuseColor.a *= keep;
-  ${rim ? "diffuseColor.rgb *= 1.0 - 0.74 * smoothstep(-0.6, -0.15, deep);" : ""}
 }`;
 
-/** For walls and roofs: their faces are large, so every pixel is asked. */
-export function openWalls(shader: Shader): void {
-  shader.uniforms.uSpots = seeThrough.spots;
-  shader.uniforms.uSamples = seeThrough.samples;
-  shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xyz;");
-  shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\nuniform float uSamples;\nvarying vec3 vPlace;${openness}`)
-    .replace(
-      "#include <clipping_planes_fragment>",
-      `#include <clipping_planes_fragment>${holes("openAt(vPlace)", true)}`,
-    );
-}
+/**
+ * For walls and roofs of a town: a house in the way is cut across at the height its `Cutaway` says, cleanly and
+ * whole, as on a plan. A thin dark line marks the cut.
+ */
+export const cutHouses =
+  (cuts: IUniform) =>
+  (shader: Shader): void => {
+    shader.uniforms.uCuts = cuts;
+    shader.uniforms.uSamples = seeThrough.samples;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform highp sampler2D uCuts;\nattribute vec2 house;\nvarying float vAbove;",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+float cutAt = house.x > 0.5 ? texelFetch(uCuts, ivec2(int(house.x + 0.5) - 1, 0), 0).r : ${WHOLE.toFixed(1)};
+if (house.y > 0.5) transformed.y = cutAt < ${(WHOLE - 1).toFixed(1)} ? cutAt : 0.0;
+vAbove = house.y > 1.5 ? -1.0 : transformed.y - cutAt - (house.y > 0.5 ? 0.01 : 0.0);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uSamples;\nvarying float vAbove;")
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>${cut("vAbove")}
+diffuseColor.rgb *= 1.0 - 0.6 * smoothstep(-0.2, -0.05, vAbove);`,
+      );
+  };
 
 /** For crowns of trees: leaves are small and lie in many layers, so only their corners are asked. */
 export function openLeaves(shader: Shader): void {
@@ -73,6 +86,6 @@ export function openLeaves(shader: Shader): void {
     // The edge of a leaf stays sharp: only then the leaf as a whole grows thin.
     .replace(
       "#include <alphatest_fragment>",
-      `if (diffuseColor.a < alphaTest) discard;\ndiffuseColor.a = 1.0;${holes("vOpen", false)}`,
+      `if (diffuseColor.a < alphaTest) discard;\ndiffuseColor.a = 1.0;${cut("vOpen")}`,
     );
 }

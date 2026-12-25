@@ -1,4 +1,4 @@
-import type { FieldBattleReply } from "@atlas/battle/field";
+import { type FieldBattleReply, visited } from "@atlas/battle/field";
 import {
   type Army,
   type BandView,
@@ -6,6 +6,7 @@ import {
   type FieldScenario,
   foeAt,
   type LeaderView,
+  type NationId,
   type NextBattle,
   stakedLoot,
   stakeOf,
@@ -20,6 +21,7 @@ import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
 import { facesOf, Versus } from "../Versus";
 import { Weigh } from "../Weigh";
+import { nations } from "../words";
 import { comesBack } from "./Assault";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
@@ -56,7 +58,7 @@ export function NewBattle(p: {
   known: Roster;
   home: Army;
   bands: readonly BandView[];
-  nation: string | null;
+  nation: NationId | null;
   leaders: LeaderView[];
   next: NextBattle;
   onStarted: (reply: FieldBattleReply) => Promise<void>;
@@ -100,7 +102,8 @@ export function NewBattle(p: {
       p.onRefused();
     }
   };
-  const [theirs, foe] = facesOf(scenario, known);
+  const told = own && nation ? visited(scenario, nations[nation]) : scenario;
+  const [theirs, foe] = facesOf(told, known);
   // The one who will lead, not the captain of a ready army.
   const mine = (own && known.portraits[leaderFor(leaders, leader)?.model ?? ""]) || theirs;
   return (
@@ -114,7 +117,7 @@ export function NewBattle(p: {
       }
       onClose={p.onClose}
     >
-      <p>{(own && scenario.ground) || scenario.about}</p>
+      <p>{told.about}</p>
       <div className="fb-segment" role="radiogroup" aria-label="Чиє військо">
         {[true, false].map((yours) => (
           // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label

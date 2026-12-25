@@ -164,7 +164,26 @@ describe.skipIf(!hasTestDatabase)("squads with a name", () => {
     // The scenario is about cossacks, whoever comes is called by their own name.
     const { stage } = await stageReply(db.pool, id, battle.id);
     expect(stage.attacker.name).toBe("Вольниця");
-    expect(stage.about).toContain("Потвори");
+    expect(stage.about).toContain("Ворог");
+  });
+
+  it("never meet their own nation on a ready field", async () => {
+    const { rows } = await db.pool.query<{ id: string }>("INSERT INTO players (name) VALUES ('Ладомира') RETURNING id");
+    const id = rows[0]?.id as string;
+    await chooseNation(db.pool, id, "kniazivstvo");
+    const { army } = await getArmy(db.pool, id);
+    const squads = Object.entries(army).map(([troop, n]) => ({ troop, count: Math.min(n ?? 0, 12) }));
+    const battle = await startFieldBattle(db.pool, id, {
+      scenario: "basiv-kut-meadow",
+      army: "own",
+      format: "quick",
+      squads: squads.slice(0, 3),
+    });
+    const { stage } = await stageReply(db.pool, id, battle.id);
+    expect([stage.attacker.name, stage.defender.name]).toEqual(["Князівство", "Вольниця"]);
+    const against = battle.state.squads.filter((s) => s.side === "defender").map((s) => s.troop);
+    expect(against).toContain("kozak");
+    expect(against).not.toContain("druzhynnyk");
   });
 
   it("are gone for good with their last fighter; only the healed come home, without a name", async () => {

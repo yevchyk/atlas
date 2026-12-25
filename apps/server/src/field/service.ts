@@ -27,6 +27,7 @@ import {
   strengthLeft,
   ticksDue,
   viewField,
+  visited,
   worthTelling,
 } from "@atlas/battle/field";
 import {
@@ -758,14 +759,9 @@ export async function stageReply(pool: Pool, playerId: string, battleId: string)
   );
   const row = rows[0];
   if (!row) throw new FieldError("not_found", "Такої битви немає.");
-  const scenario = scenarioOf(row);
-  const stage = { ...stageOf(scenario), player: sideFor(row, playerId) };
-  if (row.army === "own" && !row.plan && row.nation) {
-    // A scenario tells of its own army; here somebody else has come.
-    stage[row.side] = { ...stage[row.side], name: nationNames[row.nation] };
-    stage.about = scenario.ground ?? stage.about;
-  }
-  return { map: await mapOf(pool, row), stage };
+  let scenario = scenarioOf(row);
+  if (row.army === "own" && !row.plan && row.nation) scenario = visited(scenario, nationNames[row.nation]);
+  return { map: await mapOf(pool, row), stage: { ...stageOf(scenario), player: sideFor(row, playerId) } };
 }
 
 /** The battle for its player: no random generator, no enemy plans. Events after the tick `since`. */

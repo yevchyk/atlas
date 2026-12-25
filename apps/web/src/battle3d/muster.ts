@@ -1,7 +1,7 @@
 import { type Army, type BandView, rankOf } from "@atlas/shared";
 import { many } from "../ui/words";
 import { type Roster, veterans } from "./data";
-import { strongest } from "./squads";
+import { everybody } from "./squads";
 
 /** Who stands by the fire of the camp: a squad with a name, or the strongest of those who have none yet. */
 export interface Standing {
@@ -63,7 +63,7 @@ export function byTheFire(bands: readonly BandView[], army: Army, known: Roster)
       },
     ];
   });
-  const nameless = strongest(army, known.troops)
+  const nameless = everybody(army, known.troops)
     .filter((s, i, all) => all.findIndex((x) => x.troop === s.troop) === i)
     .slice(0, Math.max(0, least - named.length))
     .map(

@@ -1,7 +1,9 @@
 import { createRng, type FieldMap, type Rng } from "@atlas/shared";
 import { Color, Group, type Material, Mesh, MeshStandardMaterial, type Texture } from "three";
+import { Cutaway, type Unit } from "./cutaway";
+import { within } from "./footing";
 import { Shape, type Vec } from "./shape";
-import { openWalls } from "./sight";
+import { cutHouses } from "./sight";
 import { type SurfaceName, surface, windowPictures } from "./tiles";
 
 type Flat = readonly [number, number];
@@ -17,7 +19,41 @@ class Stock {
   readonly planks = new Shape();
   readonly window = new Shape();
   readonly metal = new Shape();
+  private readonly units: Array<Pick<Unit, "rings" | "left">> = [];
+
+  /** `empty`: rooms without furniture, for a slow phone. */
+  constructor(private readonly empty = false) {}
+
+  private get shapes(): Shape[] {
+    const { plaster, timber, stone, red, slate, planks, window, metal } = this;
+    return [plaster, timber, stone, red, slate, planks, window, metal];
+  }
+
+  /** All that is built from now on is one house: it opens apart from the others when it hides somebody. */
+  unit(rings: ReadonlyArray<readonly Flat[]>, o: { rooms?: boolean; left?: number; home?: Box } = {}): void {
+    const left = o.left ?? 2.2;
+    this.units.push({ rings, left });
+    for (const shape of this.shapes) shape.unit = this.units.length;
+    if (o.rooms ?? true) for (const ring of rings) rooms(this, ring, left);
+    if (o.home && !this.empty) furnish(this, o.home, left);
+  }
+
+  /** All that is built from now on is never opened. */
+  common(): void {
+    for (const shape of this.shapes) shape.unit = 0;
+  }
+
+  /** The houses with their heights: roofs and chimneys above four fifths hide nobody. */
+  houses(): Unit[] {
+    return this.units.map((unit, i) => ({
+      ...unit,
+      high: Math.max(unit.left + 0.5, 0.8 * Math.max(...this.shapes.map((shape) => shape.peak(i + 1)))),
+    }));
+  }
 }
+
+/** The names of the shapes of a stock: what a face can be made of. */
+export type PartOf<T> = { [K in keyof T]: T[K] extends Shape ? K : never }[keyof T];
 
 /** Old city lime washes: faded, never bright. */
 const washes = ["#e4d3ac", "#d9b98a", "#cfa58a", "#d8d2c2", "#b9bfae", "#c2b3a0", "#dcc3a4", "#aab3b5", "#c98f74"];
@@ -98,6 +134,96 @@ function inset(points: readonly Flat[], by: number): Flat[] {
     return [p[0] - (n1x + n2x) * s, p[1] - (n1y + n2y) * s] as const;
   });
 }
+
+/** What is under a roof: thick walls and a floor of boards. Seen only while the house is open. */
+function rooms(stock: Stock, ring: readonly Flat[], high: number): void {
+  const inner = inset(ring, 0.5);
+  lid(stock.planks.dye("#8a7356"), inner, 0.06);
+  stock.stone.dye("#e2d6bd");
+  ring.forEach((a, i) => {
+    const j = (i + 1) % ring.length;
+    stock.stone.opened(a, ring[j] as Flat, inner[j] as Flat, inner[i] as Flat, high);
+  });
+}
+
+/** Inner walls with a doorway, a stove, a table and beds. They are always there, under the roof. */
+function furnish(stock: Stock, b: Box, high: number): void {
+  const rng = createRng(Math.abs(Math.round(b.x * 31 + b.y * 57)) + 7);
+  const at = (s: number, t: number): Flat => [b.x + b.dx * s - b.dy * t, b.y + b.dy * s + b.dx * t];
+  const yaw = Math.atan2(-b.dy, b.dx);
+  const [w, d] = [b.a - 0.5, b.b - 0.5];
+  if (w < 1.6 || d < 1.4) return;
+  const partition = (s: number, from: number, to: number) => {
+    const [p, q, r, l] = [at(s - 0.12, from), at(s - 0.12, to), at(s + 0.12, to), at(s + 0.12, from)];
+    if (to - from < 0.4) return;
+    stock.stone.dye("#d8ccb4");
+    stock.stone.opened(p, q, r, l, high).opened(r, l, p, q, high);
+  };
+  const count = Math.max(1, Math.round((w * 2) / 5.5));
+  for (let i = 1; i < count; i++) {
+    const s = -w + ((w * 2) / count) * i;
+    const door = between(rng, -0.4, 0.4) * d;
+    partition(s, -d, door - 0.55);
+    partition(s, door + 0.55, d);
+  }
+  const put = (shape: Shape, s: number, t: number, wide: number, tall: number, deep: number, y = 0.06) => {
+    const [x, z] = at(s, t);
+    shape.box(x, y, z, wide, tall, deep, yaw);
+  };
+  for (let i = 0; i < count; i++) {
+    const middle = -w + ((w * 2) / count) * (i + 0.5);
+    const half = w / count - 0.3;
+    const side = rng.int(0, 1) ? 1 : -1;
+    if (i % 2 === 0) {
+      // The stove in the corner, a table with benches in the middle.
+      put(stock.plaster.dye("#e8dfcc"), middle - half + 0.75, side * (d - 0.75), 1.4, 1.5, 1.4);
+      put(stock.stone.dye("#55483c"), middle - half + 0.75, side * (d - 1.48), 0.6, 0.6, 0.12, 0.3);
+      put(stock.planks.dye("#a07c52"), middle + half * 0.25, -side * d * 0.25, 1.7, 0.78, 0.85);
+      for (const o of [-0.8, 0.8])
+        put(stock.planks.dye("#7d6040"), middle + half * 0.25, -side * d * 0.25 + o, 1.6, 0.44, 0.34);
+    } else {
+      // A bed under a woven blanket and a chest at its foot.
+      put(stock.planks.dye("#7d6040"), middle, side * (d - 0.65), 2, 0.4, 1.1);
+      put(
+        stock.plaster.dye(pick(rng, ["#8e2b27", "#36506a", "#7a6a3a", "#5d6b45"])),
+        middle + 0.2,
+        side * (d - 0.65),
+        1.5,
+        0.2,
+        1.12,
+        0.44,
+      );
+      put(stock.plaster.dye("#e8dfcc"), middle - 0.75, side * (d - 0.65), 0.4, 0.22, 0.8, 0.44);
+      put(stock.planks.dye("#6b4a30"), middle + half * 0.4, -side * (d - 0.4), 1.1, 0.6, 0.6);
+    }
+  }
+}
+
+/** The great hall of a keep: a carpet to the high seat, long tables, barrels in the towers. */
+function feastHall(stock: Stock, b: Box): void {
+  const at = (s: number, t: number): Flat => [b.x + b.dx * s - b.dy * t, b.y + b.dy * s + b.dx * t];
+  const yaw = Math.atan2(-b.dy, b.dx);
+  const [w, d] = [b.a - 0.5, b.b - 0.5];
+  const put = (shape: Shape, s: number, t: number, wide: number, tall: number, deep: number, y = 0.06) => {
+    const [x, z] = at(s, t);
+    shape.box(x, y, z, wide, tall, deep, yaw);
+  };
+  put(stock.plaster.dye("#8e2b27"), 0, 0, w * 1.9, 0.04, 1.7);
+  put(stock.stone.dye("#b9ad98"), -w + 1.1, 0, 2, 0.4, 3);
+  put(stock.planks.dye("#7a5636"), -w + 0.8, 0, 0.9, 0.9, 1.1, 0.46);
+  put(stock.planks.dye("#7a5636"), -w + 0.4, 0, 0.22, 2.2, 1.2, 0.46);
+  for (const side of [-1, 1]) {
+    put(stock.planks.dye("#a07c52"), 0.8, side * d * 0.52, w * 1.1, 0.8, 1);
+    for (const o of [-0.95, 0.95]) put(stock.planks.dye("#7d6040"), 0.8, side * d * 0.52 + o, w * 1.05, 0.45, 0.35);
+  }
+}
+
+/** Something round, as a ring of corners. */
+const round = (x: number, y: number, r: number): Flat[] =>
+  Array.from({ length: 12 }, (_, i) => {
+    const a = (-i / 12) * Math.PI * 2;
+    return [x + Math.cos(a) * r, y + Math.sin(a) * r];
+  });
 
 interface WallStyle {
   shape: Shape;
@@ -398,6 +524,7 @@ function dome(stock: Stock, x: number, z: number, y: number, r: number) {
 const simple = (points: readonly Flat[], b: Box) => -areaOf(points) / (4 * b.a * b.b) > 0.8;
 
 function house(stock: Stock, rng: Rng, b: Box, height: number) {
+  stock.unit([cornersOf(b)], { home: b });
   const roof = rng.int(0, 99) < 68 ? stock.red : stock.slate;
   const tint = pick(rng, roofTints);
   const wash = pick(rng, washes);
@@ -473,6 +600,7 @@ function palace(stock: Stock, rng: Rng, points: readonly Flat[], b: Box, height:
   const tint = pick(rng, roofTints);
   const square = simple(points, b);
   const ring = square ? cornersOf(b) : points;
+  stock.unit([ring], square ? { home: b } : {});
   const trim = stock.stone;
   band(trim.dye("#a2978a"), ring, 0, 0.9, 0.16);
   walls(stock, rng, ring, 0.4, 4.1, {
@@ -570,6 +698,7 @@ function palace(stock: Stock, rng: Rng, points: readonly Flat[], b: Box, height:
  * some turn a stepped gable to the street, the rest a slope with dormers.
  */
 function tenement(stock: Stock, rng: Rng, b: Box, height: number) {
+  stock.unit([cornersOf(b)], { home: b });
   const top = Math.min(12, Math.max(6.8, height + between(rng, -1.6, 1.2)));
   const wash = pick(rng, washes);
   const roof = rng.int(0, 99) < 62 ? stock.red : stock.slate;
@@ -692,6 +821,7 @@ function quarter(stock: Stock, rng: Rng, ring: readonly Flat[], height: number, 
     if (proud || rng.int(0, 99) < 26) {
       const r = between(rng, 1.7, 2.2);
       const [x, z] = [p[0] + (dx + dy) * r * 0.5, p[1] + (dy - dx) * r * 0.5];
+      stock.unit([round(x, z, r)]);
       turret(
         stock,
         rng.int(0, 1) ? stock.slate : stock.red,
@@ -725,6 +855,7 @@ function portico(stock: Stock, ring: readonly Flat[], high: number) {
   const n = Math.max(4, Math.round(wide / 2.6));
   const marble = stock.stone.dye("#ded5c2");
   const yaw = Math.atan2(ox, oy);
+  stock.unit([cornersOf({ x: mx + ox * 1.25, y: mz + oy * 1.25, a: wide / 2, b: 1.4, dx, dy })], { rooms: false });
   marble.box(mx + ox * 1.2, 0, mz + oy * 1.2, wide + 1.2, 0.6, 3.2, yaw);
   for (let i = 0; i < n; i++) {
     const s = ((i + 0.5) / n - 0.5) * wide;
@@ -752,6 +883,12 @@ function portico(stock: Stock, ring: readonly Flat[], high: number) {
 function church(stock: Stock, rng: Rng, b: Box, height: number) {
   const top = Math.min(15, Math.max(8, height * 0.75));
   const ring = cornersOf(b);
+  // The bell tower stands at the west end.
+  const west = b.dx < 0 ? 1 : -1;
+  const wide = Math.min(6.4, Math.max(4, b.b * 1.1));
+  const [x, z] = [b.x + b.dx * west * (b.a - wide * 0.3), b.y + b.dy * west * (b.a - wide * 0.3)];
+  const base = cornersOf({ x, y: z, a: wide / 2, b: wide / 2, dx: b.dx, dy: b.dy });
+  stock.unit([ring, base]);
   const pale = "#ddd4c0";
   band(stock.stone.dye("#a2978a"), ring, 0, 1, 0.25);
   walls(stock, rng, ring, 0.4, top, {
@@ -773,13 +910,7 @@ function church(stock: Stock, rng: Rng, b: Box, height: number) {
       stock.stone.dye("#b8ad9a").box(x, 0, z, 0.9, top * 0.82, 1.3, Math.atan2(-b.dy, b.dx), 0.72);
     }
   }
-  // The bell tower at the west end, a dome over the crossing.
-  const west = b.dx < 0 ? 1 : -1;
-  const wide = Math.min(6.4, Math.max(4, b.b * 1.1));
-  const [x, z] = [b.x + b.dx * west * (b.a - wide * 0.3), b.y + b.dy * west * (b.a - wide * 0.3)];
-  const tower: Box = { x, y: z, a: wide / 2, b: wide / 2, dx: b.dx, dy: b.dy };
   const tall = top + high + 5;
-  const base = cornersOf(tower);
   walls(stock, rng, base, 0, tall, {
     shape: stock.plaster.dye(pale),
     storey: tall / 3,
@@ -803,15 +934,6 @@ function church(stock: Stock, rng: Rng, b: Box, height: number) {
     );
     dome(stock, cx, cz, top + high + 1.7, 1.9);
   }
-}
-
-function within(ring: readonly Flat[], x: number, y: number): boolean {
-  let odd = false;
-  ring.forEach(([ax, ay], i) => {
-    const [bx, by] = ring[(i + 1) % ring.length] as Flat;
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd;
-  });
-  return odd;
 }
 
 /** The corner of a house that sticks out most: turrets belong there. */
@@ -862,6 +984,8 @@ function keep(stock: Stock, rng: Rng, place: Box) {
   const pale = "#d3c8b2";
   const ring = cornersOf({ ...b, a: b.a - 1.2, b: b.b - 1.2 });
   const hall: Box = { ...b, a: b.a - 1.2, b: b.b - 1.2 };
+  stock.unit([ring, ...cornersOf(b).map(([x, y]) => round(x, y, 2.3))], { left: 3.2 });
+  feastHall(stock, hall);
   band(stock.stone.dye("#948a7c"), ring, 0, 1.6, 0.5);
   walls(stock, rng, ring, 0.4, 11, {
     shape: stock.stone.dye(pale),
@@ -925,6 +1049,7 @@ function build(stock: Stock, building: Building, size: number, seed: number) {
   if (building.kind === "castle") keep(stock, rng, b);
   else if (building.kind === "church" && b.b > 2.5) church(stock, rng, b, height);
   else if (building.kind === "tower") {
+    stock.unit([round(b.x, b.y, Math.max(2.2, b.b))]);
     turret(stock, stock.slate, b.x, b.y, 0, Math.min(26, Math.max(12, height)), Math.max(2.2, b.b), 9, "#c9bda6");
   } else if (building.kind === "house" && simple(points, b) && b.b < 8 && height < 7.5) house(stock, rng, b, height);
   else if (b.b > 12.5) quarter(stock, rng, points, Math.min(10.5, Math.max(7.5, height)), building.kind === "civic");
@@ -959,10 +1084,12 @@ function bridge(stock: Stock, line: readonly number[], width: number, size: numb
 export interface Town {
   group: Group;
   triangles: number;
+  /** Opens the houses that hide somebody from the eye. */
+  cutaway: Cutaway;
   dispose(): void;
 }
 
-const materials: ReadonlyArray<[keyof Stock, SurfaceName | null, number]> = [
+const materials: ReadonlyArray<[PartOf<Stock>, SurfaceName | null, number]> = [
   // Shape, picture, metres one picture covers.
   ["plaster", "wall-plaster-old", 4.5],
   ["timber", "wall-timber-frame", 2.9],
@@ -979,6 +1106,7 @@ export async function finish(stock: Stock): Promise<Town> {
   const group = new Group();
   const made: Material[] = [];
   const pictures: Texture[] = [];
+  const cutaway = new Cutaway(stock.houses());
   let triangles = 0;
   for (const [part, name, metres] of materials) {
     const shape = stock[part];
@@ -1008,7 +1136,7 @@ export async function finish(stock: Stock): Promise<Town> {
       material.metalness = 0.85;
       material.roughness = 0.42;
     }
-    material.onBeforeCompile = openWalls;
+    material.onBeforeCompile = cutHouses(cutaway.cuts);
     material.alphaToCoverage = true;
     const mesh = new Mesh(geometry, material);
     mesh.castShadow = part !== "window";
@@ -1019,7 +1147,9 @@ export async function finish(stock: Stock): Promise<Town> {
   return {
     group,
     triangles,
+    cutaway,
     dispose() {
+      cutaway.dispose();
       for (const child of group.children) (child as Mesh).geometry.dispose();
       for (const m of made) m.dispose();
       for (const t of pictures) t.dispose();
@@ -1029,11 +1159,12 @@ export async function finish(stock: Stock): Promise<Town> {
 }
 
 /** The houses and bridges of a field: real places and sizes, fairy-tale looks. */
-export function createTown(map: FieldMap): Promise<Town> {
-  const stock = new Stock();
+export function createTown(map: FieldMap, plain = false): Promise<Town> {
+  const stock = new Stock(plain);
   map.buildings.forEach((b, i) => {
     build(stock, b, map.size, 1000 + i * 17);
   });
+  stock.common();
   for (const b of map.bridges) bridge(stock, b.line, b.width, map.size);
   return finish(stock);
 }

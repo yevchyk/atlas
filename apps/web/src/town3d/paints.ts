@@ -20,7 +20,7 @@ import {
 import { noiseField } from "../battle3d/grain";
 import { Shape, type Vec } from "../battle3d/shape";
 import { type SurfaceName, surface, windowPictures } from "../battle3d/tiles";
-import { Stock } from "../battle3d/town";
+import { type PartOf, Stock } from "../battle3d/town";
 import { type LampLight, lampColor, lampHead } from "./lamps";
 
 /** Surfaces only the town has. A painting with the same name in battle3d/art/textures takes over. */
@@ -218,7 +218,7 @@ export class Stuff extends Stock {
   readonly extras = nothing();
 }
 
-type Part = Exclude<keyof Stuff, "extras">;
+type Part = PartOf<Stuff>;
 
 const makeUp: ReadonlyArray<[part: Part, picture: SurfaceName | TownSurface | null, metres: number, relief: number]> = [
   ["plaster", "wall-plaster-old", 4.5, 0.6],

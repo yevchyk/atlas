@@ -1,6 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
 
 export type Vec = readonly [number, number, number];
+type Flat = readonly [number, number];
 
 const tint = new Color();
 const u = new Vector3();
@@ -14,6 +15,11 @@ export class Shape {
   private color: number[] = [];
   private index: number[] = [];
   private paint: [number, number, number] = [1, 1, 1];
+  /** For every vertex the number of its house, and whether it hangs on the plane the house is cut at. */
+  private house: number[] = [];
+  private peaks: number[] = [];
+  /** The house that the faces to come belong to, see `Cutaway`; 0 is never opened. */
+  unit = 0;
 
   get triangles(): number {
     return this.index.length / 3;
@@ -26,12 +32,47 @@ export class Shape {
     return this;
   }
 
-  private vertex(p: Vec, n: Vector3, tu: number, tv: number, shade: number): number {
+  private vertex(p: Vec, n: Vector3, tu: number, tv: number, shade: number, hung = 0): number {
     this.position.push(p[0], p[1], p[2]);
     this.normal.push(n.x, n.y, n.z);
     this.uv.push(tu, tv);
     this.color.push(this.paint[0] * shade, this.paint[1] * shade, this.paint[2] * shade);
+    this.house.push(this.unit, hung);
+    this.peaks[this.unit] = Math.max(this.peaks[this.unit] ?? 0, p[1]);
     return this.position.length / 3 - 1;
+  }
+
+  /**
+   * One wall of an open house: its thickness as seen from above, and its side as seen from the room. `a → b` is
+   * the outer edge, `d → c` the inner one. Until the house is cut the upper corners lie on the ground, then they
+   * rise to the cut; `high` is how high that is.
+   */
+  opened(a: Flat, b: Flat, c: Flat, d: Flat, high: number): this {
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (long < 0.05) return this;
+    const up = new Vector3(0, 1, 0);
+    const room = new Vector3((b[1] - a[1]) / long, 0, (a[0] - b[0]) / long);
+    const thick = Math.hypot(d[0] - a[0], d[1] - a[1]);
+    const [p, q, r, s] = [
+      this.vertex([a[0], 0, a[1]], up, 0, 0, 1.5, 2),
+      this.vertex([b[0], 0, b[1]], up, long, 0, 1.5, 2),
+      this.vertex([c[0], 0, c[1]], up, long, thick, 1.5, 2),
+      this.vertex([d[0], 0, d[1]], up, 0, thick, 1.5, 2),
+    ];
+    this.index.push(p, q, r, p, r, s);
+    const [t, u0, v0, w] = [
+      this.vertex([c[0], 0.05, c[1]], room, 0, 0, 0.5),
+      this.vertex([d[0], 0.05, d[1]], room, long, 0, 0.5),
+      this.vertex([d[0], 0, d[1]], room, long, high, 0.8, 1),
+      this.vertex([c[0], 0, c[1]], room, 0, high, 0.8, 1),
+    ];
+    this.index.push(t, u0, v0, t, v0, w);
+    return this;
+  }
+
+  /** The highest point of a house. */
+  peak(unit: number): number {
+    return this.peaks[unit] ?? 0;
   }
 
   /**
@@ -224,6 +265,7 @@ export class Shape {
     g.setAttribute("normal", new Float32BufferAttribute(this.normal, 3));
     g.setAttribute("uv", new Float32BufferAttribute(this.uv, 2));
     g.setAttribute("color", new Float32BufferAttribute(this.color, 3));
+    if (this.house.some((x) => x > 0)) g.setAttribute("house", new Float32BufferAttribute(this.house, 2));
     g.setIndex(this.index);
     return g;
   }
