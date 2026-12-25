@@ -8,6 +8,7 @@ import { BarracksView } from "../Barracks";
 import type { Roster } from "../data";
 import { server } from "./api";
 import { Leaders } from "./Leaders";
+import { wish } from "./wish";
 
 /** House after house: every answer brings the army as it is after it. */
 async function takeAll(ids: readonly string[]): Promise<ArmyView> {
@@ -68,8 +69,10 @@ export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSou
           const first = view.nation === null;
           act(
             server.chooseNation(nation).then((army) => {
-              // The captain has given something for the first house: the next thing is a place for it.
-              if (first) window.location.hash = hrefOf.castle;
+              // The captain has given something for the first house: the next thing is a place for it. Whoever was
+              // on the way to a battle goes on.
+              if (first) window.location.hash = wish.back ?? hrefOf.castle;
+              wish.back = null;
               return army;
             }),
           );

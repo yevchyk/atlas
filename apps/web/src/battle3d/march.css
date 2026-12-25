@@ -263,6 +263,15 @@
 .as-foes .ui-ring {
   width: 54px;
 }
+/* A short page: a column of faces would stand over the name and the words. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .fb .as-foes {
+    grid-auto-flow: column;
+  }
+  .as-foes .ui-ring {
+    width: 46px;
+  }
+}
 .as-foes b {
   position: absolute;
   right: -3px;

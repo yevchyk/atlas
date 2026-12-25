@@ -46,6 +46,8 @@ export interface CastleTownProps extends Household, Doings {
   onPut?: (thing: string, place: number | null) => void;
   /** Whose name stands on a postcard of the yard. */
   owner?: string;
+  /** Goes along with a postcard of the yard: the way in for a friend. */
+  invitation?: string;
 }
 
 const nothing: ReadonlyArray<string | null> = [];
@@ -201,7 +203,8 @@ export function CastleTown(p: CastleTownProps) {
       onDecor={decor && onPut ? openDecor : undefined}
       presents={guests && onTable(guests)}
       onTable={() => setAtTable(true)}
-      atTable={atTable}
+      atTable={atTable && onTable(guests ?? []).length > 0}
+      onGuests={guests && (() => setAtTable(true))}
       waits={decor && place === null ? fresh(decor, "seen").length : 0}
       camera={camera}
     >
@@ -216,8 +219,8 @@ export function CastleTown(p: CastleTownProps) {
           onClose={() => setPlace(null)}
         />
       )}
-      {letter && <Letter card={letter} onClose={() => setLetter(null)} />}
-      {atTable && guests && <GuestList guests={guests} onClose={() => setAtTable(false)} />}
+      {letter && <Letter card={letter} words={p.invitation} onClose={() => setLetter(null)} />}
+      {atTable && guests && !letter && <GuestList guests={guests} onInvite={send} onClose={() => setAtTable(false)} />}
       {p.message && (
         <p className="town-said ui-panel" role="status">
           {p.message}

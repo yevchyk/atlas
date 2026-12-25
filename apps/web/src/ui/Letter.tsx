@@ -14,11 +14,16 @@ function firstCard(): boolean {
   return true;
 }
 
-/** The picture as it will be sent, and one key: the phone's own way to share, or the file itself. */
-export function Letter({ card, onClose }: { card: Postcard; onClose: () => void }) {
+/**
+ * The picture as it will be sent, and one key: the phone's own way to share, or the file itself. `words` go along with
+ * the picture: an invitation with its link.
+ */
+export function Letter(p: { card: Postcard; words?: string | undefined; onClose: () => void }) {
+  const { card, words, onClose } = p;
   /** Drawn once: what happens behind the sheet meanwhile does not change it. */
   const what = useRef(card).current;
   const [first, setFirst] = useState(false);
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (firstCard()) setFirst(true);
   }, []);
@@ -51,14 +56,32 @@ export function Letter({ card, onClose }: { card: Postcard; onClose: () => void 
           <button
             type="button"
             className="fb-main wide"
-            onClick={() => navigator.share({ files: [ready.file] }).catch(() => undefined)}
+            onClick={() =>
+              navigator.share({ files: [ready.file], ...(words ? { text: words } : {}) }).catch(() => undefined)
+            }
           >
             Надіслати
           </button>
         ) : (
-          <a className="fb-main wide" href={ready.url} download={ready.file.name}>
-            Зберегти
-          </a>
+          <>
+            <a className={`${words ? "fb-quiet" : "fb-main"} wide`} href={ready.url} download={ready.file.name}>
+              Зберегти
+            </a>
+            {words && (
+              <button
+                type="button"
+                className="fb-main wide"
+                onClick={() =>
+                  navigator.clipboard?.writeText(words).then(
+                    () => setCopied(true),
+                    () => undefined,
+                  )
+                }
+              >
+                {copied ? "Скопійовано" : "Взяти посилання"}
+              </button>
+            )}
+          </>
         ))
       }
     >
@@ -73,7 +96,11 @@ export function Letter({ card, onClose }: { card: Postcard; onClose: () => void 
           alt={ready ? `${what.title}. ${what.lines.join(" ")}` : "Малюємо…"}
         />
       )}
-      {first && <p className="ui-letter-say">Де це було, листівка не каже.</p>}
+      {words ? (
+        <p className="ui-letter-say">Разом піде посилання у твій двір. Де стоїть замок, воно не каже.</p>
+      ) : (
+        first && <p className="ui-letter-say">Де це було, листівка не каже.</p>
+      )}
     </Sheet>
   );
 }

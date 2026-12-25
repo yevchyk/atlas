@@ -19,10 +19,11 @@ import { DuelPage } from "./DuelPage";
 import { LairBattle } from "./LairBattle";
 import { NightPage } from "./Night";
 import { OnlineArmy } from "./OnlineArmy";
-import { OnlineBattles, wish } from "./OnlineBattles";
+import { OnlineBattles } from "./OnlineBattles";
 import { OnlineCastle } from "./OnlineCastle";
 import { RemoteFieldGame } from "./remote";
 import { seenTick, setSeenTick } from "./seen";
+import { wish } from "./wish";
 import "../battle3d.css";
 
 const captainsGift = async () => ({ loot: await server.lesson(), say: "Дарунок Яреми на перший дім" });

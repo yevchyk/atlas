@@ -14,9 +14,7 @@ import { Beam } from "../Weigh";
 import { server } from "./api";
 import { mapSource, NewBattle } from "./NewBattle";
 import { type Push, usePush } from "./push";
-
-/** The field a finished battle leads to: opened once, as soon as the table is there. */
-export const wish: { scenario: string | null } = { scenario: null };
+import { wish } from "./wish";
 
 interface Props {
   known: Roster;

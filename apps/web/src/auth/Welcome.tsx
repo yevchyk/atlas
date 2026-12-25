@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, api } from "../api";
+import { isInvited } from "../castle/invite";
 import { sceneOf } from "../ui/art";
 import { Sheet } from "../ui/Sheet";
 import type { Player, SessionState } from "./session";
@@ -17,6 +18,8 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const joining = mode === "guest";
+  /** A friend has sent them the way to a yard: the game can wait, the gate is open. */
+  const invited = isInvited(window.location.hash);
 
   const enter = async (path: string, body?: unknown) => {
     setError("");
@@ -46,9 +49,13 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
       </div>
       <div className="wl-in">
         <h1 className="ui-cast">Атлас</h1>
-        <p>На вулицях твого міста завелися чорти, відьми й велетні. Виходь, збирай військо й тримай свій замок.</p>
+        <p>
+          {invited
+            ? "Тебе кличуть у гості. Назвись, і хвіртка відчиниться."
+            : "На вулицях твого міста завелися чорти, відьми й велетні. Виходь, збирай військо й тримай свій замок."}
+        </p>
         <button type="button" className="fb-main" onClick={open("guest")}>
-          Почати гру
+          {invited ? "Зайти у двір" : "Почати гру"}
         </button>
         <button type="button" className="fb-quiet" onClick={open("login")}>
           Я вже граю
@@ -70,7 +77,7 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
           title={joining ? "Як тебе кликати?" : "З поверненням"}
           actions={
             <button type="submit" form="wl-form" className="fb-main wide" disabled={busy}>
-              {joining ? "У гру" : "Увійти"}
+              {joining ? (invited ? "У двір" : "У гру") : "Увійти"}
             </button>
           }
           onClose={() => setMode(null)}

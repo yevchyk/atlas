@@ -14,6 +14,7 @@ import { type OwnSquad, strongest, within } from "../squads";
 import { Weigh } from "../Weigh";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
+import { wish } from "./wish";
 import "../battle3d.css";
 import "../march.css";
 
@@ -119,6 +120,7 @@ export function Assault(p: {
   const { bold, loot, foes = [], hint } = target;
   const few = bold ? within(all, known.troops, bold.worth) : [];
   const worth = worthOf(squads, known);
+  const theirs = typeof target.worth === "function" ? target.worth(worth) : target.worth;
   const isBold = bold !== undefined && squads.length > 0 && worth <= bold.worth;
   // Nothing to choose when the whole army is small enough, or no squad is.
   const offers = few.length > 0 && few.length < all.length;
@@ -170,11 +172,7 @@ export function Assault(p: {
           {hint && <p>{hint}</p>}
         </header>
         <section className="ui-panel">
-          <Weigh
-            own={worth}
-            foe={typeof target.worth === "function" ? target.worth(worth) : target.worth}
-            foeName={target.foeName ?? "Вороги"}
-          />
+          {worth + theirs > 0 && <Weigh own={worth} foe={theirs} foeName={target.foeName ?? "Вороги"} />}
           {target.about}
           {loot && (
             <div className="as-loot">
@@ -188,7 +186,7 @@ export function Assault(p: {
             </div>
           )}
           {army.nation === null ? (
-            <p className="fb-hint">Спершу обери фракцію у «Війську», і матимеш своїх бійців.</p>
+            <p className="fb-hint">Обери фракцію, і перші бійці твої.</p>
           ) : (
             <>
               {offers && (
@@ -236,8 +234,14 @@ export function Assault(p: {
             {busy ? "Шукаємо поле…" : p.verb}
           </button>
         ) : (
-          <a className="fb-main wide" href={hrefOf.army}>
-            До війська
+          <a
+            className="fb-main wide"
+            href={hrefOf.army}
+            onClick={() => {
+              if (army.nation === null) wish.back = window.location.hash;
+            }}
+          >
+            {army.nation === null ? "Обрати фракцію" : "До війська"}
           </a>
         )}
       </footer>

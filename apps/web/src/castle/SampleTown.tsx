@@ -24,6 +24,7 @@ import buildingsJson from "../../../../content/buildings.json";
 import rulesJson from "../../../../content/castle/rules.json";
 import { roster, sources } from "../battle3d/data";
 import { CastleTown } from "./CastleTown";
+import { inviteTo } from "./invite";
 import { decorRules } from "./shelf";
 
 const all: Building[] = buildingsJson.map((b) => buildingSchema.parse(b));
@@ -96,6 +97,16 @@ export function SampleTown({
         "shelf" in deed && deed.shelf === "witch" ? { have: 2, of: 4 } : { have: 1, of: 1 },
       ]),
     ),
+    guests: [
+      { name: "Соломія", at: new Date().toISOString(), present: "loaf", stood: null, castle: null },
+      {
+        name: "Павло",
+        at: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+        present: null,
+        stood: true,
+        castle: null,
+      },
+    ],
   }));
   const [message, setMessage] = useState<string | null>(null);
   const [beat, setBeat] = useState(() => Date.now());
@@ -223,6 +234,7 @@ export function SampleTown({
         balances={state.balances}
         message={message}
         decor={decor}
+        invitation={inviteTo("lab", window.location)}
         onPut={(thing, place) =>
           setDecor((d) => ({ ...d, places: arrange(d.places, decorRules.places, thing, place) }))
         }

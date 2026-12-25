@@ -23,6 +23,7 @@ import { tell } from "../ui/news";
 import { troubleText } from "../ui/trouble";
 import { Wallet } from "../ui/Wallet";
 import { creatureName } from "./creatures";
+import { inviteTo } from "./invite";
 import { PlaceCastle } from "./PlaceCastle";
 import { TownWait } from "./TownWait";
 
@@ -226,6 +227,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
             decor={decor}
             onPut={put}
             owner={owner}
+            invitation={inviteTo(castle.id, window.location)}
             onWalls={toWalls}
             onList={() => {
               setFlight(false);

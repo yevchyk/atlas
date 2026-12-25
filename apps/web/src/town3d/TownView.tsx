@@ -135,6 +135,8 @@ export function TownView(p: {
   onTable?: (() => void) | undefined;
   /** The eye stays at the table while this is true. */
   atTable?: boolean | undefined;
+  /** Who has come to see the yard, and the way to call a friend. */
+  onGuests?: (() => void) | undefined;
   /** Opens the things of the green. `waits`: so many of them the player has not seen yet. */
   onDecor?: (() => void) | undefined;
   waits?: number | undefined;
@@ -526,6 +528,11 @@ export function TownView(p: {
               <img src={decorOf("stork") ?? ""} alt="" height={34} />
               Прикраси
               {(p.waits ?? 0) > 0 && <i className="town-waits">{p.waits}</i>}
+            </button>
+          )}
+          {p.onGuests && (
+            <button type="button" className="fb-quiet" aria-label="Гості" onClick={p.onGuests}>
+              <Icon name="letter" size={28} />
             </button>
           )}
           {p.onList && (
