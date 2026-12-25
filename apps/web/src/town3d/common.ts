@@ -32,6 +32,7 @@ import {
 } from "./kit";
 import type { Stuff } from "./paints";
 import type { Style } from "./plan";
+import { container } from "./zona";
 
 /** Draws a building of a level, around 0, 0, with its front to the south. */
 export type Maker = (s: Stuff, level: number, style: Style) => void;
@@ -784,6 +785,10 @@ export function cottage(
   seed: number,
 ): void {
   const rng = createRng(500 + seed * 13);
+  if (style.house === "shed" && seed % 5 < 3) {
+    container(s, rng, at, seed);
+    return;
+  }
   const { size } = at;
   const [dx, dy] = [Math.cos(at.yaw), -Math.sin(at.yaw)];
   const b: Box = { x: at.x, y: at.z, a: 3.6 * size, b: 2.4 * size, dx, dy };

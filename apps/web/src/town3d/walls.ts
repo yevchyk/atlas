@@ -5,6 +5,7 @@ import { barrel, brazier, flagpole, lantern, logBox, octagon, pear, plastered, p
 import { type Land, wallLine } from "./land";
 import type { Stuff } from "./paints";
 import { bridge, gate, heights, type Point, type Style } from "./plan";
+import { checkpoint, mast, slabs } from "./zona";
 
 /** The line of the walls has this many corners; the first one is the gate. */
 const corners = 22;
@@ -109,7 +110,8 @@ function tower(s: Stuff, land: Land, at: Point, level: number, style: Style, i: 
   const y = land.heightAt(x, z);
   const zona = style.house === "shed";
   const stone = style.house === "log" ? "#e2dccd" : "#cdc1aa";
-  if (level < 2) {
+  if (level < 2 && zona) mast(s, x, y, z);
+  else if (level < 2) {
     // Logs, a platform for shooters and a hat of shingles.
     const b = rect(x, z, 1.7, 1.7);
     s.stone.dye("#a2978a").box(x, y - 1.6, z, 4.2, 2.4, 4.2, 0, 0.9);
@@ -126,7 +128,7 @@ function tower(s: Stuff, land: Land, at: Point, level: number, style: Style, i: 
         .dye("#a08a70")
         .box(x + (u + v) * 1.1, y + 5.6, z + (v - u) * 1.1, 4.4, 1, 0.12, u === v ? Math.PI / 2 : 0);
     }
-    roofed(s, style, rect(x, z, 2.35, 2.3), y + 8.1, 2.3, { as: zona ? "rust" : "shingle", hip: 2.1, eave: 0.6 });
+    roofed(s, style, rect(x, z, 2.35, 2.3), y + 8.1, 2.3, { as: "shingle", hip: 2.1, eave: 0.6 });
   } else if (zona) {
     const high = level > 2 ? 11 : 8.5;
     plastered(s, createRng(i), rect(x, z, 2.4, 2.4), y - 2, y + high, "#b0aea2", {
@@ -195,7 +197,10 @@ function gateHouse(s: Stuff, land: Land, at: Point, level: number, style: Style)
       for (const f of [0.18, 0.75]) s.metal.dye("#5b5a58").box(dx, y + h * f, dz - 1.2, 0.28, 0.18, 2.4, yaw);
     }
   };
-  if (level < 2) {
+  if (level < 2 && zona) {
+    checkpoint(s, x, y, z);
+    flagpole(s, x + 4.1, z, 4.4, style, y + 2.9, 1.2);
+  } else if (level < 2) {
     for (const k of [-1, 1]) {
       const px = x + k * (wide / 2 + 1.1);
       logBox(s, rect(px, z, 1, 1.5), y - 1, y + 5.2, "#8a6f52", 0.2);
@@ -208,7 +213,7 @@ function gateHouse(s: Stuff, land: Land, at: Point, level: number, style: Style)
     for (const u of [-1, -0.33, 0.33, 1])
       for (const v of [-1, 1]) post(s, x + u * 4.8, z + v * 1.9, y + 5.2, y + 7.6, 0.24);
     for (const v of [-1, 1]) s.planks.dye("#a08a70").box(x, y + 5.4, z + v * 2, 9.8, 0.9, 0.12);
-    roofed(s, style, rect(x, z, 5, 2.1), y + 7.6, 2.3, { as: zona ? "rust" : "shingle", hip: 1.6, eave: 0.7 });
+    roofed(s, style, rect(x, z, 5, 2.1), y + 7.6, 2.3, { as: "shingle", hip: 1.6, eave: 0.7 });
     doors(4.2, 0.6);
     flagpole(s, x, z, 3, style, y + 9.8, 1.2);
   } else {
@@ -311,8 +316,9 @@ export function buildWalls(s: Stuff, land: Land, level: number, style: Style): v
     if (i === line.length - 1) to = aside(to, a);
     if (level < 2) {
       const m = mid(from, to);
-      palisade(s, land, from, m, 7 + i);
-      palisade(s, land, m, to, 70 + i);
+      const fence = zona ? slabs : palisade;
+      fence(s, land, from, m, 7 + i);
+      fence(s, land, m, to, 70 + i);
     } else {
       const tone = zona ? "#a9a79b" : style.house === "log" ? "#ddd6c6" : "#c4b9a3";
       curtain(s, land, from, to, level > 2 ? 5.4 : 4.2, tone, zona ? "concrete" : "stone", level > 2 && i % 3 !== 1);
