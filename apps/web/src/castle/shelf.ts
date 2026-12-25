@@ -33,20 +33,27 @@ export function onwards(view: DecorView, thing: string, place: number): { thing:
   return next !== undefined && room !== undefined ? { thing: next, place: room } : { thing, place };
 }
 
-const seenKey = "atlas.decor.seen";
-/** Earned things the player has already been told about, on this device. */
-export function unseen(view: DecorView): string[] {
-  let seen: string[] = [];
+/**
+ * What this device remembers of the shelf: `told` by the strip of good news, `seen` on the open shelf. A thing is
+ * told about once, and the number on the key goes away as soon as the player has looked.
+ */
+export type Memory = "told" | "seen";
+const keyOf = (memory: Memory) => `atlas.decor.${memory}`;
+
+/** Earned things without a place that this device does not remember yet. */
+export function fresh(view: DecorView, memory: Memory): string[] {
+  let old: string[] = [];
   try {
-    seen = JSON.parse(localStorage.getItem(seenKey) ?? "[]") as string[];
+    old = JSON.parse(localStorage.getItem(keyOf(memory)) ?? "[]") as string[];
   } catch {
-    // A private window tells everything anew.
+    // A private window finds everything new.
   }
-  return waiting(view).filter((id) => !seen.includes(id));
+  return waiting(view).filter((id) => !old.includes(id));
 }
-export function markSeen(view: DecorView): void {
+export function remember(view: DecorView, memory: Memory): void {
   try {
-    localStorage.setItem(seenKey, JSON.stringify(decorRules.things.map((t) => t.id).filter((id) => earned(view, id))));
+    const all = decorRules.things.map((t) => t.id).filter((id) => earned(view, id));
+    localStorage.setItem(keyOf(memory), JSON.stringify(all));
   } catch {
     // The same.
   }

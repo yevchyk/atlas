@@ -13,7 +13,7 @@ import { Decor, firstPlace } from "./Decor";
 import { type Doings, take } from "./doings";
 import { workNames } from "./HousePanel";
 import { useNow } from "./now";
-import { markSeen, thingOf, unseen, waiting } from "./shelf";
+import { fresh, remember, thingOf } from "./shelf";
 import { advised, affordable, guarded, menAt, type YardHouse, yardOf } from "./yard";
 
 /** So many hammers over the town have a name beside them: the advice comes first, the rest is only marked. */
@@ -117,14 +117,15 @@ export function CastleTown(p: CastleTownProps) {
   const openDecor = useCallback(() => {
     if (!decor) return;
     setChosen(null);
-    markSeen(decor);
+    remember(decor, "seen");
     setPlace(firstPlace(decor));
   }, [decor]);
   // Something has been earned since the last time: it is said once.
-  const fresh = decor && onPut && owner ? unseen(decor)[0] : undefined;
+  const earned = decor && onPut && owner ? fresh(decor, "told")[0] : undefined;
   useEffect(() => {
-    const thing = fresh ? thingOf(fresh) : undefined;
-    if (!thing) return;
+    const thing = earned ? thingOf(earned) : undefined;
+    if (!thing || !decor) return;
+    remember(decor, "told");
     tell({
       id: `decor:${thing.id}`,
       sign: <img src={decorOf(thing.id) ?? ""} alt="" />,
@@ -132,7 +133,7 @@ export function CastleTown(p: CastleTownProps) {
       about: thing.memory,
       open: openDecor,
     });
-  }, [fresh, openDecor]);
+  }, [earned, decor, openDecor]);
   const send = () => {
     const picture = camera.current?.(letterSize.width, letterSize.height);
     if (!picture) return;
@@ -167,7 +168,7 @@ export function CastleTown(p: CastleTownProps) {
       onPlace={setPlace}
       onTouched={words}
       onDecor={decor && onPut ? openDecor : undefined}
-      waits={decor ? waiting(decor).length : 0}
+      waits={decor && place === null ? fresh(decor, "seen").length : 0}
       camera={camera}
     >
       {house && <ChosenHouse key={house.id} {...p} house={house} now={now} doings={p} onChoose={setChosen} />}

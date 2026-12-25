@@ -127,7 +127,7 @@ export function TownView(p: {
   onPlace: (place: number) => void;
   /** Words of a thing that was touched, the next ones every time. */
   onTouched: (thing: string) => { name: string; line: string } | null;
-  /** Opens the things of the green. `waits`: so many of them have not found their place yet. */
+  /** Opens the things of the green. `waits`: so many of them the player has not seen yet. */
   onDecor?: (() => void) | undefined;
   waits?: number | undefined;
   /** Gets a way to photograph the green for a postcard. */
