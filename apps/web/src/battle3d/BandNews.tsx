@@ -21,6 +21,7 @@ export function BandNewsList({ news, known }: { news: readonly BandNews[]; known
               : n.what === "named"
                 ? `${troop} дістали ім'я.`
                 : [
+                    n.kills !== undefined && `Здолано ворогів: ${n.kills}.`,
                     n.rank !== undefined && `Тепер вони ${veterans.ranks[n.rank]?.name.toLowerCase()}.`,
                     n.scar && "Новий шрам.",
                   ]

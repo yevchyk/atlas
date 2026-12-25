@@ -15,7 +15,7 @@ import {
   type Troop,
 } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
-import type { FieldScenarioSquads, OwnSquads } from "./api";
+import type { FieldScenarioSquads, NamedSquads, OwnSquads } from "./api";
 import {
   alongLine,
   cellAt,
@@ -359,12 +359,13 @@ export function militiaOf(
 }
 
 /** The defenders: a castellan leads, the militia is marked as nobody's own. */
-function defenders(nation: PlayerNation, garrison: OwnSquads, militia: OwnSquads, rules: FortRules) {
+function defenders({ nation, garrison, militia, bands = [] }: Stronghold, rules: FortRules) {
   const castellan = rules.garrison.castellans[nation];
-  const all: FieldScenarioSquads = [...garrison, ...militia.map((m) => ({ ...m, temporary: true }))];
-  // The largest crowd is the safest place to command from.
-  const lead = all.reduce((best, s, i) => ((s.count ?? 0) > (all[best]?.count ?? 0) ? i : best), 0);
-  return all.map((s, i) => (i === lead && castellan ? { ...s, hero: { id: "castellan", ...castellan } } : s));
+  const nameless: FieldScenarioSquads = [...garrison, ...militia.map((m) => ({ ...m, temporary: true }))];
+  // The largest crowd is the safest place to command from. Those with a name of their own keep it on their banner.
+  const lead = nameless.reduce((best, s, i) => ((s.count ?? 0) > (nameless[best]?.count ?? 0) ? i : best), 0);
+  const led = nameless.map((s, i) => (i === lead && castellan ? { ...s, hero: { id: "castellan", ...castellan } } : s));
+  return [...led, ...bands];
 }
 
 /** Somebody's castle on its ground, with everybody and everything that defends it. */
@@ -378,6 +379,8 @@ export interface Stronghold {
   pieces: readonly FortPiece[];
   garrison: OwnSquads;
   militia: OwnSquads;
+  /** Named squads come to the walls only where nobody dies for good: at night, and to try the walls. */
+  bands?: NamedSquads;
   doctrine: StrategyId;
 }
 
@@ -398,7 +401,7 @@ export function castleScenario(
     defender: {
       name: `Замок · ${hold.owner}`,
       doctrine: hold.doctrine,
-      squads: defenders(hold.nation, hold.garrison, hold.militia, rules),
+      squads: defenders(hold, rules),
     },
     structures: fortOnField(hold.pieces, hold.castle, rules),
   };

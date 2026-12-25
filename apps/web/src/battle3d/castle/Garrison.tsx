@@ -3,6 +3,7 @@ import type { Army } from "@atlas/shared";
 import { Sheet } from "../../ui/Sheet";
 import { many } from "../../ui/words";
 import { type Roster, fortRules as rules } from "../data";
+import { Faces } from "../Faces";
 import { SquadPicker } from "../SquadPicker";
 import { doctrines } from "../words";
 
@@ -31,10 +32,23 @@ export function Garrison(p: {
           onSquads={(squads) => p.onChange({ garrison: squads })}
         />
         <p className="fb-hint">
-          На стінах місце для {many(rules.garrison.most, ["загону", "загонів", "загонів"])}, решта спить. Іменні загони
-          бережуть сили для походів. Містяни стануть самі: {militia.join(", ")}.
+          На стінах місце для {many(rules.garrison.most, ["загону", "загонів", "загонів"])}, решта спить. Містяни
+          стануть самі: {militia.join(", ")}.
         </p>
       </section>
+      {fort.bands.length > 0 && (
+        <section className="fb-army">
+          <div className="fb-army-head">
+            <h2>Проти орди стануть і вони</h2>
+          </div>
+          <Faces
+            squads={fort.bands.map(({ troop, count, band }) => ({ troop, count, name: band.name }))}
+            known={known}
+            side="own"
+          />
+          <p className="fb-hint">Іменні загони, які вдома. В облогу їх не пускають: там гинуть насправді.</p>
+        </section>
+      )}
       <section className="fb-army">
         <div className="fb-army-head">
           <h2>Як тримають замок</h2>

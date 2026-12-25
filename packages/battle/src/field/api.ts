@@ -7,6 +7,7 @@ import type {
   PlayerNation,
   ResourceId,
   SpellId,
+  SquadBand,
 } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import type { FieldFrame } from "./film";
@@ -60,6 +61,9 @@ export interface LairPreview {
 
 export type FieldScenarioSquads = FieldScenario["attacker"]["squads"];
 
+/** Squads with a name of their own as they stand on the field, with everything they have learned. */
+export type NamedSquads = Array<{ troop: string; count: number; band: SquadBand }>;
+
 /** GET /field/fort: the ground around the player's castle and what stands on it. */
 export interface FortView {
   castleId: string;
@@ -72,6 +76,8 @@ export interface FortView {
   /** A sensible fort for this ground, for those who do not want to draw. */
   ready: FortPiece[];
   garrison: OwnSquads;
+  /** Named squads at home: they come to the walls by themselves when the night horde does. */
+  bands: NamedSquads;
   /** Townsfolk who stand by the castle in any case. */
   militia: OwnSquads;
   doctrine: StrategyId;
@@ -111,6 +117,8 @@ export interface NightView {
     loot: Partial<Record<ResourceId, number>>;
     /** Those of the horde who stay with the castle. */
     joined: Army;
+    /** The named squad that did the most on the walls, and what the night has taught it. */
+    star?: BandNews;
     /** The owner has taken what the night brought. */
     seen: boolean;
     replay: boolean;
@@ -185,6 +193,8 @@ export interface BandNews {
   /** Its new rank, when the battle has raised it. */
   rank?: number;
   scar?: boolean;
+  /** How many enemies it has felled: told about the best on the walls at night. */
+  kills?: number;
 }
 
 /** A leader has reached a new level: what it has brought. */

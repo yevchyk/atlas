@@ -53,6 +53,7 @@ export function DemoCastle({
           townHall,
           ready: readyFort(grid, ground.castle, ground.zones.attacker, rules, townHall),
           militia: militiaOf(nation, townHall, rules, known.troops),
+          bands: [],
           besieged: false,
           ...loadPlan(),
         });

@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { type BandNews, type FieldContext, type SentSquads, type Squad, taleOf } from "@atlas/battle/field";
+import {
+  type BandNews,
+  type FieldContext,
+  type NamedSquads,
+  type SentSquads,
+  type Squad,
+  taleOf,
+} from "@atlas/battle/field";
 import {
   type Army,
   addToArmy,
@@ -67,6 +74,60 @@ export async function listBands(
         ? [{ id, troop, name, battles, kills, traits, where: fallen_where ?? "", at: fallen_at.toISOString() }]
         : [],
     ),
+  };
+}
+
+/** Those who are at home now, as they stand on the walls at night. */
+export async function bandsAtHome(db: Pool | PoolClient, playerId: string): Promise<NamedSquads> {
+  const { rows } = await db.query<BandRow>(
+    `SELECT * FROM army_bands
+     WHERE player_id = $1 AND fallen_at IS NULL AND battle_id IS NULL AND fighters > 0 ORDER BY created_at`,
+    [playerId],
+  );
+  const { veterans: rules } = loadFieldContent();
+  return rows.map((r) => ({ troop: r.troop, count: r.fighters, band: bandInBattle(rules, r.id, bandOf(r)) }));
+}
+
+/**
+ * The night is over: the named squad that has done the most on the walls is a battle wiser. Nobody dies at night, so
+ * there are no scars and nobody is missing. Null when none of them has done anything to speak of.
+ */
+export async function honourNight(
+  client: PoolClient,
+  playerId: string,
+  { squads, won }: { squads: readonly Squad[]; won: boolean },
+  troops: FieldContext["troops"],
+): Promise<BandNews | null> {
+  const { veterans: rules } = loadFieldContent();
+  const [best] = squads
+    .filter((s) => s.side === "defender" && s.band && s.kills >= rules.leastKills)
+    .sort((a, b) => b.kills - a.kills);
+  const troop = best && troops[best.troop];
+  if (!troop || !best.band) return null;
+  const { rows } = await client.query<BandRow>(
+    "SELECT * FROM army_bands WHERE player_id = $1 AND id = $2 AND fallen_at IS NULL FOR UPDATE",
+    [playerId, best.band.id],
+  );
+  if (!rows[0]) return null;
+  const before = bandOf(rows[0]);
+  const tale = taleOf(best, troop, { won, returnShare: 100 });
+  const after = bandAfter(rules, before, { ...tale, alive: tale.sent, back: before.count }) ?? before;
+  // It may be in another battle already: only what it has learned is written down.
+  await client.query("UPDATE army_bands SET battles = $2, wins = $3, kills = $4, traits = $5 WHERE id = $1", [
+    rows[0].id,
+    after.battles,
+    after.wins,
+    after.kills,
+    JSON.stringify(after.traits),
+  ]);
+  const rank = rankOf(rules, after.battles);
+  return {
+    what: "wiser",
+    name: before.name,
+    troop: before.troop,
+    kills: best.kills,
+    traits: after.traits.filter((t) => !before.traits.includes(t)),
+    ...(rank > rankOf(rules, before.battles) ? { rank } : {}),
   };
 }
 

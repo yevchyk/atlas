@@ -217,6 +217,7 @@ describe("a drill at one's own walls", () => {
     const troops = Object.fromEntries(troopListSchema.parse(read("troops.json")).map((t) => [t.id, t]));
     const { castle, zones, grid } = stand(map);
     const garrison = [{ troop: "kozak", count: 40 }];
+    const band = { id: "b1", name: "Кожна п'ята", rank: 1, scars: 0, traits: [], drill: { power: 3 } };
     const scenario = drillScenario(
       {
         mapId: map.id,
@@ -226,6 +227,7 @@ describe("a drill at one's own walls", () => {
         zones,
         pieces: readyFort(grid, castle, zones.attacker, rules, 1),
         garrison,
+        bands: [{ troop: "kozak", count: 60, band }],
         militia: militiaOf("volnytsia", 1, rules, troops),
         doctrine: "defensive",
       },
@@ -237,8 +239,11 @@ describe("a drill at one's own walls", () => {
     const context = { rules: fieldRulesSchema.parse(read("field.json")), troops };
     const { battle, grid: ground } = startScenario(map, scenario, context, "drill", 5);
     const own = battle.squads.filter((s) => s.side === "defender");
-    expect(own.filter((s) => s.temporary)).toHaveLength(own.length - garrison.length);
-    expect(own.filter((s) => s.hero?.id === "castellan")).toHaveLength(1);
+    expect(own.filter((s) => s.temporary)).toHaveLength(own.length - garrison.length - 1);
+    // The largest crowd is led by the castellan, but a squad with a name keeps it.
+    const [led, ...more] = own.filter((s) => s.hero?.id === "castellan");
+    expect([led?.band, more.length]).toEqual([undefined, 0]);
+    expect(own.find((s) => s.band)).toMatchObject({ name: "Кожна п'ята", hero: null, temporary: false });
     expect(battle.siege).toBe(true);
     playField(battle, ground, context, 400, ["attacker", "defender"]);
     expect(battle.phase).toBe("over");

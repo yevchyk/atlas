@@ -123,7 +123,8 @@ export function Result(p: {
       {beast ? (
         <NewBeast key={beast} id={beast} known={roster} onClose={() => setTold([...told, beast])} />
       ) : (
-        spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />
+        // Not over a page the player has opened meanwhile.
+        !open && !letter && spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />
       )}
     </div>
   );

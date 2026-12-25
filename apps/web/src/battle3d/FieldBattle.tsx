@@ -916,9 +916,10 @@ export function FieldBattle(props: Props) {
                       chosen={chosen.includes(s.id)}
                       guide={pointed === s.id}
                       onTap={() => {
-                        touchCard(s.id);
-                        // A card of somebody out of sight also leads the eye there.
-                        if (!aim && !chosen.includes(s.id) && !scene.current?.inSight(s.id)) fly(s.id);
+                        // A card of somebody out of sight leads the eye there; only a squad that is seen is let go.
+                        const far = !aim && !scene.current?.inSight(s.id);
+                        if (far) fly(s.id);
+                        if (!far || group || !chosen.includes(s.id)) touchCard(s.id);
                       }}
                       onHold={() => fly(s.id)}
                     />

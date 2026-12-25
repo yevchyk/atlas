@@ -1,4 +1,5 @@
-import type { NightPlan, NightReplay, NightView } from "@atlas/battle/field";
+import { randomUUID } from "node:crypto";
+import type { FortView, NightPlan, NightReplay, NightView } from "@atlas/battle/field";
 import { playField, startScenario, strengthLeft } from "@atlas/battle/field";
 import { type ArmyView, cellOf, type FortPiece, lastNight, type NoteView } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
@@ -163,6 +164,41 @@ describe.skipIf(!hasTestDatabase)("the night horde", () => {
     setDevClockOffset(dawn + DAY - Date.now());
     const morning = await owner.call<{ night: NightView }>("GET", "/field/night");
     expect(morning.body.night.last).toMatchObject({ horde: body.plan.horde.name, worth: body.plan.worth });
+  });
+
+  it("calls the named squads who are at home to the walls, and the best of them is a battle wiser", async () => {
+    const owner = await lord();
+    const band = (name: string, battle: string | null) =>
+      db.pool.query(
+        `INSERT INTO army_bands (id, player_id, troop, name, fighters, battles, battle_id)
+         VALUES ($1, $2, 'kozak', $3, 40, 2, $4)`,
+        [randomUUID(), owner.id, name, battle],
+      );
+    const story = async () =>
+      (
+        await db.pool.query(
+          "SELECT name, fighters, battles, kills, scars FROM army_bands WHERE player_id = $1 ORDER BY name",
+          [owner.id],
+        )
+      ).rows;
+    setDevClockOffset(dawn - Date.now());
+    const alone = (await owner.call<{ plan: NightPlan }>("GET", "/field/night/plan")).body.plan;
+    await band("Кожна п'ята", null);
+    await band("У поході", randomUUID());
+    const { fort } = (await owner.call<{ fort: FortView }>("GET", "/field/fort")).body;
+    expect(fort.bands.map((b) => [b.band.name, b.count])).toEqual([["Кожна п'ята", 40]]);
+    const together = (await owner.call<{ plan: NightPlan }>("GET", "/field/night/plan")).body.plan;
+    expect(together.own).toBeGreaterThan(alone.own);
+
+    const { last } = await getNight(db.pool, tiles, owner.id, { now: dawn + DAY });
+    expect(last?.star).toMatchObject({ what: "wiser", name: "Кожна п'ята", troop: "kozak", rank: 1 });
+    const after = [
+      { name: "Кожна п'ята", fighters: 40, battles: 3, kills: last?.star?.kills, scars: 0 },
+      { name: "У поході", fighters: 40, battles: 2, kills: 0, scars: 0 },
+    ];
+    expect(await story()).toEqual(after);
+    await getNight(db.pool, tiles, owner.id, { now: dawn + DAY + HOUR });
+    expect(await story()).toEqual(after);
   });
 
   it("can be watched again and ends the same way", async () => {

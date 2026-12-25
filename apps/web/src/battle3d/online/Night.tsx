@@ -6,6 +6,7 @@ import { sceneOf } from "../../ui/art";
 import { Price } from "../../ui/Resource";
 import { troubleText } from "../../ui/trouble";
 import { clock, nights } from "../../ui/words";
+import { BandNewsList } from "../BandNews";
 import type { Roster } from "../data";
 import { Faces } from "../Faces";
 import { Icon } from "../icons";
@@ -97,7 +98,7 @@ interface Doings {
 }
 
 export function LastNight({ last, known, busy, said, onWatch, onTake }: Doings & { last: Last }) {
-  const { won, held, loot, joined, broken } = last;
+  const { won, held, loot, joined, broken, star } = last;
   return (
     <>
       <img className="ui-scene" src={sceneOf(won ? `victory-${last.nation}` : "defeat") ?? ""} alt="" />
@@ -133,6 +134,12 @@ export function LastNight({ last, known, busy, said, onWatch, onTake }: Doings &
             <p>
               {broken > 0 ? `Зламано укріплень: ${broken}. ` : ""}Усі живі, скарбниця ціла. {last.advice}
             </p>
+          )}
+          {star && (
+            <div className="ng-joined">
+              <h2>Найкращі на стінах</h2>
+              <BandNewsList news={[star]} known={known} />
+            </div>
           )}
           {some(joined) && (
             <div className="ng-joined">

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  type BandNews,
   type FieldContext,
   type NightPlan,
   type NightReplay,
@@ -31,6 +32,7 @@ import {
   waveWorth,
   whoStays,
 } from "@atlas/shared";
+import { bandsAtHome, honourNight } from "../army/bands";
 import { lockArmy, saveArmy } from "../army/service";
 import { isBesieged } from "../battles/service";
 import { gameNow } from "../clock";
@@ -56,6 +58,7 @@ interface Result {
   broken: number;
   loot: WalletChanges;
   joined: Army;
+  star?: BandNews;
 }
 interface Row extends NightRow {
   castle_id: string;
@@ -100,7 +103,10 @@ async function scenarioFor(
     castle.owner_id,
   ]);
   const { squads } = presentGarrison(hold.fort.garrison, rows[0]?.army ?? {});
-  const stronghold = await strongholdOf(pool, hold, { ...hold.fort, garrison: squads });
+  const stronghold = {
+    ...(await strongholdOf(pool, hold, { ...hold.fort, garrison: squads })),
+    bands: await bandsAtHome(pool, castle.owner_id),
+  };
   const horde = hordeOf(night, rules);
   const crowd = horde.troops.map((troop) => ({ troop }));
   const attacker = {
@@ -216,7 +222,13 @@ async function settle(
     ]);
     // After a won night the townsfolk mend everything themselves.
     if (!won) await breakFort(client, castle.id, standing);
-    return row;
+    const star = await honourNight(client, castle.owner_id, { squads: battle.squads, won }, context.troops);
+    if (!star) return row;
+    const told = await client.query<Row>(
+      `UPDATE castle_nights SET result = $3 WHERE castle_id = $1 AND night = $2 RETURNING ${columns}`,
+      [castle.id, night.date, JSON.stringify({ ...result, star })],
+    );
+    return told.rows[0] ?? row;
   });
 }
 
@@ -227,7 +239,7 @@ function viewOf(
   { best, nation }: { best: number; nation: PlayerNation },
   rules: NightRules,
 ): NonNullable<NightView["last"]> {
-  const { worth, own, foe, broken, loot, joined } = row.result;
+  const { worth, own, foe, broken, loot, joined, star } = row.result;
   return {
     date: row.night,
     nation,
@@ -243,6 +255,7 @@ function viewOf(
     broken,
     loot,
     joined,
+    ...(star ? { star } : {}),
     seen: row.claimed_at !== null,
     replay: row.scenario !== null,
   };
@@ -372,13 +385,19 @@ const nights = (n: number): string => {
   return one >= 2 && one <= 4 && (two < 12 || two > 14) ? `${n} ночі` : `${n} ночей`;
 };
 
-export const morningNote = ({ horde, held }: Pick<Row, "horde" | "held">, rules: NightRules): NoteText => ({
-  title: held > 0 ? "Замок вистояв!" : "Орда прорвалась у замок",
-  text:
-    held > 0
-      ? `${nameOf(horde, rules)} минула, стіни тримають ${nights(held)} поспіль. Здобич чекає.`
-      : `${nameOf(horde, rules)}. Подивись, де зламали стіну, і полагодь до вечора.`,
-});
+export const morningNote = (
+  { horde, held, result }: Pick<Row, "horde" | "held" | "result">,
+  rules: NightRules,
+): NoteText => {
+  const best = result.star ? ` Відзначився загін «${result.star.name}».` : "";
+  return {
+    title: held > 0 ? "Замок вистояв!" : "Орда прорвалась у замок",
+    text:
+      held > 0
+        ? `${nameOf(horde, rules)} минула, стіни тримають ${nights(held)} поспіль.${best} Здобич чекає.`
+        : `${nameOf(horde, rules)}.${best} Подивись, де зламали стіну, і полагодь до вечора.`,
+  };
+};
 
 /** In the morning tells everybody whose castle was visited while they slept. */
 export async function morningRound(

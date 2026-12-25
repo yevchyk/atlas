@@ -18,6 +18,7 @@ import {
   scenarioMap,
 } from "@atlas/battle/field";
 import { type FieldMap, type FortPiece, type PlayerNation, troopWorth, type WalletChanges } from "@atlas/shared";
+import { bandsAtHome } from "../army/bands";
 import { gameSources } from "../army/forge";
 import { castleLevels, isBesieged } from "../battles/service";
 import { gameNow } from "../clock";
@@ -197,6 +198,7 @@ export async function getFort(
     pieces: fort.pieces,
     ready: readyFort(grid, castle, zones.attacker, rules, townHall),
     garrison: fort.garrison,
+    bands: await bandsAtHome(pool, playerId),
     militia: militiaOf(nation, townHall, rules, (await gameSources(pool)).troops),
     doctrine: fort.doctrine,
     besieged: await isBesieged(pool, hold.row.id),
