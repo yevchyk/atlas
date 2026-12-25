@@ -47,8 +47,9 @@ export function Result(p: {
   const { view, side, roster, spoils } = p;
   const [open, setOpen] = useState(false);
   const [letter, setLetter] = useState(false);
-  /** Beasts beaten for the first time: each has its page before the rest is counted. */
-  const [news, setNews] = useState(() => unmet(spoils?.firsts));
+  /** Beasts beaten for the first time: each has its page before the rest is counted. The server may tell a moment later. */
+  const [told, setTold] = useState<readonly string[]>([]);
+  const beast = unmet(spoils?.firsts).find((id) => !told.includes(id));
   const won = view.winner === side;
   const draw = view.winner === "draw";
   const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
@@ -119,8 +120,8 @@ export function Result(p: {
       </div>
       {open && <Details {...p} onClose={() => setOpen(false)} />}
       {letter && <Letter card={cardOf(p)} onClose={() => setLetter(false)} />}
-      {news[0] ? (
-        <NewBeast key={news[0]} id={news[0]} known={roster} onClose={() => setNews((all) => all.slice(1))} />
+      {beast ? (
+        <NewBeast key={beast} id={beast} known={roster} onClose={() => setTold([...told, beast])} />
       ) : (
         spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />
       )}

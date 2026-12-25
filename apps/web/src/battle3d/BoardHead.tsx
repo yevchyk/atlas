@@ -14,6 +14,9 @@ const aimHints = {
   hero: "Торкнись знаку ще раз",
 };
 
+/** Longer names than this are written smaller, letters. */
+const LONG = 13;
+
 /** The upper edge of the board: whom it speaks about, the mana, and the orders in stock. */
 export function BoardHead(p: {
   view: FieldView;
@@ -76,7 +79,7 @@ export function BoardHead(p: {
               : [p.name, p.auto ? "веде отаман" : orderSkill.known() ? `у строю ${men}` : "торкнись загону"];
   const text = (
     <>
-      <b>{name}</b>
+      <b className={name.length > LONG ? "long" : undefined}>{name}</b>
       <small>{about}</small>
     </>
   );

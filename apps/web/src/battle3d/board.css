@@ -198,6 +198,9 @@
 .fb-who b {
   font: 800 17px / 1.1 var(--serif);
 }
+.fb-who b.long {
+  font-size: 14.5px;
+}
 .fb-who small {
   color: #d1c5b2;
   font: 600 13px / 1.2 var(--sans);
