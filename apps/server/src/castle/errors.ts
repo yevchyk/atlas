@@ -10,7 +10,9 @@ export class CastleError extends Error {
       | "no_castle"
       | "relocate_cooldown"
       | "no_nation"
-      | "unknown_faction",
+      | "unknown_faction"
+      | "no_thing"
+      | "not_earned",
     message: string,
     public readonly details?: unknown,
   ) {

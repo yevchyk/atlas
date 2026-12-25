@@ -1,6 +1,6 @@
 import { createRng, type PlayerNation } from "@atlas/shared";
 import type { Place } from "../battle3d/trees";
-import { type Land, lowEdge, nearest, noise, offPlots, offRoad, riverHalf, riverLine, smooth } from "./land";
+import { type Land, lowEdge, nearest, noise, offGreen, offPlots, offRoad, riverHalf, riverLine, smooth } from "./land";
 import { arrival, descent, plots, type Spot } from "./plan";
 
 export interface Woods {
@@ -62,7 +62,7 @@ export function treesOf(
   // Within the walls.
   for (let i = 0; i < 900 * share && places.length < 46 * share; i++) {
     const [x, z] = [(r() * 2 - 1) * 78, (r() * 2 - 1) * 66 + 6];
-    if (lowEdge(x, z) > -7 || offPlots(x, z) < 1.4 || offRoad(x, z) < 2.2) continue;
+    if (lowEdge(x, z) > -7 || offPlots(x, z) < 1.4 || offRoad(x, z) < 2.2 || offGreen(x, z) < 0.6) continue;
     if (taken.some(([a, b, reach]) => Math.hypot(a - x, b - z) < reach + 1.8)) continue;
     add(x, z, false, 0.48 + r() * 0.32);
   }
@@ -105,6 +105,7 @@ export function housePlaces(
     const size = 0.75 + r() * 0.4;
     const reach = 4.6 * size;
     if (lowEdge(x, z) > -9 - reach || offPlots(x, z) < reach || offRoad(x, z) < reach - 0.6) continue;
+    if (offGreen(x, z) < reach) continue;
     if (Math.hypot(pond.x - x, pond.z - z) < 17) continue;
     if (found.some((h) => Math.hypot(h.x - x, h.z - z) < (h.size + size) * 5)) continue;
     // Level ground only: the four corners at one height.

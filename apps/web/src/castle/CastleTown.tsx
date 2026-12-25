@@ -1,12 +1,19 @@
-import type { PlayerNation } from "@atlas/shared";
-import { useMemo, useState } from "react";
+import type { DecorView, PlayerNation } from "@atlas/shared";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { nations } from "../battle3d/words";
 import type { Hour } from "../town3d/hour";
 import { type Mark, type TownHouse, TownView } from "../town3d/TownView";
+import { decorOf } from "../ui/art";
+import { Letter } from "../ui/Letter";
+import { tell } from "../ui/news";
+import { size as letterSize, type Postcard } from "../ui/postcard";
 import { duration } from "../ui/words";
 import { ChosenHouse, type Household } from "./ChosenHouse";
+import { Decor, firstPlace } from "./Decor";
 import { type Doings, take } from "./doings";
 import { workNames } from "./HousePanel";
 import { useNow } from "./now";
+import { markSeen, thingOf, unseen, waiting } from "./shelf";
 import { advised, affordable, guarded, menAt, type YardHouse, yardOf } from "./yard";
 
 /** So many hammers over the town have a name beside them: the advice comes first, the rest is only marked. */
@@ -30,6 +37,22 @@ export interface CastleTownProps extends Household, Doings {
   onWalls?: () => void;
   onList?: () => void;
   onFail?: () => void;
+  /** Things of the green; without them nobody can place anything. */
+  decor?: DecorView | null;
+  onPut?: (thing: string, place: number | null) => void;
+  /** Whose name stands on a postcard of the yard. */
+  owner?: string;
+}
+
+const nothing: ReadonlyArray<string | null> = [];
+/** Things speak in turn: nobody hears the same words twice in a row. */
+const spoken = new Map<string, number>();
+function words(id: string): { name: string; line: string } | null {
+  const thing = thingOf(id);
+  if (!thing) return null;
+  const n = spoken.get(id) ?? Math.floor(Math.random() * thing.says.length);
+  spoken.set(id, n + 1);
+  return { name: thing.name, line: thing.says[n % thing.says.length] as string };
 }
 
 function markOf(h: YardHouse, best: ReadonlySet<string>, now: number): { mark: Mark | null; says: string | null } {
@@ -86,6 +109,41 @@ export function CastleTown(p: CastleTownProps) {
 
   const house = yard.find((h) => h.id === chosen);
 
+  const { decor, onPut, owner } = p;
+  /** The place of the green that is being furnished. */
+  const [place, setPlace] = useState<number | null>(null);
+  const camera = useRef<((width: number, height: number) => HTMLCanvasElement | null) | null>(null);
+  const [letter, setLetter] = useState<Postcard | null>(null);
+  const openDecor = useCallback(() => {
+    if (!decor) return;
+    setChosen(null);
+    markSeen(decor);
+    setPlace(firstPlace(decor));
+  }, [decor]);
+  // Something has been earned since the last time: it is said once.
+  const fresh = decor && onPut && owner ? unseen(decor)[0] : undefined;
+  useEffect(() => {
+    const thing = fresh ? thingOf(fresh) : undefined;
+    if (!thing) return;
+    tell({
+      id: `decor:${thing.id}`,
+      sign: <img src={decorOf(thing.id) ?? ""} alt="" />,
+      say: thing.name,
+      about: thing.memory,
+      open: openDecor,
+    });
+  }, [fresh, openDecor]);
+  const send = () => {
+    const picture = camera.current?.(letterSize.width, letterSize.height);
+    if (!picture) return;
+    const hall = view.levels["town-hall"] ?? 1;
+    setLetter({
+      art: picture.toDataURL("image/jpeg", 0.92),
+      title: owner ?? nations[p.nation],
+      lines: [owner ? `Мій двір. ${nations[p.nation]}, ратуша ${hall} рівня.` : `Мій двір, ратуша ${hall} рівня.`],
+    });
+  };
+
   return (
     <TownView
       name={p.name}
@@ -104,8 +162,26 @@ export function CastleTown(p: CastleTownProps) {
       toward={guarded(yard) ? null : [...best][0]}
       hour={p.hour}
       flight={p.flight}
+      things={decor?.places ?? nothing}
+      place={decor ? place : null}
+      onPlace={setPlace}
+      onTouched={words}
+      onDecor={decor && onPut ? openDecor : undefined}
+      waits={decor ? waiting(decor).length : 0}
+      camera={camera}
     >
       {house && <ChosenHouse key={house.id} {...p} house={house} now={now} doings={p} onChoose={setChosen} />}
+      {decor && onPut && place !== null && (
+        <Decor
+          view={decor}
+          place={place}
+          onPlace={setPlace}
+          onPut={onPut}
+          onLetter={send}
+          onClose={() => setPlace(null)}
+        />
+      )}
+      {letter && <Letter card={letter} onClose={() => setLetter(null)} />}
       {p.message && (
         <p className="town-said ui-panel" role="status">
           {p.message}

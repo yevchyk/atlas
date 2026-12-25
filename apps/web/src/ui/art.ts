@@ -1,5 +1,5 @@
 /** The game's interface as Astra has painted it: files in ui/art, found by name. */
-const files = import.meta.glob("./art/{board,fields,finds,frames,icons,places,scenes,seals}/*.webp", {
+const files = import.meta.glob("./art/{board,decor,fields,finds,frames,icons,places,scenes,seals}/*.webp", {
   eager: true,
   import: "default",
   query: "?url",
@@ -14,6 +14,8 @@ export const signOf = (name: string): string | null => byName.get(`icons/${name}
 /** A small building or creature's den as it stands on the map; names are the ids of world objects. */
 export const placeOf = (id: string): string | null =>
   byName.get(`places/${id}`) ?? (id === "outpost" ? signOf("fort-tower") : null);
+/** A thing of the green, by its id; `postcard` is the picture on the key. */
+export const decorOf = (id: string): string | null => byName.get(`decor/${id}`) ?? null;
 /** An old thing from a chest, by the id of a find. */
 export const thingOf = (id: string): string | null => byName.get(`finds/${id}`) ?? null;
 /** Pressed wax by the kind of a sight: red once it is in the diary, plain while the sight waits. */

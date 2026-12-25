@@ -16,6 +16,7 @@ import {
   tradeAtMarket,
 } from "./buildings";
 import { loadCastleRules } from "./config";
+import { getDecor, putDecor } from "./decor";
 import { getGarrison, setGarrison } from "./garrison";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 
@@ -33,6 +34,8 @@ const statusOf: Record<CastleError["code"], number> = {
   relocate_cooldown: 409,
   no_nation: 409,
   unknown_faction: 400,
+  no_thing: 404,
+  not_earned: 409,
 };
 
 const buildingStatusOf: Record<BuildingError["code"], number> = {
@@ -59,6 +62,11 @@ const marketSchema = z
     requestId: z.string().min(8).max(64).optional(),
   })
   .refine((trade) => trade.give !== trade.take, "give and take must differ");
+
+const decorSchema = z.object({
+  thing: z.string().regex(/^[a-z0-9-]{1,64}$/),
+  place: z.number().int().min(0).max(11).nullable(),
+});
 
 const buildingParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) });
 
@@ -87,6 +95,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle/collect — take the castle's income into the wallet.
  * POST /castle/recruit {creature} — recruit one permanent card from the castle's dwellings.
  * POST /castle/market {give, amount, take, requestId?} — exchange resources at the castle market.
+ * GET /castle/decor, PUT /castle/decor {thing, place} — things on the common of the town and what earns them.
  * GET /castle/garrison, PUT /castle/garrison {slots} — the cards that defend the castle (issue C8).
  * POST /castle/buildings/:id/repair — repair a building damaged in a siege (issue C9).
  */
@@ -116,6 +125,26 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     try {
       return { castle: await relocateCastle(pool, request.player.id, parsed.data) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/castle/decor", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    try {
+      return await getDecor(pool, request.player.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.put("/castle/decor", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = decorSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні річ і місце." });
+    try {
+      return await putDecor(pool, request.player.id, parsed.data);
     } catch (error) {
       return sendError(reply, error);
     }

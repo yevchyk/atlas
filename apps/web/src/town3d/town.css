@@ -233,14 +233,36 @@
   bottom: calc(var(--menu, 0px) + 5px);
   left: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 182px));
+  grid-auto-columns: minmax(0, 182px);
+  grid-auto-flow: column;
   justify-content: center;
   gap: 6px;
   padding: 0 10px;
   transition: opacity 0.3s;
 }
 .fb .town-keys .fb-quiet {
+  position: relative;
   padding-inline: 8px 14px;
+}
+/* The list is for those who know it: its sign is enough. */
+.town-keys:has(> :nth-child(3)) {
+  grid-template-columns: minmax(0, 132px) minmax(0, 176px) 58px;
+}
+.fb .town-keys > :nth-child(3) {
+  padding-inline: 6px;
+}
+.town-keys .town-waits {
+  position: absolute;
+  top: -9px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--f-badge) center / 100% 100% no-repeat;
+  color: var(--ink);
+  font: 700 15px / 1 var(--sans);
+  font-style: normal;
 }
 .town.flying .town-keys {
   opacity: 0;
@@ -320,4 +342,8 @@
   .fb .town-label .town-label-full {
     animation: none;
   }
+}
+/* While the things of the green are being placed, nothing hangs over them. */
+.town.arranging .town-labels {
+  visibility: hidden;
 }

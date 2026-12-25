@@ -1,0 +1,229 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
+/* The shelf under the green: it lies over the menu, the yard above it stays in hand. */
+.yd {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  box-sizing: border-box;
+  padding: 3px 8px calc(9px + env(safe-area-inset-bottom));
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
+  filter: drop-shadow(0 -4px 8px rgb(0 0 0 / 45%));
+  animation: yd-rise 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes yd-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* The menu steps aside while the things are placed. */
+.fb-hall:has(.yd) > .ui-nav {
+  visibility: hidden;
+}
+.yd header {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  min-height: 46px;
+}
+.fb .yd h2 {
+  font: 800 25px / 1 var(--serif);
+  text-align: center;
+}
+.yd ul {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0 4px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  background:
+    linear-gradient(#5d5143, #5d5143) bottom / 100% 1px no-repeat,
+    linear-gradient(#5d5143, #5d5143) top / 100% 1px no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 14px calc(100% - 26px), transparent);
+}
+.yd ul::-webkit-scrollbar {
+  display: none;
+}
+.yd li {
+  flex: 0 0 66px;
+  scroll-snap-align: center;
+}
+.fb .yd li button {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: 100px;
+  padding: 8px 2px 10px;
+  box-sizing: border-box;
+}
+.yd li img {
+  max-width: 58px;
+  max-height: 74px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 60%));
+  transition:
+    scale 0.18s,
+    filter 0.18s;
+}
+/* The one in hand stands in a warm light. */
+.yd li button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  height: 34px;
+  background: radial-gradient(
+    ellipse 50% 42% at 50% 62%,
+    rgb(255 190 92 / 78%),
+    rgb(255 160 60 / 22%) 62%,
+    transparent
+  );
+}
+.yd li button[aria-pressed="true"] img {
+  position: relative;
+  scale: 1.07;
+}
+.yd li .yet {
+  align-content: space-between;
+}
+.yd li .yet img {
+  max-height: 50px;
+  filter: brightness(0.35) saturate(0.5);
+}
+.yd li .yet[aria-pressed="true"] img {
+  filter: brightness(0.6) saturate(0.6);
+}
+.yd li small {
+  z-index: 1;
+  color: var(--dim);
+  font: 600 13px / 1.02 var(--sans);
+  text-align: center;
+  text-wrap: balance;
+}
+.yd li .fb-icon,
+.yd li button > img + img {
+  position: absolute;
+  top: 6px;
+  right: 3px;
+}
+.fb .yd-about {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 10px 7px;
+}
+.yd-about b {
+  font: 700 19px / 1.05 var(--serif);
+}
+.yd-about small {
+  color: var(--dim);
+  font: 500 15px / 1.15 var(--sans);
+}
+.yd-keys {
+  display: grid;
+  grid-template-columns: 1fr 78px;
+  gap: 8px;
+  padding: 0 4px;
+}
+.fb .yd-keys button {
+  min-height: 52px;
+  font-size: 20px;
+}
+.fb .yd-keys button:last-child {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+}
+.yd-keys button:last-child img {
+  height: 37px;
+}
+/* A wide screen: a column at the side, the whole shelf at once. */
+@media (min-width: 640px) {
+  .yd {
+    top: 96px;
+    right: 10px;
+    bottom: auto;
+    left: auto;
+    width: 330px;
+    max-height: calc(100% - 106px);
+    overflow: auto;
+    padding-bottom: 13px;
+  }
+  .yd ul {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    overflow: visible;
+    mask: none;
+  }
+}
+@media (min-width: 640px) and (max-height: 520px) {
+  .yd {
+    top: 4px;
+    max-height: calc(100% - 8px);
+  }
+  .yd header {
+    min-height: 40px;
+  }
+  .yd ul {
+    display: flex;
+    overflow-x: auto;
+  }
+  .fb .yd li button {
+    height: 84px;
+  }
+  .yd li img {
+    max-height: 60px;
+  }
+}
+
+/* What a touched thing says: it hangs over the thing itself. */
+.yd-said {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.fb .yd-said p {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  width: max-content;
+  max-width: min(260px, 70vw);
+  margin: 0;
+  padding: 8px 18px 11px;
+  translate: -50% 0;
+  text-align: center;
+  animation: yd-said 0.2s cubic-bezier(0.2, 0.8, 0.3, 1.3);
+}
+@keyframes yd-said {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+}
+.yd-said b {
+  color: var(--gold);
+  font: 700 15px / 1.1 var(--sans);
+}
+.yd-said span {
+  font: 700 19px / 1.15 var(--serif);
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yd,
+  .fb .yd-said p {
+    animation: none;
+  }
+}

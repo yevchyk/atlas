@@ -60,6 +60,20 @@ export const plotOf: Record<string, PlotName> = {
   "iron-workshop-1": "guest",
 };
 
+/**
+ * The green under the market: a lawn with a path through the middle, where the things of the owner stand, and steps
+ * up the cliff. Places go in pairs, from the steps to the gate.
+ */
+export const green = { x: -1, z: 36.6, half: [9.6, 9.4], reach: 2.3 } as const;
+export const greenPlaces: readonly Point[] = [30.4, 36.9, 43.4].flatMap((z): Point[] => [
+  [green.x - 6.2, z],
+  [green.x + 6.2, z],
+]);
+/** How the eye looks at the green while the things are being placed. */
+export const greenLook = { x: green.x, z: green.z - 1, ...({ far: 47, turn: 0, lean: 0.72 } satisfies Look) } as const;
+/** The steps: across the middle, from the foot to the top. */
+export const stairs = { x: green.x, foot: 27.9, top: 21, wide: 2.6 } as const;
+
 /** The gate looks over the river. */
 export const gate = { x: 14, z: 67, yaw: 0.07 } as const;
 export const bridge = { from: [14.6, 70], to: [19, 128], wide: 6.4 } as const;
@@ -123,6 +137,17 @@ export const roads: readonly Road[] = [
       [45, -23, low],
     ],
     wide: 3.4,
+    paved: false,
+  },
+  // Over the green, from the western yard to the steps.
+  {
+    line: [
+      [-1, 49.5, low],
+      [-1.5, 43, low],
+      [-0.5, 36.5, low],
+      [-1, 28, low],
+    ],
+    wide: 1.8,
     paved: false,
   },
   // Across the middle terrace, from the storehouse to the infirmary.

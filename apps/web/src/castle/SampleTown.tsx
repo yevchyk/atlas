@@ -1,10 +1,12 @@
 import {
+  arrange,
   type Balances,
   type Building,
   buildingSchema,
   buildingStatuses,
   type CastleBuildingsView,
   type Construction,
+  type DecorView,
   type DwellingState,
   type DwellingView,
   dwellingStock,
@@ -20,6 +22,7 @@ import buildingsJson from "../../../../content/buildings.json";
 import rulesJson from "../../../../content/castle/rules.json";
 import { roster, sources } from "../battle3d/data";
 import { CastleTown } from "./CastleTown";
+import { decorRules } from "./shelf";
 
 const all: Building[] = buildingsJson.map((b) => buildingSchema.parse(b));
 const day = 86_400_000;
@@ -81,6 +84,16 @@ export function SampleTown({
     ),
     balances: { gold: 37_400, wood: 367, ore: 385, mercury: 9, sulfur: 4, crystal: 22, gems: 12 },
     taken: born - day * 0.8,
+  }));
+  // Here everything has been earned, except for one thing: so that an unearned one can be seen too.
+  const [decor, setDecor] = useState<DecorView>(() => ({
+    places: Array.from({ length: decorRules.places }, () => null),
+    things: Object.fromEntries(
+      decorRules.things.map(({ id, for: deed }) => [
+        id,
+        "shelf" in deed && deed.shelf === "witch" ? { have: 2, of: 4 } : { have: 1, of: 1 },
+      ]),
+    ),
   }));
   const [message, setMessage] = useState<string | null>(null);
   const [beat, setBeat] = useState(() => Date.now());
@@ -208,6 +221,10 @@ export function SampleTown({
         known={known}
         balances={state.balances}
         message={message}
+        decor={decor}
+        onPut={(thing, place) =>
+          setDecor((d) => ({ ...d, places: arrange(d.places, decorRules.places, thing, place) }))
+        }
         every={500}
         speed={speed}
         onBuild={build}

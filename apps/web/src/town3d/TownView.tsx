@@ -1,9 +1,9 @@
 import type { PlayerNation } from "@atlas/shared";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { TownWait } from "../castle/TownWait";
 import { sound } from "../sound/player";
-import { signOf } from "../ui/art";
+import { decorOf, signOf } from "../ui/art";
 import { Levels } from "../ui/Levels";
 import { type Hour, hourOf } from "./hour";
 import { layPlates, type Plate } from "./plates";
@@ -120,6 +120,18 @@ export function TownView(p: {
   hour?: Hour | null | undefined;
   /** The town begins with a flight round it. */
   flight?: boolean | undefined;
+  /** What stands on the green, by place. */
+  things: ReadonlyArray<string | null>;
+  /** The place of the green that is being furnished; `null` when nobody is at it. */
+  place: number | null;
+  onPlace: (place: number) => void;
+  /** Words of a thing that was touched, the next ones every time. */
+  onTouched: (thing: string) => { name: string; line: string } | null;
+  /** Opens the things of the green. `waits`: so many of them have not found their place yet. */
+  onDecor?: (() => void) | undefined;
+  waits?: number | undefined;
+  /** Gets a way to photograph the green for a postcard. */
+  camera?: RefObject<((width: number, height: number) => HTMLCanvasElement | null) | null> | undefined;
   /** This device cannot draw the town. */
   onFail?: (() => void) | undefined;
   /** What was touched, in full: a panel from below. */
@@ -140,6 +152,9 @@ export function TownView(p: {
   /** Every building wears its name for a moment. */
   const [names, setNames] = useState(false);
   const [news, setNews] = useState<{ title: string; line: string | null } | null>(null);
+  /** A thing of the green speaks: its place and its words. */
+  const [said, setSaid] = useState<{ place: number; name: string; line: string; at: number } | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
   const hour = p.hour ?? hourOf(new Date());
   const first = useRef({ hour, names });
   first.current.names = names;
@@ -187,6 +202,12 @@ export function TownView(p: {
       const dt = Math.min(0.1, (at - last) / 1000);
       last = at;
       s.frame(dt);
+      const over = bubble.current && s.over(Number(bubble.current.dataset.place));
+      if (over && bubble.current) {
+        const half = bubble.current.firstElementChild?.clientWidth ?? 0;
+        const x = Math.max(half / 2 + 6, Math.min(box.clientWidth - half / 2 - 6, over.x));
+        bubble.current.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(purse + 74, over.y).toFixed(1)}px)`;
+      }
       sound.hum("wind", 0.12);
     };
     const { name } = live.current;
@@ -204,6 +225,19 @@ export function TownView(p: {
       }
       live.current.onChoose(id);
     };
+    s.onPlace = (place) => {
+      if (live.current.place !== null) {
+        live.current.onPlace(place);
+        return;
+      }
+      const thing = live.current.things[place];
+      const words = thing ? live.current.onTouched(thing) : null;
+      if (!words) return;
+      if (live.current.chosen) live.current.onChoose(null);
+      s.visit(place);
+      setSaid({ place, ...words, at: performance.now() });
+    };
+    if (live.current.camera) live.current.camera.current = (w, h) => scene.current?.snap(w, h) ?? null;
     s.onTags = (list) => place(list, box.clientWidth, box.clientHeight);
     s.onBorn = (id) => {
       const h = live.current.houses.find((x) => x.id === id);
@@ -211,7 +245,7 @@ export function TownView(p: {
       sound.play("horn", { volume: 0.4 });
       setNews({ title: h.level > 1 ? `${h.name}: рівень ${h.level}` : `${h.name}: збудовано`, line: h.gives ?? null });
     };
-    s.prepare(before, (x) => !gone && setShare(x))
+    s.prepare(before, live.current.things, (x) => !gone && setShare(x))
       .then(() => {
         if (gone) return;
         setShare(null);
@@ -263,15 +297,39 @@ export function TownView(p: {
     }
   };
   const ready = share === null && !flying;
+  const arranging = p.place !== null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `grow` reads what is live
   useEffect(() => {
     if (ready) grow();
   }, [p.houses, ready]);
 
+  useEffect(() => {
+    if (ready) scene.current?.setThings(p.things);
+  }, [p.things, ready]);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(() => setSaid(null), 4200);
+    return () => clearTimeout(t);
+  }, [said]);
+
   // The panel covers a part of the picture: the chosen building moves into what is left.
   useEffect(() => {
     const s = scene.current;
     if (!s || share !== null) return;
+    const shelf = arranging ? root.current?.querySelector(".yd") : null;
+    if (shelf) {
+      setSaid(null);
+      const lie = () => {
+        const { width, height } = shelf.getBoundingClientRect();
+        const beside = (root.current?.clientWidth ?? 0) >= 640;
+        s.camera.aside = beside ? width : 0;
+        s.camera.covered = beside ? -purse : height - purse;
+      };
+      lie();
+      const watch = new ResizeObserver(lie);
+      watch.observe(shelf);
+      return () => watch.disconnect();
+    }
     if (!p.chosen) {
       if (!looked.current && !s.camera.flying) s.focus(null);
       s.camera.aside = 0;
@@ -293,7 +351,10 @@ export function TownView(p: {
     const watch = new ResizeObserver(panel);
     watch.observe(sheet);
     return () => watch.disconnect();
-  }, [p.chosen, share]);
+  }, [p.chosen, share, arranging]);
+  useEffect(() => {
+    if (share === null) scene.current?.arrange(p.place);
+  }, [p.place, share]);
 
   useEffect(() => {
     if (share === null) scene.current?.setHour(hour);
@@ -380,7 +441,7 @@ export function TownView(p: {
   return (
     <section
       ref={root}
-      className={`town ${flying ? "flying" : ""} ${share === null ? "" : "loading"} ${p.chosen ? "asked" : ""}`}
+      className={`town ${flying ? "flying" : ""} ${share === null ? "" : "loading"} ${p.chosen ? "asked" : ""} ${arranging ? "arranging" : ""}`}
       aria-label="Місто"
     >
       <div ref={host} className="town-scene" />
@@ -416,13 +477,21 @@ export function TownView(p: {
             </button>
           ))}
       </div>
+      {said && !arranging && (
+        <div ref={bubble} className="yd-said" data-place={said.place} key={said.at} role="status">
+          <p className="ui-panel">
+            <b>{said.name}</b>
+            <span>{said.line}</span>
+          </p>
+        </div>
+      )}
       {news && (
         <p className="town-news ui-panel" role="status">
           {news.title}
           {news.line && <small>{news.line}</small>}
         </p>
       )}
-      {share === null && !p.chosen && (p.onWalls || p.onList) && (
+      {share === null && !p.chosen && !arranging && (p.onWalls || p.onDecor || p.onList) && (
         <div className="town-keys">
           {p.onWalls && (
             <button type="button" className="fb-quiet" onClick={p.onWalls}>
@@ -430,10 +499,17 @@ export function TownView(p: {
               Мури
             </button>
           )}
+          {p.onDecor && (
+            <button type="button" className="fb-quiet" onClick={p.onDecor}>
+              <img src={decorOf("stork") ?? ""} alt="" height={34} />
+              Прикраси
+              {(p.waits ?? 0) > 0 && <i className="town-waits">{p.waits}</i>}
+            </button>
+          )}
           {p.onList && (
-            <button type="button" className="fb-quiet" onClick={p.onList}>
+            <button type="button" className="fb-quiet" aria-label="Списком" onClick={p.onList}>
               <Icon name="ledger" size={28} />
-              Списком
+              {!p.onDecor && "Списком"}
             </button>
           )}
         </div>

@@ -52,7 +52,7 @@ export function App() {
 
   if (path === "/credits") return <CreditsPage />;
   if (path === "/castle" && session.state.status === "player") {
-    return <CastlePage admin={session.state.player.role === "admin"} />;
+    return <CastlePage admin={session.state.player.role === "admin"} owner={session.state.player.name} />;
   }
 
   if (path === "/reports" && session.state.status === "player" && session.state.player.role === "admin") {

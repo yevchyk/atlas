@@ -1,4 +1,13 @@
-import type { Army, ArmyView, CastleBuildingsView, CastleView, PlayerCard, ResourceId } from "@atlas/shared";
+import {
+  type Army,
+  type ArmyView,
+  arrange,
+  type CastleBuildingsView,
+  type CastleView,
+  type DecorView,
+  type PlayerCard,
+  type ResourceId,
+} from "@atlas/shared";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { HallHead } from "../battle3d/HallHead";
@@ -50,9 +59,10 @@ const toWalls = () => {
 };
 
 /** #/castle: the household of the player's castle, or placing one where they stand. */
-export function CastlePage({ admin }: { admin: boolean }) {
+export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) {
   const balances = useWallet();
   const [data, setData] = useState<Loaded | null>(null);
+  const [decor, setDecor] = useState<DecorView | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [asList, setAsList] = useState(likesList);
@@ -74,9 +84,15 @@ export function CastlePage({ admin }: { admin: boolean }) {
       () => undefined,
     );
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
-    const [view, army] = mine.castle
-      ? await Promise.all([api<CastleBuildingsView>("/castle/buildings"), server.army()])
-      : [null, null];
+    const [view, army, things] = mine.castle
+      ? await Promise.all([
+          api<CastleBuildingsView>("/castle/buildings"),
+          server.army(),
+          // The town stands without them too.
+          api<DecorView>("/castle/decor").catch(() => null),
+        ])
+      : [null, null, null];
+    setDecor(things);
     setData({ castle: mine.castle, view, receivedAt: Date.now(), army });
     await refreshWallet();
   }, []);
@@ -164,6 +180,15 @@ export function CastlePage({ admin }: { admin: boolean }) {
         () => "Обміняно.",
       ),
   };
+  // The thing stands at once; if the server thinks otherwise, it says so.
+  const put = (thing: string, place: number | null) => {
+    if (!decor) return;
+    setDecor({ ...decor, places: arrange(decor.places, decor.places.length, thing, place) });
+    api<DecorView>("/castle/decor", { method: "PUT", body: { thing, place } }).then(setDecor, (error: unknown) => {
+      setDecor(decor);
+      setMessage(troubleText(error));
+    });
+  };
   const { castle, view, army } = data ?? {};
   const town = castle && view && army && !asList;
   const ledger = castle && view && army && asList ? { castle, view, army } : null;
@@ -198,6 +223,9 @@ export function CastlePage({ admin }: { admin: boolean }) {
             hour={hour}
             flight={flight}
             {...doings}
+            decor={decor}
+            onPut={put}
+            owner={owner}
             onWalls={toWalls}
             onList={() => {
               setFlight(false);

@@ -1,4 +1,4 @@
-import { bridge, heights, type Point, plots, type Road, river, roads } from "./plan";
+import { bridge, green, heights, type Point, plots, type Road, river, roads, stairs } from "./plan";
 
 /**
  * The hill of the town as numbers: how high the ground is at any place. Everything else (the mesh, trees,
@@ -136,6 +136,13 @@ export function createLand(withPond: boolean): Land {
         h = mix(h, mix(heights.low - 2.4, heights.low + 0.75, islet), bowl);
       }
     }
+    // The steps from the green to the market go up a ramp cut into the cliff.
+    if (z > stairs.top - 2 && z < stairs.foot + 1) {
+      const up = clamp((stairs.foot - z) / (stairs.foot - stairs.top));
+      const ends = smooth(stairs.top - 2, stairs.top, z) * (1 - smooth(stairs.foot, stairs.foot + 1, z));
+      const beside = 1 - smooth(stairs.wide / 2 + 0.3, stairs.wide / 2 + 2.4, Math.abs(x - stairs.x));
+      h = mix(h, mix(heights.low, heights.middle, up), beside * ends);
+    }
     // The bed of the river and its banks.
     const bed = 1 - smooth(riverHalf - 5, riverHalf + 6, water + (noise(x * 0.07, z * 0.07 + 3) - 0.5) * 6);
     h = mix(h, -3.2, bed);
@@ -170,6 +177,10 @@ export function offRoad(x: number, z: number): number {
 export function offPlots(x: number, z: number): number {
   return Math.min(...Object.values(plots).map((p) => Math.hypot(p.x - x, p.z - z) - p.reach));
 }
+
+/** Metres from the edge of the green; below 0 on it. */
+export const offGreen = (x: number, z: number): number =>
+  Math.max(Math.abs(x - green.x) - green.half[0], Math.abs(z - green.z) - green.half[1]);
 
 /** The line of the walls: a little inside of the edge of the hill, from the gate round to the gate. */
 export function wallLine(pieces: number): Point[] {

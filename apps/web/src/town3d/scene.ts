@@ -1,11 +1,21 @@
 import type { PlayerNation } from "@atlas/shared";
-import { ACESFilmicToneMapping, type Group, type Mesh, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
+import {
+  ACESFilmicToneMapping,
+  type Group,
+  type Mesh,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import { seeThrough } from "../battle3d/sight";
 import { createTrees, type Trees } from "../battle3d/trees";
 import { type Frame, TownCamera } from "./camera";
 import { ChosenMarks } from "./chosen";
 import { commonMakers, cottage } from "./common";
 import { createForest, type Forest } from "./forest";
+import { Green } from "./green";
 import { createEarth, type Earth } from "./ground";
 import type { Hour } from "./hour";
 import { LampLight } from "./lamps";
@@ -18,6 +28,8 @@ import {
   arrival,
   descent,
   gate,
+  green,
+  greenLook,
   heights,
   type Look,
   mill as millPlace,
@@ -79,6 +91,8 @@ interface House {
 }
 
 const makers = { ...commonMakers, ...nationMakers };
+/** A finger covers so much of the ground, metres for every metre of distance. */
+const finger = 0.02;
 /** Buildings this town knows how to draw. */
 export const canDraw = (id: string): boolean => plotOf[id] !== undefined && makers[id] !== undefined;
 
@@ -104,6 +118,8 @@ export class TownScene {
   /** The player touched a building, an empty place or the walls. */
   onPick: ((id: string | null) => void) | null = null;
   onTags: ((tags: TagPlace[]) => void) | null = null;
+  /** A thing of the green was touched, or an empty place of it while things are being placed. */
+  onPlace: ((place: number) => void) | null = null;
   /** A house has just come out of the ground. */
   onBorn: ((id: string) => void) | null = null;
   private renderer: WebGLRenderer;
@@ -115,6 +131,9 @@ export class TownScene {
   private forest!: Forest;
   private paints!: Paints;
   private life!: Life;
+  private green!: Green;
+  /** The things of the green are being placed now. */
+  private arranging = false;
   private houses = new Map<string, House>();
   /** Walls, the houses of townspeople and the bridge: they follow the town hall. */
   private rest: { walls: Group | null; homes: Group | null; level: number } = { walls: null, homes: null, level: -1 };
@@ -137,7 +156,7 @@ export class TownScene {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     this.camera = new TownCamera(o.canvas, this.land.heightAt);
-    this.camera.onTap = (x, y) => this.onPick?.(this.pick(x, y));
+    this.camera.onTap = (x, y) => this.tap(x, y);
     // Trees of the battlefield open up in front of squads; here is nobody to look for.
     for (const s of seeThrough.spots.value) s.w = 0;
     this.sky = this.makeSky(o.hour);
@@ -153,7 +172,11 @@ export class TownScene {
   }
 
   /** Builds the land and the town. `onStep` gets 0..1. */
-  async prepare(states: readonly HouseState[], onStep: (share: number) => void = () => undefined): Promise<void> {
+  async prepare(
+    states: readonly HouseState[],
+    things: ReadonlyArray<string | null>,
+    onStep: (share: number) => void = () => undefined,
+  ): Promise<void> {
     const { nation, plain } = this.o;
     const breath = () => new Promise((r) => setTimeout(r));
     onStep(0.05);
@@ -166,6 +189,9 @@ export class TownScene {
     this.life = new Life({ ...this.o, land: this.land, paints: this.paints, light: this.light });
     this.life.onPlanted = () => this.shadows();
     this.scene.add(this.life.group);
+    this.green = new Green(this.land, this.paints, styles[nation]);
+    this.green.onSettled = () => this.shadows();
+    this.scene.add(this.green.group);
     const taken = this.homes.map((h) => [h.x, h.z, h.size * 4.6] as const);
     const woods = treesOf(this.land, nation, taken, plain ? 0.6 : 1);
     this.trees = await createTrees(woods.near);
@@ -178,6 +204,7 @@ export class TownScene {
     onStep(0.6);
     await breath();
     for (const s of states) this.settle(s, false);
+    this.stand(things, false);
     this.follow(false);
     this.life.settle();
     onStep(0.85);
@@ -190,13 +217,17 @@ export class TownScene {
     onStep(1);
   }
 
-  /** Things that never change: the bridge and the mill. */
+  /** Things that never change: the bridge, the mill, the steps of the green. */
   private scenery(): void {
     const style = styles[this.o.nation];
     const s = new Stuff();
     buildBridge(s, this.land, style);
     this.scene.add(this.paints.build(s));
     this.life.set("bridge", s.extras);
+    const g = new Stuff();
+    Green.build(g);
+    this.scene.add(this.paints.build(g));
+    this.life.set("green", g.extras);
     const m = new Stuff();
     mill(m, style);
     const body = this.paints.build(m);
@@ -225,6 +256,65 @@ export class TownScene {
       this.shadows();
     }
     return born;
+  }
+
+  /** What the owner has put on the green, by place. */
+  setThings(things: ReadonlyArray<string | null>): void {
+    if (!this.stand(things, true)) return;
+    this.life.settle();
+    this.shadows();
+  }
+  private stand(things: ReadonlyArray<string | null>, live: boolean): boolean {
+    if (!this.green.set(things, live)) return false;
+    for (const { id, extras, ...where } of this.green.extras()) this.life.set(id, extras, where);
+    return true;
+  }
+
+  /** Things are placed now: the eye hangs over the green and empty places show themselves. `null`: no more. */
+  arrange(place: number | null): void {
+    const begins = place !== null && !this.arranging;
+    this.arranging = place !== null;
+    this.green.choose(this.arranging, place);
+    if (begins) {
+      this.chosen = null;
+      this.camera.look(greenLook.x, greenLook.z, greenLook, false, 1);
+    }
+  }
+
+  /** A touch on a thing: the eye comes near, the thing answers. */
+  visit(place: number): void {
+    if (this.green.at(place) === null) return;
+    const [x, z] = this.green.where(place);
+    if (this.camera.distance > 40) {
+      this.camera.look(x, z, { far: this.tall ? 25 : 21, turn: x < green.x ? 0.3 : -0.3, lean: 0.3 }, false, 1.8);
+    }
+    this.green.touch(place, this.life.puffs);
+  }
+
+  /** Where on the canvas the top of a thing is, pixels; `null` behind the eye. */
+  over(place: number): { x: number; y: number } | null {
+    const { x, y, z } = this.green.over(place, this.point).project(this.camera.camera);
+    return z < 1 ? { x: ((x + 1) / 2) * this.size.w, y: ((1 - y) / 2) * this.size.h } : null;
+  }
+
+  /** A picture of the green with the town over it: nothing but the things, no rings of empty places. */
+  snap(width: number, height: number): HTMLCanvasElement {
+    // From over the wall: the things in front, the dome of the hall under the upper edge, the foot is left to words.
+    const eye = new PerspectiveCamera(66, width / height, 0.5, 2000);
+    eye.position.set(green.x, heights.low + 18, 66);
+    eye.rotation.x = -0.39;
+    const picture = document.createElement("canvas");
+    [picture.width, picture.height] = [width, height];
+    this.green.bare(true);
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.renderer.render(this.scene, eye);
+    picture.getContext("2d")?.drawImage(this.renderer.domElement, 0, 0);
+    this.green.bare(false);
+    this.renderer.setPixelRatio(this.sharpness);
+    this.renderer.setSize(this.size.w, this.size.h, false);
+    this.renderer.render(this.scene, this.camera.camera);
+    return picture;
   }
 
   /** Brings one building to its state. Says whether anything has changed. */
@@ -452,6 +542,12 @@ export class TownScene {
     );
   }
 
+  private tap(x: number, y: number): void {
+    const place = this.green.hit(this.camera.rayAt(x, y), finger);
+    if (place !== null) this.onPlace?.(place);
+    else if (!this.arranging) this.onPick?.(this.pick(x, y));
+  }
+
   /** What is under a finger: a building, its place, or the walls. */
   private pick(x: number, y: number): string | null {
     const ray = this.camera.rayAt(x, y);
@@ -503,6 +599,7 @@ export class TownScene {
     this.trees.setTime(this.clock);
     this.grow(dt);
     this.life.update(dt, this.clock, this.camera, this.size.h);
+    this.green.update(dt, this.clock, this.life.puffs);
     this.marks.update(dt, this.chosen !== null);
     this.tags();
     this.renderer.render(this.scene, this.camera.camera);
@@ -591,13 +688,14 @@ export class TownScene {
 
   dispose(): void {
     this.gone = true;
-    this.onTags = this.onPick = this.onBorn = null;
+    this.onTags = this.onPick = this.onBorn = this.onPlace = null;
     this.camera.dispose();
     for (const h of this.houses.values()) {
       for (const g of [h.body, h.around]) if (g) drop(g);
       h.rising?.paints.dispose();
     }
     this.life?.dispose();
+    this.green?.dispose();
     this.earth?.dispose();
     this.trees?.dispose();
     this.forest?.dispose();
