@@ -146,8 +146,8 @@
   font: 700 12px / 1.05 var(--serif);
 }
 
-.fb-tag.named .fb-tag-row > svg {
-  color: var(--gold);
+.fb-tag.named .fb-tag-cloth {
+  border-top-color: var(--gold);
 }
 .fb-result li b.named {
   color: var(--gold);

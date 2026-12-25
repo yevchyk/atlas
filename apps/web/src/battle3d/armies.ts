@@ -39,8 +39,9 @@ import {
   TextureLoader,
   Vector3,
 } from "three";
-import type { Puffs, Shots } from "./effects";
 import { mood } from "./light";
+import type { Puffs } from "./puffs";
+import type { Shots } from "./shots";
 
 /** What a finished figure can be asked to draw. Shared between battles of one page. */
 const baked = new Map<string, BakedModel>();
@@ -74,6 +75,8 @@ interface Soldier {
   pace: number;
   dx: number;
   dz: number;
+  /** Radians: nobody looks exactly where the neighbour does. */
+  glance: number;
   /** Seconds until the next blow, shot or fall. */
   next: number;
   doom: number;
@@ -175,6 +178,8 @@ export class Armies {
   readonly bodies = new Map<string, Body>();
   /** Grows on a slow phone: figures become plain sooner. */
   thrift = 1;
+  /** Somebody has fallen here, metres. */
+  onFall: ((x: number, z: number) => void) | null = null;
   private crowds = new Map<string, Crowd>();
   private fallen: Array<{ crowd: Crowd; soldier: Soldier; body: Body }> = [];
   private skins: Texture[] = [];
@@ -310,7 +315,7 @@ export class Armies {
       seen: true,
       gone: false,
     };
-    const loose = troop.class === "swarm" ? 0.34 : troop.class === "flyer" ? 0.25 : 0.09;
+    const loose = troop.class === "swarm" ? 0.34 : troop.class === "flyer" ? 0.25 : 0.15;
     const spacing = troop.spacing / 100;
     for (let i = 0; i < count + (s.hero ? 1 : 0); i++) {
       const hero = i === count;
@@ -328,10 +333,11 @@ export class Armies {
         blend: 0,
         variant: i,
         dye: Math.random(),
-        scale: hero ? 1.12 : 0.95 + Math.random() * 0.1,
+        scale: hero ? 1.12 : 0.93 + Math.random() * 0.14,
         pace: 0.88 + Math.random() * 0.24,
         dx: (Math.random() - 0.5) * 2 * loose * spacing,
         dz: (Math.random() - 0.5) * 2 * loose * spacing,
+        glance: (Math.random() - 0.5) * 0.44,
         next: Math.random() * 1.5,
         doom: -1,
         state: "alive",
@@ -606,7 +612,7 @@ export class Armies {
         }
       }
       let [tx, tz] = this.spot(b, s);
-      let look = Math.PI - b.angle;
+      let look = Math.PI - b.angle + s.glance;
       let striking = false;
       if (b.foe && front.length > 0 && (s.hero || s.slot < rank)) {
         const column = s.hero ? front.length / 2 : ((s.slot % b.columns) + 0.5) / Math.min(b.columns, b.count);
@@ -715,6 +721,7 @@ export class Armies {
     if (b.crowd.model.height < 3.2) this.o.puffs.burst("blood", 2, s.x, b.crowd.model.height * 0.6, s.z, 1.6);
     else this.o.puffs.burst("dust", 10, s.x, 0.4, s.z, 4, 2);
     this.fallen.push({ crowd: s.hero && b.heroCrowd ? b.heroCrowd : b.crowd, soldier: s, body: b });
+    this.onFall?.(s.x, s.z);
   }
 
   /** Puts everybody who is in sight into the graphics card's lists. Returns how many are drawn. */

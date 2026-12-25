@@ -32,7 +32,7 @@ import {
 } from "three";
 import folkJson from "../../../../content/town/folk.json";
 import { recipes } from "../battle3d/data";
-import { Puffs } from "../battle3d/effects";
+import { Puffs } from "../battle3d/puffs";
 import { createTrees, type Trees } from "../battle3d/trees";
 import type { TownCamera } from "./camera";
 import type { Lamp, LampLight } from "./lamps";

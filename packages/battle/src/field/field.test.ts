@@ -249,6 +249,34 @@ describe("after an attack", () => {
   });
 });
 
+describe("a careful squad under fire", () => {
+  // An archer beyond the ring the squad watches, but near enough to shoot into it.
+  const far = { x: 21600, y: 16000 };
+  const under = (foes: Line) => {
+    const { battle, grid } = battleOf([{ troop: "druzhynnyk", at: { x: 16000, y: 16000 } }], foes);
+    battle.siege = true;
+    for (const s of battle.squads) s.stance = "defend";
+    return { battle, grid };
+  };
+
+  it("goes for the shooter instead of waiting to be shot", () => {
+    const { battle, grid } = under([{ troop: "luchnytsia", at: far }]);
+    playField(battle, grid, context, 12, []);
+    expect(squad(battle, "a1").x).toBeGreaterThan(17500);
+  });
+
+  it("steps out of reach when the shooter is too well guarded", () => {
+    const guards: Line = [
+      { troop: "druzhynnyk", at: { x: 22600, y: 15000 } },
+      { troop: "druzhynnyk", at: { x: 22600, y: 17000 } },
+    ];
+    const { battle, grid } = under([{ troop: "luchnytsia", at: far }, ...guards]);
+    playField(battle, grid, context, 12, []);
+    expect(squad(battle, "a1").x).toBeLessThan(15800);
+    expect(squad(battle, "a1").status).toBe("line");
+  });
+});
+
 describe("the ground", () => {
   const river: FieldMap = {
     ...meadow,

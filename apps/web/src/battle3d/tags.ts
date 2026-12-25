@@ -15,7 +15,6 @@ export interface TagInfo {
 interface Tag {
   root: HTMLButtonElement;
   count: HTMLElement;
-  name: HTMLElement;
   morale: HTMLElement;
   text: string;
   y: number;
@@ -24,6 +23,9 @@ interface Tag {
   fallen: number;
 }
 
+/** The room one label takes on the screen, pixels. */
+const WIDE = 34;
+const TALL = 45;
 /** Fewer than this share of a squad fall unnoticed until there are more of them, percent. */
 const NOTED = 4;
 /** A blow that takes so much of a squad at once is a hard one, percent. */
@@ -79,7 +81,7 @@ export class Tags {
     root.type = "button";
     root.className = `fb-tag ${info.own ? "own" : "foe"}${info.named ? " named" : ""}`;
     root.setAttribute("aria-label", info.name);
-    root.innerHTML = `<span class="fb-tag-row">${info.icon}<b></b><span class="fb-tag-name"></span></span><span class="fb-tag-morale"><i></i></span>`;
+    root.innerHTML = `<span class="fb-tag-cloth">${info.icon}<b></b><span class="fb-tag-morale"><i></i></span></span>`;
     root.addEventListener("click", (e) => {
       e.stopPropagation();
       this.onTap(id);
@@ -89,14 +91,12 @@ export class Tags {
     const tag: Tag = {
       root,
       count: find("b"),
-      name: find(".fb-tag-name"),
       morale: find("i"),
       text: "",
       y: 0,
       seen: info.count,
       fallen: 0,
     };
-    tag.name.textContent = info.name;
     this.tags.set(id, tag);
     return tag;
   }
@@ -168,9 +168,9 @@ export class Tags {
       if (!shown) continue;
       let y = p.y;
       for (let round = 0; round < 5; round++) {
-        const hit = taken.find((t) => Math.abs(t.x - p.x) < 58 && Math.abs(t.y - y) < 27);
+        const hit = taken.find((t) => Math.abs(t.x - p.x) < WIDE && Math.abs(t.y - y) < TALL);
         if (!hit) break;
-        y = hit.y - 28;
+        y = hit.y - TALL;
       }
       taken.push({ x: p.x, y });
       // Steps aside smoothly, follows the squad at once.

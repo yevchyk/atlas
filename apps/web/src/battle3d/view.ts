@@ -12,17 +12,20 @@ import type { FieldMap, ModelRecipe, Troop } from "@atlas/shared";
 import { ACESFilmicToneMapping, Color, type Material, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
 import { Armies, type Body } from "./armies";
 import { FieldCamera, type TapInfo } from "./camera";
-import { Puffs, Shots } from "./effects";
 import { Fort } from "./fort";
 import { edgeOf } from "./frame";
 import { createGround, type Ground } from "./ground";
 import { type Daylight, daylight, haze, skyDome } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
 import { BattleNoise } from "./noise";
+import { Puffs } from "./puffs";
 import { createScatter, type Scatter } from "./scatter";
+import { Shots } from "./shots";
 import { seeThrough } from "./sight";
 import { createTown, type Town } from "./town";
+import { Traces } from "./traces";
 import { createTrees, type Trees, treePlaces } from "./trees";
+import { Weather } from "./weather";
 
 export interface ViewOptions {
   canvas: HTMLCanvasElement;
@@ -85,6 +88,9 @@ export class FieldScene {
   private fort = new Fort();
   private puffs: Puffs;
   private shots: Shots;
+  private traces: Traces | null = null;
+  private weather: Weather;
+  private trodden: { x: number; z: number }[] = [];
   private standards = new Standards();
   private frames: Frame[] = [];
   private ways = new Ways();
@@ -126,6 +132,7 @@ export class FieldScene {
     this.camera = new FieldCamera(o.canvas, this.half, undefined, Math.min(0.52, roofs * 2));
     this.puffs = new Puffs(o.plain ? 260 : 520);
     this.shots = new Shots(o.plain ? 260 : 420, this.puffs);
+    this.weather = new Weather(this.half, o.grid, this.puffs, () => this.traces);
     this.armies = new Armies({ ...o, puffs: this.puffs, shots: this.shots });
     this.noise = new BattleNoise(this.armies, this.camera, o.side, this.half);
     this.scene.add(
@@ -179,7 +186,11 @@ export class FieldScene {
     this.trees = await createTrees(treePlaces(map, free, plain ? 0.62 : 1));
     this.scene.add(this.trees.group);
     this.scatter = createScatter(map, grid, plain ? 5200 : 11000);
-    this.scene.add(this.scatter.group);
+    this.traces = new Traces(map, grid, plain);
+    this.scene.add(this.scatter.group, this.traces.mesh);
+    this.armies.onFall = (x, z) => {
+      if (Math.random() < 0.16) this.traces?.leave("litter", x, z, 1.7 + Math.random() * 0.7);
+    };
     await this.fort.build(battle, map.size);
     onStep(0.45, "army");
     await breath();
@@ -207,6 +218,19 @@ export class FieldScene {
     this.armies.sync(battle, seconds, events);
     this.noise.sync(battle, seconds, events);
     if (this.fort.sync(battle)) this.light.sun.shadow.needsUpdate = true;
+    this.tread(battle);
+  }
+
+  /** Where squads fight for a while the grass is trodden down. */
+  private tread(battle: FieldView): void {
+    for (const s of battle.squads) {
+      const foe = s.fighting && s.side === this.o.side ? battle.squads.find((f) => f.id === s.fighting) : null;
+      if (!foe) continue;
+      const [x, z] = [(s.x + foe.x) / 200 - this.half, (s.y + foe.y) / 200 - this.half];
+      if (this.trodden.some((p) => Math.hypot(p.x - x, p.z - z) < 7)) continue;
+      this.trodden.push({ x, z });
+      this.traces?.leave(this.trodden.length % 2 ? "trample" : "mud", x, z, 7 + Math.random() * 3, 0.34);
+    }
   }
 
   /** Whether a squad stands where the player sees it: on the screen and not under the panels. */
@@ -244,7 +268,7 @@ export class FieldScene {
       this.point.set(b.x + b.pressX, b.lift + b.crowd.model.height * 1.6, b.z + b.pressZ).project(this.camera.camera);
       const label = Math.hypot(
         (((this.point.x + 1) / 2) * box.width + box.left - tap.x) / 1.4,
-        ((1 - this.point.y) / 2) * box.height + box.top - 16 - tap.y,
+        ((1 - this.point.y) / 2) * box.height + box.top - 22 - tap.y,
       );
       const score = Math.min(near / reach, pixels / 34, label / 30);
       if (score < 1 && score < least) {
@@ -282,8 +306,8 @@ export class FieldScene {
       const pulse = aimed ? 0.75 + Math.sin(this.clock * 7) * 0.25 : 1;
       if (b.squad.status === "fleeing" && !chosen) continue;
       const loud = chosen || aimed;
-      // In a fight the fighters matter, not their frames.
-      if (!loud && b.squad.fighting) continue;
+      // Before the battle a frame shows what can be moved; later it is only for those who are being led.
+      if (!loud && !(this.battle?.phase === "deploy" && b.side === this.o.side)) continue;
       next().show(
         b.x + b.pressX,
         b.z + b.pressZ,
@@ -351,33 +375,6 @@ export class FieldScene {
     });
   }
 
-  private weather(dt: number): void {
-    for (const z of this.battle?.zones ?? []) {
-      const [x, y] = [z.at.x / 100 - this.half, z.at.y / 100 - this.half];
-      const r = z.size / 100;
-      const scatter = (rate: number, f: (px: number, pz: number) => void) => {
-        let n = rate * dt;
-        while (n > 0) {
-          if (Math.random() < n) {
-            const a = Math.random() * 6.283;
-            const s = Math.sqrt(Math.random()) * r;
-            f(x + Math.cos(a) * s, y + Math.sin(a) * s);
-          }
-          n--;
-        }
-      };
-      if (z.kind === "fire-rain") {
-        scatter(26, (px, pz) =>
-          this.shots.add("orb", [px + 6, 26, pz + 3], [px, 0.2, pz], 0, () =>
-            this.puffs.burst("fire", 4, px, 0.4, pz, 2.4, 1.3),
-          ),
-        );
-        scatter(30, (px, pz) => this.puffs.add("fire", px, 0.3, pz, [0, 1.4, 0], 1.2));
-        scatter(9, (px, pz) => this.puffs.add("smoke", px, 1.6, pz, [0.8, 1.4, 0.4], 1.1));
-      } else if (z.kind === "fog") scatter(7, (px, pz) => this.puffs.add("fog", px, 1.4, pz, [0.5, 0, 0.2]));
-    }
-  }
-
   /** The first frame, drawn to the last pixel: shaders are built by then, and nobody sees the field black. */
   first(): void {
     this.frame(0, 0);
@@ -400,8 +397,9 @@ export class FieldScene {
       const steps = Math.ceil(time / 0.05);
       for (let i = 0; i < steps; i++) this.armies.update(time / steps, this.clock);
       this.shots.update(time);
-      this.puffs.update(time);
-      this.weather(time);
+      this.weather.update(this.battle?.zones ?? [], time);
+      this.puffs.update(time, this.camera.camera.matrixWorldInverse);
+      this.traces?.update(time);
     }
     this.noise.update(this.battle, pace === 0);
     this.ground?.setTime(this.clock);
@@ -497,6 +495,7 @@ export class FieldScene {
     this.town?.dispose();
     this.trees?.dispose();
     this.scatter?.dispose();
+    this.traces?.dispose();
     this.sky.geometry.dispose();
     (this.sky.material as Material).dispose();
     this.ground?.dispose();

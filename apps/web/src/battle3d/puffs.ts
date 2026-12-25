@@ -1,26 +1,34 @@
 import {
-  BufferGeometry,
   CanvasTexture,
   Color,
+  DataTexture,
   DynamicDrawUsage,
   Float32BufferAttribute,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
+  type Matrix4,
   Mesh,
-  MeshBasicMaterial,
   NormalBlending,
   ShaderMaterial,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
   UniformsLib,
   UniformsUtils,
 } from "three";
+import painted from "./art/puffs.webp";
 
 export type PuffKind =
   | "dust"
+  | "clod"
   | "smoke"
   | "hearth"
   | "powder"
   | "fire"
+  | "flame"
+  | "meteor"
+  | "blast"
   | "spark"
   | "magic"
   | "blood"
@@ -28,6 +36,18 @@ export type PuffKind =
   | "splinter"
   | "wisp"
   | "fog";
+
+/** Pictures of `art/puffs.webp`, four in a row: eight flames, four clouds of smoke, then one of each. */
+interface Painted {
+  cell: number;
+  many: number;
+  /** Goes through its pictures, so many a second: a flame never stands still. */
+  plays?: number;
+  /** Stands upright on the ground. */
+  stands?: boolean;
+  /** Flies head first. */
+  flies?: boolean;
+}
 
 interface PuffLook {
   color: string;
@@ -41,10 +61,26 @@ interface PuffLook {
   drag: number;
   /** 1 shines and ignores the light. */
   glow: number;
+  /** Without a picture it is a soft blot; so is everything until the pictures have come. */
+  art?: Painted;
 }
 
 const looks: Record<PuffKind, PuffLook> = {
+  /** Under feet and hooves. */
   dust: {
+    color: "#a99f8c",
+    color2: "#bdb6a6",
+    from: 0.4,
+    to: 1.7,
+    life: 1.4,
+    alpha: 0.16,
+    rise: 0.35,
+    drag: 1.5,
+    glow: 0,
+    art: { cell: 15, many: 1, stands: true },
+  },
+  /** Earth thrown up by a blow. */
+  clod: {
     color: "#a08f74",
     color2: "#b9ab91",
     from: 0.7,
@@ -56,15 +92,16 @@ const looks: Record<PuffKind, PuffLook> = {
     glow: 0,
   },
   smoke: {
-    color: "#4a4742",
-    color2: "#8a867d",
+    color: "#c9c4bd",
+    color2: "#ffffff",
     from: 1,
-    to: 4.6,
-    life: 3.4,
+    to: 4.8,
+    life: 3.1,
     alpha: 0.34,
-    rise: 1.7,
+    rise: 1.9,
     drag: 0.6,
     glow: 0,
+    art: { cell: 8, many: 4 },
   },
   /** Smoke of a chimney: pale and slow. */
   hearth: {
@@ -79,15 +116,16 @@ const looks: Record<PuffKind, PuffLook> = {
     glow: 0,
   },
   powder: {
-    color: "#a3a099",
-    color2: "#7e7d79",
-    from: 0.3,
-    to: 2.1,
-    life: 1.7,
-    alpha: 0.5,
+    color: "#d6d2ca",
+    color2: "#b3afa8",
+    from: 0.35,
+    to: 2.2,
+    life: 1.8,
+    alpha: 0.6,
     rise: 0.5,
     drag: 2.6,
     glow: 0,
+    art: { cell: 14, many: 1 },
   },
   fire: {
     color: "#ffd27a",
@@ -99,6 +137,45 @@ const looks: Record<PuffKind, PuffLook> = {
     rise: 3,
     drag: 0.4,
     glow: 1,
+  },
+  /** Burns where it stands. */
+  flame: {
+    color: "#ffffff",
+    color2: "#ffd9b0",
+    from: 0.8,
+    to: 1.25,
+    life: 1.3,
+    alpha: 0.95,
+    rise: 0,
+    drag: 0,
+    glow: 0.35,
+    art: { cell: 0, many: 8, plays: 9, stands: true },
+  },
+  /** A burning stone out of the sky. */
+  meteor: {
+    color: "#ffffff",
+    color2: "#ffffff",
+    from: 2.1,
+    to: 2.1,
+    life: 0.65,
+    alpha: 1,
+    rise: 0,
+    drag: 0,
+    glow: 0.35,
+    art: { cell: 12, many: 1, flies: true },
+  },
+  /** Where it has hit the ground. */
+  blast: {
+    color: "#ffffff",
+    color2: "#d8c2ac",
+    from: 0.9,
+    to: 2.1,
+    life: 0.5,
+    alpha: 1,
+    rise: 0,
+    drag: 0,
+    glow: 0.25,
+    art: { cell: 13, many: 1, stands: true },
   },
   spark: {
     color: "#ffe2a4",
@@ -182,6 +259,8 @@ interface Puff {
   life: number;
   size: number;
   spin: number;
+  /** Which picture of its kind it began with. */
+  first: number;
 }
 
 const stride = 12;
@@ -206,7 +285,7 @@ function softDisc(): CanvasTexture {
   return new CanvasTexture(canvas);
 }
 
-/** Dust, smoke, sparks: soft pictures that always look at the camera. */
+/** Dust, smoke, fire, sparks: pictures that always look at the camera. */
 export class Puffs {
   readonly mesh: Mesh;
   private list: Puff[] = [];
@@ -215,6 +294,7 @@ export class Puffs {
   private geometry = new InstancedBufferGeometry();
   private material: ShaderMaterial;
   private picture = softDisc();
+  private art: Texture;
   private a = new Color();
   private b = new Color();
 
@@ -227,34 +307,49 @@ export class Puffs {
     this.buffer.setUsage(DynamicDrawUsage);
     g.setAttribute("iPlace", new InterleavedBufferAttribute(this.buffer, 4, 0));
     g.setAttribute("iColor", new InterleavedBufferAttribute(this.buffer, 4, 4));
-    g.setAttribute("iMore", new InterleavedBufferAttribute(this.buffer, 2, 8));
+    g.setAttribute("iMore", new InterleavedBufferAttribute(this.buffer, 4, 8));
     this.material = new ShaderMaterial({
-      uniforms: UniformsUtils.merge([UniformsLib.fog, { uMap: { value: null }, uTint: { value: new Color(1, 1, 1) } }]),
+      uniforms: UniformsUtils.merge([
+        UniformsLib.fog,
+        { uMap: { value: null }, uArt: { value: null }, uPainted: { value: 0 }, uTint: { value: new Color(1, 1, 1) } },
+      ]),
       transparent: true,
       depthWrite: false,
       fog: true,
       blending: NormalBlending,
       premultipliedAlpha: true,
+      // iMore: turn, glow, picture (its fraction leads on to the next one; below zero a blot), 1 for those who stand.
       vertexShader: /* glsl */ `
-        attribute vec4 iPlace; attribute vec4 iColor; attribute vec2 iMore;
-        varying vec2 vUv; varying vec4 vColor; varying float vGlow;
+        attribute vec4 iPlace; attribute vec4 iColor; attribute vec4 iMore;
+        varying vec2 vUv; varying vec4 vColor; varying float vGlow; varying float vCell;
         #include <fog_pars_vertex>
         void main() {
           float c = cos(iMore.x), s = sin(iMore.x);
           vec2 p = mat2(c, s, -s, c) * position.xy;
-          vUv = position.xy * 0.5 + 0.5; vColor = iColor; vGlow = iMore.y;
+          vUv = position.xy * 0.5 + 0.5; vColor = iColor; vGlow = iMore.y; vCell = iMore.z;
           vec4 mvPosition = viewMatrix * vec4(iPlace.xyz, 1.0);
-          mvPosition.xy += p * iPlace.w;
+          mvPosition.xy += (p + vec2(0.0, iMore.w)) * iPlace.w;
+          // A step towards the eye: the ground must not cut a cloud in two.
+          mvPosition.z += iPlace.w * 0.6;
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uMap; uniform vec3 uTint;
-        varying vec2 vUv; varying vec4 vColor; varying float vGlow;
+        uniform sampler2D uMap; uniform sampler2D uArt; uniform float uPainted; uniform vec3 uTint;
+        varying vec2 vUv; varying vec4 vColor; varying float vGlow; varying float vCell;
         #include <fog_pars_fragment>
+        vec4 cut(float cell) {
+          vec4 t = texture2D(uArt, (vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0)) + vUv) / 4.0);
+          return vec4(t.rgb * t.a, t.a);
+        }
         void main() {
-          float a = texture2D(uMap, vUv).a * vColor.a;
-          gl_FragColor = vec4(vColor.rgb * mix(uTint, vec3(1.0), vGlow) * (1.0 + vGlow * 1.4), 1.0);
+          float cell = max(0.0, vCell), now = floor(cell + 0.001);
+          vec4 blot = vec4(texture2D(uMap, vUv).a);
+          vec4 picture = mix(cut(now), cut(now == 7.0 ? 0.0 : now + 1.0), clamp(cell - now, 0.0, 1.0));
+          vec4 look = mix(blot, picture, step(0.0, vCell) * uPainted);
+          float a = look.a * vColor.a;
+          vec3 body = look.rgb / max(look.a, 0.001) * vColor.rgb;
+          gl_FragColor = vec4(body * mix(uTint, vec3(1.0), vGlow) * (1.0 + vGlow * 1.4), 1.0);
           #include <fog_fragment>
           // Shining things add their light, the rest covers what is behind.
           gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vGlow * 0.75));
@@ -262,7 +357,14 @@ export class Puffs {
           #include <colorspace_fragment>
         }`,
     });
-    (this.material.uniforms.uMap as { value: unknown }).value = this.picture;
+    const u = this.material.uniforms as Record<"uMap" | "uArt" | "uPainted", { value: unknown }>;
+    u.uMap.value = this.picture;
+    u.uArt.value = new DataTexture(new Uint8Array(4), 1, 1);
+    this.art = new TextureLoader().load(painted, (texture) => {
+      u.uArt.value = texture;
+      u.uPainted.value = 1;
+    });
+    this.art.colorSpace = SRGBColorSpace;
     this.mesh = new Mesh(g, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
@@ -283,6 +385,7 @@ export class Puffs {
   ): void {
     if (this.list.length >= this.capacity) this.list.shift();
     const look = looks[kind];
+    const steady = look.art?.flies === true;
     this.list.push({
       look,
       x,
@@ -292,9 +395,10 @@ export class Puffs {
       vy: push[1],
       vz: push[2],
       age: 0,
-      life: look.life * (0.75 + Math.random() * 0.5),
+      life: steady ? look.life : look.life * (0.75 + Math.random() * 0.5),
       size: scale * (0.8 + Math.random() * 0.4),
-      spin: Math.random() * 6.28,
+      spin: look.art?.stands ? (Math.random() - 0.5) * 0.3 : Math.random() * 6.28,
+      first: Math.random() * (look.art?.many ?? 1),
     });
   }
 
@@ -306,14 +410,17 @@ export class Puffs {
     }
   }
 
-  update(dt: number): void {
+  /** `eye` is the view of the camera: those who fly head first are turned by it. */
+  update(dt: number, eye?: Matrix4): void {
     let n = 0;
     const alive: Puff[] = [];
+    const e = eye?.elements;
     for (const p of this.list) {
       p.age += dt;
       if (p.age >= p.life) continue;
       alive.push(p);
       const { look } = p;
+      const { art } = look;
       const slow = Math.exp(-look.drag * dt);
       p.vx *= slow;
       p.vz *= slow;
@@ -332,9 +439,17 @@ export class Puffs {
       d[i + 4] = c.r;
       d[i + 5] = c.g;
       d[i + 6] = c.b;
-      d[i + 7] = look.alpha * Math.min(1, t * 8) * (1 - t) ** 0.8 * 1.6;
-      d[i + 8] = p.spin + p.age * 0.3;
+      d[i + 7] = art?.flies ? look.alpha : Math.min(1, look.alpha * Math.min(1, t * 8) * (1 - t) ** 0.8 * 1.6);
+      let turn = art?.stands ? p.spin : p.spin + p.age * 0.3;
+      if (art?.flies && e) {
+        const right = p.vx * (e[0] as number) + p.vy * (e[4] as number) + p.vz * (e[8] as number);
+        const up = p.vx * (e[1] as number) + p.vy * (e[5] as number) + p.vz * (e[9] as number);
+        turn = Math.atan2(right, -up);
+      }
+      d[i + 8] = turn;
       d[i + 9] = look.glow;
+      d[i + 10] = art ? art.cell + (art.plays ? (p.first + p.age * art.plays) % art.many : Math.floor(p.first)) : -1;
+      d[i + 11] = art?.stands ? 1 : 0;
     }
     this.list = alive;
     this.geometry.instanceCount = n;
@@ -346,157 +461,7 @@ export class Puffs {
     this.geometry.dispose();
     this.material.dispose();
     this.picture.dispose();
-    this.mesh.removeFromParent();
-  }
-}
-
-export type ShotKind = "arrow" | "ball" | "orb" | "bolt" | "cannonball";
-
-interface Shot {
-  kind: ShotKind;
-  a: readonly [number, number, number];
-  b: readonly [number, number, number];
-  high: number;
-  wait: number;
-  t: number;
-  life: number;
-  land: (() => void) | undefined;
-  /** Seconds since the last wisp of its tail. */
-  tail: number;
-}
-
-/** A charm is a thin streak with a tail of light: as a solid body it was a white square from above. */
-const TAIL_S = 0.045;
-
-const shotLooks: Record<ShotKind, { speed: number; long: number; wide: number; arc: number; color: string }> = {
-  arrow: { speed: 42, long: 1.15, wide: 0.035, arc: 0.13, color: "#3b3026" },
-  bolt: { speed: 55, long: 1.5, wide: 0.05, arc: 0.06, color: "#3b3026" },
-  ball: { speed: 130, long: 1.5, wide: 0.022, arc: 0, color: "#d9c79c" },
-  orb: { speed: 26, long: 0.45, wide: 0.045, arc: 0.12, color: "#a8ffe6" },
-  cannonball: { speed: 48, long: 0.55, wide: 0.27, arc: 0.12, color: "#1d1b1a" },
-};
-
-/** Everything that flies from one squad to another. */
-export class Shots {
-  readonly mesh: Mesh;
-  private list: Shot[] = [];
-  private data: Float32Array;
-  private buffer: InstancedInterleavedBuffer;
-  private geometry = new InstancedBufferGeometry();
-  private material: MeshBasicMaterial;
-  private paint = new Map<ShotKind, Color>();
-
-  constructor(
-    private readonly capacity: number,
-    private readonly puffs?: Puffs,
-  ) {
-    // A thin body along z: two crossed blades are seen from every side.
-    const g = this.geometry;
-    const blade = new BufferGeometry();
-    blade.setAttribute(
-      "position",
-      new Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 0, -1, 0, 0, 0, -1, -1, 0, 1, -1, 0, 1, 0, 0, -1, 0], 3),
-    );
-    g.setAttribute("position", blade.getAttribute("position"));
-    g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-    this.data = new Float32Array(capacity * stride);
-    this.buffer = new InstancedInterleavedBuffer(this.data, stride);
-    this.buffer.setUsage(DynamicDrawUsage);
-    g.setAttribute("iHead", new InterleavedBufferAttribute(this.buffer, 4, 0));
-    g.setAttribute("iWay", new InterleavedBufferAttribute(this.buffer, 4, 4));
-    g.setAttribute("iTint", new InterleavedBufferAttribute(this.buffer, 3, 8));
-    this.material = new MeshBasicMaterial({ side: 2 });
-    this.material.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nattribute vec4 iHead; attribute vec4 iWay; attribute vec3 iTint; varying vec3 vTint;",
-        )
-        .replace(
-          "#include <begin_vertex>",
-          `vTint = iTint;
-          vec3 fz = normalize(iWay.xyz + vec3(0.0, 1e-4, 0.0));
-          vec3 fx = normalize(cross(fz, vec3(0.0, 1.0, 0.001)));
-          vec3 fy = cross(fx, fz);
-          // Never thinner than about a pixel, or volleys vanish from above.
-          float wide = max(iHead.w, distance(cameraPosition, iHead.xyz) * 0.00085);
-          vec3 transformed = iHead.xyz + (fx * position.x + fy * position.y) * wide + fz * position.z * iWay.w;`,
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vTint;")
-        .replace("#include <color_fragment>", "diffuseColor.rgb = vTint;");
-    };
-    this.mesh = new Mesh(g, this.material);
-    this.mesh.frustumCulled = false;
-  }
-
-  add(kind: ShotKind, a: Shot["a"], b: Shot["b"], wait = 0, land?: () => void): void {
-    if (this.list.length >= this.capacity) return;
-    const look = shotLooks[kind];
-    const far = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    this.list.push({
-      kind,
-      a,
-      b,
-      high: far * look.arc,
-      wait,
-      t: 0,
-      life: Math.max(0.08, far / look.speed),
-      land,
-      tail: 0,
-    });
-  }
-
-  update(dt: number): void {
-    let n = 0;
-    const alive: Shot[] = [];
-    for (const s of this.list) {
-      if (s.wait > 0) {
-        s.wait -= dt;
-        alive.push(s);
-        continue;
-      }
-      s.t += dt / s.life;
-      if (s.t >= 1) {
-        s.land?.();
-        continue;
-      }
-      alive.push(s);
-      const { a, b, t, high } = s;
-      const look = shotLooks[s.kind];
-      let color = this.paint.get(s.kind);
-      if (!color) {
-        color = new Color(look.color);
-        this.paint.set(s.kind, color);
-      }
-      const d = this.data;
-      const i = n++ * stride;
-      d[i] = a[0] + (b[0] - a[0]) * t;
-      d[i + 1] = a[1] + (b[1] - a[1]) * t + high * 4 * t * (1 - t);
-      d[i + 2] = a[2] + (b[2] - a[2]) * t;
-      d[i + 3] = look.wide;
-      s.tail += dt;
-      if (s.kind === "orb" && s.tail >= TAIL_S) {
-        s.tail = 0;
-        this.puffs?.add("wisp", d[i] as number, d[i + 1] as number, d[i + 2] as number);
-      }
-      d[i + 4] = b[0] - a[0];
-      d[i + 5] = b[1] - a[1] + high * 4 * (1 - 2 * t);
-      d[i + 6] = b[2] - a[2];
-      d[i + 7] = look.long;
-      d[i + 8] = color.r;
-      d[i + 9] = color.g;
-      d[i + 10] = color.b;
-    }
-    this.list = alive;
-    this.geometry.instanceCount = n;
-    this.mesh.visible = n > 0;
-    this.buffer.needsUpdate = true;
-  }
-
-  dispose(): void {
-    this.geometry.dispose();
-    this.material.dispose();
+    this.art.dispose();
     this.mesh.removeFromParent();
   }
 }

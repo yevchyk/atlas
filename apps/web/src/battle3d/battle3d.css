@@ -80,19 +80,16 @@
   overflow: hidden;
   pointer-events: none;
 }
+/* A pennant over every squad: whose it is by its cloth, who they are, how many, and their spirit. */
 .fb .fb-tag {
   position: absolute;
   left: 0;
   top: 0;
+  padding: 0;
+  background: none;
+  color: #cdeef8;
+  filter: drop-shadow(0 0 1px #0f0d0b) drop-shadow(0 2px 2px rgb(0 0 0 / 60%));
   pointer-events: auto;
-  padding: 3px 7px 5px 6px;
-  border-radius: 2px;
-  background: linear-gradient(#25475a, #17303e);
-  box-shadow:
-    0 0 0 1px #0f0d0b,
-    0 0 0 2px #7d6a48,
-    0 3px 6px rgb(0 0 0 / 50%);
-  color: #bfe8f5;
   will-change: transform;
 }
 /* While the army takes its places a finger drags squads, and a squad is easiest to take by its label. */
@@ -102,43 +99,58 @@
 .fb .fb-tag::after {
   content: "";
   position: absolute;
-  inset: -9px -5px;
+  inset: -4px -8px;
+}
+.fb-tag-cloth {
+  --cloth: #2c5a72;
+  --deep: #17303e;
+  display: grid;
+  justify-items: center;
+  min-width: 31px;
+  padding: 3px 4px 8px;
+  border-top: 3px solid #b48c4c;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 12%), transparent 35% 68%, rgb(0 0 0 / 24%)),
+    linear-gradient(var(--cloth), var(--deep));
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), 50% 100%, 0 calc(100% - 7px));
+}
+/* The signs are painted for a card in the hand; here they are seen from afar. */
+.fb-tag-cloth img {
+  filter: brightness(1.8);
 }
 .fb .fb-tag.foe {
-  background: linear-gradient(#7c2f22, #521c14);
-  color: #ffc9b8;
+  color: #ffd2c4;
 }
-.fb-tag-row {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12.5px;
-  line-height: 1.15;
-  white-space: nowrap;
+.fb-tag.foe .fb-tag-cloth {
+  --cloth: #953526;
+  --deep: #541a12;
 }
 .fb-tag b {
   color: #fff;
-  font: 700 14px / 1 var(--serif);
+  font: 700 15px / 1 var(--serif);
 }
-.fb-tag-name {
-  display: none;
+.fb-tag.lead .fb-tag-cloth {
+  border-top-color: #ffd878;
 }
-.fb-tag.lead b::before {
-  content: "★ ";
+.fb-tag.lead .fb-tag-cloth::before {
+  content: "★";
+  height: 9px;
   color: var(--gold);
   font-size: 10px;
+  line-height: 9px;
 }
 .fb .fb-tag.chosen {
-  background: linear-gradient(#f0cf94, #cf9d55);
   color: #3a2f12;
 }
-.fb-tag.chosen b,
-.fb-tag.chosen .fb-tag-name {
+.fb-tag.chosen .fb-tag-cloth {
+  --cloth: #f3d59c;
+  --deep: #cd9a51;
+}
+.fb-tag.chosen b {
   color: #211d19;
 }
-.fb-tag.chosen .fb-tag-name {
-  display: inline;
-  font-weight: 600;
+.fb-tag.chosen .fb-tag-cloth::before {
+  color: #7a4d12;
 }
 .fb .fb-far {
   position: absolute;
@@ -255,16 +267,14 @@
   }
 }
 .fb-tag-morale {
-  display: block;
-  height: 2px;
+  width: 21px;
+  height: 3px;
   margin-top: 2px;
-  border-radius: 2px;
-  background: rgb(0 0 0 / 34%);
+  background: rgb(0 0 0 / 40%);
 }
 .fb-tag-morale i {
   display: block;
   height: 100%;
-  border-radius: 2px;
   background: currentColor;
   transition: width 0.4s;
 }
@@ -274,13 +284,10 @@
 .fb-tag[data-mood="fleeing"] {
   opacity: 0.6;
 }
-/* Fear is a yellow edge: the ground of a label always says whose squad it is. */
+/* Fear is a yellow edge: the cloth always says whose squad it is. */
 @keyframes fb-shake {
   50% {
-    box-shadow:
-      0 0 0 1px #0f0d0b,
-      0 0 0 4px #ffd36b,
-      0 3px 6px rgb(0 0 0 / 50%);
+    filter: drop-shadow(0 0 1px #0f0d0b) drop-shadow(0 0 4px #ffd36b) drop-shadow(0 0 2px #ffd36b);
   }
 }
 /* Two fingers move the camera, never the page; rows and lists under one finger still slide. */

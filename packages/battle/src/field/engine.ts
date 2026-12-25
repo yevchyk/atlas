@@ -514,12 +514,54 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
       chased.set(foe.id, (chased.get(foe.id) ?? 0) + 1);
       goal.target = foe;
       goal.to = besides(s, foe, battle, view);
-    } else if (distance(s, s.post) > 500) goal.to = s.post;
+      continue;
+    }
+    // Under fire nobody stands and waits to be shot: they go for the shooter, or out of its reach.
+    const bow = shooterAt(s, line);
+    if (bow) {
+      if (shoots || boldEnough(s, bow, line)) {
+        chased.set(bow.id, (chased.get(bow.id) ?? 0) + 1);
+        goal.target = bow;
+        goal.to = shoots ? bow : besides(s, bow, battle, view);
+      } else goal.to = outOfReach(s, bow, view);
+      continue;
+    }
+    if (distance(s, s.post) > 500) goal.to = s.post;
   }
   advance(battle, view, line);
   if (battle.siege) gather(battle, view, goals);
   keepStep(view, goals);
   return goals;
+}
+
+/** The closest enemy that shoots at a squad. */
+function shooterAt(s: Squad, line: readonly Squad[]): Squad | null {
+  let best: Squad | null = null;
+  for (const e of line) {
+    if (e.side === s.side || e.shooting !== s.id) continue;
+    if (!best || distance(s, e) < distance(s, best)) best = e;
+  }
+  return best;
+}
+
+/** Whether a shooter can be reached by these: not when more of its friends stand around it than go along. */
+function boldEnough(s: Squad, bow: Squad, line: readonly Squad[]): boolean {
+  const near = 3000;
+  const guards = line.filter((e) => e !== bow && e.side === bow.side && !e.fighting && distance(e, bow) <= near);
+  const mates = line.filter((m) => m.side === s.side && !m.fighting && distance(m, s) <= near);
+  return guards.length <= mates.length;
+}
+
+/** A place straight away from a shooter, a little further than it shoots; null when there is nowhere to go. */
+function outOfReach(s: Squad, bow: Squad, view: Snapshot): Point | null {
+  const { bow: far, magic } = view.context.rules.range;
+  const reach = (view.troop(bow).attack === "magic-area" ? magic : far) + 800;
+  const gone = distance(s, bow);
+  if (gone === 0) return null;
+  const { size } = view.grid.map;
+  const at = (from: number, to: number) => clamp(from + div((from - to) * (reach - gone), gone), 100, size - 100);
+  const p = { x: at(s.x, bow.x), y: at(s.y, bow.y) };
+  return view.troop(s).traits.includes("flies") ? p : nearestFree(view.grid, p, (c) => view.walkable(c, s), 12);
 }
 
 /** Before a storm the army draws up out of bowshot of the towers; nobody goes for the walls alone. */
