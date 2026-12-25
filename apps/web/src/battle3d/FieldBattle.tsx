@@ -765,6 +765,14 @@ export function FieldBattle(props: Props) {
     return () => watcher.disconnect();
   }, [loaded, speaks]);
 
+  // The first look before a battle ends with the whole line on the screen, not with the middle of an empty zone.
+  useEffect(() => {
+    const made = scene.current;
+    if (!loaded || !made || game.view.phase !== "deploy") return;
+    const line = game.view.squads.filter((s) => s.side === side).flatMap((s) => made.armies.bodies.get(s.id) ?? []);
+    if (line.length > 0) made.camera.gather(line);
+  }, [loaded, game, side]);
+
   const getScene = useCallback(() => scene.current, []);
   const own = view.sides[side];
   const mine = told.squads.filter((s) => s.side === side);

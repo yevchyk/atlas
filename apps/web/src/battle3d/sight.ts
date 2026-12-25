@@ -1,5 +1,5 @@
 import { type IUniform, Vector4 } from "three";
-import { WHOLE } from "./cutaway";
+import { LOW, WHOLE } from "./cutaway";
 
 /** Squads that must stay in sight: crowns of trees grow thin over them. Houses are opened by `Cutaway`. */
 export const seeThrough = {
@@ -43,7 +43,7 @@ const cut = (deep: string) => /* glsl */ `
 
 /**
  * For walls and roofs of a town: a house in the way is cut across at the height its `Cutaway` says, cleanly and
- * whole, as on a plan. A thin dark line marks the cut.
+ * whole, as on a plan, or it sinks to its last windows. A thin dark line marks the cut and the foot of the wall.
  */
 export const cutHouses =
   (cuts: IUniform) =>
@@ -58,9 +58,15 @@ export const cutHouses =
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-float cutAt = house.x > 0.5 ? texelFetch(uCuts, ivec2(int(house.x + 0.5) - 1, 0), 0).r : ${WHOLE.toFixed(1)};
+vec4 room = house.x > 0.5 ? texelFetch(uCuts, ivec2(int(house.x + 0.5) - 1, 0), 0) : vec4(${WHOLE.toFixed(1)}, 0.0, 0.0, 1.0);
+float cutAt = room.r;
 if (house.y > 0.5) transformed.y = cutAt < ${(WHOLE - 1).toFixed(1)} ? cutAt : 0.0;
-vAbove = house.y > 1.5 ? -1.0 : transformed.y - cutAt - (house.y > 0.5 ? 0.01 : 0.0);`,
+vAbove = house.y > 1.5 ? -1.0 : transformed.y - cutAt - (house.y > 0.5 ? 0.01 : 0.0);
+if (room.g > 0.0) {
+  float over = transformed.y - room.b;
+  transformed.y = mix(transformed.y, ${LOW.toFixed(1)} + over * (over > 0.0 ? room.a : 1.0), room.g);
+  vAbove = -transformed.y;
+}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float uSamples;\nvarying float vAbove;")

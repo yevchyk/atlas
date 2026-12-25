@@ -5,6 +5,8 @@ const floor = new Plane(new Vector3(0, 1, 0), 0);
 
 /** Going along with a fight: metres above it at most, and for how long one step of the eye glides. */
 const FOLLOW_MOST = 96;
+/** And so high at most to see the whole own line before a battle, or men become dots. */
+const GATHER_MOST = 130;
 const FOLLOW_S = 2.5;
 /** An eye that hangs this many times higher than it takes comes down to the fight. */
 const TOO_HIGH = 1.7;
@@ -132,6 +134,12 @@ export class FieldCamera {
   frame(own: Spot, foe: Spot | null, most?: number): void {
     const eye = frameOf(own, foe, this.lens(this.covered + this.roof), most);
     this.look(eye.x, eye.z, Math.max(eye.far, this.liked ?? 0));
+  }
+
+  /** Shows the whole line before a battle: all of these squads in the middle of what the panels leave. */
+  gather(spots: readonly Spot[]): void {
+    const eye = frameAll(spots, this.lens(this.covered + this.roof), Number.POSITIVE_INFINITY);
+    this.look(eye.x, eye.z, Math.min(GATHER_MOST, eye.far));
   }
 
   /**

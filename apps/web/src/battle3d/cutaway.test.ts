@@ -36,12 +36,29 @@ describe("houses in the way of the eye", () => {
     const levels = cutaway.cuts.value.image.data as unknown as Float32Array;
     cutaway.look(eye, [[[0, -7, 0.8]]]);
     cutaway.update(Number.POSITIVE_INFINITY);
-    expect([...levels]).toEqual([expect.closeTo(2.2), WHOLE]);
+    expect([levels[0], levels[4]]).toEqual([expect.closeTo(2.2), WHOLE]);
     expect(cutaway.open).toBe(1);
     // It waits a little: somebody running past must not make it blink.
     cutaway.look(eye, []);
     cutaway.update(0.1);
     expect(levels[0]).toBeCloseTo(2.2);
+    for (let i = 0; i < 80; i++) cutaway.update(0.05);
+    expect(cutaway.open).toBe(0);
+  });
+
+  it("sink instead of losing the roof when there is nothing to see inside", () => {
+    const cutaway = new Cutaway([{ ...house, eave: 6 }]);
+    const levels = cutaway.cuts.value.image.data as unknown as Float32Array;
+    cutaway.look(eye, [[[0, -7, 0.8]]]);
+    cutaway.update(0.1);
+    expect(levels[1]).toBeGreaterThan(0.3);
+    expect(levels[1]).toBeLessThan(1);
+    for (let i = 0; i < 40; i++) cutaway.update(0.05);
+    // Never cut, sunk to the end, and the roof of four metres is flatter than it was.
+    expect([...levels.slice(0, 3)]).toEqual([WHOLE, 1, 6]);
+    expect(levels[3]).toBeLessThan(0.81);
+    expect(cutaway.open).toBe(1);
+    cutaway.look(eye, []);
     for (let i = 0; i < 80; i++) cutaway.update(0.05);
     expect(cutaway.open).toBe(0);
   });

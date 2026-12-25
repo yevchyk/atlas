@@ -9,6 +9,9 @@ import { type SurfaceName, surface, windowPictures } from "./tiles";
 type Flat = readonly [number, number];
 type Building = FieldMap["buildings"][number];
 
+/** Half of the longest house whose rooms are worth looking at, metres. */
+const cosy = 7;
+
 /** Faces of one city, sorted by what they are made of. */
 class Stock {
   readonly plaster = new Shape();
@@ -19,7 +22,7 @@ class Stock {
   readonly planks = new Shape();
   readonly window = new Shape();
   readonly metal = new Shape();
-  private readonly units: Array<Pick<Unit, "rings" | "left">> = [];
+  private readonly units: Array<Pick<Unit, "rings" | "left" | "eave"> & { sinks: boolean }> = [];
 
   /** `empty`: rooms without furniture, for a slow phone. */
   constructor(private readonly empty = false) {}
@@ -30,16 +33,26 @@ class Stock {
   }
 
   /**
-   * All that is built from now on is one house: it opens apart from the others when it hides somebody.
+   * All that is built from now on is one house: it makes room apart from the others when it hides somebody. A small
+   * home opens and shows how people live there; an empty floor would only look like a box, so all others sink.
    * Says its number, for `again`.
    */
   unit(rings: ReadonlyArray<readonly Flat[]>, o: { rooms?: boolean; left?: number; home?: Box } = {}): number {
     const left = o.left ?? 2.2;
-    const number = this.units.push({ rings, left });
+    const lived = o.home !== undefined && !this.empty && o.home.a <= cosy && o.home.b <= cosy;
+    const number = this.units.push({ rings, left, sinks: !lived && (o.rooms ?? true) });
     this.again(number);
-    if (o.rooms ?? true) for (const ring of rings) rooms(this, ring, left);
-    if (o.home && !this.empty) furnish(this, o.home, left);
+    if (o.home && lived) {
+      for (const ring of rings) rooms(this, ring, left);
+      furnish(this, o.home, left);
+    }
     return number;
+  }
+
+  /** Where the walls of the last house end. */
+  eaves(top: number): void {
+    const unit = this.units[this.units.length - 1];
+    if (unit) unit.eave = top;
   }
 
   /** All that is built from now on belongs to a house begun before. */
@@ -54,10 +67,11 @@ class Stock {
 
   /** The houses with their heights: roofs and chimneys above four fifths hide nobody. */
   houses(): Unit[] {
-    return this.units.map((unit, i) => ({
-      ...unit,
-      high: Math.max(unit.left + 0.5, 0.8 * Math.max(...this.shapes.map((shape) => shape.peak(i + 1)))),
-    }));
+    return this.units.map(({ rings, left, eave, sinks }, i) => {
+      const peak = Math.max(...this.shapes.map((shape) => shape.peak(i + 1)));
+      const high = Math.max(left + 0.5, 0.8 * peak);
+      return sinks ? { rings, left, high, eave: Math.min(eave ?? 0.6 * peak, peak) } : { rings, left, high };
+    });
   }
 }
 
@@ -443,6 +457,7 @@ function turret(
   cone: number,
   tint: string,
 ) {
+  if (y0 === 0) stock.eaves(y1);
   stock.stone.dye(tint).turned(
     x,
     0,
@@ -610,6 +625,7 @@ function palace(stock: Stock, rng: Rng, points: readonly Flat[], b: Box, height:
   const square = simple(points, b);
   const ring = square ? cornersOf(b) : points;
   stock.unit([ring], square ? { home: b } : {});
+  stock.eaves(top);
   const trim = stock.stone;
   band(trim.dye("#a2978a"), ring, 0, 0.9, 0.16);
   walls(stock, rng, ring, 0.4, 4.1, {
@@ -709,6 +725,7 @@ function palace(stock: Stock, rng: Rng, points: readonly Flat[], b: Box, height:
 function tenement(stock: Stock, rng: Rng, b: Box, height: number) {
   stock.unit([cornersOf(b)], { home: b });
   const top = Math.min(12, Math.max(6.8, height + between(rng, -1.6, 1.2)));
+  stock.eaves(top);
   const wash = pick(rng, washes);
   const roof = rng.int(0, 99) < 62 ? stock.red : stock.slate;
   const tint = pick(rng, roofTints);
@@ -898,6 +915,7 @@ function church(stock: Stock, rng: Rng, b: Box, height: number) {
   const [x, z] = [b.x + b.dx * west * (b.a - wide * 0.3), b.y + b.dy * west * (b.a - wide * 0.3)];
   const base = cornersOf({ x, y: z, a: wide / 2, b: wide / 2, dx: b.dx, dy: b.dy });
   stock.unit([ring, base]);
+  stock.eaves(top);
   const pale = "#ddd4c0";
   band(stock.stone.dye("#a2978a"), ring, 0, 1, 0.25);
   walls(stock, rng, ring, 0.4, top, {
