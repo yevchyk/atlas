@@ -1,111 +1,303 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
-/* The plan of the castle: what to put on it, then the drawing. */
-.fc {
-  display: grid;
-  gap: 10px;
+/* The plan of the castle: the land from above fills the page, the desk of the builder lies under it. */
+.fb-hall > .fc-board {
+  position: relative;
+  grid-row: 1 / 5;
+  grid-column: 1;
+  z-index: 0;
+  min-height: 0;
+  background: #3f4a2e;
 }
-.fc-plan .ui-framed {
-  /* The tools must fit on the same screen as the drawing. */
-  width: min(100%, 100dvh - 512px);
-  min-width: 260px;
-  box-sizing: border-box;
-  margin: 0 auto;
-  padding: 7px;
+.fb-hall:has(> .fc-board) > .ui-top {
+  z-index: 1;
+  grid-column: 1;
+  align-self: start;
 }
 .fc-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  aspect-ratio: 1;
-  box-sizing: border-box;
+  height: 100%;
   touch-action: none;
   cursor: crosshair;
 }
-.fc-under {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 64px;
-  margin: 6px 0 8px;
+/* The land goes dark under the resources and where the desk begins. */
+.fc-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(18 16 14 / 55%),
+    transparent 84px,
+    transparent calc(100% - 34px),
+    rgb(18 16 14 / 60%)
+  );
+  pointer-events: none;
 }
-.fc-under p {
-  display: flex;
-  flex-wrap: wrap;
+.fc-board > :not(canvas) {
+  z-index: 1;
+}
+.fb .fc-back,
+.fb .fc-undo {
+  position: absolute;
+  top: 64px;
+}
+.fb .fc-back {
+  left: 8px;
+}
+.fb .fc-undo {
+  right: 8px;
+}
+/* Who comes, and from where. */
+.fb .fc-enemy {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: 1px 10px;
+  column-gap: 8px;
+  min-height: 46px;
+  box-sizing: border-box;
   margin: 0;
+  padding: 5px 16px 6px 10px;
   color: var(--ink);
-  font-size: 15px;
-  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
-.fc-under p.bad {
-  color: var(--foe);
+.fc-enemy > img {
+  grid-row: 1 / 3;
+  margin: -8px 0 -10px;
 }
-.fc-under b {
-  font: 700 18px / 1.1 var(--serif);
+.fc-enemy b {
+  font: 700 17px / 1.05 var(--serif);
 }
-.fc-under small {
-  flex-basis: 100%;
+.fc-enemy small {
+  color: #ff9980;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.fc-enemy b:only-child {
+  grid-column: 1 / 3;
+  padding-left: 6px;
+}
+/* What is said and offered lies at the lower edge of the land. */
+.fc-low {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: none;
+}
+.fc-low > * {
+  pointer-events: auto;
+}
+.fb .fc-word {
+  max-width: 34ch;
+  margin: 0;
+  padding: 7px 14px 8px;
+  border-radius: 4px;
+  background: rgb(33 29 25 / 88%);
+  color: #ffb9a6;
+  font: 600 15.5px / 1.25 var(--sans);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.fb .fc-word.tip {
+  color: var(--ink);
+  animation: fc-tip 4.5s both;
+}
+@keyframes fc-tip {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  6%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.fb .fc-mend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 6px 8px 7px 16px;
+  color: #ffb9a6;
+  font: 700 16px / 1.1 var(--serif);
+}
+
+.fb-hall > .fc-desk {
+  grid-row: 5;
+  display: grid;
+  gap: 7px;
+  width: min(100%, 560px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 6px 8px 8px;
+}
+.fc-watch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.fc-watch p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding-left: 8px;
+}
+.fc-watch small {
   color: var(--dim);
-  font-size: 14px;
-  line-height: 1.2;
+  font-size: 15px;
 }
-.fb .fc-under button {
-  flex: none;
+.fc-watch p b {
+  color: var(--gold);
+  font: 700 20px / 1.1 var(--serif);
+  white-space: nowrap;
+  transition: color 0.2s;
 }
-/* One row, whatever there is: the name and the price of the chosen one stand below. */
+.fc-watch p.good b {
+  color: #9cc7ee;
+}
+.fc-watch p.bad b {
+  color: #ff9980;
+}
+.fc-watch p.thinks b {
+  color: var(--dim);
+  animation: fc-thinks 1s infinite alternate;
+}
+@keyframes fc-thinks {
+  to {
+    opacity: 0.4;
+  }
+}
+.fb .fc-watch button {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 17px;
+}
+.fc-watch button b {
+  margin-left: 4px;
+  color: var(--gold);
+}
 .fc-tools {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 .fb .fc-tools button {
+  position: relative;
   display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 2px;
-  min-height: 62px;
-  padding: 5px 0;
+  place-content: center;
+  min-height: 52px;
+  padding: 0;
 }
-.fb .fc-tools button.later {
-  opacity: 0.45;
+.fb .fc-tools button.later img {
+  opacity: 0.38;
 }
-.fb .fc-tools button.on svg {
+/* How many are left to put up. */
+.fc-tools i {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  min-width: 14px;
+  padding: 1px 3px 2px;
+  border-radius: 3px;
+  background: rgb(26 23 20 / 86%);
+  color: var(--ink);
+  font: 700 13px / 1 var(--serif);
+  text-align: center;
+}
+.fc-tools button.on i {
   color: var(--gold);
 }
-.fc-tools small {
+.fc-tools button.later i {
   color: var(--dim);
-  font: 700 13px / 1 var(--serif);
 }
-.fc-broken {
+.fb .fc-price {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 10px 12px;
-  border-radius: 2px;
-  background: rgb(239 137 144 / 12%);
+  gap: 8px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  white-space: nowrap;
 }
-.fb-hall .fc-foot {
-  flex-wrap: wrap;
-  justify-content: end;
-  row-gap: 6px;
+.fb .fc-price .ui-price {
+  flex-wrap: nowrap;
+  gap: 8px;
 }
-.fb-hall .fc-foot small {
-  flex: 1 1 260px;
-  font-size: 13px;
-  color: var(--ink);
+.fb .fc-price .ui-price img {
+  width: 24px;
+  height: 24px;
 }
-
-@media (min-width: 860px) {
-  .fc {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 26px;
-    align-items: start;
+.fc-price > b {
+  font: 700 17px / 1 var(--serif);
+}
+.fc-price > span:last-child:not(.ui-price) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.fc-price small {
+  color: var(--dim);
+  font-size: 14px;
+}
+.fc-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.fb .fc-keys button {
+  min-height: 52px;
+  padding: 0 8px;
+}
+@media (max-width: 374px), (max-height: 560px) {
+  .fb .fc-price,
+  .fb .fc-price .ui-price,
+  .fc-price > span:last-child:not(.ui-price) {
+    gap: 5px;
+    font-size: 16px;
   }
-  .fc-plan {
-    position: sticky;
-    top: 0;
+  .fb .fc-price .ui-price img {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-height: 700px) {
+  .fb-hall > .fc-desk {
+    gap: 4px;
+    padding-block: 4px;
+  }
+  .fb .fc-keys button {
+    min-height: 46px;
+  }
+}
+/* A phone on its side: the desk stands at the right hand. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .fb-hall:has(> .fc-board) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .fb-hall:has(> .fc-board) > .ui-nav {
+    grid-column: 1 / 3;
+  }
+  .fb-hall > .fc-desk {
+    grid-row: 1 / 5;
+    grid-column: 2;
+    align-content: center;
   }
 }

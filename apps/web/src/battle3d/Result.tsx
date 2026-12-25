@@ -48,7 +48,7 @@ export function Result(p: {
   const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
   const bays = baysOf(p);
   const gift = p.gift && sum(p.gift.loot) > 0 ? p.gift : null;
-  const feats = spoils ? featsOf(spoils, roster) : gift ? [{ say: gift.say, good: true }] : [];
+  const feats: Feat[] = spoils ? featsOf(spoils, roster) : gift ? [{ say: gift.say, sign: "gift" }] : [];
   const rich = won && sum(spoils?.loot ?? gift?.loot ?? {}) > 0;
   useEffect(() => {
     if (!rich) return;
@@ -82,9 +82,9 @@ export function Result(p: {
           </span>
           {feats.length > 0 && (
             <span className="fb-feats">
-              {feats.map(({ say, good }) => (
-                <span key={say} className={good ? "good" : undefined}>
-                  {good && <Icon name="star" size={13} />} {say}
+              {feats.map(({ say, sign }) => (
+                <span key={say} className={sign ? "good" : undefined}>
+                  {sign && <Icon name={sign} size={sign === "star" ? 13 : 22} />} {say}
                 </span>
               ))}
             </span>
@@ -189,22 +189,29 @@ function baysOf(p: {
   return bays.length === 1 ? [foes, ...bays, long] : bays.length === 2 ? [foes, ...bays] : bays;
 }
 
+interface Feat {
+  say: string;
+  /** Nothing to be proud of goes without a sign. */
+  sign?: string;
+}
+
 /** What is remembered from this battle, a line each. */
-function featsOf(spoils: FieldResult, roster: Roster): Array<{ say: string; good: boolean }> {
-  const { leader, firsts, card } = spoils;
+function featsOf(spoils: FieldResult, roster: Roster): Feat[] {
+  const { leader, firsts, card, stake } = spoils;
   const bold = sum(spoils.bold ?? {});
+  const star = (say: string): Feat => ({ say, sign: "star" });
   const good = [
-    ...(firsts ?? []).map((id) => `Уперше здолано: ${roster.troops[id]?.name ?? id}`),
-    ...(card ? [`Відкрито: ${dwellings.find((d) => d.id === card)?.name ?? card}`] : []),
-    ...(leader?.grown ? [`${leader.name}: рівень ${leader.grown.level}`] : []),
-    ...(bold > 0 ? ["Надбавка за сміливість"] : []),
-    ...(spoils.stake ? [`${stakeOf({ stakes }, spoils.stake).name} здолані: здобич більша`] : []),
+    ...(firsts ?? []).map((id) => star(`Уперше здолано: ${roster.troops[id]?.name ?? id}`)),
+    ...(card ? [star(`Відкрито: ${dwellings.find((d) => d.id === card)?.name ?? card}`)] : []),
+    ...(leader?.grown ? [star(`${leader.name}: рівень ${leader.grown.level}`)] : []),
+    ...(bold > 0 ? [star("Надбавка за сміливість")] : []),
+    ...(stake ? [{ say: `${stakeOf({ stakes }, stake).name} здолані: здобич більша`, sign: `stake-${stake}` }] : []),
   ];
   const other = [
     ...(leader?.out ? [`${leader.name}: рани, 6 годин спокою`] : []),
     ...(spoils.unpaid ? ["Здобич цього дня вже вся твоя"] : []),
   ];
-  return [...good.map((say) => ({ say, good: true })), ...other.map((say) => ({ say, good: false }))].slice(0, 3);
+  return [...good, ...other.map((say) => ({ say }))].slice(0, 3);
 }
 
 /** Numbers run up while one looks at them. */

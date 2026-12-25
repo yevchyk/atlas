@@ -8,6 +8,7 @@ import { troubleText } from "../../ui/trouble";
 import { clock, nights } from "../../ui/words";
 import type { Roster } from "../data";
 import { Faces } from "../Faces";
+import { Icon } from "../icons";
 import { Scale } from "../Scale";
 import { server } from "./api";
 import { watchSays } from "./watch";
@@ -25,24 +26,6 @@ export function until(at: string, now = Date.now()): string {
   const minutes = Math.max(1, Math.round((Date.parse(at) - now) / 60_000));
   const left = minutes < 60 ? `${minutes} хв` : `${Math.round(minutes / 60)} год`;
   return `о ${clock(at)}, за ${left}`;
-}
-
-/** Who comes tonight and how it may go, in one line over the plan of the walls. */
-export function TonightSign({ plan }: { plan: NightPlan }) {
-  const { tone, short } = watchSays(plan.odds);
-  return (
-    <a className="ui-panel nt-sign" href="#/battles/night">
-      <span>
-        <small>Цієї ночі</small>
-        <b>{plan.horde.name}</b>
-        <small>{plan.horde.way}</small>
-      </span>
-      <span className={`nt-watch ${tone}`}>
-        <small>Дозорець</small>
-        <b>{short}</b>
-      </span>
-    </a>
-  );
 }
 
 const Balance = ({ plan }: { plan: NightPlan }) => (
@@ -117,7 +100,7 @@ export function LastNight({ last, known, busy, said, onWatch, onTake }: Doings &
   const { won, held, loot, joined, broken } = last;
   return (
     <>
-      <img className="ui-scene" src={sceneOf(won ? "victory" : "defeat") ?? ""} alt="" />
+      <img className="ui-scene" src={sceneOf(won ? `victory-${last.nation}` : "defeat") ?? ""} alt="" />
       <div className="fb-hall-body fb-assault">
         <section className="ui-panel nt">
           <header>
@@ -184,7 +167,8 @@ export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { p
       <img className="ui-scene" src={sceneOf("siege") ?? ""} alt="" />
       <div className="fb-hall-body fb-assault">
         <section className="ui-panel nt">
-          <header>
+          <header className="nt-who">
+            <Icon name={`horde-${horde.id}`} size={66} />
             <h1>{horde.name}</h1>
             <p className="fb-odds">прийде {until(plan.strikesAt)}</p>
           </header>

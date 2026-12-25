@@ -116,7 +116,7 @@ export function BattleHall({
 
   return (
     <div className="fb fb-hall">
-      <HallHead page={page} admin={admin} onPage={setPage} onLeave={onLeave} />
+      <HallHead page={page} quiet={page === "castle"} admin={admin} onPage={setPage} onLeave={onLeave} />
       {page === "army" && (
         <div className="fb-hall-body">
           <Barracks known={known} />

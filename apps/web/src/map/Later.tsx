@@ -20,11 +20,12 @@ export function whenWords(at: number, now: number): string {
 
 /** What waits for the player tonight and tomorrow: a reason to open the game again. */
 export function Later({ stamps, now = Date.now() }: { stamps: number; now?: number }) {
-  const [horde, setHorde] = useState<{ name: string; at: number; watch: string } | null>(null);
+  const [horde, setHorde] = useState<{ id: string; name: string; at: number; watch: string } | null>(null);
   useEffect(() => {
     // Whoever has no castle has nobody to wait for.
     server.nightPlan().then(
-      (plan) => setHorde({ name: plan.horde.name, at: Date.parse(plan.strikesAt), watch: watchSays(plan.odds).short }),
+      ({ horde: { id, name }, strikesAt, odds }) =>
+        setHorde({ id, name, at: Date.parse(strikesAt), watch: watchSays(odds).short }),
       () => undefined,
     );
   }, []);
@@ -35,7 +36,7 @@ export function Later({ stamps, now = Date.now() }: { stamps: number; now?: numb
       <ul>
         {horde && horde.at > now && (
           <li>
-            <Icon name="moon" />
+            <Icon name={`horde-${horde.id}`} size={24} />
             <a href="#/battles/night">
               Орда «{horde.name}» буде біля замку {whenWords(horde.at, now)}. Дозорець каже: {horde.watch}
             </a>

@@ -3,7 +3,7 @@ import { type FortPiece, fieldMapSchema, fortRulesSchema } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import mapJson from "../../../../../content/battle/fields/basiv-kut.json";
 import rulesJson from "../../../../../content/battle/fort.json";
-import { affordable, anyAt, groundOf, put, sameFort, spotAt, strokeOf } from "./plan";
+import { affordable, anyAt, gapsOf, groundOf, jointsOf, put, sameFort, spotAt, strokeOf, whyNot } from "./plan";
 
 const rules = fortRulesSchema.parse(rulesJson);
 const map = fieldMapSchema.parse(mapJson);
@@ -125,8 +125,78 @@ describe("drawing a fort with a finger", () => {
     expect(anyAt(pieces, { x: 8.5, y: 8.5 }, rules)).toBe(undefined);
   });
 
+  it("tells why a piece cannot stand and which town hall helps", () => {
+    expect(whyNot("house", "fence", 1, rules)).toBe("Тут уже стоїть будинок, він і є стіною.");
+    expect(whyNot("too-many", "cannon", 1, rules)).toBe("Для цього потрібна ратуша рівня 2.");
+    const [now, next] = [rules.limits[0]?.fence, rules.limits[1]?.fence];
+    expect(whyNot("too-many", "fence", 1, rules)).toBe(`Усі ${now} вже стоять. Ратуша рівня 2 дасть ${next}.`);
+    expect(whyNot("too-many", "fence", rules.limits.length, rules)).toContain("лопатою");
+  });
+
   it("knows two plans of one fort", () => {
     expect(sameFort(ready, [...ready].reverse())).toBe(true);
     expect(sameFort(ready, ready.slice(1))).toBe(false);
+  });
+});
+
+describe("the ends of a wall", () => {
+  // An open field: whatever the wall leans on, the test puts there.
+  const field = (more: Partial<typeof map> = {}) => {
+    const open = {
+      ...map,
+      buildings: [],
+      water: [],
+      parks: [],
+      squares: [],
+      streets: [],
+      bridges: [],
+      trees: [],
+      ...more,
+    };
+    const own = { map: { ...open, zones: yard.zones }, castle: yard.castle, townHall: 1 } as FortView;
+    return { ground: groundOf(own), fort: own, rules };
+  };
+  const line = (x: number, y: number, dir: "h" | "v", n: number): FortPiece[] =>
+    Array.from({ length: n }, (_, i) => ({
+      kind: "fence",
+      x: dir === "h" ? x + i : x,
+      y: dir === "v" ? y + i : y,
+      dir,
+    }));
+  const ring = [...line(4, 4, "h", 4), ...line(4, 8, "h", 4), ...line(4, 4, "v", 4), ...line(8, 4, "v", 4)];
+
+  it("knows corners, ends and gates", () => {
+    const joints = jointsOf([...line(4, 4, "h", 1), { kind: "gate", x: 5, y: 4, dir: "h" }]);
+    expect(joints.map((j) => [j.x, j.y, [...j.ways].join(""), j.gate])).toEqual([
+      [4, 4, "e", false],
+      [5, 4, "we", true],
+      [6, 4, "w", true],
+    ]);
+    // Water does not stop a wall, and what lies broken is no wall.
+    expect(jointsOf([{ kind: "moat", x: 1, y: 1, dir: "h" }])).toEqual([]);
+    expect(jointsOf(line(1, 1, "h", 1).map((p) => ({ ...p, broken: true })))).toEqual([]);
+  });
+
+  it("finds no gap in a closed ring and one in the middle of a hole", () => {
+    expect(gapsOf(ring, field())).toEqual([]);
+    const holed = ring.filter((p) => !(p.dir === "h" && p.y === 8 && p.x === 5));
+    expect(gapsOf(holed, field())).toEqual([{ x: 5.5, y: 8 }]);
+    // Without its corner a ring is open there, not along its walls.
+    const cut = ring.filter(
+      (p) => !(p.dir === "h" && p.y === 4 && p.x === 7) && !(p.dir === "v" && p.x === 8 && p.y === 4),
+    );
+    expect(gapsOf(cut, field())).toEqual([{ x: 7.5, y: 4.5 }]);
+  });
+
+  it("marks both ends of a lonely wall, but not the one that leans on a house", () => {
+    expect(gapsOf(line(3, 3, "h", 3), field())).toEqual([
+      { x: 3, y: 3 },
+      { x: 6, y: 3 },
+    ]);
+    const corner = (n: number, at: number) => at + (n - rules.cells / 2) * rules.step;
+    const [x, y] = [corner(6, yard.castle.x) + 100, corner(3, yard.castle.y) - 900];
+    const house = { outline: [x, y, x + 1800, y, x + 1800, y + 1800, x, y + 1800] };
+    const buildings = [{ ...map.buildings[0], ...house }] as typeof map.buildings;
+    expect(gapsOf(line(3, 3, "h", 3), field({ buildings }))).toEqual([{ x: 3, y: 3 }]);
   });
 });

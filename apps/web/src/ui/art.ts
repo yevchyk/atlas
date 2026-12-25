@@ -1,5 +1,5 @@
 /** The game's interface as Astra has painted it: files in ui/art, found by name. */
-const files = import.meta.glob("./art/{fields,finds,frames,icons,places,scenes,seals}/*.webp", {
+const files = import.meta.glob("./art/{board,fields,finds,frames,icons,places,scenes,seals}/*.webp", {
   eager: true,
   import: "default",
   query: "?url",
@@ -19,6 +19,8 @@ export const thingOf = (id: string): string | null => byName.get(`finds/${id}`) 
 /** Pressed wax by the kind of a sight: red once it is in the diary, plain while the sight waits. */
 export const waxOf = (kind: string, own: boolean): string | null =>
   byName.get(`seals/${kind}${own ? "" : "-wait"}`) ?? null;
+/** A piece on the plan of a fort, seen from above. */
+export const boardOf = (name: string): string | null => byName.get(`board/${name}`) ?? null;
 /** The painting behind a whole page. */
 export const sceneOf = (id: string): string | null => byName.get(`scenes/${id}`) ?? null;
 /** The ground of a ready battle, for its card; names are the ids of scenarios. */

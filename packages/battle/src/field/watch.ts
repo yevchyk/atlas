@@ -1,7 +1,9 @@
+import { type FieldMap, type FieldScenario, seedFromString } from "@atlas/shared";
 import { commandSide } from "./commander";
 import { formatOf, stepField } from "./engine";
 import type { FieldGrid } from "./grid";
 import { giveOrder } from "./orders";
+import { startScenario } from "./scenario";
 import {
   type FieldBattle,
   type FieldContext,
@@ -56,6 +58,31 @@ export function playField(
     if (onTick?.(events) === true) return;
   }
 }
+
+/** So many ticks are played at one step of a battle nobody leads. */
+const BREATH = 4;
+
+/**
+ * A battle both sides of which follow their doctrines, from the first tick to the last. It goes step by step, so
+ * that whoever plays it can let others have their turn in between.
+ */
+export function* playAlone(
+  map: FieldMap,
+  scenario: FieldScenario,
+  context: FieldContext,
+  id: string,
+  seed: number,
+): Generator<undefined, FieldBattle, undefined> {
+  const { battle, grid } = startScenario(map, scenario, context, id, seed);
+  while (battle.phase !== "over") {
+    playField(battle, grid, context, BREATH, ["attacker", "defender"]);
+    yield undefined;
+  }
+  return battle;
+}
+
+/** The nights a watchman plays in his head. None of them is the one that comes: that one has a seed of its own. */
+export const rehearsalSeed = (i: number): number => seedFromString(`rehearsal:${i}`);
 
 /** Things worth waking a player up for. */
 const important = (e: FieldEvent, own: ReadonlySet<string>) =>

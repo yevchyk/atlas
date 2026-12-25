@@ -1,19 +1,17 @@
 import {
   castleGround,
-  drillScenario,
   type FortPlan,
   type FortView,
   militiaOf,
-  type NightPlan,
-  nightScenario,
   prepareField,
   readyFort,
   scenarioMap,
 } from "@atlas/battle/field";
 import type { Army, FieldMap, FieldScenario } from "@atlas/shared";
 import { useEffect, useState } from "react";
-import { loadMap, type Roster, fortRules as rules, scenarios } from "../data";
+import { loadMap, type Roster, fortRules as rules } from "../data";
 import { FortEditor } from "./FortEditor";
+import { trialOf } from "./trial";
 
 const storageKey = "atlas.fort";
 const townHall = 3;
@@ -29,28 +27,6 @@ function loadPlan(): FortPlan {
     return blank;
   }
 }
-
-/** Those who come to try the walls. */
-const horde = (): FieldScenario["attacker"] => {
-  const siege = scenarios.find((s) => s.player === "defender");
-  if (!siege) throw new Error("no siege among the scenarios");
-  return siege.attacker;
-};
-
-export function drillOf(fort: FortView, plan: FortPlan, known: Roster): FieldScenario {
-  return drillScenario(holdOf(fort, plan), fort.townHall, horde(), rules, known.troops);
-}
-
-const holdOf = (fort: FortView, plan: FortPlan) => ({
-  ...fort,
-  ...plan,
-  mapId: fort.map.id,
-  zones: fort.map.zones,
-});
-
-/** The walls as they are drawn now against those who come tonight. */
-export const rehearsalOf = (fort: FortView, plan: FortPlan, { horde, format }: NightPlan): FieldScenario =>
-  nightScenario(holdOf(fort, plan), horde, format, rules);
 
 /** A castle on a field of the game's content, kept on this device: for the Lab and the demo. */
 export function DemoCastle({
@@ -111,7 +87,7 @@ export function DemoCastle({
       onRepair={() => undefined}
       onDrill={(plan) => {
         save(plan);
-        onDrill(fort.map, drillOf(fort, plan, known));
+        onDrill(fort.map, trialOf(fort, plan, { known, home, night: null }));
       }}
     />
   );

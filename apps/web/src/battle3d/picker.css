@@ -126,7 +126,7 @@
 }
 .fb .fb-stakes button {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 34px 1fr auto;
   gap: 4px;
   align-items: center;
   justify-items: center;

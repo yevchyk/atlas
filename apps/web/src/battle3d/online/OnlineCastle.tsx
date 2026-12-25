@@ -1,16 +1,16 @@
-import type { FortPlan, FortView, NightPlan } from "@atlas/battle/field";
-import type { Army } from "@atlas/shared";
+import type { FortView, NightPlan } from "@atlas/battle/field";
+import type { Army, FieldScenario } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
-import { CastleTabs } from "../../castle/CastleTabs";
 import { PlaceCastle } from "../../castle/PlaceCastle";
 import { refreshWallet, useWallet } from "../../economy/wallet";
 import { Alarm } from "../../ui/Alarm";
+import { hrefOf } from "../../ui/GameNav";
 import { troubleText } from "../../ui/trouble";
 import { FortEditor } from "../castle/FortEditor";
+import { trialOf } from "../castle/trial";
 import type { Roster } from "../data";
 import { server } from "./api";
-import { TonightSign } from "./Night";
 
 /** The player's own castle: the plan of its walls lives on the server, a drill runs right here. */
 export function OnlineCastle({
@@ -18,7 +18,7 @@ export function OnlineCastle({
   onDrill,
 }: {
   known: Roster;
-  onDrill: (fort: FortView, plan: FortPlan, night: NightPlan | null) => void;
+  onDrill: (fort: FortView, trial: FieldScenario, tonight: boolean) => void;
 }) {
   const [fort, setFort] = useState<FortView | null>(null);
   const [home, setHome] = useState<Army>({});
@@ -63,7 +63,6 @@ export function OnlineCastle({
   if (!fort) {
     return (
       <div className="fb-hall-body">
-        {!none && <CastleTabs at="fort" />}
         {none ? (
           <PlaceCastle onPlaced={load} />
         ) : said ? (
@@ -77,13 +76,7 @@ export function OnlineCastle({
   return (
     <FortEditor
       fort={fort}
-      top={
-        <>
-          <CastleTabs at="fort" />
-          {night && <TonightSign plan={night} />}
-        </>
-      }
-      drill={night ? "Проба ночі" : undefined}
+      night={night}
       known={known}
       home={home}
       busy={busy}
@@ -92,7 +85,10 @@ export function OnlineCastle({
       purse={purse}
       onSave={(plan) => change(() => server.saveFort(plan))}
       onRepair={() => change(server.repairFort)}
-      onDrill={(plan) => onDrill(fort, plan, night)}
+      onDrill={(plan) => onDrill(fort, trialOf(fort, plan, { known, home, night }), night !== null)}
+      onBack={() => {
+        window.location.hash = hrefOf.castle;
+      }}
     />
   );
 }

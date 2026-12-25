@@ -15,6 +15,7 @@ import { Sheet } from "../../ui/Sheet";
 import { troubleText } from "../../ui/trouble";
 import { type Roster, rewards, stakes } from "../data";
 import { facesOf, Versus } from "../FieldPicker";
+import { Icon } from "../icons";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
 import { chances, comesBack } from "./Assault";
@@ -38,6 +39,7 @@ function Stakes(p: { format: BattleFormatId; at: string; onPick: (id: string) =>
           className={s.id === p.at ? "on" : ""}
           onClick={() => p.onPick(s.id)}
         >
+          <Icon name={`stake-${s.id}`} size={30} />
           <b>{s.name}</b>
           <Price of={stakedLoot(rewards[p.format], s)} />
         </button>

@@ -5,8 +5,9 @@ import {
   type NightReplay,
   type NightView,
   nightScenario,
-  playField,
-  startScenario,
+  playAlone,
+  presentGarrison,
+  rehearsalSeed,
   strengthLeft,
 } from "@atlas/battle/field";
 import {
@@ -23,6 +24,7 @@ import {
   nextNight,
   nextWave,
   nightLoot,
+  type PlayerNation,
   seedFromString,
   troopWorth,
   type WalletChanges,
@@ -36,15 +38,13 @@ import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
-import { breakFort, type CastleRow, findCastle, holdOf, presentGarrison, strongholdOf } from "./fort";
+import { breakFort, type CastleRow, findCastle, holdOf, nationOf, strongholdOf } from "./fort";
 import { carryNote, type NoteText, saveNote } from "./notes";
 import { contextOf } from "./start";
 import type { TileSource } from "./tiles";
 
 /** Where a tap on the note leads. */
 export const NIGHT_REF = "night";
-/** So many ticks are played before other players get their turn at the server. */
-const BREATH = 4;
 /** So many forecasts are kept: a castle is looked at far more often than it changes. */
 const FORESEEN = 300;
 
@@ -113,12 +113,12 @@ async function scenarioFor(
 
 /** Plays a night to its end, letting others at the server in between. */
 async function playNight(map: FieldMap, scenario: FieldScenario, seed: number, context: FieldContext) {
-  const { battle, grid } = startScenario(map, scenario, context, "night", seed);
-  while (battle.phase !== "over") {
-    playField(battle, grid, context, BREATH, ["attacker", "defender"]);
+  const night = playAlone(map, scenario, context, "night", seed);
+  for (;;) {
+    const step = night.next();
+    if (step.done) return step.value;
     await new Promise((resolve) => setImmediate(resolve));
   }
-  return battle;
 }
 
 const foreseen = new Map<string, Promise<number>>();
@@ -140,7 +140,7 @@ function rehearse(map: FieldMap, scenario: FieldScenario, tries: number, context
     (async () => {
       let nights = 0;
       for (let i = 0; i < tries; i++) {
-        const battle = await playNight(map, scenario, seedFromString(`rehearsal:${i}`), context);
+        const battle = await playNight(map, scenario, rehearsalSeed(i), context);
         if (battle.winner !== "attacker") nights += 1;
       }
       return nights;
@@ -222,11 +222,17 @@ async function settle(
 
 const nameOf = (id: string, rules: NightRules) => rules.hordes.find((h) => h.id === id)?.name ?? "Орда";
 
-function viewOf(row: Row, best: number, rules: NightRules): NonNullable<NightView["last"]> {
+function viewOf(
+  row: Row,
+  { best, nation }: { best: number; nation: PlayerNation },
+  rules: NightRules,
+): NonNullable<NightView["last"]> {
   const { worth, own, foe, broken, loot, joined } = row.result;
   return {
     date: row.night,
+    nation,
     horde: nameOf(row.horde, rules),
+    hordeId: row.horde,
     advice: rules.hordes.find((h) => h.id === row.horde)?.advice ?? "",
     won: row.held > 0,
     held: row.held,
@@ -242,15 +248,16 @@ function viewOf(row: Row, best: number, rules: NightRules): NonNullable<NightVie
   };
 }
 
-async function viewLast(pool: Pool, castleId: string): Promise<NightView> {
+async function viewLast(pool: Pool, castle: CastleRow): Promise<NightView> {
   const { night: rules } = loadFieldContent();
-  const row = await latest(pool, castleId);
+  const row = await latest(pool, castle.id);
   if (!row) return { last: null };
   const { rows } = await pool.query<{ best: number }>(
     "SELECT max(held)::int AS best FROM castle_nights WHERE castle_id = $1",
-    [castleId],
+    [castle.id],
   );
-  return { last: viewOf(row, rows[0]?.best ?? 0, rules) };
+  const nation = await nationOf(pool, castle.owner_id);
+  return { last: viewOf(row, { best: rows[0]?.best ?? 0, nation }, rules) };
 }
 
 /** How the last night went for a player's castle. Somebody without a castle sleeps well. */
@@ -268,7 +275,7 @@ export async function getNight(
     // Without the map around the castle there is no night yet: it is played when the streets are back.
     if (!(error instanceof FieldError) || error.code !== "no_ground") throw error;
   }
-  return viewLast(pool, castle.id);
+  return viewLast(pool, castle);
 }
 
 async function ownCastle(pool: Pool, playerId: string): Promise<CastleRow> {
@@ -299,6 +306,7 @@ export async function planNight(
   return {
     strikesAt: new Date(night.strikesAt).toISOString(),
     horde: {
+      id: horde.id,
       name: horde.name,
       way: horde.way,
       about: horde.about,
@@ -355,7 +363,7 @@ export async function claimNight(pool: Pool, playerId: string): Promise<NightVie
       await saveArmy(client, playerId, addToArmy(army, joined));
     }
   });
-  return viewLast(pool, castle.id);
+  return viewLast(pool, castle);
 }
 
 const nights = (n: number): string => {

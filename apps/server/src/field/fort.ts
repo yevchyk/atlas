@@ -17,15 +17,7 @@ import {
   type Stronghold,
   scenarioMap,
 } from "@atlas/battle/field";
-import {
-  type Army,
-  addToArmy,
-  type FieldMap,
-  type FortPiece,
-  type PlayerNation,
-  troopWorth,
-  type WalletChanges,
-} from "@atlas/shared";
+import { type FieldMap, type FortPiece, type PlayerNation, troopWorth, type WalletChanges } from "@atlas/shared";
 import { gameSources } from "../army/forge";
 import { castleLevels, isBesieged } from "../battles/service";
 import { gameNow } from "../clock";
@@ -159,21 +151,6 @@ export async function nationOf(db: Pool | PoolClient, playerId: string): Promise
     playerId,
   ]);
   return rows[0]?.nation ?? "volnytsia";
-}
-
-/** Squads of the garrison who are really at home, and how many fighters that takes. */
-export function presentGarrison(garrison: OwnSquads, home: Army): { squads: OwnSquads; sent: Army } {
-  const left = { ...home };
-  const squads: OwnSquads = [];
-  let sent: Army = {};
-  for (const { troop, count } of garrison) {
-    const n = Math.min(count, left[troop] ?? 0);
-    if (n <= 0) continue;
-    left[troop] = (left[troop] ?? 0) - n;
-    squads.push({ troop, count: n });
-    sent = addToArmy(sent, { [troop]: n });
-  }
-  return { squads, sent };
 }
 
 /** The castle as the engine's scenarios want it. */

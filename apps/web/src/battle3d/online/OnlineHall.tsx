@@ -7,7 +7,6 @@ import { hrefOf } from "../../ui/GameNav";
 import { Wallet } from "../../ui/Resource";
 import { Told, troubleText } from "../../ui/trouble";
 import { tryOutScenario } from "../BattleHall";
-import { drillOf, rehearsalOf } from "../castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
 import { FieldBattle } from "../FieldBattle";
 import { Forge, type ForgeStore } from "../forge/Forge";
@@ -224,7 +223,7 @@ export function OnlineHall({
         admin={admin}
         heading="h1"
         title={place ? null : undefined}
-        // The plan of the castle needs the whole height; its tabs say where one is.
+        // The plan of the castle needs the whole height, and the menu says where one is.
         quiet={page === "castle"}
         noMenu={place}
         wallet={<Wallet balances={balances} />}
@@ -248,11 +247,10 @@ export function OnlineHall({
       {forged && page === "castle" && (
         <OnlineCastle
           known={known}
-          onDrill={(plan, wish, tonight) => {
-            const drill = tonight ? rehearsalOf(plan, wish, tonight) : drillOf(plan, wish, known);
+          onDrill={({ map }, scenario, tonight) => {
             const Game = tonight ? WatchedFieldGame : LocalFieldGame;
-            const game = new Game(plan.map, drill, known.context, Math.floor(Math.random() * 1e9));
-            setRunning({ map: plan.map, scenario: drill, roster: known, game });
+            const game = new Game(map, scenario, known.context, Math.floor(Math.random() * 1e9));
+            setRunning({ map, scenario, roster: known, game });
           }}
         />
       )}

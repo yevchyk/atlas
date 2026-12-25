@@ -10,6 +10,7 @@ import {
   type LairPreview,
   type OwnSquads,
   otherSide,
+  presentGarrison,
   type SentSquads,
   type SquadHero,
   startScenario,
@@ -49,7 +50,7 @@ import { getPlayerCell } from "../location/store";
 import { getLair, type LairView } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
-import { findCastle, type Hold, holdOf, presentGarrison, scout, strongholdOf } from "./fort";
+import { findCastle, type Hold, holdOf, scout, strongholdOf } from "./fort";
 import { carryNote, saveNote } from "./notes";
 import { fieldAt } from "./place";
 import type { FieldBattleRow } from "./service";

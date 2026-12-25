@@ -16,6 +16,9 @@ export const barrier = {
   thorns: 5,
 } as const;
 
+/** So far from its line a wall bars the way, centimetres. */
+export const wallReach = 150;
+
 /** The field cut into squares: where one can walk, what hides a shot. Made once per map, never changes. */
 export interface FieldGrid {
   map: FieldMap;

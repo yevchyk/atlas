@@ -182,6 +182,10 @@
 .fb-feats .ui-sign {
   vertical-align: -3px;
 }
+.fb-feats img {
+  margin: -7px 2px -7px -6px;
+  vertical-align: middle;
+}
 .fb-result-buttons {
   display: flex;
   gap: 10px;

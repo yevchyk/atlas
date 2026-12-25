@@ -1,4 +1,10 @@
-/* The castle at night: the sign over the plan of the walls, and the page with the morning and the evening. */
+/* The castle at night: the page with the morning and the evening. */
+/* The banner of the horde hangs over the edge of the page. */
+.fb-assault .nt-who img {
+  display: block;
+  margin: -58px auto 2px;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 60%));
+}
 .nt-odds {
   display: flex;
   gap: 22px;
@@ -15,49 +21,18 @@
 .nt-odds b.own {
   color: #9cc7ee;
 }
-.fb .nt-sign {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 10px;
-  padding: 10px 18px;
-  color: var(--ink);
-  text-decoration: none;
-}
-.nt-sign > span:first-child {
-  display: grid;
-  gap: 1px;
-}
-.nt-sign small,
 .nt-odds small {
   color: var(--dim);
   font-size: 12.5px;
 }
-.nt-sign b {
-  font: 700 18px / 1.1 var(--serif);
-}
 /* The word of the watch: blue when it is sure, red when it needs help. */
-.nt-watch {
-  display: grid;
-  gap: 2px;
-  justify-items: end;
-  max-width: 48%;
-  text-align: right;
-}
 .fb .nt-say {
   color: var(--gold);
   font: 700 18px / 1.2 var(--serif);
 }
-.fb .nt-watch b {
-  color: var(--gold);
-  text-wrap: balance;
-}
-.fb .nt-watch.good b,
 .fb .nt-say.good {
   color: #9cc7ee;
 }
-.fb .nt-watch.bad b,
 .fb .nt-say.bad {
   color: #f0a08a;
 }

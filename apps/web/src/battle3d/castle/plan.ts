@@ -1,6 +1,7 @@
 import {
   type FortProblem,
   type FortView,
+  fortProblemWords,
   pieceKey,
   pieceProblem,
   prepareField,
@@ -31,6 +32,15 @@ export interface GridPoint {
   y: number;
 }
 
+/** Where a fort is drawn. */
+export interface Place {
+  ground: Ground;
+  fort: Pick<FortView, "castle" | "townHall">;
+  rules: FortRules;
+}
+
+/** Ends of a wall that are so close, in squares, are two sides of one gap. */
+const NARROW = 3.2;
 /** Near a crossing of two lines it is not clear which one a moving finger means. */
 const CROSSING = 0.24;
 /** So far, in squares, a finger goes before it is clear where it is going. */
@@ -104,6 +114,9 @@ export function strokeOf(kind: StructureKind, start: GridPoint, rules: FortRules
   };
 }
 
+/** The name of a piece on the plan: another kind in the same place is another piece. */
+export const keyOf = (p: Spot): string => `${p.kind}:${pieceKey(p)}`;
+
 const same = (a: Spot, b: Spot) => isWall(a.kind) === isWall(b.kind) && pieceKey(a) === pieceKey(b);
 
 export const pieceAt = (pieces: readonly FortPiece[], spot: Spot): FortPiece | undefined =>
@@ -121,7 +134,7 @@ export const without = (pieces: readonly FortPiece[], spot: Spot): FortPiece[] =
 export function put(
   pieces: readonly FortPiece[],
   spot: Spot,
-  { ground, fort, rules }: { ground: Ground; fort: FortView; rules: FortRules },
+  { ground, fort, rules }: Place,
 ): { pieces: FortPiece[] } | { problem: FortProblem } {
   const problem = pieceProblem(ground, spot, fort.castle, rules);
   if (problem) return { problem };
@@ -130,6 +143,84 @@ export function put(
     return { problem: "too-many" };
   }
   return { pieces: [...rest, spot] };
+}
+
+/** Where walls meet: at a corner of a square, and the ways they leave it. */
+export interface Joint extends GridPoint {
+  ways: Set<"n" | "s" | "w" | "e">;
+  /** A gate has posts of its own. */
+  gate: boolean;
+  /** The walls that meet here. */
+  of: FortPiece[];
+}
+
+/** The ends of all walls of the plan that stand, water left out. */
+export function jointsOf(pieces: readonly FortPiece[]): Joint[] {
+  const joints = new Map<string, Joint>();
+  const join = (x: number, y: number, way: "n" | "s" | "w" | "e", piece: FortPiece) => {
+    const key = `${x}:${y}`;
+    const joint = joints.get(key) ?? { x, y, ways: new Set(), gate: false, of: [] };
+    joint.ways.add(way);
+    joint.of.push(piece);
+    joint.gate ||= piece.kind === "gate";
+    joints.set(key, joint);
+  };
+  for (const piece of pieces) {
+    const { kind, x, y, dir, broken } = piece;
+    if (!isWall(kind) || kind === "moat" || broken) continue;
+    join(x, y, dir === "h" ? "e" : "s", piece);
+    if (dir === "h") join(x + 1, y, "w", piece);
+    else join(x, y + 1, "n", piece);
+  }
+  return [...joints.values()];
+}
+
+/**
+ * Where a wall breaks off in the open: the enemy walks around it there. An end that leans on a house or on water is
+ * no gap. Two ends that look at each other across a narrow gap count as one place in the middle.
+ */
+export function gapsOf(pieces: readonly FortPiece[], { ground, fort, rules }: Place): GridPoint[] {
+  const leans = ({ x, y }: GridPoint) =>
+    [
+      { x, y, dir: "h" as const },
+      { x: x - 1, y, dir: "h" as const },
+      { x, y, dir: "v" as const },
+      { x, y: y - 1, dir: "v" as const },
+    ].some((spot) => {
+      const problem = pieceProblem(ground, { kind: "fence", ...spot }, fort.castle, rules);
+      return problem === "house" || problem === "water";
+    });
+  /** Whether the way from one end to another leads along its own wall: then there is no gap between them. */
+  const back = (from: Joint, to: GridPoint) => {
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    return { n: -dy, s: dy, w: -dx, e: dx }[[...from.ways][0] as "n" | "s" | "w" | "e"] > 0;
+  };
+  const ends = jointsOf(pieces).filter((j) => j.ways.size === 1 && !leans(j));
+  const gaps: GridPoint[] = [];
+  while (ends.length > 0) {
+    const end = ends.shift() as Joint;
+    const far = (j: Joint) => Math.hypot(j.x - end.x, j.y - end.y);
+    const other = ends
+      .filter((j) => !back(end, j) && !back(j, end))
+      .reduce<Joint | null>((best, j) => (best && far(best) <= far(j) ? best : j), null);
+    if (other && far(other) <= NARROW) {
+      ends.splice(ends.indexOf(other), 1);
+      gaps.push({ x: (end.x + other.x) / 2, y: (end.y + other.y) / 2 });
+    } else gaps.push({ x: end.x, y: end.y });
+  }
+  return gaps;
+}
+
+/** The level of the town hall that lets the first piece of a kind be put up. */
+const opensAt = (kind: StructureKind, rules: FortRules) => rules.limits.findIndex((l) => l[kind] > 0) + 1;
+
+/** Why a piece cannot stand here, and what to do about it. */
+export function whyNot(problem: FortProblem, kind: StructureKind, townHall: number, rules: FortRules): string {
+  if (problem !== "too-many") return fortProblemWords[problem];
+  const now = fortLimits(rules, townHall)[kind];
+  if (now === 0) return `Для цього потрібна ратуша рівня ${opensAt(kind, rules)}.`;
+  const next = rules.limits.findIndex((l, i) => i >= townHall && l[kind] > now);
+  return `Усі ${now} вже стоять. ${next < 0 ? "Прибери зайве лопатою." : `Ратуша рівня ${next + 1} дасть ${rules.limits[next]?.[kind]}.`}`;
 }
 
 /** What helps most for its price comes first when there is not enough for everything. */
@@ -159,10 +250,6 @@ export function affordable(
 
 /** Whether two plans are the same fort, whatever the order of the pieces. */
 export function sameFort(a: readonly FortPiece[], b: readonly FortPiece[]): boolean {
-  const list = (pieces: readonly FortPiece[]) =>
-    pieces
-      .map((p) => `${p.kind}:${pieceKey(p)}`)
-      .sort()
-      .join();
+  const list = (pieces: readonly FortPiece[]) => pieces.map(keyOf).sort().join();
   return list(a) === list(b);
 }

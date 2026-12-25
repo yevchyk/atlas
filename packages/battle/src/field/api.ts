@@ -89,7 +89,11 @@ export interface NightView {
   last: {
     /** Of the morning: 2026-12-25. */
     date: string;
+    /** The people of the castle: it is their joy or grief that is painted. */
+    nation: PlayerNation;
     horde: string;
+    /** Its banner has the same name. */
+    hordeId: string;
     /** What helps against such a horde. */
     advice: string;
     won: boolean;
@@ -114,7 +118,16 @@ export interface NightView {
 /** GET /field/night/plan: who comes tonight. */
 export interface NightPlan {
   strikesAt: string;
-  horde: { name: string; way: string; about: string; advice: string; doctrine: StrategyId; squads: OwnSquads };
+  horde: {
+    /** Its banner has the same name. */
+    id: string;
+    name: string;
+    way: string;
+    about: string;
+    advice: string;
+    doctrine: StrategyId;
+    squads: OwnSquads;
+  };
   format: BattleFormatId;
   worth: number;
   /** The garrison that is at home now, with the townsfolk. */

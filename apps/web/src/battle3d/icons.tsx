@@ -4,6 +4,12 @@ import { signOf } from "../ui/art";
 
 /** Line icons of the battle screen, 24×24, one stroke width. */
 const paths: Record<string, ReactNode> = {
+  undo: (
+    <>
+      <path d="M9 5L4 10l5 5" />
+      <path d="M4 10h9a6 6 0 0 1 0 12h-3" transform="translate(0 -2)" />
+    </>
+  ),
   infantry: (
     <>
       <path d="M5 4c5 2 10 7 13 13" />
@@ -320,6 +326,8 @@ const painted: Record<string, string> = {
 const alike = [
   ...["time", "skull", "star", "close", "back", "sound", "mute", "menu", "lock", "point"],
   ...["mace", "pause", "play", "skip", "sun", "moon", "bird", "house", "chest", "walk", "book", "shovel"],
+  ...["hammer", "ledger", "gift", "stake-even", "stake-hard", "stake-grim"],
+  ...["horde-wolves", "horde-witches", "horde-breakers", "horde-flood"],
 ];
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {

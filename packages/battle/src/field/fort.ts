@@ -1,4 +1,6 @@
 import {
+  type Army,
+  addToArmy,
   type BattleFormatId,
   enemyOfWorth,
   type FieldMap,
@@ -14,7 +16,18 @@ import {
 } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import type { FieldScenarioSquads, OwnSquads } from "./api";
-import { cellAt, cellSize, type FieldGrid, ground, nearestFree, prepareField, solid } from "./grid";
+import {
+  alongLine,
+  cellAt,
+  cellMiddle,
+  cellSize,
+  type FieldGrid,
+  ground,
+  nearestFree,
+  prepareField,
+  solid,
+  wallReach,
+} from "./grid";
 import { approach } from "./ground";
 import { clamp, distance, div, type Point } from "./math";
 import type { StructureSetup } from "./setup";
@@ -124,6 +137,59 @@ export function pieceProblem(grid: FieldGrid, piece: FortPiece, keep: Point, rul
   // A house is a wall already.
   if (under === ground.building) return "house";
   return null;
+}
+
+/**
+ * Whether the keep is walled in: nobody gets to it from where the enemy lines up without breaking something.
+ * Houses and water are as good as a wall, a gate is a wall for a stranger.
+ */
+export function walledIn(
+  grid: FieldGrid,
+  pieces: readonly FortPiece[],
+  keep: Point,
+  enemy: Point,
+  rules: FortRules,
+): boolean {
+  const { n } = grid;
+  const seen = new Uint8Array(n * n);
+  for (const { kind, a, b } of fortOnField(pieces, keep, rules)) {
+    if (b && kind !== "moat") {
+      alongLine(n, [a.x, a.y, b.x, b.y], wallReach, (c) => {
+        seen[c] = 1;
+      });
+    }
+  }
+  const from = nearestFree(grid, enemy, (c) => !solid(grid, c));
+  if (!from) return true;
+  // Right at the foot of the keep: a wall may stand only a little further away.
+  const foot = div(rules.keep, 2) + wallReach;
+  const way = [cellAt(grid, from)];
+  for (let i = 0; i < way.length; i++) {
+    const c = way[i] as number;
+    const at = cellMiddle(grid, c);
+    if (Math.max(Math.abs(at.x - keep.x), Math.abs(at.y - keep.y)) <= foot) return false;
+    for (const next of [c - n, c + n, c % n > 0 ? c - 1 : -1, c % n < n - 1 ? c + 1 : -1]) {
+      if (next < 0 || next >= n * n || seen[next] || solid(grid, next)) continue;
+      seen[next] = 1;
+      way.push(next);
+    }
+  }
+  return true;
+}
+
+/** Squads of the garrison who are really at home, and how many fighters that takes. */
+export function presentGarrison(garrison: OwnSquads, home: Army): { squads: OwnSquads; sent: Army } {
+  const left = { ...home };
+  const squads: OwnSquads = [];
+  let sent: Army = {};
+  for (const { troop, count } of garrison) {
+    const n = Math.min(count, left[troop] ?? 0);
+    if (n <= 0) continue;
+    left[troop] = (left[troop] ?? 0) - n;
+    squads.push({ troop, count: n });
+    sent = addToArmy(sent, { [troop]: n });
+  }
+  return { squads, sent };
 }
 
 /** What is wrong with a whole fort; null when it may be built. */

@@ -358,6 +358,16 @@ export const recipes = {
     make: (rate) => many([0, 0.07, 0.16, 0.23, 0.36], (i) => blade(rate, 150 + i, 2300 + ((i * 331) % 900), 0.26), 0.4),
   },
   tap: { seconds: 0.07, gain: 0.16, make: (rate) => thud(rate, 161, 900, 0.035) },
+  /** A mallet drives a stake into the ground. */
+  peg: {
+    seconds: 0.2,
+    gain: 0.34,
+    make: (rate) => {
+      const [knock, ground] = [thud(rate, 83, 760, 0.03), thud(rate, 89, 150, 0.12)];
+      const ring = (t: number, hz: number) => Math.sin(tau * hz * t) * fall(t, 0.07);
+      return (t) => knock(t) * 0.8 + ground(t) * 0.9 + ring(t, 410) * 0.35 + ring(t, 640) * 0.16;
+    },
+  },
   /** Loops. A troop of riders, a crowd in a fight, the wind over the field. */
   hooves: {
     seconds: 2,

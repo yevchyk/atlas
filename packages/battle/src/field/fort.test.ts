@@ -22,11 +22,12 @@ import {
   readyFort,
   redrawFort,
   repairPrice,
+  walledIn,
 } from "./fort";
 import { type FieldGrid, prepareField } from "./grid";
 import { distance } from "./math";
 import { scenarioMap, startScenario } from "./scenario";
-import { playField } from "./watch";
+import { playAlone, playField } from "./watch";
 
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(`../../../../content/battle/${path}`, import.meta.url), "utf8"));
@@ -167,6 +168,49 @@ describe("the bill for a fort", () => {
   });
 });
 
+describe("a ring around the keep", () => {
+  const ring = (from: number, to: number): FortPiece[] =>
+    Array.from({ length: to - from }, (_, i) => from + i).flatMap((i) => [
+      { kind: "fence", x: i, y: from, dir: "h" } as const,
+      { kind: "fence", x: i, y: to, dir: "h" } as const,
+      { kind: "fence", x: from, y: i, dir: "v" } as const,
+      { kind: "fence", x: to, y: i, dir: "v" } as const,
+    ]);
+  const closed = ring(half - 2, half + 2);
+  const holds = (map: FieldMap, pieces: readonly FortPiece[]) => {
+    const { castle, zones, grid } = stand(map);
+    return walledIn(grid, pieces, castle, zones.attacker, rules);
+  };
+
+  /** The ring with one piece changed; without a change that piece is gone. */
+  const but = (i: number, change?: Partial<FortPiece>) =>
+    closed.flatMap((p, at) => (at !== i ? [p] : change ? [{ ...p, ...change }] : []));
+
+  it("keeps the enemy out only without a single gap", () => {
+    expect(holds(plain(), closed)).toBe(true);
+    expect(holds(plain(), [])).toBe(false);
+    for (const i of [0, 5, closed.length - 1]) {
+      expect(holds(plain(), but(i))).toBe(false);
+      expect(holds(plain(), but(i, { broken: true }))).toBe(false);
+    }
+    // A gate is a wall for those who are not let in, water is only slow to cross.
+    expect(holds(plain(), but(3, { kind: "gate" }))).toBe(true);
+    expect(holds(plain(), but(3, { kind: "moat" }))).toBe(false);
+  });
+
+  it("leans on a real house", () => {
+    const map = plain();
+    const { castle } = stand(map);
+    const at = (n: number, middle: number) => middle + (n - half) * rules.step;
+    // A house stands across the line of the southern wall, a little wider than one piece.
+    const outline = box(at(half, castle.x) - 300, at(half + 2, castle.y) - 400, rules.step + 600, 800);
+    const house = { ...read("fields/basiv-kut.json").buildings[0], outline };
+    const open = closed.filter((p) => !(p.dir === "h" && p.y === half + 2 && p.x === half));
+    expect(holds(map, open)).toBe(false);
+    expect(holds(plain({ buildings: [house] }), open)).toBe(true);
+  });
+});
+
 describe("a drill at one's own walls", () => {
   it("is a battle that can be played to its end", () => {
     const map = fieldMapSchema.parse(read("fields/basiv-kut.json"));
@@ -198,6 +242,11 @@ describe("a drill at one's own walls", () => {
     expect(battle.siege).toBe(true);
     playField(battle, ground, context, 400, ["attacker", "defender"]);
     expect(battle.phase).toBe("over");
+    // Step by step it is the same battle: the watchman of the page and that of the server agree.
+    const steps = playAlone(map, scenario, context, "drill", 5);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    expect(step.value).toEqual(battle);
     // What the fort has done is written down, piece by piece.
     const work = battle.structures.reduce((sum, t) => sum + (t.work ?? 0), 0);
     expect(work).toBeGreaterThan(0);

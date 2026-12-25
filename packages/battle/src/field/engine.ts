@@ -11,6 +11,7 @@ import {
   nearestFree,
   sees,
   solid,
+  wallReach,
 } from "./grid";
 import { ahead, clamp, compass, distance, div, facing, facingGap, type Point, pct, turnTo } from "./math";
 import { applyOrder, inLine } from "./orders";
@@ -83,7 +84,7 @@ class Snapshot {
           : own
             ? barrier.attackerWall
             : barrier.defenderWall;
-      alongLine(n, [s.a.x, s.a.y, s.b.x, s.b.y], 150, (c) => {
+      alongLine(n, [s.a.x, s.a.y, s.b.x, s.b.y], wallReach, (c) => {
         this.blocks[c] = value;
         this.wallAt.set(c, i);
       });

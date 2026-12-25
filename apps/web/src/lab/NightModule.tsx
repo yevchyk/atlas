@@ -8,7 +8,9 @@ import { InFrame } from "./InFrame";
 
 const held: Last = {
   date: "2026-12-25",
+  nation: "volnytsia",
   horde: "Чортів потоп",
+  hordeId: "flood",
   advice: "Пастки й рови ламають перший натиск.",
   won: true,
   held: 3,
@@ -27,6 +29,7 @@ const fallen: Last = { ...held, won: false, held: 0, own: 0, foe: 41, broken: 6,
 const plan = (): NightPlan => ({
   strikesAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
   horde: {
+    id: "wolves",
     name: "Вовча ніч",
     way: "оббігають стіну з краю",
     about: "Швидкі й голодні. Оббігають стіну там, де вона кінчається.",

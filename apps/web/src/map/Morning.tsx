@@ -33,7 +33,7 @@ export function useMorning(): Last | null {
 export function Morning({ last }: { last: Last }) {
   return (
     <a className={`fb-panel gm ${last.won ? "" : "lost"}`} href="#/battles/night">
-      <img src={sceneOf(last.won ? "victory" : "defeat") ?? ""} alt="" />
+      <img src={sceneOf(last.won ? `victory-${last.nation}` : "defeat") ?? ""} alt="" />
       <span>
         <b>{last.won ? "Замок вистояв!" : "Орда в замку!"}</b>
         <small>

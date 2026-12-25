@@ -8,20 +8,19 @@ const pixels = 320;
 /** The opened map folds by itself so long after the last touch, milliseconds. */
 const OPEN_MS = 1_600;
 
-/** Streets, water and houses from above: the whole field, or a square `window` of it. */
-export function drawLand(map: FieldMap, pixels: number, window = { x: 0, y: 0, size: map.size }): HTMLCanvasElement {
+/** Streets, water and houses from above. */
+function drawLand(map: FieldMap, pixels: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = pixels;
   const c = canvas.getContext("2d");
   if (!c) return canvas;
-  const k = pixels / window.size;
+  const k = pixels / map.size;
   const trace = (flat: readonly number[]) => {
     c.beginPath();
     for (let i = 0; i + 1 < flat.length; i += 2) c.lineTo((flat[i] as number) * k, (flat[i + 1] as number) * k);
   };
   c.fillStyle = "#4a5440";
   c.fillRect(0, 0, pixels, pixels);
-  c.translate(-window.x * k, -window.y * k);
   const fill = (list: readonly (readonly number[])[], color: string) => {
     c.fillStyle = color;
     for (const p of list) {

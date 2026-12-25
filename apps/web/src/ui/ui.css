@@ -605,6 +605,7 @@
   }
 }
 /* Read aloud, not seen. */
+.fb-hall > .ui-unseen,
 .ui-unseen {
   position: absolute;
   width: 1px;
@@ -612,12 +613,4 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-/* For those who listen, not for those who look. */
-.ui-unseen {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
