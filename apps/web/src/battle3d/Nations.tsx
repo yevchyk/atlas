@@ -1,4 +1,4 @@
-import { type Gift, giftText, type PlayerNation } from "@atlas/shared";
+import type { Gift, PlayerNation } from "@atlas/shared";
 import { useRef, useState } from "react";
 import { faces, wearFace } from "../map/face";
 import { sceneOf } from "../ui/art";
@@ -28,7 +28,7 @@ const ROW = 5;
 const signOfGift = (g: Gift): string =>
   g.spell ?? ({ tougher: "defense", faster: "speed", mending: "life" } as Record<string, string>)[g.kind] ?? "power";
 
-/** The first choice of a player: whose fighters will come to them, and whose face they wear on the map. */
+/** The first choice of a player, made by heart and not by percents: whose fighters will come to them, and whose face they wear on the map. */
 export function Nations(p: {
   known: Roster;
   busy?: boolean | undefined;
@@ -73,7 +73,7 @@ export function Nations(p: {
             <p key={pick} className="nt-gift">
               <Icon name={signOfGift(gift)} size={40} />
               <b>{gift.name}</b>
-              <span>{giftText(gift, 1)}</span>
+              <span>{gift.about.replace(" на {n}%", "")}</span>
             </p>
           )}
           <h3>Твоє обличчя на мапі: {worn && p.known.troops[worn]?.name}</h3>

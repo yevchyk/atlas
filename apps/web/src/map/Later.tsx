@@ -29,8 +29,8 @@ export function Later({ stamps, night, now = Date.now() }: { stamps: number; nig
           <li>
             <Icon name={`horde-${night.horde.id}`} size={24} />
             <a href="#/battles/night">
-              Уночі до замку прийде «{night.horde.name}». Замок б'ється сам, поки ти спиш. Дозорець каже:{" "}
-              {watchSays(night.odds).short}
+              Уночі до замку прийде «{night.horde.name}». Замок б'ється сам, поки ти спиш, а вранці розповість, як було.
+              Дозорець каже: {watchSays(night.odds).short}
             </a>
           </li>
         )}

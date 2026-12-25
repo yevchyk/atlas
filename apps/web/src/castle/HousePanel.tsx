@@ -102,7 +102,10 @@ export function HousePanel(p: {
         <div className="hp-row">
           <ResourceIcon id="gold" />
           <p>
-            <b>{house.gold.toLocaleString("uk-UA")} золота</b>
+            <b>
+              {house.gold.toLocaleString("uk-UA")}
+              {p.income?.caps.gold ? ` з ${p.income.caps.gold.toLocaleString("uk-UA")}` : ""} золота
+            </b>
             {p.income && <small>{goldLine(p.income, p.weak, now)}</small>}
           </p>
           <button
