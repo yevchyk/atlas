@@ -11,20 +11,22 @@
     },
     "parts": {
       "hair": ["long", "wild", "braid"],
-      "hat": ["circlet", "none", "circlet"],
-      "torso": "dress",
-      "legs": "skirt",
+      "hat": "none",
+      "torso": "robe",
+      "legs": "bare",
       "feet": "bare",
       "back": "feather-wings",
-      "main": ["sickle", "spear", "sickle"]
+      "main": "sickle"
     }
   },
   "palette": {
-    "skin": "#d3c2bd",
-    "hair": "#e2dccb",
-    "cloth": "#28324f",
-    "cloth2": "#5a6690",
-    "trim": "#c9b06a",
+    "skin": "#c9ab9b",
+    "hair": "#a8987a",
+    "hide": "#4b3b2f",
+    "cloth": "#262932",
+    "cloth2": "#2a2d36",
+    "trim": "#a08e70",
+    "leather": "#2a2522",
     "bone": "#d9d6cf",
     "glow": "#b9d4ff"
   }

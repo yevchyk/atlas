@@ -158,7 +158,8 @@ vec4 crowdSkin = texture2D(uSkinMap, vSkinUv);
 crowdBase = mix(crowdBase, crowdSkin.rgb, crowdSkin.a * uSkinOn);
 float crowdOpen = vSurf.w;
 diffuseColor.rgb = crowdBase * mix(0.5, 1.0, crowdOpen);
-diffuseColor.rgb = mix(diffuseColor.rgb, uFlash, vFlash * 0.6);
+// A blow lights a figure up in its own colour: a dark giant must not turn into plaster.
+diffuseColor.rgb = diffuseColor.rgb * (1.0 + vFlash * 1.3) + uFlash * (vFlash * 0.05);
 `;
 
 const fragmentBump = /* glsl */ `
@@ -260,7 +261,7 @@ export interface CrowdItem {
   /** Row of the palette (see `setPalettes`) and the shade of the dye, 0..1. */
   palette?: number;
   dye?: number;
-  /** White flash of a hit, 0..1. */
+  /** Flash of a hit, 0..1. */
   flash?: number;
 }
 

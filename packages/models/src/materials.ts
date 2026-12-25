@@ -23,6 +23,10 @@ export const tileIds = [
   "steel",
   "hair",
   "skin",
+  "plume",
+  "owl",
+  "moss",
+  "mossy-bark",
 ] as const;
 export type TileId = (typeof tileIds)[number];
 export const tileIndex = (id: TileId): number => tileIds.indexOf(id);

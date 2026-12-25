@@ -15,7 +15,8 @@ import { buildHuman, grip, type HumanFrame, type HumanOutfit, humanFrame, humanR
 import { type AtlasLayout, type Island, type Lod, lods, MeshBuilder, packIslands, place, type Skin } from "./mesh";
 import { BeastMotion, BirdMotion, HumanMotion, stanceOf, wingPose } from "./motion";
 import { type Clip, Pose, Rig } from "./rig";
-import { buildWings, type WingFrame, wingRig } from "./wings";
+import { buildTwigs } from "./tree";
+import { buildWings, type Plumage, type WingFrame, wingRig } from "./wings";
 
 /** Every model has these clips; a clip a body has no use for repeats a close one. */
 export const clipNames = ["idle", "walk", "run", "attack", "attack2", "shoot", "cheer", "die", "die2"] as const;
@@ -123,8 +124,8 @@ function assemble(recipe: ModelRecipe, outfit: HumanOutfit | null): Body {
         prefix: "w.",
         parent: `${human.prefix}chest`,
         root: [human.origin[0] + 0.05 * s, human.origin[1] + human.chestY + 0.17 * s, human.origin[2] - 0.13 * s],
-        length: 1.65 * s,
-        chord: 0.85 * s,
+        length: 1.55 * s,
+        chord: 0.98 * s,
       };
       wingRig(rig, humanWings);
     }
@@ -149,8 +150,20 @@ function buildMesh(recipe: ModelRecipe, body: Body, outfit: HumanOutfit | null, 
         buildMainWeapon(b, outfit.main, hands(outfit.main === "bow" ? "L" : "R")),
       );
       b.at(grip(human, "L"), () => buildOffHand(b, outfit.off, hands("L"), 1));
+      if (outfit.main === "claws" && human.build.surface === "bark") {
+        const size = (human.build.hands * human.limb) / human.s;
+        for (const [side, out] of [
+          ["R", -1],
+          ["L", 1],
+        ] as const) {
+          b.at(grip(human, side), () => b.part("twigs", () => buildTwigs(b, human, hands(side), size, out)));
+        }
+      }
     });
-    if (humanWings) buildWings(b, rig, humanWings, outfit.back === "bat-wings" ? "membrane" : "feather");
+    if (humanWings) {
+      const owl: Plumage = { flight: "hide", covers: "hide", tile: "owl" };
+      buildWings(b, rig, humanWings, outfit.back === "bat-wings" ? null : owl);
+    }
     if (recipe.broom) buildBroom(b, human, [rig.index("root")]);
   }
   return b;

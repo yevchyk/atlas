@@ -13,7 +13,7 @@ import {
   vec,
 } from "./mesh";
 import type { Rig } from "./rig";
-import { buildWings, type WingFrame, wingRig } from "./wings";
+import { buildWings, type Plumage, type WingFrame, wingRig } from "./wings";
 
 type Species = BeastBuild["species"];
 /** One slice of the trunk: [z, y, half-width, up, down] in metres of the real animal. */
@@ -582,7 +582,10 @@ function beastParts(b: MeshBuilder, rig: Rig, f: BeastFrame): void {
   });
 
   back(b, f, trunkRing, spine);
-  if (f.wings) buildWings(b, rig, f.wings, build.wings === "feather" ? "feather" : "membrane");
+  if (f.wings) {
+    const eagle: Plumage = { flight: "hair", covers: "cloth2", tile: "plume" };
+    buildWings(b, rig, f.wings, build.wings === "feather" ? eagle : null);
+  }
   if (build.tack !== "none") tack(b, f, trunkRing, j);
 }
 
@@ -1333,5 +1336,5 @@ export function buildBird(b: MeshBuilder, rig: Rig, f: BirdFrame): void {
       { slot: crow ? "hide" : "cloth", tile: crow ? "feathers" : "membrane", density: 5 / s },
     );
   });
-  buildWings(b, rig, f.wings, crow ? "feather" : "membrane");
+  buildWings(b, rig, f.wings, crow ? { flight: "hair", covers: "hide", tile: "plume" } : null);
 }

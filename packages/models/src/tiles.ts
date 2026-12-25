@@ -38,10 +38,10 @@ const cloud = (u: number, v: number, cells: number, seed: number) =>
   noise(u, v, cells * 2, cells * 2, seed + 1) * 0.3 +
   noise(u, v, cells * 4, cells * 4, seed + 2) * 0.15;
 
-/** Distance to the nearest and second nearest point of a jittered grid, for cracks and pebbles. */
-const cells = (u: number, v: number, n: number, seed: number) => {
+/** Distance to the nearest and second nearest point of a jittered grid of n by m, for cracks and pebbles. */
+const cells = (u: number, v: number, n: number, seed: number, m = n) => {
   const x = u * n;
-  const y = v * n;
+  const y = v * m;
   let d1 = 9;
   let d2 = 9;
   let id = 0;
@@ -50,7 +50,7 @@ const cells = (u: number, v: number, n: number, seed: number) => {
       const cx = Math.floor(x) + i;
       const cy = Math.floor(y) + j;
       const wx = ((cx % n) + n) % n;
-      const wy = ((cy % n) + n) % n;
+      const wy = ((cy % m) + m) % m;
       const d = Math.hypot(cx + 0.15 + 0.7 * hash(wx, wy, seed) - x, cy + 0.15 + 0.7 * hash(wx, wy, seed + 7) - y);
       if (d < d1) {
         d2 = d1;
@@ -100,6 +100,41 @@ const stitch = [
   "......####......",
   "#......##......#",
 ];
+
+/** One feather, root at v = 0 and tip at v = 1: a quill, slanting barbs and, for an owl, pale bars. */
+const feather =
+  (bars: number): Painter =>
+  (u, v) => {
+    const x = Math.abs(u * 2 - 1);
+    const quill = 1 - smooth(0.02, 0.09, x);
+    const barb = 0.5 + 0.5 * Math.sin((v * 13 + x * 4) * TAU);
+    const edge = smooth(0, 0.35, 1 - x);
+    const mottle = noise(u, v, 6, 14, 121) - 0.5;
+    const bar = bars * smooth(0.0, 0.55, Math.sin((v * 5 + x * 0.35 + mottle * 0.4) * TAU));
+    return [
+      52 + edge * 50 + barb * 16 + quill * 46 + mottle * 40,
+      bar * 200,
+      145,
+      80 + edge * 60 + barb * 24 + quill * 80,
+    ];
+  };
+
+/** Long plates between deep wandering furrows, each plate split again by fine fibres. Moss is in the trim colour. */
+const bark =
+  (mossy: number): Painter =>
+  (u, v) => {
+    const bend = (noise(u, v, 3, 2, 51) - 0.5) * 0.3 + (noise(u, v, 7, 5, 54) - 0.5) * 0.09;
+    const c = cells(u + bend, v, 6, 55, 2);
+    const furrow = smooth(0.03, 0.3, c.d2 - c.d1);
+    const fibre = noise(u + bend, v, 34, 4, 52);
+    const moss = mossy * smooth(0.56, 0.78, cloud(u, v, 3, 53));
+    return [
+      26 + furrow * 52 + fibre * 46 + (c.id - 0.5) * 30 + moss * 14,
+      moss * 170,
+      165,
+      30 + furrow * 130 + fibre * 60,
+    ];
+  };
 
 const painters: Record<TileId, Painter> = {
   plain: (u, v) => {
@@ -172,13 +207,16 @@ const painters: Record<TileId, Painter> = {
     const keel = 1 - smooth(0, 0.16, Math.abs(s.x));
     return [46 + shade * 84 + keel * 18 + (s.id - 0.5) * 34, 0, 100, 50 + shade * 150];
   },
-  bark: (u, v) => {
-    const bend = noise(u, v, 3, 4, 51) * 0.16;
-    const ridge = Math.abs(fract((u + bend) * 7) * 2 - 1);
-    const split = smooth(0.08, 0.5, ridge);
-    const chip = noise(u, v, 18, 9, 52);
-    const moss = smooth(0.62, 0.8, cloud(u, v, 4, 53));
-    return [30 + split * 86 + chip * 34 + moss * 20, moss * 130, 160, 30 + split * 190];
+  bark: bark(0),
+  "mossy-bark": bark(1),
+  plume: feather(0),
+  owl: feather(1),
+  moss: (u, v) => {
+    const c = cells(u, v, 9, 131);
+    const clump = 1 - smooth(0, 0.75, c.d1);
+    const thread = noise(u, v, 40, 22, 132);
+    const wet = cloud(u, v, 3, 133) - 0.5;
+    return [40 + clump * 58 + thread * 52 + wet * 50 + (c.id - 0.5) * 30, 0, 175, 40 + clump * 120 + thread * 70];
   },
   stone: (u, v) => {
     const c = cells(u, v, 5, 61);

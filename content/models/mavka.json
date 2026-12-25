@@ -22,11 +22,11 @@
     }
   },
   "palette": {
-    "skin": "#a9b795",
-    "hair": "#4d6334",
-    "cloth": "#4a6148",
-    "cloth2": "#8fa07a",
-    "trim": "#b9a75f",
+    "skin": "#bfa083",
+    "hair": "#2a241c",
+    "cloth": "#4d4a38",
+    "cloth2": "#9a8f75",
+    "trim": "#8a2f28",
     "glow": "#7fe0b0"
   }
 }

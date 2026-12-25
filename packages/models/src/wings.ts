@@ -1,3 +1,4 @@
+import type { SlotId, TileId } from "./materials";
 import { lerp, type MeshBuilder, mix3, type Skin, type V3 } from "./mesh";
 import type { Rig } from "./rig";
 
@@ -29,7 +30,17 @@ export function wingRig(rig: Rig, w: WingFrame): void {
   }
 }
 
-export function buildWings(b: MeshBuilder, rig: Rig, w: WingFrame, kind: "feather" | "membrane"): void {
+/** What a feathered wing is painted with: long flight feathers under short covers. */
+export interface Plumage {
+  flight: SlotId;
+  covers: SlotId;
+  /** `owl`: pale bars across every feather, in the trim colour. */
+  tile: Extract<TileId, "plume" | "owl">;
+}
+
+/** Skin between finger bones when there is no plumage. */
+export function buildWings(b: MeshBuilder, rig: Rig, w: WingFrame, plumage: Plumage | null): void {
+  const kind = plumage ? "feather" : "membrane";
   for (const [side, x] of [
     ["L", 1],
     ["R", -1],
@@ -63,19 +74,15 @@ export function buildWings(b: MeshBuilder, rig: Rig, w: WingFrame, kind: "feathe
       b.tube(
         [0, 0.2, 0.42, 0.58, 0.74, 0.88, 1].map((t) => ({
           p: lead(t),
-          r: lerp(bone * 1.9, bone * 0.4, t),
+          r: lerp(bone * (plumage ? 1.5 : 1.9), bone * 0.4, t),
           skin: skinAt(t),
         })),
         root,
-        {
-          slot: kind === "feather" ? "hair" : "skin",
-          tile: kind === "feather" ? "feathers" : "scales",
-          density: 3,
-          seg: 7,
-          up: [0, 1, 0],
-        },
+        plumage
+          ? { slot: plumage.covers, tile: "moss", density: 6 / w.length, seg: 7, up: [0, 1, 0] }
+          : { slot: "skin", tile: "scales", density: 3, seg: 7, up: [0, 1, 0] },
       );
-      if (kind === "membrane") {
+      if (!plumage) {
         // Skin stretched between finger bones, with a scalloped rear edge.
         const n = b.lod === 0 ? 13 : b.lod === 1 ? 9 : 5;
         const rear = (t: number) => {
@@ -134,48 +141,89 @@ export function buildWings(b: MeshBuilder, rig: Rig, w: WingFrame, kind: "feathe
             }),
             skin: [0, 0.3, 0.6, 1].map(skinAt),
           })),
-          { slot: "hair", tile: "feathers", density: 2 },
+          { slot: plumage.flight, tile: plumage.tile, wrap: [10, 1] },
         );
         return;
       }
-      // Two rows of feathers: long flight feathers under short covers.
-      const row = (
-        count: number,
-        from: number,
-        to: number,
-        long: (t: number) => number,
-        wide: number,
-        lift: number,
-        slot: "hair" | "cloth2",
-      ) => {
-        for (let i = 0; i < count; i++) {
-          const t = lerp(from, to, i / (count - 1));
+      /** A row of feathers, each one a blade with a round end that droops a little. */
+      const row = (o: {
+        count: number;
+        from: number;
+        to: number;
+        long: (t: number) => number;
+        wide: number;
+        /** How high over the wing the row lies, and where on the arm it grows: 0 on the front edge. */
+        lift: number;
+        back: number;
+        slot: SlotId;
+      }) => {
+        for (let i = 0; i < o.count; i++) {
+          const t = lerp(o.from, o.to, i / (o.count - 1));
           const base = lead(t);
           const fan = lerp(0.02, 0.95, Math.max(0, (t - 0.35) / 0.65) ** 1.5);
-          const l = long(t) * w.chord;
+          const l = o.long(t) * w.chord;
           const dir: V3 = [x * Math.sin(fan), 0, -Math.cos(fan)];
           const across: V3 = [dir[2] * -1, 0, dir[0]];
-          const half = wide * w.length;
-          const point = (k: number, s: number): V3 => [
-            base[0] + dir[0] * l * k + across[0] * half * s,
-            base[1] + (lift - 0.012 * i * 0.2) * w.length - 0.03 * w.length * k * k,
-            base[2] + dir[2] * l * k + across[2] * half * s,
-          ];
+          const half = o.wide * w.length * (1 + 0.12 * Math.sin(i * 2.7));
+          const ragged = l * (1 + 0.05 * Math.sin(i * 1.9));
+          const point = (k: number, s: number): V3 => {
+            const along = o.back * w.chord + ragged * k;
+            return [
+              base[0] + dir[0] * along + across[0] * half * s,
+              base[1] + (o.lift - 0.0024 * i) * w.length - (0.05 * k * k + 0.012 * s * s) * w.length,
+              base[2] + dir[2] * along + across[2] * half * s,
+            ];
+          };
+          const blade =
+            b.lod === 0
+              ? [
+                  [0, 0.6],
+                  [0.3, 0.95],
+                  [0.78, 1],
+                  [0.94, 0.68],
+                  [1, 0.2],
+                ]
+              : [
+                  [0, 0.7],
+                  [0.75, 1],
+                  [1, 0.35],
+                ];
           b.sheet(
-            [
-              { points: [point(0, -0.7), point(0, 0.7)], skin: skinAt(t) },
-              { points: [point(0.55, -1), point(0.55, 1)], skin: skinAt(t) },
-              { points: [point(0.9, -0.75), point(0.9, 0.75)], skin: skinAt(t) },
-              { points: [point(1, -0.12), point(1, 0.12)], skin: skinAt(t) },
-            ],
-            { slot, tile: "feathers", density: 2.4 / Math.sqrt(w.chord) },
+            blade.map(([k, half]) => ({
+              points: [point(k as number, -(half as number)), point(k as number, half as number)],
+              skin: skinAt(t),
+            })),
+            { slot: o.slot, tile: plumage.tile, wrap: [1, 1] },
           );
         }
       };
       const n = b.lod === 0 ? 15 : 9;
-      const wide = b.lod === 0 ? 0.044 : 0.068;
-      row(n, 0.05, 1, (t) => lerp(0.85, 1.35, t ** 0.7), wide, 0, "cloth2");
-      row(Math.ceil(n * 0.7), 0.04, 0.9, () => 0.52, wide * 1.35, 0.012, "hair");
+      const wide = b.lod === 0 ? 0.046 : 0.072;
+      const { flight, covers } = plumage;
+      row({
+        count: n,
+        from: 0.05,
+        to: 1,
+        long: (t) => lerp(0.85, 1.35, t ** 0.7),
+        wide,
+        lift: 0,
+        back: 0,
+        slot: flight,
+      });
+      const middle = { from: 0.04, to: 0.92, wide: wide * 1.2, lift: 0.016, back: 0 };
+      row({ ...middle, count: Math.ceil(n * 0.75), long: () => 0.56, slot: covers });
+      b.detail(0, () => {
+        row({
+          count: 13,
+          from: 0.02,
+          to: 0.96,
+          long: () => 0.3,
+          wide: wide * 1.15,
+          lift: 0.036,
+          back: -0.06,
+          slot: covers,
+        });
+      });
     });
   }
 }

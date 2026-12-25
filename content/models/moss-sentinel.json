@@ -18,22 +18,22 @@
       "surface": "bark"
     },
     "parts": {
-      "hat": "antlers",
-      "beard": "long-beard",
+      "hat": "stump",
       "torso": "bare",
       "legs": "bare",
-      "feet": "claws",
-      "shoulders": "leaves",
+      "feet": "roots",
+      "shoulders": "moss",
       "main": "claws"
     }
   },
   "palette": {
-    "skin": "#74634a",
-    "hair": "#8d6a28",
-    "cloth": "#7a5a26",
-    "cloth2": "#a9772f",
-    "bone": "#7a684c",
-    "wood": "#5a4632",
-    "glow": "#ffd76a"
+    "skin": "#4d4136",
+    "wood": "#6b523a",
+    "hair": "#454f26",
+    "cloth": "#4c5a27",
+    "cloth2": "#5f6a30",
+    "trim": "#525d2c",
+    "bone": "#5a4a3a",
+    "glow": "#ffe09a"
   }
 }

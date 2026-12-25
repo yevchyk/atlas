@@ -2,6 +2,7 @@ import type { HumanBuild, HumanPlace, humanParts } from "@atlas/shared";
 import type { Matrix4 } from "three";
 import { type LoftOptions, lerp, type MeshBuilder, mix3, place, type Skin, type Tint, type V3 } from "./mesh";
 import type { Rig } from "./rig";
+import { buildHollow, buildMoss, buildRootFeet, buildRoots, buildStump } from "./tree";
 
 /** One concrete choice of parts: what a single fighter of the squad wears. */
 export type HumanOutfit = { [P in HumanPlace]: (typeof humanParts)[P][number] };
@@ -117,7 +118,7 @@ export function buildHuman(b: MeshBuilder, rig: Rig, f: HumanFrame, wear: HumanO
 }
 
 const surfaceTile = (f: HumanFrame) =>
-  ({ skin: "skin", bark: "bark", stone: "stone", fur: "fur" })[f.build.surface] as "skin" | "bark" | "stone" | "fur";
+  (({ skin: "skin", bark: "mossy-bark", stone: "stone", fur: "fur" }) as const)[f.build.surface];
 
 /** Skinning of the trunk: hips, spine and chest blend into each other by height. */
 function trunk(f: HumanFrame, j: J) {
@@ -221,6 +222,12 @@ function body(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
       (y) => [j("chest"), j("head"), y > f.neckY ? 1 : 0.3],
       { ...own, seg: 8 },
     );
+    if (f.build.surface === "bark") {
+      const arm = [0.062, 0.068, 0.056, 0.05, 0.05, 0.052, 0.04];
+      const leg = [0.082, 0.09, 0.08, 0.07, 0.07, 0.078, 0.07];
+      const limbs = sides.flatMap((side) => [armPath(f, j, side, arm).slice(1), legPath(f, j, side, leg)]);
+      buildRoots(b, f, { rows: trunkRows(f, 0), skin: trunk(f, j) }, limbs);
+    }
     const bareArms = wear.torso === "bare" || wear.torso === "rags";
     for (const side of sides) {
       const x = side === "R" ? -1 : 1;
@@ -298,47 +305,10 @@ function head(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
         h,
         { ...own, seg: 14 },
       );
-      b.detail(1, () => {
-        // Nose with a bridge, brows, cheeks.
-        b.tube(
-          [
-            { p: [0, 0.2, 0.76], r: [0.07, 0.05] },
-            { p: [0, 0.0, 0.87], r: [0.085, 0.08] },
-            { p: [0, -0.17, 0.96], r: [f.female ? 0.1 : 0.135, 0.09] },
-            { p: [0, -0.25, 0.84], r: [0.09, 0.05] },
-          ],
-          h,
-          { ...own, seg: 6, capEnd: true },
-        );
-        for (const x of [-1, 1]) {
-          b.ball([x * 0.77, -0.06, -0.06], [0.07, 0.2, 0.13], h, { ...own, seg: 6 });
-        }
-      });
-      b.detail(0, () => {
-        for (const x of [-1, 1]) {
-          b.ball([x * 0.29, 0.1, 0.71], [0.13, 0.085, 0.09], h, { slot: "bone", seg: 7 });
-          b.ball([x * 0.285, 0.1, 0.775], [0.062, 0.074, 0.04], h, { slot: "dark", seg: 6 });
-          b.tube(
-            [
-              { p: [x * 0.1, 0.24, 0.8], r: [0.035, 0.03] },
-              { p: [x * 0.3, 0.31, 0.77], r: [0.05, 0.04] },
-              { p: [x * 0.52, 0.22, 0.6], r: [0.02, 0.02] },
-            ],
-            h,
-            { slot: "hair", tile: "hair", seg: 5, up: [0, 1, 0] },
-          );
-        }
-        b.tube(
-          [
-            { p: [-0.2, -0.45, 0.76], r: [0.02, 0.012] },
-            { p: [0, -0.44, 0.83], r: [0.05, 0.035] },
-            { p: [0.2, -0.45, 0.76], r: [0.02, 0.012] },
-          ],
-          h,
-          { slot: "trim", seg: 5, up: [0, 1, 0] },
-        );
-      });
-      if (f.build.surface !== "skin") {
+      if (f.build.surface === "fur") snout(b, h, own);
+      else if (f.build.surface !== "bark") face(b, f, h, own);
+      if (f.build.surface === "bark") buildHollow(b, h);
+      else if (f.build.surface !== "skin") {
         // Eyes of trees and stones burn, and are seen from afar.
         for (const x of [-1, 1]) b.ball([x * 0.3, 0.1, 0.76], [0.13, 0.08, 0.08], h, { slot: "glow", seg: 6 });
       }
@@ -347,6 +317,100 @@ function head(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J): void {
     beardParts(b, wear, h);
     hatParts(b, wear, h);
     faceParts(b, wear, h);
+  });
+}
+
+/** Nose, ears, eyes, brows and lips, in head units. */
+function face(b: MeshBuilder, f: HumanFrame, h: Skin, own: LoftOptions): void {
+  b.detail(1, () => {
+    // Nose with a bridge, ears.
+    b.tube(
+      [
+        { p: [0, 0.2, 0.76], r: [0.07, 0.05] },
+        { p: [0, 0.0, 0.87], r: [0.085, 0.08] },
+        { p: [0, -0.17, 0.96], r: [f.female ? 0.1 : 0.135, 0.09] },
+        { p: [0, -0.25, 0.84], r: [0.09, 0.05] },
+      ],
+      h,
+      { ...own, seg: 6, capEnd: true },
+    );
+    for (const x of [-1, 1]) {
+      b.ball([x * 0.77, -0.06, -0.06], [0.07, 0.2, 0.13], h, { ...own, seg: 6 });
+    }
+  });
+  b.detail(0, () => {
+    for (const x of [-1, 1]) {
+      b.ball([x * 0.29, 0.1, 0.71], [0.13, 0.085, 0.09], h, { slot: "bone", seg: 7 });
+      b.ball([x * 0.285, 0.1, 0.775], [0.062, 0.074, 0.04], h, { slot: "dark", seg: 6 });
+      b.tube(
+        [
+          { p: [x * 0.1, 0.24, 0.8], r: [0.035, 0.03] },
+          { p: [x * 0.3, 0.31, 0.77], r: [0.05, 0.04] },
+          { p: [x * 0.52, 0.22, 0.6], r: [0.02, 0.02] },
+        ],
+        h,
+        { slot: "hair", tile: "hair", seg: 5, up: [0, 1, 0] },
+      );
+    }
+    b.tube(
+      [
+        { p: [-0.2, -0.45, 0.76], r: [0.02, 0.012] },
+        { p: [0, -0.44, 0.83], r: [0.05, 0.035] },
+        { p: [0.2, -0.45, 0.76], r: [0.02, 0.012] },
+      ],
+      h,
+      { slot: "trim", seg: 5, up: [0, 1, 0] },
+    );
+  });
+}
+
+/** The face of a chort: a pig's snout, ears like burdock leaves and a grin. In head units. */
+function snout(b: MeshBuilder, h: Skin, own: LoftOptions): void {
+  b.tube(
+    [
+      { p: [0, 0.02, 0.6], r: [0.34, 0.26] },
+      { p: [0, -0.1, 0.95], r: [0.27, 0.22] },
+      { p: [0, -0.1, 1.2], r: [0.25, 0.21] },
+      { p: [0, -0.09, 1.26], r: [0.29, 0.25] },
+    ],
+    h,
+    { ...own, seg: 9 },
+  );
+  // The bare pink end of the snout with two holes.
+  b.ball([0, -0.09, 1.27], [0.26, 0.22, 0.05], h, { slot: "cloth2", seg: 9 });
+  b.detail(1, () => {
+    for (const x of [-1, 1]) {
+      b.ball([x * 0.095, -0.08, 1.31], [0.05, 0.075, 0.03], h, { slot: "dark", seg: 5 });
+      b.tube(
+        [
+          { p: [x * 0.66, 0.2, -0.05], r: [0.2, 0.09] },
+          { p: [x * 1.12, 0.42, -0.12], r: [0.32, 0.07] },
+          { p: [x * 1.62, 0.46, -0.24], r: [0.2, 0.05] },
+          { p: [x * 1.98, 0.36, -0.34], r: [0.02, 0.02] },
+        ],
+        h,
+        { ...own, seg: 7, up: [0, 0, 1] },
+      );
+      b.tube(
+        [
+          { p: [x * 0.12, 0.36, 0.76], r: [0.05, 0.05] },
+          { p: [x * 0.34, 0.47, 0.72], r: [0.08, 0.06] },
+          { p: [x * 0.58, 0.36, 0.52], r: [0.03, 0.03] },
+        ],
+        h,
+        { slot: "hair", tile: "hair", seg: 5, up: [0, 1, 0] },
+      );
+    }
+    b.tube(
+      [
+        { p: [-0.46, -0.3, 0.62], r: [0.02, 0.015] },
+        { p: [-0.2, -0.5, 0.78], r: [0.045, 0.03] },
+        { p: [0.2, -0.5, 0.78], r: [0.045, 0.03] },
+        { p: [0.5, -0.26, 0.6], r: [0.02, 0.015] },
+      ],
+      h,
+      { slot: "dark", seg: 5, up: [0, 1, 0] },
+    );
   });
 }
 
@@ -777,6 +841,9 @@ function hatParts(b: MeshBuilder, wear: HumanOutfit, h: Skin): void {
             { slot: "bone", tile: "bark", density: 6, seg: 7 },
           );
         }
+        break;
+      case "stump":
+        buildStump(b, h);
         break;
       case "antlers":
         for (const x of [-1, 1]) {
@@ -1229,6 +1296,7 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
   });
 
   b.part(`feet.${wear.feet}`, () => {
+    if (wear.feet === "roots") buildRootFeet(b, f, j);
     for (const side of sides) {
       const x = (side === "R" ? -1 : 1) * f.hipX * 1.1;
       const foot: Skin = [j(`foot${side}`)];
@@ -1372,6 +1440,15 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
           );
         });
       }
+      if (wear.shoulders === "moss") {
+        const more = { size: s, threads: 16 };
+        buildMoss(b, [c[0], c[1] + 0.02 * k, 0], [0.115 * k, 0.06 * k, 0.12 * k], skin, { ...more, long: 0.17 * k });
+        const neck: V3 = [c[0] * 0.55, c[1] + 0.055 * k, -0.04 * k];
+        buildMoss(b, neck, [0.1 * k, 0.05 * k, 0.095 * k], [j("chest")], { ...more, long: 0.12 * k, pale: true });
+        const fore = armPath(f, j, side, [], 1)[5] as { p: V3; skin: Skin };
+        const at: V3 = [fore.p[0] + x * 0.03 * k, fore.p[1], fore.p[2] - 0.02 * k];
+        buildMoss(b, at, [0.05 * k, 0.075 * k, 0.06 * k], fore.skin, { ...more, long: 0.14 * k, threads: 9 });
+      }
       if (wear.shoulders === "stones") {
         for (const [dx, dy, dz, r, seed] of [
           [0, 0.02, 0, 0.14, 1],
@@ -1386,6 +1463,10 @@ function clothes(b: MeshBuilder, f: HumanFrame, wear: HumanOutfit, j: J, seated:
             density: 1.2 / s,
           });
         }
+        // Moss has found the ledges long ago.
+        const ledge = { size: s, threads: 10, long: 0.07 * k };
+        buildMoss(b, [c[0] + x * 0.03 * k, c[1] + 0.13 * k, 0.03 * k], [0.085 * k, 0.035 * k, 0.09 * k], skin, ledge);
+        buildMoss(b, [c[0] * 0.45, c[1] + 0.02 * k, -0.07 * k], [0.09 * k, 0.04 * k, 0.07 * k], [j("chest")], ledge);
       }
     }
   });

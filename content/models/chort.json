@@ -15,7 +15,7 @@
       "surface": "fur"
     },
     "parts": {
-      "hair": ["wild", "none", "short"],
+      "hair": ["short", "none", "short"],
       "hat": "horns",
       "face": ["none", "tusks", "none"],
       "torso": ["bare", "rags", "bare"],
@@ -26,10 +26,10 @@
     }
   },
   "palette": {
-    "skin": "#4c2f2a",
-    "hair": "#241a1a",
+    "skin": "#6a4a38",
+    "hair": "#33241d",
     "cloth": "#5c2a22",
-    "cloth2": "#3d3028",
+    "cloth2": "#a06a5a",
     "bone": "#c9b58c",
     "glow": "#ffb14a"
   }

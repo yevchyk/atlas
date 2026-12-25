@@ -28,6 +28,8 @@ export interface Surface {
   tile?: TileId;
   /** Repeats of the detail tile per metre. */
   density?: number;
+  /** Instead of `density`: how many times the tile lies across and along the whole part, whatever its size. */
+  wrap?: readonly [number, number];
 }
 
 export interface LoftOptions extends Surface {
@@ -169,7 +171,8 @@ export class MeshBuilder {
     this.nor.push(m.x, m.y, m.z);
     this.uv.push(uv[0], uv[1]);
     const d = s.density ?? 4;
-    this.duv.push(uv[0] * size.w * d, uv[1] * size.h * d);
+    const [across, along] = s.wrap ?? [size.w * d, size.h * d];
+    this.duv.push(uv[0] * across, uv[1] * along);
     this.mat.push(slotIndex(s.slot), tileIndex(s.tile ?? "plain"));
     this.bones.push(skin[0], skin[1] ?? skin[0]);
     this.weight.push(skin[1] === undefined ? 0 : (skin[2] ?? 0));
