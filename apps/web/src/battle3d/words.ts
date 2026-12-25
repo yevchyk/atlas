@@ -1,4 +1,4 @@
-import type { FieldEvent, FieldSide, FieldView, OrderProblem, Squad, Stance, StrategyId } from "@atlas/battle/field";
+import type { FieldEvent, FieldSide, FieldView, OrderProblem, Squad, StrategyId } from "@atlas/battle/field";
 import type { NationId, ResourceId, Terrain, TroopClassId, TroopTraitId } from "@atlas/shared";
 
 /** Everything the battle screen says. */
@@ -30,12 +30,6 @@ export const doctrines: Record<StrategyId, { name: string; about: string }> = {
   },
   "focus-strongest": { name: "Бий сильного", about: "Усі йдуть на найнебезпечнішого." },
   "protect-temporary": { name: "Бережи найманців", about: "Тимчасові загони лишаються позаду." },
-};
-
-export const stances: Record<Stance, { name: string; icon: string }> = {
-  attack: { name: "Наступ", icon: "attack" },
-  defend: { name: "Оборона", icon: "spears" },
-  "hold-fire": { name: "Не стріляти", icon: "quiet" },
 };
 
 /** What a squad does. Names are of every number and gender, so there are no verbs that would have to agree. */

@@ -29,6 +29,8 @@ export function whyLost(
   view: FieldView,
   side: FieldSide,
   rules: Pick<FieldRules, "defeatPercent" | "formats">,
+  /** The garrison has fought without its owner: only walls and more men would have helped. */
+  watching = false,
 ): [what: string, next: string | null] {
   const own = view.squads.filter((s) => s.side === side);
   const standing = own.filter(inLine);
@@ -39,6 +41,13 @@ export function whyLost(
   const what = broke
     ? `У строю лишилось ${standing.length} з ${own.length}, тож військо відступило.`
     : "Час вийшов, а сили в них лишилось більше.";
+  if (watching) {
+    const walls = view.structures.some((t) => t.side === side && (t.kind === "fence" || t.kind === "gate"));
+    const next = walls
+      ? "Поклади більше загонів до замку й постав вежі: вони б'ють тих, хто застряг під стіною."
+      : "Залога билася в чистому полі. Паркан і вежі тримають ворога під стрілами.";
+    return [what, next];
+  }
   const idle = own.filter((s) => s.kills === 0 && s.hp === s.maxHp && s.status !== "dead");
   const { points, cap } = view.sides[side];
   if (idle.length > 0) {

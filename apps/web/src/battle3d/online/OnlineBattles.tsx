@@ -13,6 +13,9 @@ import { server } from "./api";
 import { mapSource, NewBattle } from "./NewBattle";
 import { type Push, usePush } from "./push";
 
+/** The field a finished battle leads to: opened once, as soon as the table is there. */
+export const wish: { scenario: string | null } = { scenario: null };
+
 interface Props {
   known: Roster;
   onOpen: (id: string) => Promise<void>;
@@ -27,6 +30,8 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   const [bands, setBands] = useState<BandView[]>([]);
   const [nation, setNation] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
+  /** What the army is now is known: before that a new battle would be offered to nobody. */
+  const [met, setMet] = useState(false);
   const [leaders, setLeaders] = useState<LeaderView[]>([]);
   const [next, setNext] = useState<NextBattle>({ returnShare: 50, foeShare: 100, novice: 0 });
   const [said, setSaid] = useState<string | null>(null);
@@ -43,6 +48,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setNext(army.next);
       setNotes(news);
       setLost(null);
+      setMet(true);
     } catch (error) {
       setLost(troubleText(error));
     }
@@ -52,6 +58,12 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
     const t = setInterval(() => !document.hidden && void load(), 15_000);
     return () => clearInterval(t);
   }, [load]);
+
+  useEffect(() => {
+    if (!met || !wish.scenario) return;
+    setPick(wish.scenario);
+    wish.scenario = null;
+  }, [met]);
 
   const push = usePush(load);
 

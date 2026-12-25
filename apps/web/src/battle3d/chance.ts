@@ -5,7 +5,6 @@ import {
   type FieldView,
   inLine,
   orderProblem,
-  type Squad,
   zealReady,
 } from "@atlas/battle/field";
 import { caughtAt } from "./aim";

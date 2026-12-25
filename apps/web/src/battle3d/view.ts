@@ -238,12 +238,11 @@ export class FieldScene {
     const b = this.armies.bodies.get(id);
     if (!b) return false;
     const { x, y, z } = this.point.set(b.x, b.lift + 1, b.z).project(this.camera.camera);
-    const tall = this.height > this.width;
     return (
       z < 1 &&
       Math.abs(x) < 0.85 &&
       y < 0.86 - (2 * this.camera.roof) / this.height &&
-      y > (tall ? (2 * this.camera.covered) / this.height - 0.95 : -0.55)
+      y > (2 * this.camera.covered) / this.height - 0.95
     );
   }
 
@@ -423,7 +422,7 @@ export class FieldScene {
     const list: TagPlace[] = [];
     const eye = this.camera.camera.position;
     const roof = (2 * this.camera.roof) / this.height;
-    const floor = this.camera.covered > 0 ? (2 * (this.camera.covered - 12)) / this.height - 1 : -1.1;
+    const floor = this.camera.board > 0 ? (2 * (this.camera.board - 12)) / this.height - 1 : -1.1;
     for (const b of this.armies.bodies.values()) {
       const top = b.lift + Math.min(b.crowd.model.height, 6) + 1.1 + this.camera.distance * 0.012;
       this.point.set(b.x + b.pressX, top, b.z + b.pressZ);
@@ -455,10 +454,8 @@ export class FieldScene {
     }
     if (!best) return null;
     const { roof, covered } = this.camera;
-    const box = { left: 62, right: this.width - 104, top: roof + 40, bottom: this.height - Math.max(covered, 60) - 30 };
+    const box = { left: 62, right: this.width - 62, top: roof + 54, bottom: this.height - Math.max(covered, 60) - 30 };
     const sign = edgeOf(from, best, this.camera.turn, box);
-    // The small map lies in the upper right corner.
-    if (sign.y < roof + 130) sign.x = Math.min(sign.x, this.width - 172);
     // How far it is from the own army, not from the middle of the screen.
     const foe = best;
     const gaps = [...this.armies.bodies.values()]

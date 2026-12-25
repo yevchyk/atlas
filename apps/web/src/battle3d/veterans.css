@@ -146,21 +146,21 @@
   font: 700 12px / 1.05 var(--serif);
 }
 
-.fb-tag.named .fb-tag-cloth {
-  border-top-color: var(--gold);
+.fb-tag.named b {
+  color: #ffe08a;
 }
-.fb-result li b.named {
+.fb-count li b.named {
   color: var(--gold);
   font-family: var(--serif);
   font-size: 1.1em;
 }
 
 /* The end of a battle. */
-.fb-result .fb-band-news {
+.ui-sheet .fb-band-news {
   display: grid;
   gap: 8px;
 }
-.fb-result .fb-band-news li {
+.ui-sheet .fb-band-news li {
   grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
   gap: 14px;
@@ -168,7 +168,7 @@
   border: 0 solid transparent;
   border-image: var(--f-panel) 60 fill / 17px stretch;
 }
-.fb-result .fb-band-news li.small {
+.ui-sheet .fb-band-news li.small {
   grid-template-columns: 34px minmax(0, 1fr);
   padding: 4px 12px 4px 25px;
   border-image: none;
@@ -180,14 +180,14 @@
 .fb-band-news li.small > span:last-child {
   display: block;
 }
-.fb-result .fb-band-news li.small img {
+.ui-sheet .fb-band-news li.small img {
   width: 34px;
   height: 40px;
 }
 .fb-band-news li.named {
   animation: fb-named 0.7s 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
-.fb-result .fb-band-news li.fallen {
+.ui-sheet .fb-band-news li.fallen {
   box-shadow: inset 0 0 40px rgb(140 40 28 / 40%);
 }
 .fb-band-news strong {
@@ -204,12 +204,12 @@
   color: var(--gold);
   font-weight: 600;
 }
-.fb-result .fb-band-face {
+.ui-sheet .fb-band-face {
   position: relative;
   display: grid;
   place-items: center;
 }
-.fb-result .fb-band-face img {
+.ui-sheet .fb-band-face img {
   width: 64px;
   height: 78px;
   border-radius: 2px;

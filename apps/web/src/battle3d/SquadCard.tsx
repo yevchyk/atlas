@@ -7,8 +7,6 @@ import { Icon } from "./icons";
 export function SquadCard(p: {
   squad: Squad;
   roster: Roster;
-  /** The gift of a hero nearby works for this squad. */
-  gifted: boolean;
   /** The battle goes on, and the player leads it. */
   fight: boolean;
   /** Strong blows still in it, or a word would light it now. */
@@ -55,22 +53,19 @@ export function SquadCard(p: {
       {picture ? <img src={picture} alt="" draggable={false} /> : <span className="fb-card-blank">{squad.name}</span>}
       {squad.band && <Scars of={squad.band} />}
       {squad.band && <Stripes rank={squad.band.rank} />}
-      <span className={`fb-card-class ${p.gifted && !lost ? "gifted" : ""}`}>
-        <Icon name={troop?.class ?? "infantry"} size={14} />
-      </span>
       {squad.hero && (
         <span className="fb-card-hero">
-          <Icon name="star" size={12} />
+          <Icon name="star" size={13} />
         </span>
       )}
       {idle && (
         <span className="fb-card-idle" title="Чекає наказу">
-          <Icon name="condition" size={15} />
+          <Icon name="condition" size={14} />
         </span>
       )}
       {p.zeal && !lost && (
         <span className="fb-card-zeal" title={p.zeal === "lit" ? "Б'ються завзято" : "Чекають слова: навались!"}>
-          <Icon name="zeal" size={20} />
+          <Icon name="zeal" size={18} />
         </span>
       )}
       <span className="fb-card-foot">

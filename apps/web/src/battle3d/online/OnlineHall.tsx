@@ -19,7 +19,7 @@ import { CastleSiege } from "./CastleSiege";
 import { LairBattle } from "./LairBattle";
 import { NightPage } from "./Night";
 import { OnlineArmy } from "./OnlineArmy";
-import { OnlineBattles } from "./OnlineBattles";
+import { OnlineBattles, wish } from "./OnlineBattles";
 import { OnlineCastle } from "./OnlineCastle";
 import { RemoteFieldGame } from "./remote";
 import { seenTick, setSeenTick } from "./seen";
@@ -180,15 +180,33 @@ export function OnlineHall({
 
   if (running) {
     const { outside, ...battle } = running;
+    const leave = (to: string | null) => {
+      setRunning(null);
+      if (to) window.location.hash = to;
+    };
+    const inner = night || page === "castle";
+    /** Whoever has watched a siege of their own castle has something to mend there. */
+    const besieged = battle.game.online && battle.game.watching;
+    /** Battles from the table follow one another: the next field after a victory, the same one after a defeat. */
+    const at = scenarios.findIndex((s) => s.id === battle.scenario.id);
+    const onward = (won: boolean) => ({
+      text: won ? "Наступний бій" : "Ще раз",
+      go: () => {
+        wish.scenario = scenarios[(at + (won ? 1 : 0)) % scenarios.length]?.id ?? null;
+        leave(hrefOf.battles);
+      },
+    });
     return (
       <FieldBattle
         key={battle.game.id}
         {...battle}
-        next={night || page === "castle" ? "До замку" : outside ? "На мапу" : undefined}
+        next={inner || besieged ? "До замку" : outside ? "На мапу" : "До битв"}
+        {...(battle.game.online && !inner && !outside && at >= 0
+          ? { onward, onMap: () => leave(hrefOf.map) }
+          : undefined)}
         onLeave={() => {
-          setRunning(null);
-          if (outside) window.location.hash = hrefOf.map;
-          else if (battle.game.online) window.location.hash = hrefOf.battles;
+          if (besieged && battle.game.phase === "over") return leave(hrefOf.castle);
+          leave(outside ? hrefOf.map : battle.game.online ? hrefOf.battles : null);
         }}
       />
     );

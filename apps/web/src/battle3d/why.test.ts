@@ -49,6 +49,13 @@ describe("whyLost", () => {
     expect(whyLost(field([squad("А"), squad("Б")]), "attacker", rules)[0]).toContain("Час вийшов");
   });
 
+  it("tells the owner of a castle about walls, not about orders they could not give", () => {
+    const lost = field([gone("А"), gone("Б")]);
+    const walls = [{ side: "attacker", kind: "fence" }] as FieldStructure[];
+    expect(whyLost({ ...lost, structures: [] }, "attacker", rules, true)[1]).toContain("Паркан");
+    expect(whyLost({ ...lost, structures: walls }, "attacker", rules, true)[1]).toContain("вежі");
+  });
+
   it("does not teach a player who has led the army away", () => {
     expect(whyLost(field([squad("А"), squad("Б")], 0, 30), "attacker", rules)[1]).toBeNull();
   });

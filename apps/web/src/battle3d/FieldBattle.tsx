@@ -7,23 +7,20 @@ import {
   type FieldView,
   fightersOf,
   giftOf,
-  isGifted,
   otherSide,
   type Squad,
-  type StrategyId,
-  strategyIds,
-  strengthLeft,
   zealOf,
   zealReady,
 } from "@atlas/battle/field";
-import { type FieldMap, type SpellId, type Troop, troopClassIds } from "@atlas/shared";
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sound } from "../sound/player";
-import { SoundSwitch } from "../sound/SoundSwitch";
 import { usePageStill } from "../ui/still";
 import { marksOf } from "./aim";
+import { BoardHead } from "./BoardHead";
 import { traitOf } from "./band";
 import type { TapInfo } from "./camera";
+import { Deploy } from "./Deploy";
 import { type Roster, veterans } from "./data";
 import { actOf } from "./director";
 import type { FieldGame, LogLine } from "./game";
@@ -34,23 +31,28 @@ import type { Way } from "./marks";
 import { Now } from "./Now";
 import { Opening } from "./Opening";
 import { Orders } from "./Orders";
-import { Result } from "./Result";
-import { Strength } from "./Scale";
+import { Result, type Way as WayOn } from "./Result";
 import { SquadCard } from "./SquadCard";
 import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
 import { Teacher } from "./school/Teacher";
+import { Top } from "./Top";
 import { Tags } from "./tags";
 import { time } from "./time";
 import { FieldScene, sideColors } from "./view";
 import { leftToBreak } from "./why";
-import { doctrines, type News, newsOf, problems } from "./words";
+import { type News, newsOf, problems } from "./words";
 import "./battle3d.css";
+import "./board.css";
 
 const speeds = [1, 2, 4] as const;
 /** So long the eye stays on a spell, milliseconds. */
 const WATCH_MS = 5_000;
 /** The last look at the field, before the count of the fallen, milliseconds. */
 const FINALE_MS = 3_000;
+/** The height of the row of orders on the board, pixels. */
+const ROW = 58;
+/** Which of several news is told. */
+const weight: Record<News["tone"], number> = { bad: 2, good: 1, plain: 0 };
 /** Seconds: a tick of a replay, and the whole of it at most. */
 const SHOT = 0.55;
 const REPLAY = 12;
@@ -77,9 +79,14 @@ interface Props {
   school?: boolean;
   /** What the way out of a finished battle is called. */
   next?: string;
+  /** From a finished battle straight to another one. */
+  onward?: (won: boolean) => WayOn;
+  /** The way to the map, where a battle leads on to something else. */
+  onMap?: () => void;
 }
 
-export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, school = false, next }: Props) {
+export function FieldBattle(props: Props) {
+  const { map, scenario, roster, game, onLeave, onAgain, school = false } = props;
   const { rules, troops } = roster.context;
   usePageStill();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -101,7 +108,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   /** A good moment waits for a finger: the battle must not run away from it. */
   const [waits, setWaits] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad: boolean; key: number } | null>(null);
-  const [news, setNews] = useState<Array<News & { key: number }>>([]);
+  const [news, setNews] = useState<(News & { key: number }) | null>(null);
+  /** The squad of a hero shows how it stands instead of the spells. */
+  const [tactics, setTactics] = useState(false);
   const [peek, setPeek] = useState<string | null>(null);
   const [missed, setMissed] = useState<readonly LogLine[]>(game.missed);
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -164,10 +173,13 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     (id: string) => {
       setPeek(null);
       setAim(null);
+      setTactics(false);
       const { group: joint, chosen: now } = live.current;
       if (!joint) setChosen(now.length === 1 && now[0] === id ? [] : [id]);
-      else if (now.includes(id)) setChosen(now.filter((x) => x !== id));
-      else if (now.length < rules.command.groupMax) setChosen([...now, id]);
+      else if (now.includes(id)) {
+        setChosen(now.filter((x) => x !== id));
+        if (now.length === 1) setGroup(false);
+      } else if (now.length < rules.command.groupMax) setChosen([...now, id]);
       else say(`Разом ходить не більше ${rules.command.groupMax} загонів`, true);
     },
     [rules, say],
@@ -492,11 +504,19 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         });
         burned.current = 0;
       }
-      if (fresh.length > 0) setNews((old) => [...old, ...fresh].slice(-3));
+      // One word at a time: what goes wrong first.
+      const [said] = fresh.sort((a, b) => weight[b.tone] - weight[a.tone]);
+      if (said) setNews(said);
       const first = !met.current && now.squads.some((s) => s.fighting || s.shooting);
       if (first) met.current = true;
       if (live.current.rush && (first || fresh.some((n) => n.tone === "bad") || now.phase === "over")) setRush(false);
-      if (now.phase === "over") bow(now);
+      if (now.phase === "over") {
+        // The field is looked at now, not led: no frames and arrows over it.
+        setChosen([]);
+        setAim(null);
+        setPeek(null);
+        bow(now);
+      }
       setChosen((ids) => {
         const alive = ids.filter((id) =>
           now.squads.some((s) => s.id === id && s.status !== "dead" && s.status !== "gone"),
@@ -526,8 +546,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   }, [game, side, rules, followFight, play, bow]);
 
   useEffect(() => {
-    if (news.length === 0) return;
-    const t = setTimeout(() => setNews((old) => old.slice(1)), 4200 / Math.max(1, speed));
+    if (!news) return;
+    const t = setTimeout(() => setNews(null), 3600 / Math.max(1, speed));
     return () => clearTimeout(t);
   }, [news, speed]);
 
@@ -558,7 +578,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         t.squad,
         t.own > 0
           ? { text: "свої поруч!", tone: "own" }
-          : { text: `накриє ${t.foes}`, tone: i === 0 ? "best" : "plain" },
+          : i === 0
+            ? { text: `накриє ${t.foes}`, tone: "best" }
+            : { text: `${t.foes}`, tone: "plain" },
       ]),
     );
     marks.sync(
@@ -608,23 +630,26 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     made.lines = lines;
   }, [view, told, chosen, peek, progress, troops, rules, side, map, game, pointed, aim, targets]);
 
-  // The field is framed by what the panels at the bottom leave of the screen.
-  const bottom = useRef<HTMLDivElement>(null);
+  // The field is framed by what the panels leave of the screen.
+  const board = useRef<HTMLElement>(null);
   const teacher = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const speaks = lesson !== null;
   const loaded = progress === null;
   useEffect(() => {
-    const box = bottom.current;
+    const box = board.current;
     if (!box || !loaded) return;
     const fit = () => {
       const eye = scene.current?.camera;
       if (!eye) return;
       const tall = window.innerHeight > window.innerWidth;
-      eye.covered = tall ? box.offsetHeight : 0;
-      const above = (speaks ? teacher.current : bar.current)?.getBoundingClientRect();
-      eye.roof = tall ? (above?.bottom ?? 0) : 0;
-      eye.aside = !tall && speaks && window.innerHeight < 560 ? (above?.right ?? 0) : 0;
+      // The row of orders comes and goes; the field must not jump with it.
+      const row = tall && !box.querySelector(".fb-acts") ? ROW : 0;
+      eye.board = box.offsetHeight;
+      eye.covered = box.offsetHeight + row;
+      const words = speaks ? teacher.current?.getBoundingClientRect() : undefined;
+      eye.roof = (tall && words?.bottom) || (bar.current?.getBoundingClientRect().bottom ?? 0);
+      eye.aside = !tall && window.innerHeight < 560 ? (words?.right ?? 0) : 0;
     };
     fit();
     const watcher = new ResizeObserver(fit);
@@ -669,12 +694,16 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     if (pointed && lessonId) fly(pointed);
   }, [pointed, lessonId, fly]);
   const total = rules.formats[view.format]?.maxTicks ?? 240;
+  /** The battle goes on and it is the player who leads. */
+  const leads = view.phase === "fight" && !game.watching && !auto;
+  // Six faces in a row are still faces; a bigger army stands in two.
+  const rows = Math.ceil(mine.length / (mine.length > 12 ? 8 : 6));
+  const columns = Math.ceil(mine.length / Math.max(1, rows));
   /** Strong blows still in a squad, or it stands in a fight and only waits for a word. */
   const zealSign = (s: Squad): "lit" | "ready" | null => {
     if (view.phase !== "fight" || s.status !== "line") return null;
     if (zealOf(told, s).blows > 0) return "lit";
-    const leads = !auto && !game.watching && own.points > 0;
-    return leads && (s.fighting || s.shooting) && zealReady(told, s) ? "ready" : null;
+    return leads && own.points > 0 && (s.fighting || s.shooting) && zealReady(told, s) ? "ready" : null;
   };
 
   if (failed) {
@@ -720,7 +749,6 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
             view={view}
             game={game}
             side={side}
-            scenario={scenario}
             total={total}
             speed={speed}
             paused={paused}
@@ -752,23 +780,29 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
           )}
           <MiniMap map={game.grid.map} view={view} side={side} chosen={chosen} scene={getScene} />
           <div className="fb-news" aria-live="polite">
-            {view.phase === "fight" && !teaching && <Brink view={view} side={side} rules={rules} />}
-            {news.map((n) => (
-              <button key={n.key} type="button" className={`fb-new ${n.tone}`} onClick={() => n.squad && fly(n.squad)}>
-                {n.text}
+            {paused && view.phase === "fight" && <p className="fb-new">Час стоїть, накази діють</p>}
+            {view.phase === "fight" && !teaching && !paused && <Brink view={view} side={side} rules={rules} />}
+            {news && (
+              <button
+                key={news.key}
+                type="button"
+                className={`fb-new ${news.tone}`}
+                onClick={() => news.squad && fly(news.squad)}
+              >
+                {news.text}
               </button>
-            ))}
+            )}
           </div>
           {missed.length > 0 && view.phase !== "over" && !replaying && (
             <Missed lines={missed} view={view} side={side} roster={roster} onClose={() => setMissed([])} />
           )}
-          {replaying && (
-            <button type="button" className="fb-replay" onClick={() => stopReplay.current?.()}>
-              <b>Поки тебе не було</b>
-              <span>Пропустити</span>
-            </button>
-          )}
-          <div className="fb-bottom" ref={bottom}>
+          <div className="fb-bottom">
+            {replaying && (
+              <button type="button" className="fb-replay" onClick={() => stopReplay.current?.()}>
+                <b>Поки тебе не було</b>
+                <span>Пропустити</span>
+              </button>
+            )}
             {trouble && (
               <div className="fb-toast bad" role="alert">
                 {trouble}
@@ -783,55 +817,13 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
               <Peek squad={view.squads.find((s) => s.id === peek)} roster={roster} onClose={() => setPeek(null)} />
             )}
             {view.phase === "deploy" && game.watching && (
-              <div className="fb-panel fb-deploy">
-                <p>
-                  {view.structures.some((s) => s.kind === "fence" || s.kind === "gate")
-                    ? "Ворог шикується під стінами. Залога чекає на них."
-                    : "Стін іще нема, ворог піде просто до замку. Навіть один паркан затримає його під стрілами."}
-                </p>
-              </div>
+              <p className="fb-panel fb-watch">
+                {view.structures.some((s) => s.kind === "fence" || s.kind === "gate")
+                  ? "Ворог шикується під стінами. Залога чекає на них."
+                  : "Стін іще нема, ворог піде просто до замку. Навіть один паркан затримає його під стрілами."}
+              </p>
             )}
-            {view.phase === "deploy" && !game.watching && !school && (
-              <Deploy
-                doctrine={own.doctrine}
-                hired={mine.some((s) => s.temporary)}
-                onDoctrine={(d) => {
-                  game.setDoctrine(d);
-                  setView(game.view);
-                }}
-                onStart={() => {
-                  setChosen([]);
-                  game.start();
-                  // Both armies on one screen: the first thing to see is where the enemy comes from.
-                  const middle = mine[Math.floor(mine.length / 2)];
-                  if (middle) fly(middle.id, 225);
-                }}
-              />
-            )}
-            {view.phase === "fight" && first && orders && (
-              <Orders
-                squads={picked}
-                view={told}
-                roster={roster}
-                group={group}
-                aim={aim}
-                guide={hint && "spell" in hint ? hint.spell : hint && "strike" in hint ? "strike" : null}
-                onGroup={() => setGroup((g) => !g)}
-                onAim={(s) => {
-                  // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.
-                  if (aim === s && rules.spells[s]?.aim === "hero") give({ type: "cast", spell: s });
-                  setAim((now) => (now === s ? null : s));
-                  if (aim !== s) seek(s);
-                }}
-                onOrder={give}
-                onClose={() => {
-                  setChosen([]);
-                  setAim(null);
-                  setGroup(false);
-                }}
-              />
-            )}
-            {view.phase === "fight" && !game.watching && !auto && !school && !aim && (
+            {leads && !school && !aim && (
               <Now
                 view={view}
                 side={side}
@@ -847,30 +839,83 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                 }}
               />
             )}
-            {view.phase === "fight" && !game.watching && (
-              <Points view={view} side={side} game={game} guide={hint !== null && "gems" in hint} />
-            )}
-            {view.phase !== "over" && (
-              <div className="fb-cards">
-                {mine.map((s) => (
-                  <SquadCard
-                    key={s.id}
-                    squad={s}
-                    gifted={mine.some((h) => h !== s && isGifted(h, s, troops[s.troop] as Troop, rules))}
-                    roster={roster}
-                    fight={view.phase === "fight" && !auto && !game.watching && !teaching}
-                    zeal={zealSign(s)}
-                    chosen={chosen.includes(s.id)}
-                    guide={pointed === s.id}
-                    onTap={() => {
-                      touchCard(s.id);
-                      // A card of somebody out of sight also leads the eye there.
-                      if (!aim && !chosen.includes(s.id) && !scene.current?.inSight(s.id)) fly(s.id);
+            {!over && (
+              <section className="fb-board" ref={board}>
+                <BoardHead
+                  view={told}
+                  side={side}
+                  game={game}
+                  roster={roster}
+                  name={scenario[side].name}
+                  squads={picked}
+                  group={group}
+                  aim={aim}
+                  auto={auto}
+                  tactics={tactics}
+                  guide={hint !== null && "gems" in hint}
+                  onTactics={() => setTactics((t) => !t)}
+                  onHero={(id) => {
+                    setTactics(false);
+                    if (!chosen.includes(id)) touchCard(id);
+                  }}
+                  onDrop={() => setAim(null)}
+                />
+                {view.phase === "deploy" && !game.watching && !school && (
+                  <Deploy
+                    doctrine={own.doctrine}
+                    hired={mine.some((s) => s.temporary)}
+                    onDoctrine={(d) => {
+                      game.setDoctrine(d);
+                      setView(game.view);
                     }}
-                    onHold={() => fly(s.id)}
+                    onStart={() => {
+                      setChosen([]);
+                      game.start();
+                      // Both armies on one screen: the first thing to see is where the enemy comes from.
+                      const middle = mine[Math.floor(mine.length / 2)];
+                      if (middle) fly(middle.id, 225);
+                    }}
                   />
-                ))}
-              </div>
+                )}
+                {leads && first && orders && (
+                  <Orders
+                    squads={picked}
+                    view={told}
+                    roster={roster}
+                    group={group}
+                    aim={aim}
+                    tactics={tactics}
+                    guide={hint && "spell" in hint ? hint.spell : hint && "strike" in hint ? "strike" : null}
+                    onGroup={() => setGroup((g) => !g)}
+                    onAim={(s) => {
+                      // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.
+                      if (aim === s && rules.spells[s]?.aim === "hero") give({ type: "cast", spell: s });
+                      setAim((now) => (now === s ? null : s));
+                      if (aim !== s) seek(s);
+                    }}
+                    onOrder={give}
+                  />
+                )}
+                <div className="fb-cards" data-rows={rows} style={{ "--columns": columns } as CSSProperties}>
+                  {mine.map((s) => (
+                    <SquadCard
+                      key={s.id}
+                      squad={s}
+                      roster={roster}
+                      fight={leads && !teaching}
+                      zeal={zealSign(s)}
+                      chosen={chosen.includes(s.id)}
+                      guide={pointed === s.id}
+                      onTap={() => {
+                        touchCard(s.id);
+                        // A card of somebody out of sight also leads the eye there.
+                        if (!aim && !chosen.includes(s.id) && !scene.current?.inSight(s.id)) fly(s.id);
+                      }}
+                      onHold={() => fly(s.id)}
+                    />
+                  ))}
+                </div>
+              </section>
             )}
           </div>
           {over && !counted && (
@@ -886,10 +931,17 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
               side={side}
               tickSeconds={game.tickSeconds}
               spoils={game.result}
+              watching={game.watching}
               roster={roster}
-              onAgain={onAgain}
-              next={next}
-              onLeave={onLeave}
+              on={
+                props.onward?.(view.winner === side) ??
+                (onAgain ? { text: "Ще раз", go: onAgain } : { text: props.next ?? "До битв", go: onLeave })
+              }
+              aside={
+                props.onMap
+                  ? { sign: "nav-map", text: "На мапу", go: props.onMap }
+                  : onAgain && { sign: "nav-battles", text: "До битв", go: onLeave }
+              }
             />
           )}
         </>
@@ -909,113 +961,6 @@ function Brink({ view, side, rules }: { view: FieldView; side: FieldSide; rules:
   return broken && leftToBreak(view, foe, rules) === 1 ? (
     <p className="fb-new good brink">Ворог от-от зламається</p>
   ) : null;
-}
-
-function Points(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
-  const { view, side, game } = p;
-  const { points, cap } = view.sides[side];
-  const every = game.pointEvery;
-  const wait = view.phase === "fight" && points < cap ? (every - (view.tick % every)) * game.tickSeconds : null;
-  return (
-    <div className={`fb-points ${p.guide ? "guide" : ""}`}>
-      <div className="fb-gems" role="img" aria-label={`Наказів: ${points} з ${cap}`}>
-        {Array.from({ length: cap }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: gems are a counter, their order is their identity
-          <i key={i} className={i < points ? "full" : ""} />
-        ))}
-      </div>
-      {wait !== null && <small>+1 за {time(wait)}</small>}
-    </div>
-  );
-}
-
-interface TopProps {
-  box: RefObject<HTMLDivElement | null>;
-  view: FieldView;
-  game: FieldGame;
-  side: FieldSide;
-  scenario: FieldStage;
-  total: number;
-  speed: number;
-  paused: boolean;
-  auto: boolean;
-  rush: boolean;
-  /** Fewer things to press while there is a lesson. */
-  teaching: boolean;
-  onLeave: () => void;
-  onSpeed: () => void;
-  onPause: () => void;
-  onAuto: () => void;
-  onRush: () => void;
-}
-
-function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush, teaching, ...on }: TopProps) {
-  const [a, b] = [strengthLeft(view, side) / 10, strengthLeft(view, otherSide(side)) / 10];
-  const foe = otherSide(side);
-  return (
-    <div ref={box} className="fb-top">
-      <button type="button" className="fb-round fb-leave" onClick={on.onLeave} aria-label="Вийти з бою">
-        <Icon name="back" />
-      </button>
-      <div className="fb-panel fb-score">
-        <span>
-          <b>{scenario[side].name}</b>
-          <Strength side="own" left={a} />
-        </span>
-        <strong>
-          {view.phase === "deploy" ? "стрій" : teaching ? "бій" : <Clock game={game} total={total} tick={view.tick} />}
-        </strong>
-        <span>
-          <b>{scenario[foe].name}</b>
-          <Strength side="foe" left={b} />
-        </span>
-      </div>
-      {view.phase === "fight" && !game.watching && !teaching && (
-        <button type="button" className={`fb-pill ${auto ? "on" : ""}`} onClick={on.onAuto} aria-pressed={auto}>
-          Авто
-        </button>
-      )}
-      <div className="fb-time">
-        {view.phase === "fight" && game.canHurry && !teaching && (
-          <>
-            <button
-              type="button"
-              className={`fb-round ${paused ? "on" : ""}`}
-              onClick={on.onPause}
-              aria-label={paused ? "Далі" : "Пауза"}
-            >
-              <Icon name={paused ? "play" : "pause"} />
-            </button>
-            <button type="button" className="fb-round" onClick={on.onSpeed} aria-label="Швидкість">
-              ×{speed}
-            </button>
-            <button
-              type="button"
-              className={`fb-round ${rush ? "on" : ""}`}
-              onClick={on.onRush}
-              aria-label="До важливої події"
-            >
-              <Icon name="skip" />
-            </button>
-          </>
-        )}
-        {/* During the fight the thumb needs these places for the time; the bell waits for a pause. */}
-        {(view.phase !== "fight" || paused || !game.canHurry) && <SoundSwitch />}
-      </div>
-    </div>
-  );
-}
-
-/** Time left; in a battle by the clock of the server also the time till the next tick. */
-function Clock({ game, total, tick }: { game: FieldGame; total: number; tick: number }) {
-  const slow = game.online && game.tickSeconds > 10;
-  const [, again] = useState(0);
-  useEffect(() => {
-    if (!slow) return;
-    const t = setInterval(() => again((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, [slow]);
-  return <>{slow ? `тік за ${time(game.nextIn)}` : time((total - tick) * game.tickSeconds)}</>;
 }
 
 /** What happened while the phone was in the pocket: the latest first. */
@@ -1044,43 +989,6 @@ function Missed(p: {
         ))}
       {told.length > 6 && <small>і ще {told.length - 6}</small>}
     </button>
-  );
-}
-
-/** Before the battle: one button. How the squads behave on their own is for those who ask. */
-function Deploy(p: {
-  doctrine: StrategyId;
-  /** Some of the squads are only hired. */
-  hired: boolean;
-  onDoctrine: (d: StrategyId) => void;
-  onStart: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="fb-panel fb-deploy">
-      {open && (
-        <div className="fb-doctrines">
-          {strategyIds
-            .filter((d) => p.hired || d !== "protect-temporary")
-            .map((d) => (
-              <button key={d} type="button" className={d === p.doctrine ? "on" : ""} onClick={() => p.onDoctrine(d)}>
-                {doctrines[d].name}
-              </button>
-            ))}
-        </div>
-      )}
-      <div className="fb-deploy-row">
-        <span>
-          <small>{open ? doctrines[p.doctrine].about : "Загони можна перетягнути."}</small>
-          <button type="button" className="fb-link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? "Сховати" : "Тактика"}
-          </button>
-        </span>
-        <button type="button" className="fb-main" onClick={p.onStart}>
-          До бою
-        </button>
-      </div>
-    </div>
   );
 }
 

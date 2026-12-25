@@ -1,0 +1,524 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the screen from top to bottom, each part with its own states */
+/*
+ * The battle screen as Astra has drawn it: a narrow bar over the field, one oak board under it. The board never
+ * moves from under a thumb: only its row of orders comes and goes.
+ */
+
+/* Over the field: one button, both strengths and the hour, a small map */
+.fb-top {
+  --edge: max(6px, env(safe-area-inset-left));
+  position: absolute;
+  z-index: 2;
+  inset: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) auto var(--edge);
+  display: grid;
+  grid-template-columns: 49px minmax(0, 420px) 54px;
+  gap: 5px;
+  align-items: start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.fb-top > * {
+  pointer-events: auto;
+}
+.fb-field .fb-round {
+  width: 49px;
+  height: 49px;
+  font: 800 17px / 1 var(--serif);
+}
+.fb-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 42px;
+  margin-top: 3px;
+  padding: 2px 13px 3px;
+  border: 0 solid transparent;
+  border-image: var(--f-bar-top) 48 56 fill / 13px 15px stretch;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));
+}
+.fb-score strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font: 800 20px / 1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.fb-score strong small {
+  color: var(--gold);
+  font: 700 14px / 1 var(--serif);
+}
+.fb-score .fb-bar,
+.fb-scale .fb-bar {
+  width: auto;
+  height: 15px;
+}
+.fb-bar.own i {
+  margin-left: auto;
+  border-image-source: var(--f-own-fill);
+}
+.fb-bar.foe i {
+  border-image-source: var(--f-foe-fill);
+}
+.fb-scale {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+/* What is needed only while the battle stands still hangs under the button that stops it. */
+.fb-tools {
+  position: absolute;
+  z-index: 2;
+  top: calc(max(6px, env(safe-area-inset-top)) + 55px);
+  left: max(6px, env(safe-area-inset-left));
+  display: grid;
+  gap: 6px;
+  animation: fb-in 0.16s;
+}
+.fb .fb-skip {
+  position: absolute;
+  z-index: 2;
+  top: calc(max(6px, env(safe-area-inset-top)) + 62px);
+  right: max(8px, env(safe-area-inset-right));
+}
+.fb-map {
+  position: absolute;
+  z-index: 4;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(6px, env(safe-area-inset-right));
+  width: 54px;
+  height: 54px;
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  border-image: var(--f-card-1) 70 / 11px stretch;
+  background: #171512;
+  touch-action: none;
+  cursor: pointer;
+  transition:
+    width 0.16s,
+    height 0.16s;
+}
+.fb-map.open {
+  width: 176px;
+  height: 176px;
+  border-width: 7px;
+}
+
+/* One word at a time, in the middle under the bar */
+.fb-news {
+  position: absolute;
+  z-index: 1;
+  top: calc(max(6px, env(safe-area-inset-top)) + 50px);
+  left: 62px;
+  right: 66px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  pointer-events: none;
+}
+.fb .fb-new {
+  pointer-events: auto;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 13px 7px;
+  border-radius: 2px;
+  background: rgb(24 21 18 / 86%);
+  box-shadow: inset 0 -2px 0 var(--dim);
+  font: 700 14.5px / 1.15 var(--serif);
+  text-align: center;
+  text-wrap: balance;
+  animation: fb-in 0.25s;
+}
+.fb .fb-new.good {
+  box-shadow: inset 0 -2px 0 #94d3df;
+}
+.fb .fb-new.bad {
+  color: #ffd2c4;
+  box-shadow: inset 0 -2px 0 #ef8990;
+}
+.fb .fb-new.brink {
+  pointer-events: none;
+  animation:
+    fb-in 0.25s,
+    fb-brink 1.4s infinite;
+}
+@keyframes fb-brink {
+  50% {
+    color: #ffd36b;
+  }
+}
+/* While a spell looks for its place, a word about the battle must not catch the finger. */
+.fb-field[data-aim] .fb-new {
+  pointer-events: none;
+}
+
+/* Under the field: what comes and goes floats over the board, the board stands */
+.fb-bottom {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: none;
+}
+.fb-bottom > * {
+  pointer-events: auto;
+}
+.fb .fb-watch {
+  width: min(420px, calc(100% - 20px));
+  box-sizing: border-box;
+  padding: 12px 16px 14px;
+  text-align: center;
+  text-wrap: balance;
+}
+.fb-board {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px max(7px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(7px, env(safe-area-inset-left));
+  border: 0 solid transparent;
+  border-image: var(--f-sheet) 56 60 2 fill / 15px 16px 1px stretch;
+  filter: drop-shadow(0 -3px 7px rgb(0 0 0 / 45%));
+}
+
+/* Whom the board speaks about, the mana, the orders in stock */
+.fb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 5px;
+}
+.fb .fb-who {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  margin: 0;
+  text-align: left;
+}
+.fb-who > :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-who b {
+  font: 800 17px / 1.1 var(--serif);
+}
+.fb-who small {
+  color: #d1c5b2;
+  font: 600 13px / 1.2 var(--sans);
+}
+.fb button.fb-who {
+  grid-template-columns: minmax(0, auto) auto;
+  column-gap: 7px;
+  justify-content: start;
+  align-items: center;
+}
+.fb-who > .ui-sign {
+  grid-row: 1;
+  grid-column: 2;
+}
+.fb-who > small {
+  grid-column: 1 / -1;
+}
+.fb button.fb-who::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+.fb .fb-mana {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 36px;
+  background: var(--f-mana) center / 100% 100% no-repeat;
+  font: 800 15px / 1 var(--serif);
+}
+.fb-gems {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 1px;
+}
+.fb-gems i {
+  position: relative;
+  overflow: hidden;
+  width: 16px;
+  height: 16px;
+  background: var(--f-gem-empty) center / 100% 100% no-repeat;
+}
+.fb-gems i.full {
+  background-image: var(--f-gem);
+}
+@media (max-width: 375px) {
+  .fb-gems i {
+    width: 14px;
+    height: 14px;
+  }
+}
+/* The next stone fills up from below. */
+.fb-gems s {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--f-gem) center bottom / 16px 16px no-repeat;
+  opacity: 0.55;
+}
+.fb-gems small {
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 2px;
+  color: var(--dim);
+  font: 600 12px / 1 var(--sans);
+}
+.fb .fb-drop {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 49px;
+  height: 34px;
+  border: 0 solid transparent;
+  border-image: var(--f-quiet) 70 48 74 fill / 15px 12px 16px stretch;
+}
+
+/* The row of orders */
+.fb-acts {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  height: 52px;
+  padding: 0 2px;
+  animation: fb-in 0.16s;
+}
+.fb .fb-spell {
+  position: relative;
+  flex: 0 1 52px;
+  min-width: 38px;
+  display: grid;
+  place-items: center;
+}
+.fb .fb-spell:disabled {
+  filter: grayscale(0.8) brightness(0.6);
+  cursor: default;
+}
+.fb-spell em {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  color: #bcd9ff;
+  font: 800 14px / 1 var(--serif);
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000;
+}
+.fb .fb-stand {
+  align-content: center;
+  gap: 1px;
+}
+.fb-stand small {
+  font: 700 11.5px / 1 var(--serif);
+}
+.fb .fb-stand.on small {
+  color: #ffe2a8;
+}
+.fb .fb-tells {
+  flex: 1 1 0;
+  align-self: center;
+  margin: 0;
+  padding: 0 6px;
+  font: 600 15px / 1.2 var(--sans);
+  text-wrap: balance;
+}
+.fb-acts > .fb-main {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 52px;
+  font-size: 21px;
+}
+.fb .fb-acts > .fb-doctrine {
+  flex: 0 1 42%;
+  display: grid;
+  grid-auto-flow: row;
+  gap: 1px;
+  min-height: 0;
+  height: 52px;
+  padding-inline: 12px;
+  font-size: 16px;
+}
+.fb-doctrine small {
+  color: var(--dim);
+  font: 600 12.5px / 1 var(--sans);
+}
+.fb .fb-tactics {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  bottom: calc(100% + 46px);
+  width: min(340px, 100%);
+  box-sizing: border-box;
+  display: grid;
+  padding: 8px;
+  list-style: none;
+}
+.fb .fb-tactics button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 10px;
+  border-radius: 2px;
+  text-align: left;
+}
+.fb-tactics b {
+  font: 700 17px / 1.1 var(--serif);
+}
+.fb-tactics small {
+  color: var(--dim);
+  font-size: 14px;
+}
+.fb .fb-tactics button.on {
+  background: rgb(234 193 127 / 14%);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+/* The army: every face in its place till the end, in one row or in two */
+.fb-board .fb-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 6), minmax(0, 88px));
+  justify-content: center;
+  gap: 4px 3px;
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+}
+.fb-board .fb-card {
+  width: auto;
+  min-width: 0;
+  height: clamp(58px, 9.5dvh, 80px);
+}
+.fb-board .fb-cards[data-rows="1"] .fb-card {
+  height: clamp(66px, 11.4dvh, 98px);
+}
+.fb-board .fb-card::before {
+  border-image-width: 9px;
+}
+.fb-board .fb-card > img {
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+}
+.fb-board .fb-card::after {
+  inset: 40% 3px 3px;
+}
+.fb-board .fb-card.chosen {
+  transform: translateY(-4px);
+}
+.fb-board .fb-card-hero {
+  top: 4px;
+  right: 4px;
+  width: auto;
+  height: auto;
+  background: none;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.fb-board .fb-card-foot {
+  inset: auto 6px 6px;
+  gap: 2px;
+}
+.fb-board .fb-card-foot b {
+  font-size: 17px;
+  text-align: right;
+}
+.fb-card-idle,
+.fb-card-zeal {
+  position: absolute;
+  z-index: 4;
+  left: 4px;
+  bottom: 13px;
+  display: grid;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.fb-card-idle {
+  animation: fb-idle 1.4s infinite;
+}
+@keyframes fb-idle {
+  50% {
+    opacity: 0.45;
+  }
+}
+/* A spell for the own men: they are what one touches now. */
+.fb-field:is([data-aim="regrowth"], [data-aim="stone-skin"]) .fb-card:not(:disabled) {
+  box-shadow: 0 0 0 2px #a9d18a;
+}
+
+/* A computer: the map lies open */
+@media (min-width: 900px) and (min-height: 560px) {
+  .fb-top {
+    grid-template-columns: 49px minmax(0, 420px) 148px;
+  }
+  .fb-map,
+  .fb-map.open {
+    width: 148px;
+    height: 148px;
+    border-width: 7px;
+  }
+  .fb .fb-skip {
+    top: 164px;
+  }
+}
+/* A wide screen: words and orders at the left hand, faces at the right */
+@media (orientation: landscape) and (min-width: 640px) {
+  .fb-board {
+    grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
+    column-gap: 12px;
+    width: min(100%, 860px);
+    align-content: center;
+  }
+  .fb-board > :is(.fb-head, .fb-acts) {
+    grid-column: 1;
+  }
+  .fb-board > .fb-head {
+    align-self: end;
+  }
+  .fb-board > .fb-cards {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .fb-board > .fb-head:not(:has(+ .fb-acts)) {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}
+/* A phone on its side: the field needs every pixel of the height */
+@media (orientation: landscape) and (max-height: 520px) {
+  .fb-board {
+    gap: 4px 12px;
+    padding-top: 6px;
+  }
+  .fb-board .fb-card,
+  .fb-board .fb-cards[data-rows="1"] .fb-card {
+    height: 52px;
+  }
+  .fb-board .fb-cards[data-rows="1"] .fb-card {
+    height: 78px;
+  }
+  .fb-board .fb-card-foot b {
+    font-size: 15px;
+  }
+  .fb-tools {
+    grid-auto-flow: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-card-idle {
+    animation: none;
+  }
+}

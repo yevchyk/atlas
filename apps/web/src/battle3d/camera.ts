@@ -42,6 +42,8 @@ export class FieldCamera {
   covered = 0;
   roof = 0;
   aside = 0;
+  /** How high the board stands right now; `covered` also keeps the place for its row of orders. */
+  board = 0;
   private shift = { x: 0, y: 0 };
   private size = { w: 1, h: 1 };
   /** Seconds left of a slow flight; the first touch ends it. */
@@ -121,9 +123,7 @@ export class FieldCamera {
 
   /** Shows a squad together with the enemy in front of it, from as high as `most`; without one, just the squad. */
   frame(own: Spot, foe: Spot | null, most?: number): void {
-    const { w, h } = this.size;
-    // The board with orders opens at the same moment: the place for it is kept free.
-    const eye = frameOf(own, foe, this.lens(h > w ? Math.max(this.covered, h * 0.4) + this.roof : this.roof), most);
+    const eye = frameOf(own, foe, this.lens(this.covered + this.roof), most);
     this.look(eye.x, eye.z, eye.far);
   }
 

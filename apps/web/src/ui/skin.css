@@ -37,6 +37,13 @@
   --f-plate: url("./art/frames/plate.webp");
   --f-badge: url("./art/frames/badge.webp");
   --f-divider: url("./art/frames/divider.webp");
+  --f-pennant-own: url("./art/frames/pennant-own.webp");
+  --f-pennant-foe: url("./art/frames/pennant-foe.webp");
+  --f-pennant-chosen: url("./art/frames/pennant-chosen.webp");
+  --f-gem: url("./art/frames/gem.webp");
+  --f-gem-empty: url("./art/frames/gem-empty.webp");
+  --f-gem-cost: url("./art/frames/gem-cost.webp");
+  --f-mana: url("./art/frames/mana.webp");
 }
 
 /* Panels */

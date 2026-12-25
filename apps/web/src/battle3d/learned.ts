@@ -31,12 +31,3 @@ function skill(key: string, enough: number) {
 export const orderSkill = skill("atlas.orders.given", 12);
 /** After so many calls nobody has to be told that a word makes a squad strike harder. */
 export const zealSkill = skill("atlas.zeal", 4);
-
-/** Whether the player keeps the further orders open: remembered from battle to battle. */
-export const moreOrders = {
-  get: () => read("atlas.orders") === "all",
-  turn(on: boolean) {
-    write("atlas.orders", on ? "all" : null);
-    return on;
-  },
-};

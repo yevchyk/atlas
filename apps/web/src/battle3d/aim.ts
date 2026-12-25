@@ -41,7 +41,7 @@ export interface Mark {
  */
 export function marksOf(view: FieldView, side: FieldSide, context: FieldContext, spell: SpellId): Mark[] {
   const rule = context.rules.spells[spell];
-  if (!rule || rule.aim !== "place" || rule.power === 0) return [];
+  if (rule?.aim !== "place" || rule.power === 0) return [];
   const line = view.squads.filter(inLine);
   const casters = line.filter((s) => s.side === side && s.hero && (s.hero.spells?.includes(spell) ?? true));
   return line

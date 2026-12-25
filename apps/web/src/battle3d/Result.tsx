@@ -1,183 +1,222 @@
-import {
-  type FieldResult,
-  type FieldSide,
-  type FieldView,
-  fightersOf,
-  type LeaderGrowth,
-  type Squad,
-} from "@atlas/battle/field";
-import type { ResourceId } from "@atlas/shared";
-import type { ReactNode } from "react";
-import { sceneOf } from "../ui/art";
-import { Price } from "../ui/Resource";
-import { Ring } from "../ui/Ring";
-import { BandNewsList } from "./Bands";
-import { dwellings, firstPay, type Roster, rules } from "./data";
+import { type FieldResult, type FieldSide, type FieldView, fightersOf } from "@atlas/battle/field";
+import { type PlayerNation, playerNationSchema, type ResourceId, resourceIds } from "@atlas/shared";
+import { type ReactNode, useEffect, useState } from "react";
+import { sound } from "../sound/player";
+import { sceneOf, signOf } from "../ui/art";
+import { ResourceIcon } from "../ui/Resource";
+import { Details } from "./Details";
+import { dwellings, type Roster, rules } from "./data";
 import { Icon } from "./icons";
 import { NamedMoment } from "./NamedMoment";
 import { time } from "./time";
-import { fortDid, whyLost, whyWon } from "./why";
+import { whyLost } from "./why";
+import { resourceNames } from "./words";
 import "./battle3d.css";
 import "./result.css";
 
+/** A way from the finished battle. */
+export interface Way {
+  text: string;
+  go: () => void;
+}
+
+/** What a battle was: a painting, one plate with what was won and what it cost, and the way on. No scrolling. */
 export function Result(p: {
   view: FieldView;
   side: FieldSide;
   roster: Roster;
   tickSeconds: number;
   spoils: FieldResult | null;
-  onAgain?: (() => void) | undefined;
-  /** What the way out is called. */
-  next?: string | undefined;
-  onLeave: () => void;
+  /** The garrison has fought by itself. */
+  watching: boolean;
+  /** The one thing to do now. */
+  on: Way;
+  /** Another way out, by a painted sign. */
+  aside?: (Way & { sign: string }) | undefined;
 }) {
-  const { view, side, roster, tickSeconds, spoils } = p;
+  const { view, side, roster, spoils } = p;
+  const [open, setOpen] = useState(false);
   const won = view.winner === side;
   const draw = view.winner === "draw";
-  const why = won || draw ? null : whyLost(view, side, rules);
-  const list = view.squads.filter((s) => s.side === side).sort((a, b) => b.kills - a.kills);
-  const most = Math.max(1, ...list.map((s) => s.kills));
+  const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
+  const bays = baysOf(p);
+  const feats = spoils ? featsOf(spoils, roster) : [];
+  const rich = won && spoils !== null && Object.values(spoils.loot).some((n) => (n ?? 0) > 0);
+  useEffect(() => {
+    if (!rich) return;
+    const t = setTimeout(() => sound.play("coins"), 500);
+    return () => clearTimeout(t);
+  }, [rich]);
   return (
     <div className={`fb-result ${won ? "won" : draw ? "" : "lost"}`}>
-      <img className="fb-result-art" src={sceneOf(won ? "victory" : draw ? "army" : "defeat") ?? ""} alt="" />
-      <div className="fb-result-page">
-        <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
-        <p>
-          {won ? whyWon(view, side, rules) : draw ? "Обидва війська розійшлися." : why?.[0]} Бій тривав{" "}
-          {time(view.tick * tickSeconds)}.
-        </p>
-        {why?.[1] && <p className="fb-why">{why[1]}</p>}
-        {spoils && <Spoils spoils={spoils} roster={roster} prize />}
-        <section className="ui-panel fb-count">
-          <ul>
-            {list.map((s) => (
-              <Line key={s.id} squad={s} roster={roster} most={most} />
-            ))}
-          </ul>
-          {spoils && <Spoils spoils={spoils} roster={roster} />}
-        </section>
-        <Fort did={fortDid(view, side, tickSeconds)} />
-        {spoils?.bands && <BandNewsList news={spoils.bands} known={roster} />}
-        {spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />}
-      </div>
-      <div className="fb-result-buttons">
-        <button type="button" className={p.onAgain ? "fb-quiet" : "fb-main"} onClick={p.onLeave}>
-          {p.next ?? (p.onAgain ? "Вийти" : "До битв")}
-        </button>
-        {p.onAgain && (
-          <button type="button" className="fb-main" onClick={p.onAgain}>
-            Ще раз
-          </button>
+      <img
+        className="fb-result-art"
+        src={sceneOf(won ? `victory-${nationOf(view, side, roster)}` : draw ? "army" : "defeat") ?? ""}
+        alt=""
+      />
+      <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
+      <div className="fb-result-foot">
+        {(what || draw) && (
+          <div className="fb-why">
+            <p>{what ?? "Обидва війська розійшлися."}</p>
+            {next && <p>{next}</p>}
+          </div>
         )}
+        <button type="button" className="ui-panel fb-sum" onClick={() => setOpen(true)} aria-label="Як це було">
+          <span className="fb-bays" data-count={bays.length}>
+            {bays.map((b, i) => (
+              <span key={b.about} className={b.tone} style={{ animationDelay: `${0.25 + i * 0.13}s` }}>
+                {b.art}
+                <Count of={b.count} sign={b.sign} text={b.text} />
+                <small>{b.about}</small>
+              </span>
+            ))}
+          </span>
+          {feats.length > 0 && (
+            <span className="fb-feats">
+              {feats.map(({ say, good }) => (
+                <span key={say} className={good ? "good" : undefined}>
+                  {good && <Icon name="star" size={13} />} {say}
+                </span>
+              ))}
+            </span>
+          )}
+        </button>
+        <div className="fb-result-buttons">
+          {p.aside && (
+            <button type="button" className="fb-quiet fb-aside" onClick={p.aside.go} aria-label={p.aside.text}>
+              <img src={signOf(p.aside.sign) ?? ""} alt="" />
+            </button>
+          )}
+          <button type="button" className="fb-main" onClick={p.on.go}>
+            {p.on.text}
+          </button>
+        </div>
       </div>
+      {open && <Details {...p} onClose={() => setOpen(false)} />}
+      {spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />}
     </div>
   );
 }
 
-/** What the own walls were worth: the next plan is drawn by this. */
-function Fort({ did }: { did: ReturnType<typeof fortDid> }) {
-  if (did.length === 0) return null;
-  return (
-    <section className="ui-panel fb-prize">
-      <dl className="fb-spoils">
-        {did.map(([name, what]) => (
-          <div key={name} className={what ? undefined : "idle"}>
-            <dt>{name}</dt>
-            <dd>{what ?? "без діла"}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+/** Whose joy is painted: the nation most of the squads belong to. */
+function nationOf(view: FieldView, side: FieldSide, roster: Roster): PlayerNation {
+  const count = new Map<PlayerNation, number>();
+  for (const s of view.squads) {
+    if (s.side !== side) continue;
+    const nation = playerNationSchema.safeParse(roster.recipes[roster.troops[s.troop]?.model ?? ""]?.nation);
+    // The one who leads weighs more than a hired squad.
+    if (nation.success) count.set(nation.data, (count.get(nation.data) ?? 0) + (s.hero ? 1.5 : 1));
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "volnytsia";
 }
 
-/** A squad after the battle: who is left of it, and how many it has felled. */
-function Line({ squad: s, roster, most }: { squad: Squad; roster: Roster; most: number }) {
-  const troop = roster.troops[s.troop];
-  if (!troop) return null;
-  const all = Math.round(s.maxHp / (troop.hp * 100));
-  const left = s.status === "dead" ? 0 : fightersOf(s, troop);
-  const url = roster.portraits[s.hero?.model ?? s.troop] ?? roster.portraits[s.troop];
-  return (
-    <li className={left === 0 ? "dead" : ""}>
-      <Ring url={url} side="own" />
-      <small>{s.hero?.name ?? s.name}</small>
-      <span className="fb-bar">
-        <i style={{ width: `${(100 * left) / Math.max(1, all)}%` }} />
-      </span>
-      <span title={s.status === "gone" ? "втекли з поля" : left === 0 ? "полягли" : `вціліло ${left} з ${all}`}>
-        {left}/{all}
-        <em className={s.kills === most ? "best" : ""} title={`убили ${s.kills}`}>
-          <Icon name="skull" size={14} />
-          {s.kills}
-        </em>
-      </span>
-    </li>
-  );
+interface Bay {
+  art: ReactNode;
+  count: number;
+  /** Said instead of the number. */
+  text?: string;
+  sign: "+" | "−" | "";
+  about: string;
+  tone?: "bad" | undefined;
 }
 
-const growth = ({ level, learned }: LeaderGrowth) =>
-  learned ? `${level}, вивчено «${rules.spells[learned]?.name}»` : `${level}, дар і мана зросли`;
+const sum = (of: Partial<Record<string, number>>): number =>
+  Object.values(of).reduce<number>((a, n) => a + (n ?? 0), 0);
+const sign = (name: string) => <img src={signOf(name) ?? ""} alt="" />;
 
-/** What the battle has brought (`prize`), on a plate of its own, or what it has cost and taught. */
-function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster: Roster; prize?: boolean }) {
-  const army = (list: Record<string, number>, counted = true) => {
-    const some = Object.entries(list).filter(([, n]) => n > 0);
-    return some.length === 0 ? null : (
-      <span className="fb-faces">
-        {some.map(([id, n]) => (
-          <span key={id} title={roster.troops[id]?.name ?? id}>
-            {roster.portraits[id] && <img src={roster.portraits[id]} alt={roster.troops[id]?.name ?? id} />}
-            {counted && n}
-          </span>
-        ))}
-      </span>
-    );
-  };
-  const price = (of: FieldResult["loot"]) => (Object.values(of).some((n) => n > 0) ? <Price of={of} /> : null);
-  // The loot was promised at the door; what new beasts add is told apart, or the sums would not meet.
-  const bonus: FieldResult["loot"] = firstPay(spoils.firsts?.length ?? 0);
-  const loot: FieldResult["loot"] = Object.fromEntries(
-    Object.entries(spoils.loot).map(([id, n]) => [
-      id,
-      (n ?? 0) - (bonus[id as ResourceId] ?? 0) - (spoils.bold?.[id as ResourceId] ?? 0),
-    ]),
-  );
-  const brought: Array<[string, ReactNode]> = [
-    ["Здобич", price(loot)],
-    ["За сміливість", spoils.bold && price(spoils.bold)],
-    ["Пристали до тебе", army(spoils.joined)],
-    [
-      "Уперше здолано",
-      spoils.firsts && (
+/** Three things, or up to six after a rich battle: what was won, then what it cost. */
+function baysOf(p: {
+  view: FieldView;
+  side: FieldSide;
+  roster: Roster;
+  tickSeconds: number;
+  spoils: FieldResult | null;
+}): Bay[] {
+  const { view, side, roster, spoils } = p;
+  const goods = (of: Partial<Record<ResourceId, number>>, way: "+" | "−"): Bay[] =>
+    resourceIds
+      .filter((id) => (of[id] ?? 0) > 0)
+      .map((id) => ({
+        art: <ResourceIcon id={id} />,
+        count: of[id] ?? 0,
+        sign: way,
+        about: resourceNames[id],
+        tone: way === "−" ? "bad" : undefined,
+      }));
+  const fell = (own: boolean) =>
+    view.squads.reduce((all, s) => {
+      const troop = roster.troops[s.troop];
+      if (!troop || (s.side === side) !== own) return all;
+      return all + Math.round(s.maxHp / (troop.hp * 100)) - (s.status === "dead" ? 0 : fightersOf(s, troop));
+    }, 0);
+  const foes: Bay = { art: sign("skull"), count: fell(false), sign: "", about: "ворогів" };
+  const long: Bay = { art: sign("time"), count: 0, text: time(view.tick * p.tickSeconds), sign: "", about: "бій" };
+  // Nothing was at stake: how many have fallen on both sides, and how long it took.
+  if (!spoils) return [foes, { art: sign("loss"), count: fell(true), sign: "−", about: "своїх", tone: "bad" }, long];
+  const joined = Object.entries(spoils.joined).sort((a, b) => b[1] - a[1]);
+  const [friend] = joined;
+  const face = friend && roster.portraits[friend[0]];
+  const lost = sum(spoils.lost);
+  const won: Bay[] = goods(spoils.loot, "+");
+  if (friend)
+    won.push({
+      art: face ? <img className="fb-bay-face" src={face} alt="" /> : sign("role-support"),
+      count: sum(spoils.joined),
+      sign: "+",
+      about: "пристали",
+    });
+  const bays: Bay[] = [
+    ...won.slice(0, 5),
+    ...goods(spoils.taken ?? {}, "−").slice(0, 2),
+    lost > 0
+      ? { art: sign("loss"), count: lost, sign: "−", about: "полягло", tone: "bad" }
+      : { art: sign("loss"), count: 0, text: "0", sign: "", about: "усі живі" },
+  ];
+  // A poor battle has its count too.
+  return bays.length === 1 ? [foes, ...bays, long] : bays.length === 2 ? [foes, ...bays] : bays;
+}
+
+/** What is remembered from this battle, a line each. */
+function featsOf(spoils: FieldResult, roster: Roster): Array<{ say: string; good: boolean }> {
+  const { leader, firsts, card } = spoils;
+  const bold = sum(spoils.bold ?? {});
+  const good = [
+    ...(firsts ?? []).map((id) => `Уперше здолано: ${roster.troops[id]?.name ?? id}`),
+    ...(card ? [`Відкрито: ${dwellings.find((d) => d.id === card)?.name ?? card}`] : []),
+    ...(leader?.grown ? [`${leader.name}: рівень ${leader.grown.level}`] : []),
+    ...(bold > 0 ? ["Надбавка за сміливість"] : []),
+  ];
+  const other = [
+    ...(leader?.out ? [`${leader.name}: рани, 6 годин спокою`] : []),
+    ...(spoils.unpaid ? ["Здобич цього дня вже вся твоя"] : []),
+  ];
+  return [...good.map((say) => ({ say, good: true })), ...other.map((say) => ({ say, good: false }))].slice(0, 3);
+}
+
+/** Numbers run up while one looks at them. */
+function Count({ of, sign, text }: { of: number; sign: string; text?: string | undefined }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setShown(of);
+    const start = performance.now() + 350;
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 800));
+      setShown(Math.round(of * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [of]);
+  return (
+    <b>
+      {text ?? (
         <>
-          {army(Object.fromEntries(spoils.firsts.map((id) => [id, 1])), false)} {price(bonus)}
+          {of > 0 && sign}
+          {shown.toLocaleString("uk-UA")}
         </>
-      ),
-    ],
-    ["Відкрито будівлю", spoils.card && (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card)],
-    ["Новий рівень", spoils.leader?.grown && growth(spoils.leader.grown)],
-  ];
-  const cost: Array<[string, ReactNode]> = [
-    ["Винесли з замку", price(spoils.taken ?? {})],
-    ["Зламано укріплень", spoils.broken || null],
-    ["Не повернуться", army(spoils.lost)],
-    [
-      spoils.leader?.name ?? "",
-      spoils.leader && `+${spoils.leader.xp} досвіду${spoils.leader.out ? ", лікує рани 6 годин" : ""}`,
-    ],
-  ];
-  const rows = (prize ? brought : cost).filter(([, what]) => what);
-  if (rows.length === 0) return null;
-  const list = (
-    <dl className="fb-spoils">
-      {rows.map(([name, what]) => (
-        <div key={name}>
-          <dt>{name}</dt>
-          <dd>{what}</dd>
-        </div>
-      ))}
-    </dl>
+      )}
+    </b>
   );
-  return prize ? <section className="ui-panel fb-prize">{list}</section> : list;
 }

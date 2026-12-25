@@ -1,10 +1,12 @@
 import type { FieldSide, FieldView } from "@atlas/battle/field";
 import type { FieldMap } from "@atlas/shared";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FieldScene } from "./view";
 import { sideColors } from "./view";
 
-const pixels = 200;
+const pixels = 320;
+/** The opened map folds by itself so long after the last touch, milliseconds. */
+const OPEN_MS = 1_600;
 
 /** Streets, water and houses from above: the whole field, or a square `window` of it. */
 export function drawLand(map: FieldMap, pixels: number, window = { x: 0, y: 0, size: map.size }): HTMLCanvasElement {
@@ -49,7 +51,7 @@ export function drawLand(map: FieldMap, pixels: number, window = { x: 0, y: 0, s
   return canvas;
 }
 
-/** The whole field in a corner: who is where and what the camera sees. A tap flies there. */
+/** The whole field in a corner: who is where and what the camera sees. A touch unfolds it, the next one flies there. */
 export function MiniMap(p: {
   map: FieldMap;
   view: FieldView;
@@ -80,7 +82,7 @@ export function MiniMap(p: {
           for (const q of box) c.lineTo((q.x + half) * 100 * k, (q.z + half) * 100 * k);
           c.closePath();
           c.strokeStyle = "rgba(241,234,217,0.85)";
-          c.lineWidth = 2;
+          c.lineWidth = 4;
           c.stroke();
           c.fillStyle = "rgba(241,234,217,0.1)";
           c.fill();
@@ -99,13 +101,13 @@ export function MiniMap(p: {
         if (s.status === "dead" || s.status === "gone") continue;
         const own = s.side === side;
         c.beginPath();
-        c.arc(s.x * k, s.y * k, now.chosen.includes(s.id) ? 7 : 5, 0, Math.PI * 2);
+        c.arc(s.x * k, s.y * k, now.chosen.includes(s.id) ? 13 : 10, 0, Math.PI * 2);
         c.fillStyle = now.chosen.includes(s.id) ? sideColors.chosen : own ? sideColors.own : sideColors.foe;
         c.globalAlpha = s.status === "fleeing" ? 0.45 : 1;
         c.fill();
         c.globalAlpha = 1;
         c.strokeStyle = "rgba(10,20,24,0.8)";
-        c.lineWidth = 1.5;
+        c.lineWidth = 2;
         c.stroke();
       }
     };
@@ -114,8 +116,20 @@ export function MiniMap(p: {
     return () => clearInterval(timer);
   }, [map, side, scene]);
 
+  const [open, setOpen] = useState(false);
+  const folds = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => clearTimeout(folds.current ?? undefined), []);
+  /** The finger that has unfolded the map does not steer yet. */
+  const fresh = useRef(false);
   const go = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.type === "pointermove" && e.buttons === 0) return;
+    if (e.type === "pointermove" && (e.buttons === 0 || fresh.current)) return;
+    clearTimeout(folds.current ?? undefined);
+    folds.current = setTimeout(() => setOpen(false), OPEN_MS);
+    if (e.type === "pointerdown") {
+      fresh.current = !open && e.currentTarget.offsetWidth < 100;
+      setOpen(true);
+      if (fresh.current) return;
+    }
     const box = e.currentTarget.getBoundingClientRect();
     const half = map.size / 200;
     scene()?.camera.look(
@@ -128,7 +142,7 @@ export function MiniMap(p: {
       ref={canvas}
       width={pixels}
       height={pixels}
-      className="fb-map"
+      className={`fb-map ${open ? "open" : ""}`}
       onPointerDown={go}
       onPointerMove={go}
       aria-label="Карта поля"

@@ -3,7 +3,7 @@
 .fb-teacher {
   position: absolute;
   z-index: 5;
-  top: max(82px, calc(env(safe-area-inset-top) + 72px));
+  top: calc(max(6px, env(safe-area-inset-top)) + 56px);
   left: max(10px, env(safe-area-inset-left));
   width: min(440px, calc(100% - 20px));
   box-sizing: border-box;
@@ -76,12 +76,12 @@
 .fb[data-lesson] .fb-news {
   display: none;
 }
-
-@media (max-width: 760px), (max-height: 560px) {
-  .fb[data-lesson] .fb-time {
-    display: none;
+@media (orientation: portrait) {
+  .fb[data-lesson] .fb-top {
+    grid-template-columns: 49px minmax(0, 1fr);
   }
 }
+
 /* A phone on its side: words at the left hand, what they are about at the right. */
 @media (orientation: landscape) and (max-height: 560px) {
   .fb-teacher {
@@ -91,22 +91,18 @@
   .fb-teacher p {
     font-size: 15px;
   }
-  .fb[data-lesson] .fb-orders {
-    justify-self: end;
-    margin: 0 max(10px, env(safe-area-inset-right)) 0 0;
-  }
 }
 
 /* The fire is one of many buttons; the others can wait. */
-.fb[data-lesson="spell"] .fb-buttons,
-.fb[data-lesson="spell"] .fb-hint {
-  display: none;
+.fb[data-lesson="spell"] .fb-strike,
+.fb[data-lesson="spell"] .fb-spell:not(.guide, .on) {
+  opacity: 0.45;
 }
 
 .fb .fb-tag.guide,
 .fb .fb-card.guide,
 .fb .fb-spell.guide,
-.fb-points.guide .fb-gems {
+.fb-gems.guide {
   animation: fb-guide 1.1s infinite ease-in-out;
 }
 .fb .fb-tag.guide {
@@ -152,14 +148,14 @@
   .fb .fb-tag.guide::before,
   .fb .fb-card.guide,
   .fb .fb-spell.guide,
-  .fb-points.guide .fb-gems,
+  .fb-gems.guide,
   .fb-teacher {
     animation: none;
   }
   .fb .fb-tag.guide,
   .fb .fb-card.guide,
   .fb .fb-spell.guide,
-  .fb-points.guide .fb-gems {
+  .fb-gems.guide {
     box-shadow: 0 0 0 3px var(--gold);
   }
 }
