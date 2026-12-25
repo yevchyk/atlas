@@ -13,7 +13,6 @@ import { api } from "../api";
 import { HallHead } from "../battle3d/HallHead";
 import { Icon } from "../battle3d/icons";
 import { server } from "../battle3d/online/api";
-import { nameOf } from "../battle3d/online/Leaders";
 import { refreshWallet, useWallet } from "../economy/wallet";
 import { claimDone } from "../map/claims";
 import { useHour } from "../town3d/hour";
@@ -25,6 +24,7 @@ import { troubleText } from "../ui/trouble";
 import { Wallet } from "../ui/Wallet";
 import { creatureName } from "./creatures";
 import { inviteTo } from "./invite";
+import { type Hired, NewHero } from "./NewHero";
 import { PlaceCastle } from "./PlaceCastle";
 import { TownWait } from "./TownWait";
 
@@ -67,6 +67,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
   const [decor, setDecor] = useState<DecorView | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [hired, setHired] = useState<Hired | null>(null);
   const [asList, setAsList] = useState(likesList);
   const [hour, setHour] = useHour();
   /** The town was opened for a flight round it. */
@@ -151,23 +152,15 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
     onRepair: (id: string) => run(building(id, "repair"), () => "Відремонтовано."),
     onCancel: (id: string) => run(building(id, "cancel"), () => "Скасовано, частину ресурсів повернуто."),
     onRecruit: (creature: string) =>
-      run(
-        async () => {
-          const { card } = await api<{ card: PlayerCard }>("/castle/recruit", { method: "POST", body: { creature } });
-          // Whoever is hired leads at once, as long as there is room for one more hero.
-          const leads = await api("/heroes", { method: "POST", body: { cardId: card.id } }).then(
-            () => true,
-            () => false,
-          );
-          return { leads, who: `${nameOf(card)}, ${creatureName(creature).toLowerCase()}` };
-        },
-        (hired) => {
-          const { leads, who } = hired as { leads: boolean; who: string };
-          return leads
-            ? `${who}: ще один герой, готовий вести битву.`
-            : `Найнято: ${who}. Героїв уже досить, змінити їх можна у «Війську».`;
-        },
-      ),
+      run(async () => {
+        const { card } = await api<{ card: PlayerCard }>("/castle/recruit", { method: "POST", body: { creature } });
+        // Whoever is hired leads at once, as long as there is room for one more hero.
+        const leads = await api("/heroes", { method: "POST", body: { cardId: card.id } }).then(
+          () => true,
+          () => false,
+        );
+        setHired({ card, leads });
+      }),
     // The coins fly into the purse before everybody's eyes: no words.
     onCollect: () => run(() => api("/castle/collect", { method: "POST" })),
     onRaise: (id: string, level: number) => run(() => server.raise(id, level)),
@@ -201,6 +194,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
 
   return (
     <div className="fb fb-hall">
+      {hired && <NewHero {...hired} kind={creatureName(hired.card.creatureId)} onClose={() => setHired(null)} />}
       <HallHead
         page="castle"
         {...(town || opening ? { title: null } : {})}
