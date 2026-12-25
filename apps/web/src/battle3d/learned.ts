@@ -16,10 +16,18 @@ const write = (key: string, value: string | null): void => {
   }
 };
 
+const tactic = "atlas.tactic";
+/** How the squads behave until they are told: whoever has chosen it once does not have to again. */
+export const habit = {
+  get: () => read(tactic),
+  set: (to: string) => write(tactic, to),
+};
+
 /** Counts up to `enough`, then the thing is known for good. */
 function skill(key: string, enough: number) {
   const count = () => Number(read(key)) || 0;
   return {
+    count,
     known: () => count() >= enough,
     learn: () => {
       if (count() < enough) write(key, String(count() + 1));
@@ -31,5 +39,9 @@ function skill(key: string, enough: number) {
 export const orderSkill = skill("atlas.orders.given", 12);
 /** After so many spells the player finds the good places for them; the game points at none any more. */
 export const spellSkill = skill("atlas.spells", 3);
+/** Whoever has answered so many calls of the squads sees by themselves whom to send: the squads call less often. */
+export const callSkill = skill("atlas.calls", 24);
+/** In so many battles after the first one the captain asks before the armies meet. */
+export const leadSkill = skill("atlas.led", 3);
 /** After so many calls nobody has to be told that a word makes a squad strike harder. */
 export const zealSkill = skill("atlas.zeal", 4);

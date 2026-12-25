@@ -1,0 +1,91 @@
+/* A squad calls: its face, its name, what it asks for. The line under the words is how long it will wait. */
+.fb .fb-now {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 0 11px;
+  min-width: 236px;
+  max-width: calc(100% - 24px);
+  min-height: 58px;
+  box-sizing: border-box;
+  padding: 3px 18px 5px 3px;
+  border: 1px solid #ffe3a1;
+  border-radius: 4px;
+  background: linear-gradient(#a3401d, #6f2410);
+  color: #fff1d4;
+  text-align: left;
+  animation: fb-now 0.9s ease-in-out infinite alternate;
+}
+.fb-now img {
+  grid-row: 1 / 3;
+  width: 54px;
+  height: 50px;
+  border-radius: 2px;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+.fb-now small {
+  align-self: end;
+  overflow: hidden;
+  color: #ffd98a;
+  font: 600 13.5px / 1.1 var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-now b {
+  align-self: start;
+  font: 800 19px / 1.12 var(--serif);
+}
+.fb-now::after {
+  content: "";
+  position: absolute;
+  inset: auto 3px 2px 65px;
+  height: 2px;
+  background: #ffd98a;
+  transform-origin: 0 50%;
+  animation: fb-now-waits var(--waits, 7s) linear forwards;
+}
+@keyframes fb-now-waits {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes fb-now {
+  from {
+    box-shadow: 0 0 4px 0 rgb(255 180 80 / 40%);
+  }
+  to {
+    box-shadow: 0 0 18px 4px rgb(255 180 80 / 75%);
+  }
+}
+/* It stays for a moment after its time, so that a finger on the way does not order the squads about. */
+.fb .fb-now.leaves {
+  animation: none;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.6s;
+  @starting-style {
+    opacity: 1;
+  }
+}
+.fb-now.leaves::after {
+  display: none;
+}
+.fb .fb-now.taken {
+  background: linear-gradient(#e2a94a, #a9651c);
+}
+
+/* Before the armies meet the captain asks what to do. */
+.fb-council.fb-teacher {
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+.fb-council.fb-teacher img {
+  min-height: 96px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb .fb-now {
+    animation: none;
+  }
+}

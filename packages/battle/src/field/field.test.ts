@@ -21,6 +21,7 @@ import {
   forecast,
   formatOf,
   giveOrder,
+  orderProblem,
   type Point,
   playField,
   prepareField,
@@ -203,6 +204,9 @@ describe("orders", () => {
     expect(hold(["d1"])).toBe("not-yours");
     expect(hold([])).toBe("no-squad");
     expect(hold(["a1", "a2", "a3", "a4", "a5"])).toBe("too-many");
+    // A horn is heard by all of them, wherever they stand.
+    const all = battle.squads.filter((s) => s.side === "attacker").map((s) => s.id);
+    expect(orderProblem(battle, "attacker", { type: "stance", squads: all, stance: "attack" }, context)).toBeNull();
     battle.sides.attacker.points = 0;
     expect(hold(["a1"])).toBe("no-points");
   });

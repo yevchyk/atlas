@@ -5,13 +5,21 @@ import {
   type FieldView,
   inLine,
   orderProblem,
+  type Squad,
+  sideOfBlow,
   zealReady,
 } from "@atlas/battle/field";
-import { caughtAt } from "./aim";
+import { marksOf, soon } from "./aim";
 
-/** A good moment on the field: what one touch would do right now. */
+export type CallKind = "rally" | "save" | "fire" | "ride" | "hunt" | "press" | "zeal";
+
+/** A good moment on the field: what one touch would do right now, and who asks for it. */
 export interface Chance {
   key: string;
+  kind: CallKind;
+  /** The squad that calls: its face is on the plate, and its name. */
+  by: string;
+  who: string;
   text: string;
   order: FieldOrder;
   at: { x: number; y: number };
@@ -19,16 +27,23 @@ export interface Chance {
 
 /** Fewer than this in the circle is a waste of mana. */
 const WORTH = 30;
-/** Riders reach the side of a squad from here before it turns, centimetres. */
+/** Riders reach the side of a squad from here before it turns, those on foot from nearer; centimetres. */
 const RIDE = 11_000;
-const RIDERS = new Set(["cavalry", "swarm"]);
+const RUN = 5_500;
+/** Shooters with nobody of their own this near are easy prey. */
+const GUARD = 3_000;
+/** Whoever has so little spirit left runs after one more good blow, hundredths. */
+const SHAKY = 4_500;
+const RIDERS = new Set(["cavalry", "swarm", "flyer"]);
 
 const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const order = (a: Squad, b: Squad) => (a.id < b.id ? -1 : 1);
 
 /**
- * Moments a new player would miss, the best first: enemies crowded where fire can fall without touching friends,
- * an enemy busy with one squad while riders stand free, a squad in a fight that only waits for a word. They only
- * point; the rules of the battle decide what is allowed.
+ * Moments a player could miss, the most pressing first: friends who run past the hero, shooters caught hand to hand,
+ * enemies crowded where fire can fall without touching friends, a busy or unguarded enemy near somebody with free
+ * hands, one whose spirit is about to break, a squad in a fight that only waits for a word. They only point; the
+ * rules of the battle decide what is allowed.
  * @param more `soft` lets a moment that is already shown stay while it is still good; `zeal` teaches the word;
  * `alone` is for a player who finds the places for fire without help
  */
@@ -41,51 +56,82 @@ export function chancesOf(
   const line = view.squads.filter(inLine);
   const [own, foes] = [line.filter((s) => s.side === side), line.filter((s) => s.side !== side)];
   const found: Chance[] = [];
-  const add = (key: string, text: string, order: FieldOrder, at: { x: number; y: number }) => {
-    if (orderProblem(view, side, order, context) === null) found.push({ key, text, order, at });
+  const add = (by: Squad, about: string, chance: Pick<Chance, "kind" | "text" | "order" | "at">) => {
+    if (orderProblem(view, side, chance.order, context) !== null) return;
+    const [key, who] = [`${chance.kind}-${by.id}-${about}`, by.hero?.name ?? by.name];
+    found.push({ key, by: by.id, who, ...chance });
   };
+  const classOf = (s: Squad) => context.troops[s.troop]?.class ?? "";
+  const attackOf = (s: Squad) => context.troops[s.troop]?.attack ?? "";
+  const shoots = (s: Squad) => attackOf(s) === "ranged" || attackOf(s) === "magic-area";
+  /** Those who are not made for a hand-to-hand fight. */
+  const soft = (s: Squad) => shoots(s) || classOf(s) === "support";
+  const strike = (kind: CallKind, by: Squad, foe: Squad, text: string) =>
+    add(by, foe.id, { kind, text, order: { type: "attack", squads: [by.id], target: foe.id }, at: foe });
+
+  const runaways = view.squads
+    .filter((s) => s.side === side && s.status === "fleeing" && s.hp * 4 >= s.maxHp)
+    .sort((a, b) => b.hp - a.hp || order(a, b));
+  for (const s of runaways)
+    add(s, "", { kind: "rally", text: "Утеча! Спинити", order: { type: "rally", squads: [s.id] }, at: s });
+
+  /** Those who can be sent somewhere without spoiling what they do. */
+  const free = own.filter((s) => !s.fighting && !soft(s) && s.order.kind !== "move" && s.order.kind !== "retreat");
+  for (const friend of own.filter((s) => soft(s) && s.fighting)) {
+    const foe = foes.find((f) => f.id === friend.fighting);
+    if (!foe) continue;
+    const [near] = free
+      .filter((s) => s.chasing !== foe.id && gap(s, foe) < (RIDERS.has(classOf(s)) ? RIDE : RUN))
+      .sort((a, b) => gap(a, foe) - gap(b, foe) || order(a, b));
+    if (near) strike("save", near, foe, "До стрільців, на поміч!");
+  }
 
   const fire = more.alone ? undefined : context.rules.spells["fire-rain"];
-  if (fire) {
-    // Around whoever falls into the middle of the circle, with a step to spare for friends who move.
+  const hero = own.find((s) => s.hero);
+  if (fire && hero) {
+    // With a step to spare for friends who move.
     const spare = more.soft ? 600 : 1_500;
-    const crowds = foes
-      .filter((f) => (more.soft || !f.moving) && own.every((s) => gap(s, f) > fire.size + spare))
-      .map((f) => ({ f, under: caughtAt(view, side, context, f, fire.size).foes }))
-      .filter((c) => c.under >= (more.soft ? WORTH / 2 : WORTH))
-      .sort((a, b) => b.under - a.under);
-    for (const { f, under } of crowds)
-      add(
-        `fire-${f.id}`,
-        `${fire.name} накриє ${under}`,
-        { type: "cast", spell: "fire-rain", at: { x: f.x, y: f.y } },
-        f,
-      );
+    const clear = (at: { x: number; y: number }) =>
+      own.every((s) => gap(s, at) > fire.size + spare && gap(soon(s, view, 2, context), at) > fire.size + spare);
+    for (const { squad, at, foes: under } of marksOf(view, side, context, "fire-rain"))
+      if (under >= (more.soft ? WORTH / 2 : WORTH) && clear(at))
+        add(hero, squad, {
+          kind: "fire",
+          text: `${fire.name} накриє ${under}`,
+          order: { type: "cast", spell: "fire-rain", at },
+          at,
+        });
   }
 
-  for (const foe of foes) {
-    if (!foe.fighting) continue;
-    const riders = own
-      .filter((s) => RIDERS.has(context.troops[s.troop]?.class ?? "") && !s.fighting && !s.chasing)
-      .filter((s) => gap(s, foe) < RIDE)
-      .sort((a, b) => gap(a, foe) - gap(b, foe));
-    for (const rider of riders)
-      add(
-        `ride-${rider.id}-${foe.id}`,
-        `${rider.name}: удар збоку`,
-        { type: "attack", squads: [rider.id], target: foe.id },
-        foe,
-      );
+  // One touch away from the side of somebody who looks the other way: riders from afar, others from close by.
+  const hands = free.filter((s) => !s.chasing);
+  const nearest = (from: Squad, all: readonly Squad[], reach: number) =>
+    all.filter((f) => gap(from, f) < reach).sort((a, b) => gap(from, a) - gap(from, b) || order(a, b))[0];
+  const reachOf = (s: Squad) => (RIDERS.has(classOf(s)) ? RIDE : RUN);
+  for (const s of [...hands].sort((a, b) => reachOf(b) - reachOf(a) || order(a, b))) {
+    const foe = nearest(
+      s,
+      foes.filter((f) => f.fighting && f.fighting !== s.id),
+      reachOf(s),
+    );
+    if (foe) strike("ride", s, foe, sideOfBlow(foe, s) === "rear" ? "Удар у спину!" : "Удар збоку!");
+  }
+  for (const s of hands.filter((h) => RIDERS.has(classOf(h)))) {
+    const prey = foes.filter((f) => soft(f) && foes.every((o) => o === f || soft(o) || gap(o, f) > GUARD));
+    const foe = nearest(s, prey, RIDE);
+    if (foe) strike("hunt", s, foe, "На стрільців!");
   }
 
-  if (more.zeal) {
-    const waiting = own
-      .filter((s) => s.fighting && zealReady(view, s))
-      .sort((a, b) => b.hp - a.hp || (a.id < b.id ? -1 : 1));
-    for (const s of waiting)
-      if (s.fighting)
-        add(`zeal-${s.id}`, `${s.name}: навались!`, { type: "attack", squads: [s.id], target: s.fighting }, s);
+  const ready = own.filter((s) => s.fighting && zealReady(view, s)).sort((a, b) => b.hp - a.hp || order(a, b));
+  for (const s of ready) {
+    const foe = foes.find((f) => f.id === s.fighting);
+    if (foe && foe.morale < SHAKY) strike("press", s, foe, "Ще удар, і ворог побіжить!");
   }
+  if (more.zeal)
+    for (const s of ready) {
+      const foe = foes.find((f) => f.id === s.fighting);
+      if (foe) strike("zeal", s, foe, "Навались!");
+    }
   return found;
 }
 

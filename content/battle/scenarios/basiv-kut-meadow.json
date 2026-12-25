@@ -10,7 +10,7 @@
   "player": "attacker",
   "attacker": {
     "name": "Вольниця",
-    "doctrine": "aggressive",
+    "doctrine": "defensive",
     "squads": [
       {
         "troop": "kozak"

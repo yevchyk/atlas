@@ -335,46 +335,6 @@
   padding: 0 16px;
   font: 700 16px / 1 var(--serif);
 }
-/* A good moment: it glows and does not wait long. */
-.fb .fb-now {
-  padding: 11px 18px;
-  border: 1px solid #ffe3a1;
-  border-radius: 4px;
-  background: linear-gradient(#a3401d, #6f2410);
-  color: #fff1d4;
-  font-size: 17px;
-  animation: fb-now 0.9s ease-in-out infinite alternate;
-}
-.fb-now b {
-  margin-right: 4px;
-  color: #ffd98a;
-}
-@keyframes fb-now {
-  from {
-    box-shadow: 0 0 4px 0 rgb(255 180 80 / 40%);
-  }
-  to {
-    box-shadow: 0 0 18px 4px rgb(255 180 80 / 75%);
-  }
-}
-/* It stays for a moment after its time, so that a finger on the way does not order the squads about. */
-.fb .fb-now.leaves {
-  animation: none;
-  pointer-events: auto;
-  opacity: 0;
-  transition: opacity 0.6s;
-  @starting-style {
-    opacity: 1;
-  }
-}
-.fb .fb-now.taken {
-  background: linear-gradient(#e2a94a, #a9651c);
-}
-@media (prefers-reduced-motion: reduce) {
-  .fb .fb-now {
-    animation: none;
-  }
-}
 .fb-toast {
   padding: 8px 20px 10px;
   border: 0 solid transparent;

@@ -83,7 +83,9 @@ export function orderProblem(
     return !at || heroes.some((h) => distance(h, at) <= rules.mana.reach) ? null : "too-far";
   }
   if (order.squads.length === 0) return "no-squad";
-  if (order.squads.length > rules.command.groupMax) return "too-many";
+  // A horn is heard all over the field: how to stand is told to everybody at once.
+  const horn = order.type === "stance";
+  if (!horn && order.squads.length > rules.command.groupMax) return "too-many";
   const squads: Squad[] = [];
   for (const id of order.squads) {
     const squad = squadOf(battle, id);
@@ -92,7 +94,7 @@ export function orderProblem(
     squads.push(squad);
   }
   const first = squads[0] as Squad;
-  if (squads.some((s) => distance(s, first) > rules.command.groupReach)) return "too-far";
+  if (!horn && squads.some((s) => distance(s, first) > rules.command.groupReach)) return "too-far";
   if (order.type === "rally") {
     if (squads.some((s) => s.status !== "fleeing")) return "not-fleeing";
     const near = (s: Squad) =>

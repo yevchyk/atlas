@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Chance } from "./chance";
-import { REST_MS, type Slot, turnSlot, WAIT_MS } from "./moment";
+import { EAGER_MS, REST_MS, type Slot, turnSlot, WAIT_MS } from "./moment";
 
 const chance = (key: string, text = key): Chance => ({
   key,
+  kind: "ride",
+  by: "a",
+  who: "Вершники степу",
   text,
   order: { type: "attack", squads: ["a"], target: "b" },
   at: { x: 0, y: 0 },
@@ -27,5 +30,7 @@ describe("the slot for a good moment", () => {
     const shown = turnSlot(empty, () => [chance("fire")], 1_000);
     expect(turnSlot(shown, () => [chance("ride")], 2_000)).toMatchObject({ chance: null, rests: 2_000 + REST_MS });
     expect(turnSlot(shown, () => [chance("fire")], 1_000 + WAIT_MS).chance).toBeNull();
+    // Beginners are called all the time.
+    expect(turnSlot(shown, () => [], 2_000, EAGER_MS).rests).toBe(2_000 + EAGER_MS);
   });
 });

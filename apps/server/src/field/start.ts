@@ -372,7 +372,7 @@ export async function attackLair(
     format: level.format,
     foeShare: 100,
     player: "attacker",
-    attacker: { name: "Твоє військо", doctrine: "aggressive", squads: [] },
+    attacker: { name: "Твоє військо", doctrine: "defensive", squads: [] },
     defender: {
       name: army.name,
       doctrine: army.doctrine,

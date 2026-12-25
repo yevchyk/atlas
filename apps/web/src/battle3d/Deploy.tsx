@@ -2,6 +2,12 @@ import { type StrategyId, strategyIds } from "@atlas/battle/field";
 import { useState } from "react";
 import { doctrines } from "./words";
 
+/** Under the player's own hand those who wait do it for a word, not for the enemy. */
+const own: typeof doctrines = {
+  ...doctrines,
+  defensive: { name: "Чекати слова", about: "Стоять і б'ють тих, хто підійшов. Решта за твоїм наказом." },
+};
+
 /** Before the battle: one button. How the squads behave on their own is for those who ask. */
 export function Deploy(p: {
   doctrine: StrategyId;
@@ -20,7 +26,7 @@ export function Deploy(p: {
         onClick={() => setOpen((was) => !was)}
       >
         <small>Тактика</small>
-        <b>{doctrines[p.doctrine].name}</b>
+        <b>{own[p.doctrine].name}</b>
       </button>
       <button type="button" className="fb-main" onClick={p.onStart}>
         До бою
@@ -40,8 +46,8 @@ export function Deploy(p: {
                     setOpen(false);
                   }}
                 >
-                  <b>{doctrines[d].name}</b>
-                  <small>{doctrines[d].about}</small>
+                  <b>{own[d].name}</b>
+                  <small>{own[d].about}</small>
                 </button>
               </li>
             ))}

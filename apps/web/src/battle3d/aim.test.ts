@@ -1,6 +1,6 @@
 import type { FieldView, Squad } from "@atlas/battle/field";
 import { describe, expect, it } from "vitest";
-import { marksOf } from "./aim";
+import { marksOf, soon } from "./aim";
 import { firstBattle, loadMap, roster } from "./data";
 import { LocalFieldGame } from "./game";
 
@@ -49,6 +49,25 @@ describe("where a spell could fall", () => {
     const marks = marksOf(view, "attacker", context, "fire-rain");
     expect(marks[0]?.squad).toBe(ids[2]);
     expect(marks.at(-1)?.own).toBeGreaterThan(0);
+  });
+
+  it("is a little ahead of those who walk, not where they were", async () => {
+    const { view, ids } = await field({ foe0: [9_000, 9_000] });
+    const foe = view.squads.find((s) => s.id === ids[0]) as Squad;
+    Object.assign(foe, { moving: true, dir: 8 });
+    const next = soon(foe, view, 1, context);
+    expect(Math.hypot(next.x - foe.x, next.y - foe.y)).toBeGreaterThan(300);
+    const [mark] = marksOf(view, "attacker", context, "fire-rain");
+    expect(mark).toMatchObject({ squad: foe.id, at: next });
+    expect(mark?.foes).toBeGreaterThan(0);
+    // Nobody walks on while they fight, or through those who stand in the way.
+    expect(soon({ ...foe, fighting: "x" }, view, 3, context)).toEqual({ x: foe.x, y: foe.y });
+    const wall = view.squads.find((s) => s.side === "attacker" && !s.hero) as Squad;
+    Object.assign(wall, { x: next.x, y: next.y });
+    const short = soon(foe, view, 5, context);
+    expect(Math.hypot(short.x - foe.x, short.y - foe.y)).toBeLessThanOrEqual(
+      Math.hypot(next.x - foe.x, next.y - foe.y),
+    );
   });
 
   it("is nothing for spells that hurt nobody", async () => {
