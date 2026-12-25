@@ -107,7 +107,9 @@ export function whyWon(view: FieldView, side: FieldSide, rules: Pick<FieldRules,
       ? "Військо вистояло до кінця."
       : fled > dead
         ? `Ворог зламався: ${ranWord(fled)} ${fled} ${squadsWord(fled)}.`
-        : `Ворог поліг: розбито ${dead} ${squadsWord(dead)} з ${foes.length}.`;
+        : dead === foes.length
+          ? "Ворог поліг до останнього загону."
+          : `Ворог не витримав: розбито ${dead} ${squadsWord(dead)}, решта відступила.`;
   const best = view.squads.filter((s) => s.side === side && s.kills > 0).sort((a, b) => b.kills - a.kills)[0];
   return best ? `${how} Відзнака бою: ${best.hero?.name ?? best.name}.` : how;
 }

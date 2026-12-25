@@ -53,6 +53,7 @@ export function Nations(p: {
     return (
       <section className="nt nt-who">
         <h2>А ти хто?</h2>
+        <p>Таким тебе видно на твоїй мапі, сили обличчя не додає. Здолаєш звіра, і зможеш узяти його вигляд.</p>
         {worn && <img src={portraitOf(worn) ?? ""} alt="" />}
         <div className="nt-faces" role="radiogroup" aria-label="Твоє обличчя">
           {own.map((id) => (

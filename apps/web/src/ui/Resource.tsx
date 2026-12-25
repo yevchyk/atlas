@@ -15,7 +15,8 @@ const always = ["gold", "wood", "ore"] as const satisfies readonly ResourceId[];
 
 /** What the player has: three everyday resources, and of the rare ones only those there are. */
 export function Wallet({ balances }: { balances: Balances | null }) {
-  if (!balances) return null;
+  // A newcomer who owns nothing yet has more to look at than three zeros.
+  if (!balances || resourceIds.every((id) => balances[id] === 0)) return null;
   const rare = resourceIds.filter((id) => !(always as readonly string[]).includes(id) && balances[id] > 0);
   return (
     <ul className="ui-wallet" aria-label="Ресурси">

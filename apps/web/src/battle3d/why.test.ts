@@ -69,7 +69,9 @@ describe("whyWon", () => {
     const ran = field([...own, foe("Вовки", "gone"), foe("Круки", "fleeing"), foe("Упирі", "dead")], 0, 90);
     expect(whyWon(ran, "attacker", rules)).toBe("Ворог зламався: утекли 2 загони. Відзнака бою: Козаки.");
     const fell = field([...own, foe("Вовки", "dead"), foe("Круки", "dead")], 0, 90);
-    expect(whyWon(fell, "attacker", rules)).toContain("розбито 2 загони з 2");
+    expect(whyWon(fell, "attacker", rules)).toContain("поліг до останнього загону");
+    const broke = field([...own, foe("Вовки", "dead"), foe("Круки", "dead"), foe("Упирі", "line")], 0, 90);
+    expect(whyWon(broke, "attacker", rules)).toContain("розбито 2 загони, решта відступила");
   });
 });
 
