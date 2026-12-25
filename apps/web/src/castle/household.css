@@ -129,23 +129,34 @@
 }
 
 /* No castle yet */
+/* An empty yard behind its gate, and under it the one thing to decide */
 .hs-place {
   display: grid;
-  gap: 14px;
-  max-width: 560px;
+  align-content: end;
+  box-sizing: border-box;
+  min-height: 100%;
+  max-width: 480px;
   margin: 0 auto;
 }
-.hs-place > img {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  -webkit-mask: linear-gradient(#000 64%, transparent);
-  mask: linear-gradient(#000 64%, transparent);
+.hs-place > div {
+  display: grid;
+  gap: 10px;
+  padding: 16px 16px 14px;
 }
 .hs-place h2 {
-  margin-top: -40px;
-  position: relative;
-  font-size: 28px;
+  font: 800 30px / 1.05 var(--serif);
+}
+.hs-place p {
+  font: 500 17px / 1.35 var(--sans);
+}
+.hs-place small {
+  color: var(--dim);
+  font: 500 15px / 1.3 var(--sans);
+}
+.fb .hs-place .fb-main {
+  min-height: 60px;
+  margin-top: 4px;
+  font-size: 22px;
 }
 .hs-place a {
   color: var(--gold);

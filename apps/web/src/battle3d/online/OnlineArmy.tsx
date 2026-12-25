@@ -64,7 +64,16 @@ export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSou
         purse={purse}
         heroes={<Leaders leaders={view.leaders} onChange={setView} />}
         onBreakUp={(id) => act(server.breakUp(id))}
-        onNation={(nation) => act(server.chooseNation(nation))}
+        onNation={(nation) => {
+          const first = view.nation === null;
+          act(
+            server.chooseNation(nation).then((army) => {
+              // The captain has given something for the first house: the next thing is a place for it.
+              if (first) window.location.hash = hrefOf.castle;
+              return army;
+            }),
+          );
+        }}
         onRaise={(id, level) => act(server.raise(id, level).finally(refreshWallet))}
         onTake={(ids) => act(takeAll(ids))}
         onBattles={() => {

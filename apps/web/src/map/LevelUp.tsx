@@ -4,10 +4,12 @@ import castleRules from "../../../../content/castle/rules.json";
 import playerJson from "../../../../content/player.json";
 import { sound } from "../sound/player";
 import { Moment } from "../ui/Moment";
+import { tell } from "../ui/news";
 import { Price } from "../ui/Resource";
 
 const rules = playerRulesSchema.parse(playerJson);
 const keyOf = (player: string) => `atlas.level.${player}`;
+const giftOf = (level: number) => rules.levels[level - 1]?.gift ?? {};
 
 /** What a level opens, in words. */
 export function opens(level: number): string[] {
@@ -31,12 +33,19 @@ export function LevelUp({ player, progress }: { player: string; progress: Player
     } catch {
       return;
     }
-    setShown(level);
+    tell({
+      id: `level.${player}.${level}`,
+      sign: <b className="gh-new-level">{level}</b>,
+      say: `Рівень ${level}`,
+      about: opens(level)[0] ?? "Новий рівень",
+      gains: giftOf(level),
+      open: () => setShown(level),
+    });
     sound.play("horn", { rate: 1.1, volume: 0.7 });
     sound.shake([30, 50, 80]);
   }, [player, level]);
   if (shown === null) return null;
-  const gift = rules.levels[shown - 1]?.gift ?? {};
+  const gift = giftOf(shown);
   return (
     <Moment
       over="Новий рівень"

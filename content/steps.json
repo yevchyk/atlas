@@ -1,5 +1,5 @@
 {
-  "note": "First steps: what a new player does first, in this order. The server sees by itself that a step is done (`check`), the player takes the reward once. Together the first four pay for the first building of fighters.",
+  "note": "First steps: what a new player does first, in this order. The server sees by itself that a step is done (`check`), the player takes the reward once. The first two together with the gift for the first battle pay for the first house of fighters of any nation.",
   "steps": [
     {
       "id": "nation",
@@ -9,6 +9,24 @@
       "go": "army",
       "reward": { "gold": 200, "wood": 2 },
       "xp": 20
+    },
+    {
+      "id": "castle",
+      "check": "castle",
+      "name": "Заклади замок",
+      "about": "Це твій дім: тут збираються бійці й золото. Адресу ніхто не побачить, на мапі він стоїть осторонь.",
+      "go": "castle",
+      "reward": { "gold": 500, "wood": 6, "ore": 6 },
+      "xp": 30
+    },
+    {
+      "id": "dwelling",
+      "check": "dwelling",
+      "name": "Збудуй дім для бійців",
+      "about": "Перша будівля твоєї фракції щодня дає людей. Загони перестануть танути.",
+      "go": "castle",
+      "reward": { "gold": 300 },
+      "xp": 40
     },
     {
       "id": "lair",
@@ -27,24 +45,6 @@
       "go": "map",
       "reward": { "gold": 200, "wood": 4, "ore": 4 },
       "xp": 30
-    },
-    {
-      "id": "castle",
-      "check": "castle",
-      "name": "Заклади замок",
-      "about": "Замок дає золото щодня. Адресу ніхто не побачить: на мапі він стоїть осторонь.",
-      "go": "castle",
-      "reward": { "gold": 500, "wood": 6, "ore": 4 },
-      "xp": 30
-    },
-    {
-      "id": "dwelling",
-      "check": "dwelling",
-      "name": "Збудуй дім для бійців",
-      "about": "Перша будівля твоєї фракції щодня дає людей. Загони перестануть танути.",
-      "go": "buildings",
-      "reward": { "gold": 300 },
-      "xp": 40
     },
     {
       "id": "chest",

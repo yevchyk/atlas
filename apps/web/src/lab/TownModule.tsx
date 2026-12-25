@@ -3,7 +3,7 @@ import { useState } from "react";
 import { HallHead } from "../battle3d/HallHead";
 import { nations } from "../battle3d/words";
 import { type SampleStart, SampleTown, startNames } from "../castle/SampleTown";
-import { Wallet } from "../ui/Resource";
+import { Wallet } from "../ui/Wallet";
 import { InFrame } from "./InFrame";
 
 const mine = ["volnytsia", "kniazivstvo", "zona"] as const satisfies readonly PlayerNation[];

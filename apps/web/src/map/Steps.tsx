@@ -72,7 +72,7 @@ export function Steps(p: {
   const words = (
     <>
       <small>
-        {steps.filter((s) => s.claimed).length + 1} з {steps.length}
+        {steps.filter((s) => s.claimed).length + 1}/{steps.length}
       </small>
       <b>{next.name}</b>
     </>

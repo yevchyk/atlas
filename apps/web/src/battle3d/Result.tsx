@@ -1,5 +1,12 @@
 import { type FieldResult, type FieldSide, type FieldView, fightersOf } from "@atlas/battle/field";
-import { type PlayerNation, playerNationSchema, type ResourceId, resourceIds, stakeOf } from "@atlas/shared";
+import {
+  type PlayerNation,
+  playerNationSchema,
+  type ResourceId,
+  resourceIds,
+  stakeOf,
+  troopWorth,
+} from "@atlas/shared";
 import { type ReactNode, useEffect, useState } from "react";
 import { sound } from "../sound/player";
 import { sceneOf, signOf } from "../ui/art";
@@ -9,8 +16,8 @@ import { ResourceIcon } from "../ui/Resource";
 import { Details } from "./Details";
 import { dwellings, type Roster, rules, stakes } from "./data";
 import { Icon } from "./icons";
-import { NamedMoment } from "./NamedMoment";
-import { NewBeast, unmet } from "./NewBeast";
+import { Named } from "./Named";
+import { NewBeast, remember, unmet } from "./NewBeast";
 import { time } from "./time";
 import { whyLost, whyWon } from "./why";
 import { resourceNames } from "./words";
@@ -47,9 +54,10 @@ export function Result(p: {
   const { view, side, roster, spoils } = p;
   const [open, setOpen] = useState(false);
   const [letter, setLetter] = useState(false);
-  /** Beasts beaten for the first time: each has its page before the rest is counted. The server may tell a moment later. */
-  const [told, setTold] = useState<readonly string[]>([]);
-  const beast = unmet(spoils?.firsts).find((id) => !told.includes(id));
+  /** The page of the journal is turned: the grimmest of the new beasts has it, the others get a line. The server may tell a moment later. */
+  const [turned, setTurned] = useState(false);
+  const might = (id: string) => (roster.troops[id] ? troopWorth(roster.troops[id], 1) : 0);
+  const [beast] = turned ? [] : unmet(spoils?.firsts).sort((a, b) => might(b) - might(a));
   const won = view.winner === side;
   const draw = view.winner === "draw";
   const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
@@ -87,6 +95,7 @@ export function Result(p: {
             {next && <p>{next}</p>}
           </div>
         )}
+        {spoils?.bands && <Named news={spoils.bands} known={roster} />}
         <button type="button" className="ui-panel fb-sum" onClick={() => setOpen(true)} aria-label="Як це було">
           <span className="fb-bays" data-count={bays.length}>
             {bays.map((b, i) => (
@@ -120,11 +129,15 @@ export function Result(p: {
       </div>
       {open && <Details {...p} onClose={() => setOpen(false)} />}
       {letter && <Letter card={cardOf(p)} onClose={() => setLetter(false)} />}
-      {beast ? (
-        <NewBeast key={beast} id={beast} known={roster} onClose={() => setTold([...told, beast])} />
-      ) : (
-        // Not over a page the player has opened meanwhile.
-        !open && !letter && spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />
+      {beast && (
+        <NewBeast
+          id={beast}
+          known={roster}
+          onClose={() => {
+            remember(spoils?.firsts ?? []);
+            setTurned(true);
+          }}
+        />
       )}
     </div>
   );
@@ -239,7 +252,9 @@ function featsOf(spoils: FieldResult, roster: Roster): Feat[] {
   const bold = sum(spoils.bold ?? {});
   const star = (say: string): Feat => ({ say, sign: "star" });
   const good = [
-    ...(firsts ?? []).map((id) => star(`Уперше здолано: ${roster.troops[id]?.name ?? id}`)),
+    ...(firsts?.length
+      ? [star(`Уперше здолано: ${firsts.map((id) => roster.troops[id]?.name ?? id).join(", ")}`)]
+      : []),
     ...(card ? [star(`Відкрито: ${dwellings.find((d) => d.id === card)?.name ?? card}`)] : []),
     ...(leader?.grown ? [star(`${leader.name}: рівень ${leader.grown.level}`)] : []),
     ...(bold > 0 ? [star("Надбавка за сміливість")] : []),

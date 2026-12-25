@@ -51,8 +51,8 @@ export class TownCamera {
   /** Pixels under the panel at the bottom and on the right. */
   covered = 0;
   aside = 0;
-  /** Seconds without a touch until the camera begins to drift; 0 keeps it still. */
-  drift = 9;
+  /** Seconds without a touch until the camera begins to drift; 0 keeps it still. Plates must not leave from under a finger. */
+  drift = 40;
   onTap: ((x: number, y: number) => void) | null = null;
   /** Where the eye goes when a flight is cut short: half way it may hang among the trees or behind a hill. */
   onCut: (() => void) | null = null;
@@ -349,7 +349,7 @@ export class TownCamera {
       const slow = Math.exp(-dt * 4.5);
       this.spin.turn *= slow;
       this.spin.lean *= slow;
-      if (this.drift > 0 && performance.now() - this.touched > this.drift * 1000) g.turn += dt * 0.045;
+      if (this.drift > 0 && performance.now() - this.touched > this.drift * 1000) g.turn += dt * 0.025;
     }
     this.limit();
     // The eye hangs over the ground, terraces are not flat.

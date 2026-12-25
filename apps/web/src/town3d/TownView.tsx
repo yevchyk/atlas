@@ -114,14 +114,14 @@ export function TownView(p: {
   onWalls?: (() => void) | undefined;
   /** The same buildings as a list, for those who are in a hurry. */
   onList?: (() => void) | undefined;
+  /** The one house that is asked for now: the first look at the town takes it in. */
+  toward?: string | null | undefined;
   /** The hour over the town; null: as it is outside. */
   hour?: Hour | null | undefined;
   /** The town begins with a flight round it. */
   flight?: boolean | undefined;
   /** This device cannot draw the town. */
   onFail?: (() => void) | undefined;
-  /** Something is to be seen here: a flight, a house that rises. Nothing should come up over it. */
-  onShow?: ((going: boolean) => void) | undefined;
   /** What was touched, in full: a panel from below. */
   children?: ReactNode;
 }) {
@@ -137,7 +137,6 @@ export function TownView(p: {
   /** 0..1 while the town is being built in memory, null when it is there. */
   const [share, setShare] = useState<number | null>(0);
   const [flying, setFlying] = useState(false);
-  const [rising, setRising] = useState(false);
   /** Every building wears its name for a moment. */
   const [names, setNames] = useState(false);
   const [news, setNews] = useState<{ title: string; line: string | null } | null>(null);
@@ -166,6 +165,7 @@ export function TownView(p: {
       return;
     }
     scene.current = s;
+    s.toward = live.current.toward ?? null;
     const measure = () => {
       const { width, height } = box.getBoundingClientRect();
       if (width > 0 && height > 0) s.resize(width, height, Math.min(window.devicePixelRatio || 1, plain ? 1.75 : 2));
@@ -256,7 +256,6 @@ export function TownView(p: {
     rememberLevels(name, houses);
     const one = born.at(-1);
     if (!one) return;
-    setRising(true);
     sound.play("breach", { volume: 0.3, rate: 0.7 });
     if (!chosen && !s.camera.flying) {
       s.focus(one);
@@ -300,20 +299,17 @@ export function TownView(p: {
     if (share === null) scene.current?.setHour(hour);
   }, [hour, share]);
   useEffect(() => {
+    if (scene.current) scene.current.toward = p.toward ?? null;
+  }, [p.toward]);
+  useEffect(() => {
     if (!news) return;
     const t = setTimeout(() => {
       setNews(null);
-      setRising(false);
       if (looked.current && !live.current.chosen) scene.current?.focus(null);
       looked.current = null;
     }, 4200);
     return () => clearTimeout(t);
   }, [news]);
-  const going = share !== null || flying || rising;
-  useEffect(() => {
-    live.current.onShow?.(going);
-    return () => live.current.onShow?.(false);
-  }, [going]);
   useEffect(() => {
     if (!names) return;
     const t = setTimeout(() => setNames(false), naming);

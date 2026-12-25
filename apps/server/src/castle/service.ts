@@ -102,35 +102,40 @@ async function freeNear(pool: Pool, point: LatLng): Promise<string | null> {
   return null;
 }
 
+/** So many places are looked at before a district counts as full. */
+const TRIES = 24;
+
 /**
- * Where everyone sees the castle: an allowed point of the coarser cell around the owner's cell,
- * fixed by `seedKey`. Knowing it tells another player only the coarse cell, never the address.
+ * Where everyone may see the castle: allowed points of the coarser cell around the owner's cell,
+ * fixed by `seedKey`. Knowing one tells another player only the coarse cell, never the address.
  */
-async function publicPoint(pool: Pool, cell: CellId, seedKey: string): Promise<LatLng> {
+async function publicPoints(pool: Pool, cell: CellId, seedKey: string): Promise<LatLng[]> {
   const rules = loadCastleRules();
   const coarse = parentCell(cell, rules.publicResolution);
-  const spot = await placeInCell(pool, coarse, { count: 1, seed: seedFromString(seedKey) });
-  const point = spot.points[0];
-  if (!point) throw new CastleError("forbidden_zone", "Поруч немає вільного місця. Спробуй в іншому кварталі.");
-  return point;
+  const { points } = await placeInCell(pool, coarse, { count: TRIES, seed: seedFromString(seedKey) });
+  if (points.length === 0) {
+    throw new CastleError("forbidden_zone", "Поруч немає вільного місця. Спробуй в іншому кварталі.");
+  }
+  return points;
 }
 
-/** Throws when another castle stands closer than the rules allow. Run under the castles lock. */
-async function requireRoom(client: PoolClient, cell: CellId, ownId: string | null): Promise<void> {
-  const rules = loadCastleRules();
-  const center = cellCenter(cell);
-  const { rows } = await client.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM castles
-     WHERE ST_DWithin(cell_center, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
-       AND ($4::uuid IS NULL OR id <> $4::uuid)`,
-    [center.lng, center.lat, rules.minDistanceMeters, ownId],
+/**
+ * The first of the points with no other castle too close to it. Friends from one house both have a castle:
+ * only on the map they stand apart. Run under the castles lock.
+ */
+async function roomAt(client: PoolClient, points: readonly LatLng[], ownId: string | null): Promise<LatLng> {
+  const { rows } = await client.query<LatLng>(
+    `SELECT p.lat, p.lng FROM unnest($1::float8[], $2::float8[]) WITH ORDINALITY AS p (lat, lng, place)
+     WHERE NOT EXISTS (
+       SELECT 1 FROM castles c
+       WHERE ($4::uuid IS NULL OR c.id <> $4::uuid)
+         AND ST_DWithin(c.public_location::geography, ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326)::geography, $3)
+     )
+     ORDER BY p.place LIMIT 1`,
+    [points.map((p) => p.lat), points.map((p) => p.lng), loadCastleRules().minDistanceMeters, ownId],
   );
-  if ((rows[0]?.n ?? 0) > 0) {
-    throw new CastleError(
-      "too_close",
-      `Інший замок ближче ніж ${rules.minDistanceMeters} м. Відійди трохи далі й спробуй знову.`,
-    );
-  }
+  if (!rows[0]) throw new CastleError("too_close", "Тут уже тісно від замків. Спробуй в іншому кварталі.");
+  return rows[0];
 }
 
 /** Castles are placed rarely: one lock for all of them keeps the distance rule race-free. */
@@ -161,12 +166,12 @@ export async function placeCastle(
   if (await getCastle(pool, playerId)) throw new CastleError("castle_exists", "У тебе вже є замок.");
   const cell = await checkSpot(pool, playerId, point);
   const id = randomUUID();
-  const shown = await publicPoint(pool, cell, `castle:${id}:${now}`);
+  const points = await publicPoints(pool, cell, `castle:${id}:${now}`);
   const center = cellCenter(cell);
 
   await withTransaction(pool, async (client) => {
     await lockCastles(client);
-    await requireRoom(client, cell, null);
+    const shown = await roomAt(client, points, null);
     try {
       await client.query(
         `INSERT INTO castles (id, owner_id, faction, cell, cell_center, public_location, placed_at, accrued_at)
@@ -196,12 +201,12 @@ export async function relocateCastle(
     throw new CastleError("relocate_cooldown", "Замок переносять рідко. Ще не час.", { after: current.relocateAfter });
   }
   const cell = await checkSpot(pool, playerId, point);
-  const shown = await publicPoint(pool, cell, `castle:${current.id}:${now}`);
+  const points = await publicPoints(pool, cell, `castle:${current.id}:${now}`);
   const center = cellCenter(cell);
 
   await withTransaction(pool, async (client) => {
     await lockCastles(client);
-    await requireRoom(client, cell, current.id);
+    const shown = await roomAt(client, points, current.id);
     await client.query(
       `UPDATE castles SET cell = $2, cell_center = ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
          public_location = ST_SetSRID(ST_MakePoint($5, $6), 4326), placed_at = $7

@@ -104,6 +104,41 @@
   color: #efcf97;
   font: 600 16px / 1.3 var(--sans);
 }
+/* A squad with a new name: its face, two lines, and the whole story behind a touch */
+.fb .fb-named {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 62px;
+  margin-bottom: -6px;
+  padding: 7px 14px 8px 9px;
+  text-align: left;
+  animation: ui-rise 0.2s ease-out;
+}
+.fb-named > img:not(.ui-sign) {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 12%;
+  box-shadow: 0 0 0 2px #9d7437;
+}
+.fb-named > span {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+}
+.fb-named small {
+  color: var(--dim);
+  font: 600 14px / 1.15 var(--sans);
+}
+.fb-named b {
+  color: #ffe2a8;
+  font: 800 20px / 1.1 var(--serif);
+}
 .fb .fb-sum {
   display: grid;
   gap: 8px;

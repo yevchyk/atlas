@@ -1,0 +1,84 @@
+/* The second shelf of the purse: it hangs over the page and moves nothing on it. */
+.ui-purse {
+  position: relative;
+  z-index: 3;
+}
+.fb .ui-herald {
+  position: absolute;
+  z-index: -1;
+  inset: calc(100% - 9px) 5px auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 9px 13px 4px 9px;
+  border: 0 solid transparent;
+  border-image: var(--f-bar-top) 48 56 fill / 14px 16px stretch;
+  color: var(--ink);
+  text-align: left;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
+  pointer-events: none;
+  animation: ui-herald 0.22s ease-out;
+}
+.fb button.ui-herald {
+  width: calc(100% - 10px);
+  pointer-events: auto;
+}
+/* Before the first coin there is no purse to hang under. */
+.fb .ui-purse > .ui-herald:only-child {
+  top: 0;
+}
+.ui-herald > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  font-style: normal;
+}
+.ui-herald > i > * {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.ui-herald > i > b {
+  width: 42px;
+  height: 42px;
+  font-size: 19px;
+}
+.ui-herald > span:not(.ui-price) {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.ui-herald > span > b {
+  font: 800 17px / 1.1 var(--serif);
+  text-wrap: balance;
+}
+.ui-herald small {
+  color: var(--dim);
+  font: 600 14px / 1.2 var(--sans);
+}
+.ui-herald > .ui-price {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  color: #ffe2a8;
+  font-size: 16px;
+}
+.ui-herald > .ui-price img {
+  width: 22px;
+  height: 22px;
+}
+@keyframes ui-herald {
+  from {
+    opacity: 0;
+    translate: 0 -34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb .ui-herald {
+    animation: none;
+  }
+}

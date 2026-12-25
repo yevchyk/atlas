@@ -80,7 +80,8 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
         steps.findIndex((s) => s.check === "dwelling"),
       );
       const { campaign, dwellings } = loadFieldContent();
-      const purse: Record<string, number> = { ...campaign.lair.levels[0]?.loot };
+      // The captain's gift for the first battle, and nothing from the map: the house comes before the first lair.
+      const purse: Record<string, number> = { ...campaign.lesson };
       for (const { reward } of before) {
         for (const [r, n] of Object.entries(reward)) purse[r] = (purse[r] ?? 0) + (n ?? 0);
       }

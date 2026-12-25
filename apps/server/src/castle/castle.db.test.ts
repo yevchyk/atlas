@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { cellOf, parentCell } from "@atlas/shared";
+import { cellOf, distanceMeters, parentCell } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -72,16 +72,16 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("castles (needs TEST_DA
     await expectError(placeCastle(db.pool, player, eschen, "iron-guild", T0), "castle_exists");
   }, 60_000);
 
-  it("keeps out of forbidden zones and away from other castles", async () => {
+  it("keeps out of forbidden zones, and apart from the castle of a neighbour", async () => {
     const onRails = await newPlayer("На коліях", railway);
     await expectError(placeCastle(db.pool, onRails, railway, "aether-forge", T0), "forbidden_zone");
     // It says why and where to go, not just "no".
     await expect(placeCastle(db.pool, onRails, railway, "aether-forge", T0)).rejects.toThrow(
       /^Тут залізниця, замок не стане\. Можна за \d+ м на /,
     );
-    const neighbour = await newPlayer("Сусід", schaan);
-    await expectError(placeCastle(db.pool, neighbour, schaan, "aether-forge", T0), "too_close");
-    expect(await getCastle(db.pool, neighbour)).toBeNull();
+    const near = await castlesNear(db.pool, onRails, schaan, 3000);
+    const neighbour = await placeCastle(db.pool, await newPlayer("Сусід", schaan), schaan, "aether-forge", T0);
+    for (const other of near) expect(distanceMeters(neighbour, other)).toBeGreaterThan(rules.minDistanceMeters * 0.99);
   }, 60_000);
 
   it("moves only after the cooldown, keeping the faction", async () => {

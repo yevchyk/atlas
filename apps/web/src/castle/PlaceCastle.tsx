@@ -1,8 +1,6 @@
 import type { ArmyView, PlayerNation } from "@atlas/shared";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { buildingOf } from "../battle3d/portraits";
-import { nations } from "../battle3d/words";
 import { tellWhere } from "../location/report";
 import { getPosition, type PlayerPosition, subscribePosition } from "../location/store";
 import { troubleText } from "../ui/trouble";
@@ -10,14 +8,7 @@ import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./household.css";
 
-/** What stands under the flag of each nation. */
-const firstHouse: Record<PlayerNation, string> = {
-  volnytsia: "kurin",
-  kniazivstvo: "hrydnytsia",
-  zona: "stalker-den",
-};
-
-/** The first stone: a castle of the player's nation stands near the place where they are now. */
+/** The first stone: an empty yard with a gate, and a castle near the place where the player is now. */
 export function PlaceCastle({ onPlaced }: { onPlaced: () => void }) {
   const [nation, setNation] = useState<PlayerNation | null | undefined>(undefined);
   const [here, setHere] = useState<PlayerPosition | null>(getPosition());
@@ -44,31 +35,30 @@ export function PlaceCastle({ onPlaced }: { onPlaced: () => void }) {
       setBusy(false);
     }
   };
-  const picture = nation === undefined ? null : buildingOf(firstHouse[nation ?? "volnytsia"]);
   return (
     <section className="hs-place">
-      {picture && <img src={picture} alt="" />}
-      <h2>Заклади замок</h2>
-      <p>
-        Він стане там, де ти зараз. Інші побачать не твою адресу, а точку за кілька сотень метрів. Перенести можна раз
-        на 30 днів.
-      </p>
-      {nation && <p>Над брамою буде прапор твоєї фракції: {nations[nation]}.</p>}
-      {said && <p role="alert">{said}</p>}
-      {nation === null ? (
-        <a className="fb-main" href="#/battles/army">
-          Спершу обери фракцію
-        </a>
-      ) : (
-        <button type="button" className="fb-main" disabled={busy || !here || !nation} onClick={place}>
-          Закласти тут
-        </button>
-      )}
-      {!here && nation !== null && (
-        <p className="fb-hint">
-          Гра ще не знає, де ти. Відкрий <a href="#/">мапу</a> і дозволь місцезнаходження.
+      <div className="ui-panel">
+        <h2>Заклади замок</h2>
+        <p>
+          Тут житимуть твої бійці й збиратиметься золото. Інші побачать не твою адресу, а точку за кілька сотень метрів.
         </p>
-      )}
+        <small>Перенести можна раз на 30 днів.</small>
+        {said && <p role="alert">{said}</p>}
+        {!here && nation !== null && (
+          <p>
+            Гра ще не знає, де ти. Відкрий <a href="#/">мапу</a> і дозволь місцезнаходження.
+          </p>
+        )}
+        {nation === null ? (
+          <a className="fb-main" href="#/battles/army">
+            Спершу обери фракцію
+          </a>
+        ) : (
+          <button type="button" className="fb-main" disabled={busy || !here || !nation} onClick={place}>
+            Закласти тут
+          </button>
+        )}
+      </div>
     </section>
   );
 }

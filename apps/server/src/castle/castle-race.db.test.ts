@@ -1,3 +1,4 @@
+import { type CastleView, distanceMeters } from "@atlas/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSiege } from "../battles/service";
 import { listCards } from "../cards/service";
@@ -45,13 +46,12 @@ describe.skipIf(!hasTestDatabase)("castle requests in parallel (needs TEST_DATAB
       Array.from({ length: 5 }, () => () => placeCastle(db.pool, player, at, "grove-wardens")),
     );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    // The later ones may be stopped by the distance rule first: the player's own new castle stands there.
-    for (const code of refusals(results)) expect(["castle_exists", "too_close"]).toContain(code);
+    expect(refusals(results)).toEqual(Array(4).fill("castle_exists"));
     expect(await getCastle(db.pool, player)).not.toBeNull();
     expect((await getCastleBuildings(db.pool, player)).levels).toEqual(rules.startingBuildings);
   });
 
-  it("keeps the distance between castles when neighbours place theirs at the same moment", async () => {
+  it("gives room to neighbours from one house who place theirs at the same moment", async () => {
     const at = { lat: 50.2, lng: 30.5 };
     const players = [];
     for (const name of ["Сусід 1", "Сусід 2", "Сусід 3"]) players.push(await newPlayer(name, at));
@@ -60,7 +60,23 @@ describe.skipIf(!hasTestDatabase)("castle requests in parallel (needs TEST_DATAB
       "castles",
       players.map((player) => () => placeCastle(db.pool, player, at, "iron-guild")),
     );
-    expect(refusals(results)).toEqual(Array(2).fill("too_close"));
+    expect(refusals(results)).toEqual([]);
+    const castles = results.flatMap((r) => (r.status === "fulfilled" ? [r.value as CastleView] : []));
+    for (const [i, a] of castles.entries()) {
+      for (const b of castles.slice(i + 1))
+        expect(distanceMeters(a, b)).toBeGreaterThan(rules.minDistanceMeters * 0.99);
+    }
+  });
+
+  it("says that a district is full instead of crowding castles", async () => {
+    const at = { lat: 50.25, lng: 30.5 };
+    let full: unknown = null;
+    for (let i = 0; i < 60 && !full; i++) {
+      await placeCastle(db.pool, await newPlayer(`Сусід ${i}`, at), at, "iron-guild").catch((error: unknown) => {
+        full = error;
+      });
+    }
+    expect(full).toMatchObject({ code: "too_close" });
   });
 
   it("lets one attacker in when three besiege a castle together, and only that one pays", async () => {

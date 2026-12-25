@@ -1,4 +1,4 @@
-import type { Army, ArmyView, Balances, CastleBuildingsView, CastleView, PlayerCard, ResourceId } from "@atlas/shared";
+import type { Army, ArmyView, CastleBuildingsView, CastleView, PlayerCard, ResourceId } from "@atlas/shared";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { HallHead } from "../battle3d/HallHead";
@@ -10,10 +10,9 @@ import { useHour } from "../town3d/hour";
 import { Alarm } from "../ui/Alarm";
 import { placeOf } from "../ui/art";
 import { hrefOf } from "../ui/GameNav";
-import { Moment } from "../ui/Moment";
-import { Price, Wallet } from "../ui/Resource";
+import { tell } from "../ui/news";
 import { troubleText } from "../ui/trouble";
-import { WhenCalm } from "../ui/WhenCalm";
+import { Wallet } from "../ui/Wallet";
 import { creatureName } from "./creatures";
 import { PlaceCastle } from "./PlaceCastle";
 import { TownWait } from "./TownWait";
@@ -69,14 +68,9 @@ export function CastlePage({ admin }: { admin: boolean }) {
     }
   };
 
-  /** What the first steps have paid on the way in. */
-  const [paid, setPaid] = useState<Partial<Balances> | null>(null);
-  /** A house rises or the eye flies over the town: a gift waits until it is over. */
-  const [showing, setShowing] = useState(false);
-
   const load = useCallback(async () => {
     await claimDone().then(
-      (got) => got && setPaid(got),
+      (gains) => gains && tell({ sign: <img src={placeOf("chest") ?? ""} alt="" />, say: "За перші кроки", gains }),
       () => undefined,
     );
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");
@@ -190,20 +184,6 @@ export function CastlePage({ admin }: { admin: boolean }) {
           window.location.hash = hrefOf.map;
         }}
       />
-      {paid && !showing && (
-        <WhenCalm>
-          <Moment
-            over="За перші кроки"
-            title="Тобі нагорода"
-            art={<img src={placeOf("chest") ?? ""} alt="" />}
-            onClose={() => setPaid(null)}
-          >
-            <p>
-              <Price of={paid} />
-            </p>
-          </Moment>
-        </WhenCalm>
-      )}
       {opening && gate}
       {town ? (
         <Suspense fallback={gate}>
@@ -224,7 +204,6 @@ export function CastlePage({ admin }: { admin: boolean }) {
               showList(true);
             }}
             onFail={() => setAsList(true)}
-            onShow={setShowing}
           />
         </Suspense>
       ) : opening ? null : (

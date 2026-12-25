@@ -2,7 +2,7 @@
   "note": "Castles (issues C1–C9). One per player, placed where the player stands, shown to others at a point of a coarser cell so the map never gives away a home address. Buildings are in content/buildings.json. All numbers are starting values the owner can change.",
   "factions": ["grove-wardens", "iron-guild", "aether-forge"],
   "nations": { "volnytsia": "grove-wardens", "kniazivstvo": "grove-wardens", "zona": "iron-guild" },
-  "minDistanceMeters": 400,
+  "minDistanceMeters": 160,
   "relocateCooldownDays": 30,
   "publicResolution": 8,
   "presence": { "maxLocationAgeMinutes": 5, "placeMaxCellSteps": 0 },

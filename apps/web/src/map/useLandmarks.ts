@@ -1,13 +1,26 @@
 import { distanceMeters, type LatLng } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
-import { getStamps, type Landmark, onLandmark, reached, readLandmarks, setLandmarks, stamp } from "./landmarks";
+import {
+  getStamps,
+  type Landmark,
+  onLandmark,
+  reached,
+  readLandmarks,
+  type Stamp,
+  setLandmarks,
+  stamp,
+} from "./landmarks";
 
-/** Sights around the player, the stamps they have, and the sight they have just come to. */
-export function useLandmarks(map: MapLibreMap | null, here: LatLng | null, ready: boolean) {
+/** Sights around the player and the stamps they have. `onStamp` hears of the sight they have just come to. */
+export function useLandmarks(
+  map: MapLibreMap | null,
+  here: LatLng | null,
+  ready: boolean,
+  onStamp: (place: Landmark, stamps: readonly Stamp[]) => void,
+) {
   const [list, setList] = useState<readonly Landmark[]>([]);
   const [stamps, setStamps] = useState(getStamps);
-  const [fresh, setFresh] = useState<Landmark | null>(null);
   const [goal, setGoal] = useState<Landmark | null>(null);
 
   // The phone knows only the streets it has loaded; whatever it once saw stays while the map is open.
@@ -31,15 +44,15 @@ export function useLandmarks(map: MapLibreMap | null, here: LatLng | null, ready
     if (map) return onLandmark(map, (id) => setGoal(list.find((l) => l.id === id) ?? null));
   }, [map, list]);
 
-  // One at a time: the next one waits until this page is turned.
   useEffect(() => {
-    if (!ready || !here || fresh) return;
+    if (!ready || !here) return;
     const place = reached(list, here, stamps);
     if (!place) return;
-    setStamps(stamp(place));
-    setFresh(place);
+    const more = stamp(place);
+    setStamps(more);
     setGoal((now) => (now?.id === place.id ? null : now));
-  }, [ready, here, list, stamps, fresh]);
+    onStamp(place, more);
+  }, [ready, here, list, stamps, onStamp]);
 
   /** The closest sight that is not in the diary yet. */
   const next = useMemo(() => {
@@ -58,5 +71,5 @@ export function useLandmarks(map: MapLibreMap | null, here: LatLng | null, ready
     if (map) setLandmarks(map, list, stamps, named);
   }, [map, list, stamps, named]);
 
-  return { list, stamps, fresh, next, goal, setGoal, close: () => setFresh(null) };
+  return { list, stamps, next, goal, setGoal };
 }

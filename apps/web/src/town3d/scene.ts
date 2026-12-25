@@ -366,6 +366,9 @@ export class TownScene {
 
   // ---------- The eye ----------
 
+  /** The house that is asked for now: the look at the whole town takes it in. */
+  toward: string | null = null;
+
   /** Hangs over one building with its neighbours in sight, or over the whole town. */
   focus(id: string | null): void {
     this.chosen = id;
@@ -397,7 +400,9 @@ export class TownScene {
 
   /** The whole town on this screen: on a tall one from farther away and from higher up, the gate at the bottom. */
   private get whole(): Look & { x: number; z: number } {
-    return this.tall ? standing : overview;
+    const plot = this.toward && this.tall ? plots[plotOf[this.toward] as PlotName] : null;
+    // A narrow screen does not hold the whole town: the house that is asked for now must stand in the picture.
+    return plot ? { ...standing, x: standing.x + (plot.x - standing.x) * 0.55 } : this.tall ? standing : overview;
   }
 
   private end(): Frame {

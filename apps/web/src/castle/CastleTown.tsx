@@ -7,7 +7,7 @@ import { ChosenHouse, type Household } from "./ChosenHouse";
 import { type Doings, take } from "./doings";
 import { workNames } from "./HousePanel";
 import { useNow } from "./now";
-import { advised, affordable, menAt, type YardHouse, yardOf } from "./yard";
+import { advised, affordable, guarded, menAt, type YardHouse, yardOf } from "./yard";
 
 /** So many hammers over the town have a name beside them: the advice comes first, the rest is only marked. */
 const named = 3;
@@ -30,8 +30,6 @@ export interface CastleTownProps extends Household, Doings {
   onWalls?: () => void;
   onList?: () => void;
   onFail?: () => void;
-  /** Something is to be seen in the town right now. */
-  onShow?: (going: boolean) => void;
 }
 
 function markOf(h: YardHouse, best: ReadonlySet<string>, now: number): { mark: Mark | null; says: string | null } {
@@ -56,14 +54,19 @@ export function CastleTown(p: CastleTownProps) {
   const { view, dwellings, from, known, balances, speed = 1 } = p;
   const clock = useNow(p.every ?? 1000);
   const start = Date.parse(view.now);
-  const now = start + (clock - p.receivedAt) * speed;
+  // The clock ticks once a second, so right after an answer it is still a little behind it.
+  const now = start + Math.max(0, clock - p.receivedAt) * speed;
   const [chosen, setChosen] = useState<string | null>(null);
 
   const yard = useMemo(
     () => yardOf({ view, dwellings, from, known, purse: balances }),
     [view, dwellings, from, known, balances],
   );
-  const best = useMemo(() => new Set(advised(yard, view.market.values).slice(0, named)), [yard, view.market.values]);
+  const best = useMemo(() => {
+    const list = advised(yard, view.market.values);
+    // The first house for fighters is what the first gold is for: nothing else is named beside it.
+    return new Set(list.slice(0, guarded(yard) ? named : 1));
+  }, [yard, view.market.values]);
   const houses = useMemo(
     () =>
       yard.map(
@@ -98,7 +101,7 @@ export function CastleTown(p: CastleTownProps) {
       onWalls={p.onWalls}
       onList={p.onList}
       onFail={p.onFail}
-      onShow={p.onShow}
+      toward={guarded(yard) ? null : [...best][0]}
       hour={p.hour}
       flight={p.flight}
     >

@@ -130,7 +130,7 @@
   padding: max(8px, env(safe-area-inset-top)) 8px 0;
   pointer-events: none;
 }
-.gh-top > .ui-wallet,
+.gh-top .ui-wallet,
 .gh-plate {
   pointer-events: auto;
 }
@@ -203,6 +203,11 @@
   place-items: center;
   width: 60px;
   height: 60px;
+}
+.gh-book > i {
+  position: absolute;
+  top: -3px;
+  right: -1px;
 }
 .gh-book img {
   width: 56px;

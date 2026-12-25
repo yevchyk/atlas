@@ -19,11 +19,13 @@ import {
   subscribeMode,
   subscribePosition,
 } from "../location/store";
+import { sound } from "../sound/player";
 import { signOf } from "../ui/art";
 import { GameNav, hrefOf } from "../ui/GameNav";
-import { Price, Wallet } from "../ui/Resource";
+import { tell } from "../ui/news";
+import { Price } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
-import { WhenCalm } from "../ui/WhenCalm";
+import { Wallet } from "../ui/Wallet";
 import { type Around, around, cardsOf, goalOf } from "./around";
 import { Diary } from "./Diary";
 import { Encounters } from "./Encounters";
@@ -33,11 +35,12 @@ import { GameMap } from "./GameMap";
 import { HordeSign, useTonight, worried } from "./Horde";
 import { Joined } from "./Joined";
 import { LevelUp } from "./LevelUp";
-import type { Landmark } from "./landmarks";
+import type { Landmark, Stamp } from "./landmarks";
 import { Morning, useMorning } from "./Morning";
 import { addMedallions, reveal, setMedallions, setWay, showBoth } from "./medallions";
 import { NewStamp } from "./NewStamp";
 import { Plate } from "./Plate";
+import { SealSign } from "./SealSign";
 import { Settings } from "./Settings";
 import { SightPlate } from "./SightPlate";
 import { Spot } from "./Spot";
@@ -99,7 +102,23 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const ready = steps.view !== null && (steps.view.progress.level > 1 || steps.view.steps.some((s) => s.claimed));
   // Somebody who has grown elsewhere needs no lesson on a new phone.
   const beginner = !fought && steps.view?.progress.level === 1;
-  const sights = useLandmarks(map, position, ready);
+  /** A seal the player wants to look at closer. */
+  const [seal, setSeal] = useState<{ place: Landmark; stamps: readonly Stamp[] } | null>(null);
+  /** Seals that came since the diary was open. */
+  const [unread, setUnread] = useState(0);
+  const onStamp = useCallback((place: Landmark, stamps: readonly Stamp[]) => {
+    setUnread((n) => n + 1);
+    tell({
+      id: `stamp.${place.id}`,
+      sign: <SealSign kind={place.kind} size={42} />,
+      say: place.name,
+      about: "Нова печатка в щоденнику",
+      open: () => setSeal({ place, stamps }),
+    });
+    sound.play("order", { rate: 0.8, volume: 0.6 });
+    sound.shake(40);
+  }, []);
+  const sights = useLandmarks(map, position, ready, onStamp);
   const tonight = useTonight(steps.view?.steps.some((s) => s.id === "castle" && s.done) ?? false);
 
   useEffect(() => subscribePosition(setPosition), []);
@@ -232,6 +251,10 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
     setGoal(place);
     if (map && position) showBoth(map, position, place.at);
   };
+  const toDiary = () => {
+    setPage("diary");
+    setUnread(0);
+  };
   const lost = mode !== "simulator" && !position && status.kind !== "active";
   const lead = [
     ...(morning ? [{ key: "morning", plate: <Morning last={morning} /> }] : []),
@@ -243,7 +266,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         center={position ?? kyiv}
         player={position}
         face={face.url}
-        onPlayer={() => setPage("diary")}
+        onPlayer={toDiary}
         follow
         height="100%"
         zoom={15.6}
@@ -278,18 +301,14 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         <Treasure trove={spots.trove} onClose={spots.closeTrove} />
       ) : wild.joined ? (
         <Joined {...wild.joined} onClose={wild.greet} />
-      ) : sights.fresh ? (
-        <WhenCalm key={sights.fresh.id}>
-          <NewStamp place={sights.fresh} stamps={sights.stamps} onClose={sights.close} />
-        </WhenCalm>
-      ) : (
-        <WhenCalm>
-          <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
-        </WhenCalm>
-      )}
+      ) : seal ? (
+        <NewStamp {...seal} onClose={() => setSeal(null)} />
+      ) : null}
+      <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
       <div className="gh-bottom" ref={low}>
-        <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={() => setPage("diary")}>
+        <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={toDiary}>
           <img src={signOf("book") ?? ""} alt="" />
+          {unread > 0 && <i className="ui-seal">{unread}</i>}
         </button>
         {refused && (
           <p className="gh-say" role="alert">
@@ -318,7 +337,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             onClaim={(id) => void steps.claim(id)}
             goalOf={(step) => goalOf(step, list)}
             onGoal={toGoal}
-            onAll={() => setPage("diary")}
+            onAll={toDiary}
           />
         )}
         {lost ? (

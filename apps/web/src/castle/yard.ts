@@ -76,7 +76,7 @@ export function givesAt(id: string, level: number): string | null {
   if (l.storage.gold) return `тримає ${n(l.storage.gold)} золота`;
   if (l.exchangeRate) return `обмін за ${Math.round(l.exchangeRate * 100)}% ціни`;
   if (l.rescued) return `рятує ще ${l.rescued} зі ста полеглих`;
-  if (l.recruits) return "герой, що веде ще одну битву";
+  if (l.recruits) return "новий герой: ще одна битва водночас";
   return null;
 }
 
@@ -227,6 +227,9 @@ export const byUrgency = (houses: readonly YardHouse[]): YardHouse[] =>
     .sort((a, b) => urgency(a.h) - urgency(b.h) || a.i - b.i)
     .map(({ h }) => h);
 
+/** Fighters have a house to come to, or will have one soon. */
+export const guarded = (houses: readonly YardHouse[]): boolean => houses.some((h) => h.fighters && h.level > 0);
+
 /**
  * What to build first: a broken house, then one house for fighters while there is none, then whatever costs least.
  * The first ones are named over the town, the rest only wear a hammer.
@@ -235,7 +238,7 @@ export function advised(houses: readonly YardHouse[], values: Cost): string[] {
   const price = (h: YardHouse) =>
     Object.entries(h.work?.cost ?? {}).reduce((sum, [id, x]) => sum + (x ?? 0) * (values[id as ResourceId] ?? 1), 0);
   const cheap = houses.filter(affordable).sort((a, b) => price(a) - price(b));
-  const barracks = houses.some((h) => h.fighters && h.level > 0) ? undefined : cheap.find((h) => h.fighters);
+  const barracks = guarded(houses) ? undefined : cheap.find((h) => h.fighters);
   const first = (h: YardHouse) => (h.hurt ? 2 : h === barracks ? 1 : 0);
   return cheap.sort((a, b) => first(b) - first(a)).map((h) => h.id);
 }

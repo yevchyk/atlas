@@ -17,9 +17,9 @@ const met = (): string[] => {
     return [];
   }
 };
-const remember = (id: string) => {
+export const remember = (ids: readonly string[]) => {
   try {
-    localStorage.setItem(key, JSON.stringify([...new Set([...met(), id])]));
+    localStorage.setItem(key, JSON.stringify([...new Set([...met(), ...ids])]));
   } catch {
     // A private window: the page of the journal may open once more.
   }
@@ -68,15 +68,7 @@ export function NewBeast({ id, known, onClose }: { id: string; known: Roster; on
   const url = large ?? small;
   if (!troop || !url) return null;
   return createPortal(
-    <dialog
-      ref={box}
-      className="fb met"
-      aria-label={troop.name}
-      onClose={() => {
-        remember(id);
-        onClose();
-      }}
-    >
+    <dialog ref={box} className="fb met" aria-label={troop.name} onClose={onClose}>
       <div className="met-art">
         <LivingPicture id={id} url={url} still={!large} />
       </div>
