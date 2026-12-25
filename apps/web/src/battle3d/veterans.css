@@ -35,105 +35,12 @@
   bottom: 28px;
 }
 
-/* A squad with a name: a large painting over its own plate with what is left of it. */
-.fb-bands .fb-cards {
-  gap: 8px;
-  padding-top: 10px;
-}
-.fb .fb-band {
-  width: min(40vw, 172px);
-  height: auto;
-  aspect-ratio: 0.68;
-}
-.fb-band > img,
-.fb .fb-band > .fb-scars {
-  inset: 6px 6px 62px;
-  width: calc(100% - 12px);
-  height: calc(100% - 68px);
-}
-.fb-band::after {
-  display: none;
-}
-.fb-band .fb-stripes {
-  z-index: 3;
-  top: 11px;
-  right: 11px;
-  width: 20px;
-}
-.fb-band-plate {
-  position: absolute;
-  inset: auto 6px 6px;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 7px;
-  height: 56px;
-  border-top: 2px solid #0d0b0a;
-  box-shadow: 0 -1px 0 rgb(214 196 160 / 22%);
-  background: linear-gradient(#2b2621, #1d1a17);
-}
-.fb-band-plate strong,
 .fb-band-news strong {
   font: 700 18px / 1 var(--serif);
-}
-.fb-band-plate strong {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .fb-band-news strong {
   color: var(--gold);
   text-wrap: balance;
-}
-.fb-band-plate small {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px;
-  width: calc(100% - 20px);
-  color: var(--dim);
-  font: 700 15px / 1 var(--serif);
-}
-.fb-band-plate small:not(:has(.fb-bar)) {
-  display: block;
-  color: var(--gold);
-  text-align: center;
-}
-.fb-band-plate .fb-bar {
-  display: block;
-  width: 100%;
-}
-.fb-band-new {
-  flex: none;
-  align-self: center;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  width: 104px;
-  aspect-ratio: 0.52;
-  color: var(--ink);
-  font: 700 18px / 1.05 var(--serif);
-  text-align: center;
-  text-decoration: none;
-}
-.fb-band-new b {
-  color: #a79a86;
-  font-size: 58px;
-  line-height: 0.8;
-}
-.fb-bands .fb-fallen {
-  margin: 14px 0 0;
-  color: var(--dim);
-  font-size: 14px;
-}
-.fb-fallen b {
-  font-weight: 600;
-  color: var(--ink);
-}
-.fb-fallen span + span::before {
-  content: "· ";
 }
 
 /* The name in small places. */

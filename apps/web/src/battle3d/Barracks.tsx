@@ -7,26 +7,26 @@ import {
   type DwellingState,
   type DwellingView,
   dwellingStock,
+  emptyBalances,
   type FallenBand,
+  type LeaderView,
   type PlayerNation,
   raiseDwelling,
   type TroopSources,
   takeFromDwelling,
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { HouseTile } from "../ui/HouseTile";
-import { lacking } from "../ui/Resource";
+import { ChosenHouse } from "../castle/ChosenHouse";
+import { type Doings, welcome } from "../castle/doings";
+import { HouseRows } from "../castle/HouseRows";
+import { byUrgency, menAt, nationHouses } from "../castle/yard";
 import { Tabs } from "../ui/Tabs";
-import { Bands } from "./Bands";
 import { Bestiary } from "./Bestiary";
 import { BigCard } from "./BigCard";
-import { DwellingSheet, readyIn } from "./DwellingSheet";
+import { Camp } from "./Camp";
 import { loadFighters, type Roster, sources } from "./data";
-import { Icon } from "./icons";
 import { Nations } from "./Nations";
-import { buildingOf } from "./portraits";
-import { sampleBands, sampleFallen } from "./sample";
-import { nations } from "./words";
+import { sampleBands, sampleFallen, sampleLeaders } from "./sample";
 
 const storageKey = "atlas.barracks";
 const hour = 3_600_000;
@@ -39,6 +39,9 @@ interface Saved {
   /** Time skipped for the try-out, milliseconds. */
   ahead: number;
 }
+
+/** Nothing costs anything here. */
+const free = emptyBalances();
 
 const blank: Saved = { nation: "volnytsia", built: {}, own: {}, ahead: 0 };
 
@@ -56,6 +59,8 @@ interface BarracksProps {
   nation: PlayerNation | null;
   /** The nation can still be changed. */
   canChange: boolean;
+  /** Who can lead, the captain first. */
+  leaders: readonly LeaderView[];
   army: Army;
   /** Fighters who are at battles now. */
   away?: Army;
@@ -71,151 +76,164 @@ interface BarracksProps {
   /** A request is on its way. */
   busy?: boolean;
   /** What the player has: prices out of reach are marked. */
-  purse?: Balances | null;
-  /** Next to the heading of the buildings. */
+  purse: Balances | null;
+  /** Under the buildings. */
   tool?: ReactNode;
-  /** Who waits around the player right now. */
-  nearby?: ReactNode;
+  /** Where heroes are appointed and let go. */
+  heroes?: ReactNode;
   onNation: (nation: PlayerNation) => void;
   onRaise: (id: string, level: number) => void;
-  onTake: (id: string) => void;
+  /** Takes everybody who waits in these buildings. */
+  onTake: (ids: readonly string[]) => void;
+  onBattles: () => void;
 }
 
 const pages = { squads: "Загони", buildings: "Будівлі", beasts: "Бестіарій" } as const;
 type Page = keyof typeof pages;
+const none = () => undefined;
 
-/** How a player gets fighters: buildings of the own nation send them little by little, others are met on the map. */
+/**
+ * The army of a player: the camp, the buildings that send fighters to it, and everybody met on the map. The one key
+ * under the thumb takes those who have come, and leads to battles when nobody waits.
+ */
 export function BarracksView(p: BarracksProps) {
   const { known, from } = p;
-  const army = Object.entries(p.army).filter(([id, n]) => n > 0 && known.troops[id]);
-  const away = Object.entries(p.away ?? {}).filter(([id, n]) => n > 0 && known.troops[id]);
   /** The card on the whole screen and those it lies among. */
   const [open, setOpen] = useState<{ id: string; among: readonly string[] } | null>(null);
-  const look = (among: readonly string[]) => (id: string) => setOpen({ id, among });
   const wanted: Page = p.tab && p.tab in pages ? (p.tab as Page) : "squads";
   const [page, setPage] = useState<Page>(wanted);
   // A link to another page of the army works from the army too.
   useEffect(() => setPage(wanted), [wanted]);
-  /** Fighters who have come to the buildings and wait to be taken. */
-  const waiting = p.dwellings.reduce((sum, d) => sum + readyIn(d), 0);
-  /** The building whose doors are open. */
-  const [house, setHouse] = useState<string | null>(null);
-  const inside = from.dwellings.find((d) => d.id === house);
-  const within = p.dwellings.find((d) => d.id === house);
+  const houses = useMemo(
+    () => byUrgency(nationHouses({ dwellings: p.dwellings, from, known, purse: p.purse })),
+    [p.dwellings, from, known, p.purse],
+  );
+  /** The building whose panel is open. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  const house = page === "buildings" ? houses.find((h) => h.id === chosen) : undefined;
   const [choosing, setChoosing] = useState(false);
   if (p.nation === null || choosing) {
     return (
-      <Nations
-        known={known}
-        from={from}
-        busy={p.busy}
-        now={p.nation}
-        onPick={(nation) => {
-          setChoosing(false);
-          if (nation !== p.nation) p.onNation(nation);
-        }}
-      />
+      <div className="fb-hall-body">
+        <Nations
+          known={known}
+          from={from}
+          busy={p.busy}
+          now={p.nation}
+          onPick={(nation) => {
+            setChoosing(false);
+            if (nation !== p.nation) p.onNation(nation);
+          }}
+        />
+      </div>
     );
   }
+  /** Fighters who have come to the buildings and wait to be taken. */
+  const waiting = houses.reduce((sum, h) => sum + menAt(h), 0);
+  const doings: Doings = {
+    onRaise: p.onRaise,
+    onTake: (id) => p.onTake([id]),
+    onBuild: none,
+    onCancel: none,
+    onRepair: none,
+    onRecruit: none,
+    onCollect: none,
+    onTrade: none,
+  };
+  const go = (to: Page) => {
+    setChosen(null);
+    setPage(to);
+  };
+  const empty = p.bands.length === 0 && Object.values(p.army).every((n) => n === 0);
   return (
-    <div className="fb-barracks">
-      <Tabs label="Військо" tabs={pages} at={page} badges={{ buildings: waiting }} onGo={setPage} />
-      {page === "squads" && (
-        <Bands bands={p.bands} fallen={p.fallen} known={known} busy={p.busy} onBreakUp={p.onBreakUp} />
-      )}
-      {page === "squads" && army.length > 0 && (
-        <section>
-          <h2>Казарма</h2>
-          <div className="fb-cards fb-rank">
-            {army.map(([id, n]) => (
-              <Fighter key={id} id={id} known={known} foot={`${n}`} onOpen={look(army.map(([a]) => a))} />
-            ))}
-          </div>
-        </section>
-      )}
-      {page === "squads" && away.length > 0 && (
-        <section>
-          <h2>У битвах</h2>
-          <div className="fb-cards fb-rank">
-            {away.map(([id, n]) => (
-              <Fighter key={id} id={id} known={known} foot={`${n}`} onOpen={look(away.map(([a]) => a))} />
-            ))}
-          </div>
-        </section>
-      )}
-      {page === "squads" && p.nearby}
-      {page === "squads" && p.canChange && (
-        <p className="fb-side-choice">
-          Твоя фракція: <b>{nations[p.nation]}</b>. Доки нічого не збудовано, можна{" "}
-          <button type="button" disabled={p.busy} onClick={() => setChoosing(true)}>
-            обрати іншу
-          </button>
-          .
-        </p>
-      )}
-
-      {page === "buildings" && p.dwellings.length > 0 && (
-        <section>
-          {p.tool && <div className="fb-army-head">{p.tool}</div>}
-          <div className="ui-houses">
-            {p.dwellings.map((d) => {
-              const about = from.dwellings.find((x) => x.id === d.id);
-              if (!about) return null;
-              const [ready, most] = [readyIn(d), d.stock.reduce((sum, s) => sum + s.most, 0)];
-              return (
-                <HouseTile
-                  key={d.id}
-                  name={about.name}
-                  picture={buildingOf(d.id)}
-                  level={d.level}
-                  most={about.cost.length}
-                  ready={ready}
-                  now={
-                    d.level > 0
-                      ? about.fighters
-                          .filter((f) => (f.perDay[d.level - 1] ?? 0) > 0)
-                          .map((f) => known.troops[f.troop]?.name)
-                          .join(", ")
-                      : d.open
-                        ? d.cost && lacking(p.purse, d.cost).length > 0
-                          ? "Ще бракує ресурсів"
-                          : "Можна збудувати"
-                        : "Потрібне креслення"
-                  }
-                  part={d.level > 0 && most > 0 ? ready / most : null}
-                  onOpen={() => setHouse(d.id)}
-                />
-              );
-            })}
-          </div>
-          {inside && within && (
-            <DwellingSheet
-              about={inside}
-              state={within}
+    <>
+      <Tabs label="Військо" tabs={pages} at={page} badges={{ buildings: waiting }} onGo={go} />
+      <div className="fb-hall-body" key={page}>
+        {page === "squads" && (
+          <Camp
+            known={known}
+            nation={p.nation}
+            leaders={p.leaders}
+            army={p.army}
+            away={p.away ?? {}}
+            bands={p.bands}
+            fallen={p.fallen}
+            busy={p.busy}
+            heroes={p.heroes}
+            onOpen={(id, among) => setOpen({ id, among })}
+            onBreakUp={p.onBreakUp}
+            onOther={p.canChange ? () => setChoosing(true) : undefined}
+          />
+        )}
+        {page === "buildings" && (
+          <div className={`yl ${house ? "asked" : ""}`}>
+            <HouseRows
+              houses={houses}
+              chosen={chosen}
               known={known}
-              busy={p.busy}
+              now={Date.now()}
               purse={p.purse}
-              onRaise={p.onRaise}
-              onTake={p.onTake}
-              onFighter={look(inside.fighters.map((f) => f.troop))}
-              onClose={() => setHouse(null)}
+              busy={p.busy}
+              doings={doings}
+              onChoose={setChosen}
             />
+            {p.tool}
+            {house && (
+              <ChosenHouse
+                key={house.id}
+                house={house}
+                dwellings={p.dwellings}
+                from={from}
+                known={known}
+                balances={p.purse}
+                busy={p.busy}
+                now={Date.now()}
+                doings={doings}
+                onChoose={setChosen}
+              />
+            )}
+          </div>
+        )}
+        {page === "beasts" && (
+          <Bestiary known={known} wilds={from.wilds} met={p.met} onOpen={(id, among) => setOpen({ id, among })} />
+        )}
+      </div>
+      {page !== "beasts" && (waiting > 0 || page === "squads") && (
+        <footer className="cp-keys">
+          {waiting > 0 ? (
+            <button
+              type="button"
+              className="fb-main wide"
+              disabled={p.busy}
+              onClick={(e) => {
+                const full = houses.filter((h) => h.men.length > 0);
+                welcome(full, e.currentTarget, known);
+                p.onTake(full.map((h) => h.id));
+              }}
+            >
+              Забрати бійців
+              <span className="cp-more">+{waiting}</span>
+            </button>
+          ) : empty ? (
+            <button type="button" className="fb-main wide" onClick={() => go("buildings")}>
+              До будівель
+            </button>
+          ) : (
+            <button type="button" className="fb-main wide" onClick={p.onBattles}>
+              До битв
+            </button>
           )}
-        </section>
-      )}
-
-      {page === "beasts" && (
-        <Bestiary known={known} wilds={from.wilds} met={p.met} onOpen={(id, among) => setOpen({ id, among })} />
+        </footer>
       )}
       {open && (
         <BigCard {...open} known={known} onTurn={(id) => setOpen({ ...open, id })} onClose={() => setOpen(null)} />
       )}
-    </div>
+    </>
   );
 }
 
 /** A try-out of the barracks on this device: the Lab and the demo. Buildings cost nothing here. */
-export function Barracks({ known }: { known: Roster }) {
+export function Barracks({ known, onBattles }: { known: Roster; onBattles: () => void }) {
   const [state, setState] = useState<Saved>(load);
   const [clock, setClock] = useState(() => Date.now());
   const now = clock + state.ahead;
@@ -251,6 +269,7 @@ export function Barracks({ known }: { known: Roster }) {
     const { state: next, taken } = takeFromDwelling(d, built, now);
     setState((s) => ({ ...s, own: addToArmy(s.own, taken), built: { ...s.built, [id]: next } }));
   };
+  const leaders = useMemo(() => sampleLeaders(state.nation), [state.nation]);
 
   return (
     <BarracksView
@@ -258,7 +277,9 @@ export function Barracks({ known }: { known: Roster }) {
       from={from}
       nation={state.nation}
       canChange
+      leaders={leaders}
       army={state.own}
+      purse={free}
       dwellings={mine.map((d) => {
         const built = state.built[d.id];
         const level = built?.level ?? 0;
@@ -273,37 +294,18 @@ export function Barracks({ known }: { known: Roster }) {
       bands={sampleBands[state.nation]}
       fallen={sampleFallen}
       tool={
-        <button type="button" onClick={() => setState((s) => ({ ...s, ahead: s.ahead + 6 * hour }))}>
+        <button
+          type="button"
+          className="fb-quiet"
+          onClick={() => setState((s) => ({ ...s, ahead: s.ahead + 6 * hour }))}
+        >
           Проба: +6 годин
         </button>
       }
       onNation={(nation) => setState((s) => ({ ...s, nation }))}
       onRaise={raise}
-      onTake={take}
+      onTake={(ids) => ids.forEach(take)}
+      onBattles={onBattles}
     />
-  );
-}
-
-export function Fighter(p: { id: string; known: Roster; foot: string; onOpen: (id: string) => void }) {
-  const troop = p.known.troops[p.id];
-  const url = p.known.portraits[p.id];
-  if (!troop) return null;
-  return (
-    <button
-      type="button"
-      className="fb-card"
-      title={troop.name}
-      aria-label={`${troop.name}, ${p.foot}`}
-      onClick={() => p.onOpen(p.id)}
-    >
-      {url && <img src={url} alt="" loading="lazy" />}
-      <span className="fb-card-class">
-        <Icon name={troop.class} size={14} />
-      </span>
-      <span className="fb-card-foot">
-        <small>{troop.name}</small>
-        <b>{p.foot}</b>
-      </span>
-    </button>
   );
 }

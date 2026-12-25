@@ -1,4 +1,21 @@
-import type { BandView, FallenBand, PlayerNation } from "@atlas/shared";
+import {
+  type BandView,
+  type FallenBand,
+  type LeaderView,
+  type PlayerNation,
+  spellIds,
+  spellsKnown,
+} from "@atlas/shared";
+import { leaderRules } from "./data";
+
+/** The captain of a nation where nobody has fought yet. */
+export function sampleLeaders(nation: PlayerNation): LeaderView[] {
+  const captain = leaderRules.captains[nation];
+  if (!captain) return [];
+  const { spells, next } = spellsKnown(captain.spells ?? spellIds, 1, leaderRules.spellsByLevel);
+  const { name, model, gift = null } = captain;
+  return [{ id: "captain", name, model, level: 1, gift, spells, nextSpell: next, battleId: null, outUntil: null }];
+}
 
 /** Squads with names for the try-out of the barracks: there nobody fights, so nobody could earn one. */
 const band = (more: Omit<BandView, "id" | "battleId">): BandView => ({

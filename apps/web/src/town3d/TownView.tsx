@@ -4,7 +4,7 @@ import { Icon } from "../battle3d/icons";
 import { TownWait } from "../castle/TownWait";
 import { sound } from "../sound/player";
 import { signOf } from "../ui/art";
-import { Levels } from "../ui/HouseTile";
+import { Levels } from "../ui/Levels";
 import { type Hour, hourOf } from "./hour";
 import { layPlates, type Plate } from "./plates";
 import { canDraw, type HouseState, type TagPlace, TownScene } from "./scene";

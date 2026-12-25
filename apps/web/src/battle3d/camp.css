@@ -1,0 +1,315 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the camp part by part, each with its own states */
+/* The army as a camp: the captain at the tent, squads with names by the fire, the rest in rows. */
+.fb-hall > .ui-tabs {
+  grid-row: 2;
+  z-index: 1;
+  width: min(560px, calc(100% - 16px));
+  margin: 5px auto 0;
+}
+.cp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+}
+.fb .cp ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A name of a part between two lines, right on the painting. */
+.fb .cp .cp-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 0 12px;
+  padding: 0;
+  border-image: none;
+  font: 700 19px / 1.2 var(--serif);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 9px #000;
+  filter: none;
+}
+.cp-line::before,
+.cp-line::after {
+  content: "";
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d1c5b2);
+}
+.cp-line::after {
+  rotate: 180deg;
+}
+.cp-line b {
+  margin-left: 6px;
+}
+
+/* A portrait without a frame: its rain is the rain of the camp. */
+.cp-face,
+.cp-art {
+  --side: 16%;
+  display: block;
+  overflow: hidden;
+  -webkit-mask:
+    linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent),
+    linear-gradient(transparent, #000 13%, #000 80%, transparent);
+  -webkit-mask-composite: source-in;
+  mask:
+    linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent),
+    linear-gradient(transparent, #000 13%, #000 80%, transparent);
+  mask-composite: intersect;
+}
+.cp-face > img,
+.cp-art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+.cp-captain {
+  display: grid;
+  grid-template-columns: 40% minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  margin: -12px -8px -12px -16px;
+}
+.cp-face {
+  height: 168px;
+}
+.cp-captain > div {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 9px #000;
+}
+.cp-captain p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink);
+  font: 500 15.5px / 1.1 var(--sans);
+}
+.fb .cp-captain h2 {
+  font: 800 27px / 1.02 var(--serif);
+  text-wrap: balance;
+}
+.fb .cp-heroes {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+}
+.fb .cp-heroes .fb-quiet {
+  min-width: 112px;
+}
+.cp-heroes .ui-ring {
+  width: 46px;
+}
+
+/* Squads with names: they pass by on their own, the board under their names stays. */
+.cp-fire {
+  position: relative;
+  z-index: 0;
+  margin-inline: -13px;
+}
+.cp-fire::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 112px;
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
+}
+.fb .cp-fire ul {
+  display: flex;
+  justify-content: safe center;
+  margin: -8px 5px 0;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.cp-fire li {
+  flex: 0 0 33.33%;
+  min-width: 116px;
+  scroll-snap-align: start;
+}
+/* More of them than the page is wide: the edge melts, and says so. */
+.cp-fire ul:has(li:nth-child(4)) {
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  mask: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+}
+.cp-fire li + li {
+  background: var(--f-post) left calc(100% - 11px) / 3px 90px no-repeat;
+}
+.fb .cp-squad {
+  position: relative;
+  display: grid;
+  grid-template: 164px 22px 17px 19px 26px / minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 7px 10px;
+  color: var(--ink);
+  text-align: center;
+}
+.cp-art {
+  position: relative;
+  width: calc(100% + 14px);
+  height: 100%;
+  margin-inline: -7px;
+}
+.cp-squad > b {
+  max-width: 100%;
+  overflow: hidden;
+  font: 700 17px / 1.15 var(--serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-squad > small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--dim);
+  font: 500 13.5px / 1.1 var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: center;
+  width: 100%;
+  font: 700 14px / 1 var(--serif);
+}
+.cp-count .fb-bar {
+  width: auto;
+  height: 11px;
+  padding: 3px 4px;
+  border-image-width: 6px 7px;
+}
+.cp-squad > .cp-now {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+}
+.cp-squad .fb-stripes {
+  top: auto;
+  right: 10px;
+  bottom: 118px;
+}
+.cp-squad.away .cp-art > img {
+  filter: grayscale(0.5) brightness(0.62);
+}
+
+/* Those without a name, six in a row. */
+.fb .cp-rows {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin: 6px -7px 0;
+}
+.cp-rows li {
+  flex: 0 0 calc((100% - 25px) / 6);
+  min-width: 52px;
+}
+.fb .cp-one {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 78px;
+  color: var(--ink);
+}
+.cp-one > img:not(.ui-sign) {
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+.cp-one::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 0 solid transparent;
+  border-image: var(--f-card-1) 70 / 10px stretch;
+}
+.cp-one > b {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  padding: 14px 7px 5px;
+  background: linear-gradient(transparent, rgb(14 12 10 / 82%));
+  font: 700 16px / 1 var(--serif);
+  text-align: right;
+}
+.cp-one.away > img:not(.ui-sign) {
+  filter: grayscale(0.6) brightness(0.5);
+}
+.cp-one.away > .ui-sign {
+  position: absolute;
+  z-index: 2;
+  top: 22px;
+  left: calc(50% - 11px);
+}
+.cp-one.away > b {
+  color: var(--dim);
+}
+.fb .cp-none,
+.fb .cp-note {
+  margin: 4px 8px;
+  color: var(--dim);
+  font: 500 15px / 1.35 var(--sans);
+  text-align: center;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 8px #000;
+  text-wrap: balance;
+}
+.fb .cp-none {
+  color: var(--ink);
+  font-size: 17px;
+}
+.fb .cp-note button {
+  padding: 8px 0;
+  color: var(--gold);
+  text-decoration: underline;
+}
+.cp-note b {
+  color: var(--ink);
+}
+
+/* The one key of the army. */
+.fb-hall > .cp-keys {
+  justify-content: center;
+  padding: 4px 10px 6px;
+}
+.fb .cp-keys .fb-main {
+  max-width: 540px;
+  min-height: 58px;
+  font-size: 21px;
+}
+.cp-more {
+  min-width: 26px;
+  margin-left: 6px;
+  padding: 4px 13px 6px;
+  border: 0 solid transparent;
+  border-image: var(--f-plate) 46 fill / 10px stretch;
+  color: var(--ink);
+  font: 800 18px / 1 var(--serif);
+}
+.fb-hall:has(.yl.asked) > .cp-keys {
+  display: none;
+}

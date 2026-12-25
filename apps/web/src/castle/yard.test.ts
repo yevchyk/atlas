@@ -1,7 +1,18 @@
 import type { Balances, BuildingStatus, CastleBuildingsView, DwellingView } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import { roster, sources } from "../battle3d/data";
-import { advised, affordable, comesAt, givesAt, goldCalls, urgency, yardOf, yields } from "./yard";
+import {
+  advised,
+  affordable,
+  byUrgency,
+  comesAt,
+  givesAt,
+  goldCalls,
+  nationHouses,
+  urgency,
+  yardOf,
+  yields,
+} from "./yard";
 
 const purse: Balances = { gold: 2000, wood: 12, ore: 5, mercury: 0, sulfur: 0, crystal: 0, gems: 0 };
 const from = sources([]);
@@ -108,5 +119,13 @@ describe("the yard of a castle", () => {
     expect(comesAt(about, 1, nameOf)).toBe("8 бійців на день");
     expect(comesAt(about, 2, nameOf)).toContain("нові: Характерник");
     expect(comesAt(about, 3, nameOf)).toBe("22 бійці на день");
+  });
+
+  it("has houses for fighters without a castle, those with somebody ready before the rest", () => {
+    const ready = kurin({ level: 1, stock: [{ troop: "kozak", perDay: 8, ready: 5, most: 24, next: null }] });
+    const other = kurin({ id: "zimivnyk", cost: { gold: 9000 } });
+    const houses = nationHouses({ dwellings: [other, ready], from, known, purse });
+    expect(houses.every((h) => h.fighters && h.gold === 0)).toBe(true);
+    expect(byUrgency(houses)[0]).toMatchObject({ id: "kurin", men: [{ troop: "kozak", n: 5 }] });
   });
 });

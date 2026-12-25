@@ -49,6 +49,8 @@ export interface LairPreview {
   format: BattleFormatId;
   /** The beasts; only roughly how many. */
   squads: OwnSquads;
+  /** Whose face the lair has on the map: a troop. */
+  face: string;
   worth: number;
   loot: Partial<Record<ResourceId, number>>;
   /** Whoever comes with an army no stronger than this carries so much more away. */

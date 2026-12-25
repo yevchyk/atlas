@@ -24,7 +24,9 @@ export interface Household {
 
 /** The chosen house over the menu, and what opens from it: the counter of the market, the heroes, a fighter's card. */
 export function ChosenHouse(
-  p: Household & {
+  p: Omit<Household, "view"> & {
+    /** Without a castle there are only the houses of the nation. */
+    view?: CastleBuildingsView;
     house: YardHouse;
     /** Game time, milliseconds. */
     now: number;
@@ -37,15 +39,15 @@ export function ChosenHouse(
   const [card, setCard] = useState<{ id: string; among: readonly string[] } | null>(null);
   const about = p.from.dwellings.find((d) => d.id === house.id);
   const state = p.dwellings.find((d) => d.id === house.id);
-  const { debuffUntil } = view.siege;
+  const weakUntil = view?.siege.debuffUntil ?? null;
   const market = house.id === "market";
   const enters = house.level > 0 && !house.hurt && (market || (!house.fighters && house.heroes > 0));
   return (
     <>
       <HousePanel
         house={house}
-        income={view.income}
-        weak={debuffUntil !== null && Date.parse(debuffUntil) > p.now}
+        income={view?.income}
+        weak={weakUntil !== null && Date.parse(weakUntil) > p.now}
         now={p.now}
         purse={p.balances}
         busy={busy}
@@ -67,7 +69,7 @@ export function ChosenHouse(
         onChoose={p.onChoose}
         onClose={() => p.onChoose(null)}
       />
-      {inside && (
+      {inside && view && (
         <Sheet
           title={house.name}
           art={market && <img className="counter" src={sceneOf("market") ?? ""} alt="" />}

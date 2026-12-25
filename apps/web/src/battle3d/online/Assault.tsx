@@ -2,36 +2,32 @@ import type { FieldBattleReply, FieldResult, LairAttack } from "@atlas/battle/fi
 import type { ArmyView, BattleFormatId, NextBattle } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Alarm } from "../../ui/Alarm";
+import { hrefOf } from "../../ui/GameNav";
 import { Price } from "../../ui/Resource";
+import { Ring } from "../../ui/Ring";
 import { troubleText } from "../../ui/trouble";
+import { BigCard } from "../BigCard";
 import { type Roster, rules } from "../data";
+import { Icon } from "../icons";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest, within } from "../squads";
+import { Weigh } from "../Weigh";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
 import "../battle3d.css";
-import "../result.css";
+import "../march.css";
 
-/** The longest a battle can last, by the rules: "до 8 хвилин", "до 4 годин". */
+/** The longest a battle can last, by the rules: "до 8 хв", "до 4 год". */
 function longest(format: BattleFormatId): string {
   const { tickSeconds = 0, maxTicks = 0 } = rules.formats[format] ?? {};
   const minutes = Math.ceil((tickSeconds * maxTicks) / 60);
-  return minutes < 90 ? `до ${minutes} хвилин` : `до ${Math.ceil(minutes / 60)} годин`;
+  return minutes < 90 ? `до ${minutes} хв` : `до ${Math.ceil(minutes / 60)} год`;
 }
 export const lengths: Record<BattleFormatId, string> = {
   quick: longest("quick"),
   medium: longest("medium"),
   long: longest("long"),
 };
-
-/** How the armies compare, in words: the number alone says little to somebody who has not fought yet. */
-export function chances(own: number, foe: number): string {
-  const share = own / Math.max(1, foe);
-  if (share >= 1.6) return "Легка здобич";
-  if (share >= 1.1) return "Ти сильніший";
-  if (share >= 0.85) return "Сили рівні";
-  return share >= 0.6 ? "Вони сильніші" : "Надто сильні для тебе";
-}
 
 /** What a defeat costs: said before the battle, not after it. */
 export const comesBack = ({ novice, returnShare }: NextBattle): string =>
@@ -41,18 +37,36 @@ export const comesBack = ({ novice, returnShare }: NextBattle): string =>
       ? "Половина полеглих вернеться пораненими, решта ні."
       : `Вернеться ${returnShare} зі 100 полеглих.`;
 
+type Loot = FieldResult["loot"];
+
 export interface Target {
   name: string;
   level?: number;
-  owner?: string;
   worth: number;
+  /** Whose strength it is, on the beam. */
+  foeName?: string;
   format: BattleFormatId;
   problem: string | null;
+  /** How to beat them, in a line under the name. */
+  hint?: string;
+  /** The place with those who hold it, once they are known. */
+  art?: ReactNode;
+  /** Who waits there, as far as it can be seen: every kind once. */
+  foes?: ReadonlyArray<{ troop: string; count: number }>;
+  /** What a victory pays, and what comes on top of it. */
+  loot?: Loot;
+  more?: { text: string; loot: Loot };
   /** An army no stronger than this carries more away. */
-  bold?: { worth: number; loot: FieldResult["loot"] };
-  /** Who and what is there, and what the battle costs and brings. */
-  about: ReactNode;
+  bold?: { worth: number; loot: Loot };
+  /** What else there is to know before going in. */
+  about?: ReactNode;
 }
+
+const sum = (a: Loot, b: Loot): Loot => {
+  const all = { ...a };
+  for (const [id, n] of Object.entries(b) as Array<[keyof Loot, number]>) all[id] = (all[id] ?? 0) + n;
+  return all;
+};
 
 /** A place on the map the player stands at, and the squads that go in. */
 export function Assault(p: {
@@ -63,8 +77,6 @@ export function Assault(p: {
   look: () => Promise<Target>;
   attack: (attack: LairAttack) => Promise<FieldBattleReply>;
   verb: string;
-  /** What a victory brings, when nothing stands in the way. */
-  hint?: string;
   onStarted: (reply: FieldBattleReply) => Promise<void>;
 }) {
   const { known, look } = p;
@@ -72,6 +84,7 @@ export function Assault(p: {
   const [army, setArmy] = useState<ArmyView | null>(null);
   const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
   const [leader, setLeader] = useState<string | null>(null);
+  const [card, setCard] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
@@ -89,7 +102,8 @@ export function Assault(p: {
     void load();
   }, [load]);
 
-  const squads = useMemo(() => chosen ?? strongest(army?.army ?? {}, known.troops, army?.bands), [chosen, army, known]);
+  const all = useMemo(() => strongest(army?.army ?? {}, known.troops, army?.bands), [army, known]);
+  const squads = chosen ?? all;
   if (!target || !army) {
     return (
       <>
@@ -99,19 +113,19 @@ export function Assault(p: {
     );
   }
 
-  const { bold } = target;
-  const all = strongest(army.army, known.troops, army.bands);
+  const { bold, loot, foes = [], hint } = target;
   const few = bold ? within(all, known.troops, bold.worth) : [];
-  const isBold = bold !== undefined && squads.length > 0 && worthOf(squads, known) <= bold.worth;
+  const worth = worthOf(squads, known);
+  const isBold = bold !== undefined && squads.length > 0 && worth <= bold.worth;
   // Nothing to choose when the whole army is small enough, or no squad is.
-  const offers = bold && few.length > 0 && few.length < all.length;
+  const offers = few.length > 0 && few.length < all.length;
 
   const go = async () => {
     setBusy(true);
     setSaid(null);
     try {
       const leads = leaderFor(army.leaders, leader);
-      await p.onStarted(await p.attack({ squads, ...(leads ? { leader: leads.id } : {}) }));
+      await p.onStarted(await p.attack({ squads: [...squads], ...(leads ? { leader: leads.id } : {}) }));
     } catch (error) {
       setSaid(troubleText(error));
       setBusy(false);
@@ -120,26 +134,70 @@ export function Assault(p: {
   };
   return (
     <>
-      <div className="ui-scene">{p.art}</div>
-      <div className="fb-hall-body fb-assault">
+      <div className="ui-scene">{target.art ?? p.art}</div>
+      <div className="fb-hall-body as">
+        <header>
+          {foes.length > 0 && (
+            <ul className="as-foes" aria-label="Хто там">
+              {foes.map((s) => (
+                <li key={s.troop}>
+                  <button type="button" onClick={() => setCard(s.troop)}>
+                    <Ring url={known.portraits[s.troop]} side="foe" />
+                    <b>
+                      <span className="ui-unseen">{known.troops[s.troop]?.name} </span>
+                      {s.count}
+                    </b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <h1>{target.name}</h1>
+            {target.level && <i className="ui-seal">{target.level}</i>}
+            <span>
+              <Icon name="time" size={18} />
+              {lengths[target.format]}
+            </span>
+          </div>
+          {hint && <p>{hint}</p>}
+        </header>
         <section className="ui-panel">
-          <header>
-            <h1>
-              {target.name}
-              {target.level && <i className="ui-seal">{target.level}</i>}
-            </h1>
-            {target.owner && <span>{target.owner}</span>}
-            <p className="fb-odds">
-              сила <b>{target.worth}</b>
-              {squads.length > 0 && <em>{chances(worthOf(squads, known), target.worth)}</em>}
-              <em>{lengths[target.format]}</em>
-            </p>
-          </header>
+          <Weigh own={worth} foe={target.worth} foeName={target.foeName ?? "Вороги"} />
           {target.about}
+          {loot && (
+            <div className="as-loot">
+              <h2>Здобич</h2>
+              <Price of={isBold ? sum(loot, bold.loot) : loot} />
+              {target.more && (
+                <p>
+                  <Price of={target.more.loot} /> {target.more.text}
+                </p>
+              )}
+            </div>
+          )}
           {army.nation === null ? (
-            <p>Спершу обери фракцію у «Війську», і матимеш своїх бійців.</p>
+            <p className="fb-hint">Спершу обери фракцію у «Війську», і матимеш своїх бійців.</p>
           ) : (
-            <div className="fb-army">
+            <>
+              {offers && (
+                <div className="fb-segment" role="radiogroup" aria-label="Скільки війська йде">
+                  {[false, true].map((small) => (
+                    // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
+                    <button
+                      key={String(small)}
+                      type="button"
+                      role="radio"
+                      aria-checked={small === isBold}
+                      className={small === isBold ? "on" : ""}
+                      onClick={() => setChosen(small ? few : null)}
+                    >
+                      {small ? "Малий загін" : "Усі"}
+                      {small && <small>здобич більша</small>}
+                    </button>
+                  ))}
+                </div>
+              )}
               <OwnArmy
                 home={army.army}
                 bands={army.bands}
@@ -150,41 +208,37 @@ export function Assault(p: {
                 leader={leader}
                 onLeader={setLeader}
               />
-              {offers && (
-                <button
-                  type="button"
-                  className="fb-bold"
-                  aria-pressed={isBold}
-                  onClick={() => setChosen(isBold ? null : few)}
-                >
-                  <span>
-                    <b>Малим загоном</b>
-                    <small>сила до {bold.worth}, більше залежить від наказів</small>
-                  </span>
-                  <span className="fb-bold-more">
-                    + <Price of={bold.loot} />
-                  </span>
-                </button>
-              )}
-            </div>
+            </>
           )}
-          <p className="fb-hint">
-            {p.hint && `${p.hint} `}
-            {comesBack(army.next)}
-          </p>
-          <footer>
-            {(said || target.problem) && <p role="alert">{said ?? target.problem}</p>}
-            <button
-              type="button"
-              className="fb-main wide"
-              disabled={busy || target.problem !== null || squads.length === 0}
-              onClick={go}
-            >
-              {busy ? "Шукаємо поле…" : p.verb}
-            </button>
-          </footer>
+          <p className="fb-hint">{comesBack(army.next)}</p>
         </section>
       </div>
+      <footer className="cp-keys as-keys">
+        {(said || target.problem) && <p role="alert">{said ?? target.problem}</p>}
+        {all.length > 0 ? (
+          <button
+            type="button"
+            className="fb-main wide"
+            disabled={busy || target.problem !== null || squads.length === 0}
+            onClick={go}
+          >
+            {busy ? "Шукаємо поле…" : p.verb}
+          </button>
+        ) : (
+          <a className="fb-main wide" href={hrefOf.army}>
+            До війська
+          </a>
+        )}
+      </footer>
+      {card && (
+        <BigCard
+          id={card}
+          known={known}
+          among={foes.map((s) => s.troop)}
+          onTurn={setCard}
+          onClose={() => setCard(null)}
+        />
+      )}
     </>
   );
 }

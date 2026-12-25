@@ -14,11 +14,12 @@ import { Price } from "../../ui/Resource";
 import { Sheet } from "../../ui/Sheet";
 import { troubleText } from "../../ui/trouble";
 import { type Roster, rewards, stakes } from "../data";
-import { facesOf, Versus } from "../FieldPicker";
 import { Icon } from "../icons";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
-import { chances, comesBack } from "./Assault";
+import { facesOf, Versus } from "../Versus";
+import { Weigh } from "../Weigh";
+import { comesBack } from "./Assault";
 import { server } from "./api";
 import { leaderFor, OwnArmy } from "./OwnArmy";
 
@@ -63,7 +64,8 @@ export function NewBattle(p: {
   onClose: () => void;
 }) {
   const { scenario, known, home, bands, nation, leaders } = p;
-  const [own, setOwn] = useState(nation !== null);
+  // With nobody at home there is still somebody else's army to lead.
+  const [own, setOwn] = useState(() => strongest(home, known.troops, bands).length > 0);
   const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
   const [leader, setLeader] = useState<string | null>(null);
   const [stake, setStake] = useState(stakeOf({ stakes }).id);
@@ -71,9 +73,11 @@ export function NewBattle(p: {
   const [said, setSaid] = useState<string | null>(null);
   const squads = useMemo(() => chosen ?? strongest(home, known.troops, bands), [chosen, home, bands, known]);
   const worth = worthOf(squads, known);
-  /** The server makes the enemy about this strong; the last word is its own. */
-  const usual = (worth * scenario.foeShare * p.next.foeShare) / 10_000;
-  const foeWorth = Math.round((usual * stakeOf({ stakes }, stake).foe) / 1000) * 10;
+  /**
+   * How much the enemy weighs against us on this ground: behind walls we hold more of them, and the server sends
+   * more of them. It is what the odds are, not how many heads there will be.
+   */
+  const foeWorth = Math.round((worth * p.next.foeShare * stakeOf({ stakes }, stake).foe) / 100_000) * 10;
   const go = async () => {
     setBusy(true);
     setSaid(null);
@@ -128,7 +132,9 @@ export function NewBattle(p: {
       </div>
       {nation === null && <p className="fb-hint">Обери фракцію у «Війську», і матимеш своїх бійців.</p>}
       {own ? (
-        <section className="fb-army">
+        <>
+          {squads.length > 0 && <Weigh own={worth} foe={foeWorth} foeName="Ворог близько" />}
+          {squads.length > 0 && <Stakes format={scenario.format} at={stake} onPick={setStake} />}
           <OwnArmy
             home={home}
             bands={bands}
@@ -139,16 +145,8 @@ export function NewBattle(p: {
             leader={leader}
             onLeader={setLeader}
           />
-          {squads.length > 0 && <Stakes format={scenario.format} at={stake} onPick={setStake} />}
-          {squads.length > 0 && (
-            <p className="fb-odds">
-              Ворог: сила близько <b>{foeWorth}</b>
-              {/* What is even here the scenario says itself: walls help, streets hinder. */}
-              <em>{chances((worth * scenario.foeShare) / 100, foeWorth)}</em>
-            </p>
-          )}
           <p className="fb-hint">{comesBack(p.next)}</p>
-        </section>
+        </>
       ) : (
         <p className="fb-hint">
           Поведеш чуже військо: <b>{scenario[scenario.player].name}</b>. Без утрат і без здобичі.

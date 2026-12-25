@@ -101,23 +101,61 @@ export function goldCalls(income: CastleBuildingsView["income"]): boolean {
   return gold > 0 && (gold >= day / 8 || gold >= Math.floor(cap));
 }
 
-export function yardOf(p: {
-  view: CastleBuildingsView;
+const shortOf = (purse: Balances | null, cost: Cost): Stop | null => {
+  if (!purse) return { why: "lack", of: [] };
+  const of = lacking(purse, cost);
+  return of.length > 0 ? { why: "lack", of } : null;
+};
+
+interface NationYard {
   dwellings: readonly DwellingView[];
   from: TroopSources;
   known: Roster;
   /** What the player has; null: not known yet, so nothing is promised. */
   purse: Balances | null;
-}): YardHouse[] {
+}
+
+/** The houses that send fighters. They stand without a castle too. */
+export function nationHouses(p: NationYard): YardHouse[] {
+  return p.dwellings.flatMap((d): YardHouse[] => {
+    const about = p.from.dwellings.find((x) => x.id === d.id);
+    if (!about) return [];
+    const named = (troop: string) => p.known.troops[troop]?.name ?? troop;
+    return [
+      {
+        id: d.id,
+        name: about.name,
+        about: about.about,
+        level: d.level,
+        most: about.cost.length,
+        fighters: true,
+        hurt: false,
+        works: null,
+        now: d.level > 0 ? comesAt(about, d.level, named) : null,
+        gold: 0,
+        calls: false,
+        men: d.level > 0 ? d.stock.filter((s) => s.ready > 0).map((s) => ({ troop: s.troop, n: s.ready })) : [],
+        heroes: 0,
+        work: d.cost && {
+          what: d.level === 0 ? "build" : "raise",
+          level: d.level + 1,
+          cost: d.cost,
+          minutes: null,
+          helped: false,
+          gives: comesAt(about, d.level + 1, named),
+          stop: d.open ? shortOf(p.purse, d.cost) : { why: "blueprint" },
+        },
+      },
+    ];
+  });
+}
+
+export function yardOf(p: NationYard & { view: CastleBuildingsView }): YardHouse[] {
   const { view, purse } = p;
   const nameOf = (id: string) => view.buildings.find((b) => b.id === id)?.name ?? id;
   const until = view.buildings.flatMap((b) => (b.construction ? [Date.parse(b.construction.finishesAt)] : []));
   const busy = until.length > 0 ? Math.min(...until) : null;
-  const short = (cost: Cost): Stop | null => {
-    if (!purse) return { why: "lack", of: [] };
-    const of = lacking(purse, cost);
-    return of.length > 0 ? { why: "lack", of } : null;
-  };
+  const short = (cost: Cost) => shortOf(purse, cost);
 
   const workOf = (b: BuildingStatus): Work | null => {
     if (b.damaged) {
@@ -163,40 +201,11 @@ export function yardOf(p: {
     };
   });
 
-  const nation = p.dwellings.flatMap((d): YardHouse[] => {
-    const about = p.from.dwellings.find((x) => x.id === d.id);
-    if (!about) return [];
-    const named = (troop: string) => p.known.troops[troop]?.name ?? troop;
-    return [
-      {
-        id: d.id,
-        name: about.name,
-        about: about.about,
-        level: d.level,
-        most: about.cost.length,
-        fighters: true,
-        hurt: false,
-        works: null,
-        now: d.level > 0 ? comesAt(about, d.level, named) : null,
-        gold: 0,
-        calls: false,
-        men: d.level > 0 ? d.stock.filter((s) => s.ready > 0).map((s) => ({ troop: s.troop, n: s.ready })) : [],
-        heroes: 0,
-        work: d.cost && {
-          what: d.level === 0 ? "build" : "raise",
-          level: d.level + 1,
-          cost: d.cost,
-          minutes: null,
-          helped: false,
-          gives: comesAt(about, d.level + 1, named),
-          stop: d.open ? short(d.cost) : { why: "blueprint" },
-        },
-      },
-    ];
-  });
-  return [...castle, ...nation];
+  return [...castle, ...nationHouses(p)];
 }
 
+/** Fighters at the door of a house. */
+export const menAt = (h: YardHouse): number => h.men.reduce((sum, m) => sum + m.n, 0);
 /** Something lies there and only waits to be taken. */
 export const yields = (h: YardHouse): boolean => h.calls || h.men.length > 0;
 /** It can be ordered this very moment. */
@@ -210,6 +219,13 @@ export function urgency(h: YardHouse): number {
   if (h.works) return 3;
   return h.work ? 4 : 5;
 }
+
+/** The most urgent houses first, the rest as they stand. */
+export const byUrgency = (houses: readonly YardHouse[]): YardHouse[] =>
+  houses
+    .map((h, i) => ({ h, i }))
+    .sort((a, b) => urgency(a.h) - urgency(b.h) || a.i - b.i)
+    .map(({ h }) => h);
 
 /**
  * What to build first: a broken house, then one house for fighters while there is none, then whatever costs least.

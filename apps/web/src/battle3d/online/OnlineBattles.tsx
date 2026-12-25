@@ -1,14 +1,16 @@
 import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
 import type { Army, BandView, LeaderView, NextBattle, NoteView } from "@atlas/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alarm } from "../../ui/Alarm";
 import { sceneOf } from "../../ui/art";
 import { Ring } from "../../ui/Ring";
 import { troubleText } from "../../ui/trouble";
 import { type Roster, rules, scenarios } from "../data";
-import { FieldPicker, facesOf } from "../FieldPicker";
 import { Icon } from "../icons";
 import { FirstCard } from "../school/FirstCard";
+import { Fields, Head, nextField } from "../Table";
+import { facesOf } from "../Versus";
+import { Beam } from "../Weigh";
 import { server } from "./api";
 import { mapSource, NewBattle } from "./NewBattle";
 import { type Push, usePush } from "./push";
@@ -33,7 +35,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   /** What the army is now is known: before that a new battle would be offered to nobody. */
   const [met, setMet] = useState(false);
   const [leaders, setLeaders] = useState<LeaderView[]>([]);
-  const [next, setNext] = useState<NextBattle>({ returnShare: 50, foeShare: 100, novice: 0 });
+  const [ahead, setAhead] = useState<NextBattle>({ returnShare: 50, foeShare: 100, novice: 0 });
   const [said, setSaid] = useState<string | null>(null);
   const [lost, setLost] = useState<string | null>(null);
 
@@ -45,7 +47,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setBands(army.bands);
       setNation(army.nation);
       setLeaders(army.leaders);
-      setNext(army.next);
+      setAhead(army.next);
       setNotes(news);
       setLost(null);
       setMet(true);
@@ -77,38 +79,60 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   };
 
   const picked = scenarios.find((f) => f.id === pick);
-  const active = battles.filter((b) => b.status === "active");
+  const active = battles.filter((b) => b.status === "active").sort((a, b) => urgency(a) - urgency(b));
   const finished = battles.filter((b) => b.status === "finished");
   const unread = notes.filter((n) => !n.read);
+  const next = nextField(finished.filter((b) => b.winner === b.side).map((b) => b.scenario));
+  /** Battles lie on the table one beside another: this one is in sight, and the key is about it. */
+  const deck = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const shown = active[Math.min(at, active.length - 1)];
+  const turn = (to: number) => deck.current?.scrollTo({ left: to * deck.current.clientWidth, behavior: "smooth" });
   return (
     <>
-      <div className="fb-hall-body fb-table">
+      <div className="fb-hall-body bt">
         {lost && <Alarm text={lost} onRetry={() => void load()} />}
-        {/* The table with the map: battles that go on lie on it. */}
-        <div className="fb-going">
-          {active.map((b) => (
-            <Going key={b.id} battle={b} known={known} onOpen={() => onOpen(b.id)} onGiveUp={() => giveUp(b.id)} />
-          ))}
-        </div>
-        <FieldPicker onPick={setPick} />
-        <FirstCard
-          home
-          onStart={() => {
-            window.location.hash = "#/battles/first";
-          }}
-        />
+        {active.length > 0 ? (
+          <div
+            ref={deck}
+            className="bt-deck"
+            onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+          >
+            {active.map((b) => (
+              <Going key={b.id} battle={b} known={known} onGiveUp={() => giveUp(b.id)} />
+            ))}
+          </div>
+        ) : (
+          <div className="bt-deck">
+            <article className="bare">{next && <Head over="Наступний бій" name={next.name} />}</article>
+          </div>
+        )}
+        {active.length > 1 && (
+          <nav className="bt-dots" aria-label="Битви, що тривають">
+            {active.map((b, i) => (
+              <button
+                key={b.id}
+                type="button"
+                className={b === shown ? "on" : ""}
+                aria-label={b.name}
+                onClick={() => turn(i)}
+              />
+            ))}
+          </nav>
+        )}
+        <Fields onPick={setPick}>
+          <FirstCard
+            home
+            onStart={() => {
+              window.location.hash = "#/battles/first";
+            }}
+          />
+        </Fields>
         {unread.length > 0 && (
           <section className="fb-notes">
-            <div className="fb-army-head">
-              <h2>Новини</h2>
-              <span />
-              <button
-                type="button"
-                onClick={() => server.readNotes(unread[0]?.id ?? 0).then(setNotes, () => undefined)}
-              >
-                Прочитано
-              </button>
-            </div>
+            <h2 className="cp-line">
+              <span>Новини</span>
+            </h2>
             <ul className="ui-panel">
               {unread.slice(0, 3).map((n) => (
                 <li key={n.id}>
@@ -119,12 +143,22 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
                   </span>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => server.readNotes(unread[0]?.id ?? 0).then(setNotes, () => undefined)}
+                >
+                  Прочитано
+                </button>
+              </li>
             </ul>
           </section>
         )}
         {finished.length > 0 && (
           <section>
-            <h2>Минулі</h2>
+            <h2 className="cp-line">
+              <span>Минулі</span>
+            </h2>
             <ul className="ui-panel fb-past">
               {finished.map((b) => (
                 <li key={b.id}>
@@ -145,6 +179,24 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
         {said && <Alarm text={said} />}
         <small className="fb-source">{mapSource}</small>
       </div>
+      <footer className="cp-keys">
+        {shown ? (
+          <button type="button" className="fb-main wide" onClick={() => onOpen(shown.id)}>
+            <Icon name="swords" size={24} />
+            {calls(shown)}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="fb-main wide"
+            aria-haspopup="dialog"
+            disabled={!met || !next}
+            onClick={() => next && setPick(next.id)}
+          >
+            Зібрати військо
+          </button>
+        )}
+      </footer>
       {picked && (
         <NewBattle
           scenario={picked}
@@ -153,7 +205,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
           bands={bands}
           nation={nation}
           leaders={leaders}
-          next={next}
+          next={ahead}
           onStarted={onStarted}
           onRefused={load}
           onClose={() => setPick(null)}
@@ -163,19 +215,24 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   );
 }
 
-/** How a battle goes, in words: the bar alone does not say whose it is. */
+const waits = (b: FieldBattleSummary): boolean => b.mine && b.nextTickAt === null && !b.paused;
+/** What waits for the player lies on top; somebody else's hands come last. */
+const urgency = (b: FieldBattleSummary): number => (waits(b) ? 0 : b.mine ? 1 : 2);
+const calls = (b: FieldBattleSummary): string => (waits(b) ? "Розставити загони" : b.mine ? "До бою" : "Дивитися");
+
+/** How a battle goes, in words: the beam alone does not say whose it is. */
 function goes(b: FieldBattleSummary): string {
   if (b.paused) return "Стоїть на паузі";
-  if (b.nextTickAt === null) return b.mine ? "Розстав загони" : "Ворог шикується";
-  if (b.own > b.foe + 8) return "Ти береш гору";
+  if (b.nextTickAt === null) return b.mine ? "Битва чекає" : "Ворог шикується";
+  if (b.own > b.foe + 8) return "Гору беруть твої";
   return b.foe > b.own + 8 ? "Ворог тисне" : "Сили рівні";
 }
 
 const left = (seconds: number): string =>
   seconds >= 5400 ? `${Math.round(seconds / 3600)} год` : `${Math.max(1, Math.round(seconds / 60))} хв`;
 
-/** One battle as a plate on the map: whom it is with, how it goes and how long it may last. */
-function Going(p: { battle: FieldBattleSummary; known: Roster; onOpen: () => void; onGiveUp: () => void }) {
+/** One battle on the table: its name over the map, below it whom it is with, how it goes and how long it may last. */
+function Going(p: { battle: FieldBattleSummary; known: Roster; onGiveUp: () => void }) {
   const { battle: b, known } = p;
   const [sure, setSure] = useState(false);
   const total = rules.formats[b.format]?.maxTicks ?? 240;
@@ -183,35 +240,31 @@ function Going(p: { battle: FieldBattleSummary; known: Roster; onOpen: () => voi
   const face = b.kind === "siege" ? sceneOf("siege") : field ? facesOf(field, known)[1] : known.portraits.wolf;
   return (
     <article>
-      <button type="button" className="fb-going-open" onClick={p.onOpen}>
-        <Ring url={face} side={b.mine ? "foe" : "own"} />
-        <span>
-          <b>{b.name}</b>
-          <small>{goes(b)}</small>
-          <span className="fb-bar">
-            <i style={{ width: `${(100 * b.own) / Math.max(1, b.own + b.foe)}%` }} />
-          </span>
-        </span>
-        <em>
-          <Icon name="time" size={18} />
-          {left((total - b.tick) * b.tickSeconds)}
-        </em>
-      </button>
-      {b.mine && !sure && (
-        <button type="button" className="fb-going-flag" aria-label="Здатися" onClick={() => setSure(true)}>
-          <Icon name="retreat" size={20} />
-        </button>
-      )}
-      {sure && (
-        <footer>
-          <span>Здати бій?</span>
+      <Head over={goes(b)} name={b.name} />
+      {sure ? (
+        <div className="ui-panel bt-board sure">
+          <b>Здати бій?</b>
           <button type="button" className="fb-quiet" onClick={p.onGiveUp}>
             Здатися
           </button>
           <button type="button" className="fb-quiet" onClick={() => setSure(false)}>
             Ні
           </button>
-        </footer>
+        </div>
+      ) : (
+        <div className="ui-panel bt-board">
+          <Ring url={face} side={b.mine ? "foe" : "own"} />
+          <Beam share={(100 * b.own) / Math.max(1, b.own + b.foe)} />
+          <span>
+            <Icon name="time" size={20} />
+            {left((total - b.tick) * b.tickSeconds)}
+          </span>
+          {b.mine && (
+            <button type="button" aria-label="Здатися" onClick={() => setSure(true)}>
+              <Icon name="flag" size={24} />
+            </button>
+          )}
+        </div>
       )}
     </article>
   );

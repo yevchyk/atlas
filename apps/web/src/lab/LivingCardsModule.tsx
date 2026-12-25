@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Fighter } from "../battle3d/Barracks";
 import { BigCard } from "../battle3d/BigCard";
+import { Fighter } from "../battle3d/Camp";
 import { roster } from "../battle3d/data";
 import "../battle3d/battle3d.css";
 
@@ -11,10 +11,14 @@ export function LivingCardsModule() {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="fb fb-inline">
-      <div className="fb-cards">
-        {all.map((id) => (
-          <Fighter key={id} id={id} known={known} foot={`${known.troops[id]?.count ?? 0}`} onOpen={setOpen} />
-        ))}
+      <div className="cp">
+        <ul className="cp-rows">
+          {all.map((id) => (
+            <li key={id}>
+              <Fighter id={id} known={known} n={known.troops[id]?.count ?? 0} onOpen={setOpen} />
+            </li>
+          ))}
+        </ul>
       </div>
       {open && <BigCard id={open} known={known} among={all} onTurn={setOpen} onClose={() => setOpen(null)} />}
     </div>

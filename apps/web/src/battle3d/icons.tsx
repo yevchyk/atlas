@@ -323,11 +323,13 @@ const painted: Record<string, string> = {
   cannon: "fort-cannon",
   moat: "fort-moat",
   trap: "fort-trap",
+  swords: "nav-battles",
 };
 const alike = [
   ...["time", "skull", "star", "close", "back", "sound", "mute", "menu", "lock", "point"],
   ...["mace", "pause", "play", "skip", "sun", "moon", "bird", "house", "chest", "walk", "book", "shovel"],
   ...["hammer", "ledger", "gift", "stake-even", "stake-hard", "stake-grim"],
+  ...["gear", "bandage", "rise", "tick", "flag", "next", "tent", "letter"],
   ...["horde-wolves", "horde-witches", "horde-breakers", "horde-flood"],
 ];
 

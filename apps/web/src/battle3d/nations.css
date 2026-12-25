@@ -126,14 +126,3 @@
   object-fit: cover;
   object-position: 50% 14%;
 }
-.fb-side-choice {
-  margin-top: 18px;
-  color: var(--dim);
-  font-size: 14px;
-  text-align: center;
-}
-.fb .fb-side-choice button {
-  padding: 8px 0;
-  color: var(--gold);
-  text-decoration: underline;
-}

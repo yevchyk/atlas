@@ -5,6 +5,9 @@ import { Icon } from "./icons";
 
 export const pages = { battles: "Битви", army: "Військо", castle: "Замок", forge: "Кузня" } as const;
 export type Page = keyof typeof pages;
+/** Pages whose first line already says where one is: their title is only read aloud. */
+const quiet: readonly Page[] = ["battles", "army", "castle"];
+const scenes: Record<Page, string> = { battles: "table", army: "camp", castle: "castle", forge: "forge" };
 
 /** The head of the hall and the menu under the thumb. The forge is only for those who run the game. */
 export function HallHead(p: {
@@ -16,9 +19,6 @@ export function HallHead(p: {
   wallet?: ReactNode;
   /** Another name and another place behind it. Null: the page under the menu puts up its own. */
   title?: string | null;
-  /** The page needs the height: the title is only read aloud. */
-  quiet?: boolean;
-  scene?: string;
   /** A place on the map has one way out: back to the map. */
   noMenu?: boolean;
   onPage: (page: Page) => void;
@@ -28,7 +28,7 @@ export function HallHead(p: {
   onLeave?: () => void;
 }) {
   const Title = p.heading ?? (p.onLeave ? "h2" : "h1");
-  const scene = p.title === null ? null : sceneOf(p.scene ?? p.page);
+  const scene = p.title === null ? null : sceneOf(scenes[p.page]);
   return (
     <>
       {scene && <img className="ui-scene" src={scene} alt="" />}
@@ -41,7 +41,7 @@ export function HallHead(p: {
         {p.wallet}
       </header>
       {p.title !== null && (
-        <Title className={p.quiet ? "ui-unseen" : "fb-hall-title"}>{p.title ?? pages[p.page]}</Title>
+        <Title className={quiet.includes(p.page) ? "ui-unseen" : "fb-hall-title"}>{p.title ?? pages[p.page]}</Title>
       )}
       {!p.noMenu && (
         <GameNav

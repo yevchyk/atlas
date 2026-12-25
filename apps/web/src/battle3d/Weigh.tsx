@@ -1,0 +1,41 @@
+import "./battle3d.css";
+import "./march.css";
+
+/** Said only when it is a warning: whoever is stronger sees it on the beam. */
+function warning(share: number): string | null {
+  if (share >= 46) return null;
+  return share >= 37 ? "Вони сильніші" : "Надто сильні: можна втратити всіх";
+}
+
+/** One trough for both: ours grows from the left, theirs from the right. `told`: with the numbers in it. */
+export function Beam({ share, told = false }: { share: number; told?: boolean }) {
+  const own = Math.round(Math.max(0, Math.min(100, share)));
+  const say = (n: number) => told && n >= 14 && `${n}%`;
+  return (
+    <span className={`wg-beam ${told ? "told" : ""}`} role="img" aria-label={`${own}% проти ${100 - own}%`}>
+      <i style={{ flexGrow: own }}>{say(own)}</i>
+      <i style={{ flexGrow: 100 - own }}>{say(100 - own)}</i>
+    </span>
+  );
+}
+
+/** Two armies on one beam: ours in blue, theirs in red, each with its strength and its share of both. */
+export function Weigh(p: { own: number; foe: number; foeName: string }) {
+  const [own, foe] = [Math.round(p.own), Math.round(p.foe)];
+  const share = own + foe === 0 ? 50 : Math.round((100 * own) / (own + foe));
+  const say = own > 0 ? warning(share) : null;
+  return (
+    <div className="wg">
+      <p>
+        <span>
+          Твоє військо <b>{own}</b>
+        </span>
+        <span>
+          {p.foeName} <b>{foe}</b>
+        </span>
+      </p>
+      <Beam share={share} told />
+      {say && <small>{say}</small>}
+    </div>
+  );
+}

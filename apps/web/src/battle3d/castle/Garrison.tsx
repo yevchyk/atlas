@@ -1,6 +1,7 @@
 import { type FortPlan, type FortView, strategyIds } from "@atlas/battle/field";
 import type { Army } from "@atlas/shared";
 import { Sheet } from "../../ui/Sheet";
+import { many } from "../../ui/words";
 import { type Roster, fortRules as rules } from "../data";
 import { SquadPicker } from "../SquadPicker";
 import { doctrines } from "../words";
@@ -21,7 +22,8 @@ export function Garrison(p: {
     <Sheet title="Залога" onClose={p.onClose}>
       <section className="fb-army">
         <SquadPicker
-          title="Твої загони"
+          title="На стіни"
+          say="Торкнись загону, щоб поставити його на стіни"
           home={home}
           known={known}
           squads={garrison}
@@ -29,8 +31,8 @@ export function Garrison(p: {
           onSquads={(squads) => p.onChange({ garrison: squads })}
         />
         <p className="fb-hint">
-          {garrison.length === 0 ? "Твоїх на стінах ще немає. " : "Хто саме тоді вдома, стане на стіни. "}
-          Містяни стануть самі: {militia.join(", ")}.
+          На стінах місце для {many(rules.garrison.most, ["загону", "загонів", "загонів"])}, решта спить. Іменні загони
+          бережуть сили для походів. Містяни стануть самі: {militia.join(", ")}.
         </p>
       </section>
       <section className="fb-army">

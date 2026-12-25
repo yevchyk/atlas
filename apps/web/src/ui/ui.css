@@ -49,10 +49,6 @@
   /* biome-ignore lint/complexity/noImportantStyles: `font:` resets this in each rule that uses it */
   font-variant-numeric: lining-nums !important;
 }
-.fb :is(.fb-score-names span, .fb-points small, .fg-slides output) {
-  /* biome-ignore lint/complexity/noImportantStyles: a clock must not jump */
-  font-variant-numeric: lining-nums tabular-nums !important;
-}
 
 /* The menu under the thumb: five bays on one oak rail, the lit one is where we are. */
 .ui-nav {
@@ -195,17 +191,6 @@
   to {
     transform: translateX(194%);
   }
-}
-.ui-wait {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  margin: 18vh auto 0;
-  font: 700 20px / 1.2 var(--serif);
-  text-align: center;
-}
-.fb-dwellings footer .ui-price {
-  margin-left: auto;
 }
 .ui-crash > div {
   display: grid;
@@ -370,128 +355,6 @@
   text-decoration: none;
 }
 
-/* Buildings of a yard. */
-.ui-houses {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr));
-  gap: 12px;
-  margin-top: 10px;
-}
-.fb .ui-house {
-  position: relative;
-  display: grid;
-  align-content: end;
-  aspect-ratio: 1 / 1.12;
-  text-align: left;
-}
-.ui-house > img {
-  position: absolute;
-  inset: 5px;
-  width: calc(100% - 10px);
-  height: calc(100% - 10px);
-  object-fit: cover;
-  object-position: 50% 30%;
-}
-.ui-house:not(.built) > img {
-  filter: grayscale(0.85) brightness(0.62);
-}
-.ui-house-sign {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  padding-bottom: 30%;
-  color: var(--gold);
-}
-.ui-sheet-art .ui-house-sign {
-  padding-bottom: 6%;
-}
-.ui-house:not(.built) .ui-house-sign {
-  color: var(--dim);
-}
-.ui-house-foot {
-  position: relative;
-  display: grid;
-  gap: 5px;
-  justify-items: center;
-  margin: 5px;
-  padding: 44px 8px 9px;
-  background: linear-gradient(transparent, rgb(20 18 15 / 92%) 52%);
-  text-align: center;
-}
-.ui-house h3 {
-  font-size: 18px;
-  line-height: 1.05;
-}
-.ui-house small {
-  color: #d3d3c6;
-  font-size: 12px;
-  line-height: 1.25;
-}
-.ui-house .fb-bar {
-  width: 100%;
-}
-.ui-house > .ui-seal {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  z-index: 3;
-  min-width: 34px;
-  height: 34px;
-  font-size: 18px;
-}
-.ui-bill {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--line);
-}
-.ui-bill b {
-  font-family: var(--serif);
-  font-size: 17px;
-}
-.ui-bill > span:last-child:not(.ui-price) {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-}
-
-/* The barracks: every kind of fighters in its own place, nothing hides behind the edge. */
-.fb .fb-rank {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  gap: 6px;
-  overflow: visible;
-}
-.fb .fb-rank .fb-card {
-  width: auto;
-  height: auto;
-  aspect-ratio: 0.8;
-}
-.fb-rank .fb-card > img {
-  inset: 5px 5px 31px;
-  width: calc(100% - 10px);
-  height: calc(100% - 36px);
-}
-.fb-rank .fb-card::after,
-.fb-rank .fb-card-class,
-.fb-rank .fb-card-foot small {
-  display: none;
-}
-.fb-rank .fb-card-foot {
-  inset: auto 5px 5px;
-  height: 26px;
-  align-content: center;
-  border-top: 1px solid #0d0b0a;
-  background: linear-gradient(#2b2621, #1d1a17);
-  text-align: center;
-}
-.fb-rank .fb-card-foot b {
-  font: 700 19px / 1 var(--serif);
-}
 /* Who can be met on the map: names matter here as much as faces. */
 .fb-beasts {
   display: grid;

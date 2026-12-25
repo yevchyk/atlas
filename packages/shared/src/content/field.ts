@@ -395,6 +395,8 @@ export const fieldScenarioSchema = z
   .object({
     id: idSchema,
     name: z.string().min(1),
+    /** What to do there, in two or three words. */
+    task: z.string().min(1).max(28).optional(),
     about: z.string().min(1),
     /** The same told to somebody who comes with an army of their own: who stands there and what the ground is like. */
     ground: z.string().min(1).optional(),

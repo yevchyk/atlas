@@ -2,11 +2,19 @@ import type { ArmyView, TroopSources } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { refreshWallet, useWallet } from "../../economy/wallet";
 import { Alarm } from "../../ui/Alarm";
+import { hrefOf } from "../../ui/GameNav";
 import { troubleText } from "../../ui/trouble";
 import { BarracksView } from "../Barracks";
 import type { Roster } from "../data";
 import { server } from "./api";
 import { Leaders } from "./Leaders";
+
+/** House after house: every answer brings the army as it is after it. */
+async function takeAll(ids: readonly string[]): Promise<ArmyView> {
+  let army: ArmyView | null = null;
+  for (const id of ids) army = (await server.take(id)).army;
+  return army ?? server.army();
+}
 
 /** The army as the server knows it. What has gathered in the buildings is counted by the server, not here. */
 export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSources; tab?: string | undefined }) {
@@ -44,6 +52,7 @@ export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSou
         from={from}
         nation={view.nation}
         canChange={view.canChange}
+        leaders={view.leaders}
         army={view.army}
         away={view.away}
         dwellings={view.dwellings}
@@ -53,11 +62,14 @@ export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSou
         tab={tab}
         busy={busy}
         purse={purse}
-        nearby={view.nation && <Leaders leaders={view.leaders} onChange={setView} />}
+        heroes={<Leaders leaders={view.leaders} onChange={setView} />}
         onBreakUp={(id) => act(server.breakUp(id))}
         onNation={(nation) => act(server.chooseNation(nation))}
         onRaise={(id, level) => act(server.raise(id, level).finally(refreshWallet))}
-        onTake={(id) => act(server.take(id).then((r) => r.army))}
+        onTake={(ids) => act(takeAll(ids))}
+        onBattles={() => {
+          window.location.hash = hrefOf.battles;
+        }}
       />
     </>
   );

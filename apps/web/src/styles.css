@@ -161,10 +161,6 @@ body {
   vertical-align: -1px;
 }
 
-.nearby-list {
-  margin-top: 10px;
-}
-
 .wallet-bar {
   display: flex;
   flex-wrap: wrap;

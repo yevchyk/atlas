@@ -180,7 +180,6 @@ export function CastlePage({ admin }: { admin: boolean }) {
       <HallHead
         page="castle"
         {...(town || opening ? { title: null } : {})}
-        quiet={ledger !== null}
         admin={admin}
         heading="h1"
         wallet={<Wallet balances={balances} />}

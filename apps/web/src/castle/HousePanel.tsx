@@ -2,11 +2,10 @@ import type { Balances, CastleBuildingsView, ResourceId } from "@atlas/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { useBack, useEscape } from "../ui/back";
-import { Levels } from "../ui/HouseTile";
+import { Levels } from "../ui/Levels";
 import { Lack, Price, ResourceIcon } from "../ui/Resource";
 import { duration, many } from "../ui/words";
-import type { Work, YardHouse } from "./yard";
-import { yields } from "./yard";
+import { menAt, type Work, type YardHouse, yields } from "./yard";
 import "./panel.css";
 
 export const workNames: Record<Work["what"], string> = {
@@ -43,7 +42,8 @@ function goldLine(income: CastleBuildingsView["income"], weak: boolean, now: num
  */
 export function HousePanel(p: {
   house: YardHouse;
-  income: CastleBuildingsView["income"];
+  /** What the treasury brings; houses of the nation have none. */
+  income?: CastleBuildingsView["income"] | undefined;
   /** After a lost siege the treasury fills slowly. */
   weak: boolean;
   /** Game time, milliseconds. */
@@ -69,7 +69,7 @@ export function HousePanel(p: {
   useEscape(p.onClose);
   useEffect(() => root.current?.focus({ preventScroll: true }), []);
   const lack: readonly ResourceId[] = work?.stop?.why === "lack" ? work.stop.of : [];
-  const men = house.men.reduce((sum, m) => sum + m.n, 0);
+  const men = menAt(house);
   const hall = house.id === "town-hall" && house.level > 0;
 
   return (
@@ -100,7 +100,7 @@ export function HousePanel(p: {
           <ResourceIcon id="gold" />
           <p>
             <b>{house.gold.toLocaleString("uk-UA")} золота</b>
-            <small>{goldLine(p.income, p.weak, now)}</small>
+            {p.income && <small>{goldLine(p.income, p.weak, now)}</small>}
           </p>
           <button
             type="button"

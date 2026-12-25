@@ -22,32 +22,22 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
     return {
       ...castle,
       name: "Замок",
-      owner,
+      foeName: walls > 0 ? "Залога за мурами" : "Залога",
+      hint: `Володіє ${owner}. Візьмеш замок і забереш частину того, що в ньому лежить.`,
       about: (
-        <>
-          <dl className="fb-spoils big">
-            <div>
-              <dt>
-                <Icon name="fence" size={26} />
-                Стіни
-              </dt>
-              <dd>{walls === 0 ? "немає" : walls}</dd>
-            </div>
-            <div>
-              <dt>
-                <Icon name="archer-tower" size={26} />
-                Вежі й гармати
-              </dt>
-              <dd>{towers === 0 ? "немає" : towers}</dd>
-            </div>
-            <div>
-              <dt>Ціна облоги</dt>
-              <dd>
-                <Toll of={cost} />
-              </dd>
-            </div>
-          </dl>
-        </>
+        <ul className="as-walls">
+          <li>
+            <Icon name="fence" size={26} />
+            <b>{walls}</b> стін
+          </li>
+          <li>
+            <Icon name="archer-tower" size={26} />
+            <b>{towers}</b> веж і гармат
+          </li>
+          <li>
+            Облога коштує <Toll of={cost} />
+          </li>
+        </ul>
       ),
     };
   }, [id]);
@@ -57,7 +47,6 @@ export function CastleSiege(p: { id: string; known: Roster; onStarted: (reply: F
       art={<img src={sceneOf("siege") ?? ""} alt="" />}
       look={look}
       attack={(attack) => server.besiege(id, attack)}
-      hint="Візьмеш замок і забереш частину того, що в ньому лежить."
       verb="Почати облогу"
       onStarted={p.onStarted}
     />

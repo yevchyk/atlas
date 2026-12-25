@@ -1,10 +1,12 @@
 import { type Army, type BandView, troopWorth } from "@atlas/shared";
-import { type ReactNode, useState } from "react";
-import { faceOfBand } from "./band";
+import { useMemo, useRef, useState } from "react";
+import { sound } from "../sound/player";
+import { signOf } from "../ui/art";
+import { faceOfBand, Stripes } from "./band";
 import type { Roster } from "./data";
-import { Faces } from "./Faces";
-import { Mini } from "./Mini";
-import { filled, leftAtHome, mostSquads, type OwnSquad } from "./squads";
+import { everybody, mostSquads, type OwnSquad, places } from "./squads";
+import "./battle3d.css";
+import "./march.css";
 
 export const worthOf = (squads: readonly OwnSquad[], known: Roster): number =>
   squads.reduce((sum, s) => {
@@ -12,87 +14,86 @@ export const worthOf = (squads: readonly OwnSquad[], known: Roster): number =>
     return troop ? sum + troopWorth(troop, s.count) : sum;
   }, 0);
 
-/** Squads chosen out of the fighters who are at home. */
+/** The army is asked about again and again: while it is the same, its squads stay the same too. */
+function useSame<T>(fresh: T): T {
+  const kept = useRef(fresh);
+  if (JSON.stringify(kept.current) !== JSON.stringify(fresh)) kept.current = fresh;
+  return kept.current;
+}
+
+/** The whole army, squad by squad. Those with a tick go; a touch leaves one at home or calls it back. */
 export function SquadPicker(p: {
   title: string;
+  /** What a touch does, until the first one. */
+  say: string;
   home: Army;
   /** Squads with a name; those at a battle cannot be chosen. */
   bands?: readonly BandView[];
   known: Roster;
-  squads: OwnSquad[];
+  squads: readonly OwnSquad[];
   most?: number;
   onSquads: (squads: OwnSquad[]) => void;
-  /** What else can be changed together with the squads. */
-  more?: ReactNode;
 }) {
-  const { home, known, squads, bands = [], most = mostSquads } = p;
-  const [editing, setEditing] = useState(false);
-  const left = leftAtHome(home, squads, bands);
-  const faceOf = (id: string | undefined) => {
-    const band = bands.find((b) => b.id === id);
-    return band && faceOfBand(band);
+  const { known, squads, bands = [], most = mostSquads } = p;
+  const all = useSame(everybody(p.home, known.troops, bands));
+  const seats = useMemo(() => places(all, squads), [all, squads]);
+  /** Whom the player has touched last: the line under the squads tells who they are. */
+  const [touched, setTouched] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
+  const about = seats.find((s) => s.key === touched);
+  const bandOf = (s: OwnSquad) => bands.find((b) => b.id === s.band);
+  const turn = (key: string, on: boolean) => {
+    setTouched(key);
+    setFull(!on && squads.length >= most);
+    if (!on && squads.length >= most) return;
+    sound.play("tap");
+    p.onSquads(seats.filter((s) => (s.key === key ? !on : s.on)).map((s) => s.squad));
   };
-  const waiting = bands.filter((b) => b.battleId === null && !squads.some((s) => s.band === b.id));
-  const add = (squad: OwnSquad) => squads.length < most && p.onSquads([...squads, squad]);
+  const troop = about && known.troops[about.squad.troop];
+  const band = about && bandOf(about.squad);
   return (
-    <>
-      <div className="fb-army-head">
+    <section className="mr">
+      <div>
         <h2>{p.title}</h2>
-        <span>сила {Math.round(worthOf(squads, known))}</span>
-        <button type="button" onClick={() => setEditing((e) => !e)}>
-          {editing ? "Готово" : "Змінити"}
-        </button>
+        <span>
+          {squads.length} із {Math.min(seats.length, most)}
+        </span>
       </div>
-      {!editing && <Faces squads={squads} bands={bands} known={known} side="own" />}
-      {editing && (
-        <div className="fb-cards">
-          {squads.map((s, k) => (
-            <Mini
-              key={s.band ?? `${s.troop}-${k}`}
-              id={s.troop}
-              known={known}
-              count={s.count}
-              band={faceOf(s.band)}
-              mark="minus"
-              onTap={() => p.onSquads(squads.filter((_, j) => j !== k))}
-            />
-          ))}
-        </div>
-      )}
-      {editing && (
-        <div className="fb-pool">
-          {waiting.map((b) => {
-            const squad = filled(b, left, known.troops);
-            return (
-              <Mini
-                key={b.id}
-                id={b.troop}
-                known={known}
-                count={squad.count}
-                band={faceOfBand(b)}
-                mark="plus"
-                onTap={() => add(squad)}
-              />
-            );
-          })}
-          {Object.entries(left)
-            .filter(([id, n]) => n > 0 && known.troops[id])
-            .map(([id, n]) => {
-              const count = Math.min(n, known.troops[id]?.count ?? 1);
-              return (
-                <Mini
-                  key={id}
-                  id={id}
-                  known={known}
-                  count={count}
-                  mark="plus"
-                  onTap={() => add({ troop: id, count })}
-                />
-              );
-            })}
-        </div>
-      )}
-      {editing && p.more}
-    </>
+      <ul>
+        {seats.map(({ key, squad, on }) => {
+          const named = bandOf(squad);
+          const name = named?.name ?? known.troops[squad.troop]?.name;
+          const url = known.portraits[squad.troop];
+          return (
+            <li key={key}>
+              <button
+                type="button"
+                className={on ? "on" : ""}
+                aria-pressed={on}
+                aria-label={`${name}, ${squad.count}`}
+                onClick={() => turn(key, on)}
+              >
+                {url && <img src={url} alt="" draggable={false} />}
+                {on && <img className="mr-tick" src={signOf("tick") ?? ""} alt="" />}
+                {named && <Stripes rank={faceOfBand(named).rank} />}
+                <b>{squad.count}</b>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p aria-live="polite">
+        {full ? (
+          `Більше ${most} загонів поле не вмістить`
+        ) : about && troop ? (
+          <>
+            <b>{band?.name ?? troop.name}</b>
+            {band && `, ${troop.name.toLowerCase()}`}, сила {Math.round(troopWorth(troop, about.squad.count))}
+          </>
+        ) : (
+          p.say
+        )}
+      </p>
+    </section>
   );
 }

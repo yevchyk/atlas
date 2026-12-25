@@ -223,8 +223,6 @@ export function OnlineHall({
         admin={admin}
         heading="h1"
         title={place ? null : undefined}
-        // The plan of the castle needs the whole height, and the menu says where one is.
-        quiet={page === "castle"}
         noMenu={place}
         wallet={<Wallet balances={balances} />}
         onPage={(to) => {
@@ -265,11 +263,7 @@ export function OnlineHall({
       )}
       {forged && page === "battles" && !place && <OnlineBattles known={known} onOpen={openBattle} onStarted={enter} />}
       {forged && page === "battles" && lair && <LairBattle id={lair} known={known} onStarted={enter} />}
-      {forged && page === "army" && (
-        <div className="fb-hall-body">
-          <OnlineArmy known={known} from={from} tab={tab} />
-        </div>
-      )}
+      {forged && page === "army" && <OnlineArmy known={known} from={from} tab={tab} />}
       {forged && page === "forge" && admin && (
         <div className="fb-hall-forge">
           <Forge store={store} onTry={(f) => tryOut(f).catch(() => setTrouble("Поле не завантажилось."))} />

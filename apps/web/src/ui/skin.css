@@ -49,13 +49,10 @@
 /* Panels */
 .fb-panel,
 .ui-panel,
-.fb-going article,
-.fb-first,
 .fb-teacher,
 .fb .fb-missed,
 .gh .notice,
 .fb .gh-say,
-.hs-gold,
 .hs-market,
 .hs-said {
   border: 0 solid transparent;
@@ -174,7 +171,6 @@
 /* Nests for things and for touches. */
 .ui-slot,
 .fb .fb-spell,
-.fb .fb-conditions button,
 .fb .fc-tools button,
 .fb .fb-leaders button,
 .fb .hs-choice button,
@@ -187,7 +183,6 @@
 }
 .ui-slot.on,
 .fb .fb-spell.on,
-.fb .fb-conditions button.on,
 .fb .fc-tools button.on,
 .fb .fb-leaders button.on,
 .fb .hs-choice button.on {
@@ -220,17 +215,13 @@
 
 /* The picture lies in the well, the frame over its edges. */
 .ui-framed,
-.fb .fb-card,
-.fb .ui-house,
-.fb .fb-scenarios button {
+.fb .fb-card {
   position: relative;
   border: 0 solid transparent;
   background: #171512;
 }
 .ui-framed::before,
-.fb .fb-card::before,
-.fb .ui-house::before,
-.fb .fb-scenarios button::before {
+.fb .fb-card::before {
   content: "";
   position: absolute;
   z-index: 2;
@@ -257,8 +248,7 @@
 .fb-big-card[data-rank="4"]::before {
   border-image-source: var(--f-card-4);
 }
-.fb .fb-card.chosen::before,
-.fb .fb-scenarios button.on::before {
+.fb .fb-card.chosen::before {
   border-image-source: var(--f-card-2);
 }
 
@@ -331,11 +321,6 @@
   font: 800 15px / 1 var(--serif);
   font-style: normal;
   font-size-adjust: none;
-}
-.ui-rule {
-  height: 8px;
-  border: 0;
-  background: var(--f-divider) center / 100% 100% no-repeat;
 }
 /* A face in a round frame; the window of the ring is a little narrower than the ring. */
 .ui-ring {

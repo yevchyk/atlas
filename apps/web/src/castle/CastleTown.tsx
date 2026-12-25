@@ -7,7 +7,7 @@ import { ChosenHouse, type Household } from "./ChosenHouse";
 import { type Doings, take } from "./doings";
 import { workNames } from "./HousePanel";
 import { useNow } from "./now";
-import { advised, affordable, type YardHouse, yardOf } from "./yard";
+import { advised, affordable, menAt, type YardHouse, yardOf } from "./yard";
 
 /** So many hammers over the town have a name beside them: the advice comes first, the rest is only marked. */
 const named = 3;
@@ -36,7 +36,7 @@ export interface CastleTownProps extends Household, Doings {
 
 function markOf(h: YardHouse, best: ReadonlySet<string>, now: number): { mark: Mark | null; says: string | null } {
   if (h.calls) return { mark: { is: "gold", n: h.gold }, says: `забрати ${h.gold} золота` };
-  const men = h.men.reduce((sum, m) => sum + m.n, 0);
+  const men = menAt(h);
   if (men > 0) return { mark: { is: "men", n: men }, says: `забрати бійців: ${men}` };
   if (h.works) {
     const { from, until } = h.works;

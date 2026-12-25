@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { Price } from "../ui/Resource";
 import { Ring } from "../ui/Ring";
 import { Sheet } from "../ui/Sheet";
-import { BandNewsList } from "./Bands";
+import { BandNewsList } from "./BandNews";
 import { dwellings, firstPay, type Roster, rules } from "./data";
 import { Icon } from "./icons";
 import { time } from "./time";

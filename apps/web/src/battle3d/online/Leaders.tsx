@@ -37,11 +37,7 @@ export function LeadersView(p: {
   }
   return (
     <section className="ld">
-      <h2>Хто веде</h2>
-      <p className="fb-hint">
-        Кожен веде одну битву, тож із героями можна вести кілька водночас. З кожною битвою герой росте: сильнішає його
-        дар, більшає мани, відкриваються нові чари.
-      </p>
+      <p className="fb-hint">Кожен веде одну битву. З кожною сильнішає його дар, більшає мани й чарів.</p>
       <ul>
         {p.leaders.map((l) => (
           <li key={l.id} className="ui-slot">

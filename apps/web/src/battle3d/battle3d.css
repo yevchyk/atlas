@@ -1063,65 +1063,8 @@
   text-align: center;
   text-decoration: none;
 }
-.fb-barracks {
-  display: grid;
-  gap: 22px;
-}
-.fb-barracks > section {
-  min-width: 0;
-}
 .fb-hall-body .fb-cards {
   padding-inline: 0;
-}
-.fb-barracks .fb-cards {
-  padding: 8px 0 2px;
-}
-.fb-dwellings {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-.fb-dwellings article {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  gap: 9px;
-  padding: 13px 14px;
-  border-radius: 2px;
-  border: 1px solid var(--line);
-  background: #2a2723;
-}
-.fb-dwellings article.built {
-  background: #2f2b26;
-}
-/* A building that is not there yet is a memory of one: no colour, no light in the windows. */
-.fb-building {
-  display: block;
-  width: calc(100% + 28px);
-  aspect-ratio: 16 / 8;
-  margin: -13px -14px 2px;
-  object-fit: cover;
-  object-position: 50% 60%;
-  filter: grayscale(0.85) brightness(0.7);
-  -webkit-mask: linear-gradient(#000 72%, transparent);
-  mask: linear-gradient(#000 72%, transparent);
-}
-.built .fb-building {
-  filter: none;
-}
-.fb-dwellings header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0;
-}
-.fb-dwellings h3 {
-  font-size: 18px;
-}
-.fb-dwellings p {
-  color: var(--dim);
-  font-size: 13px;
 }
 .fb-levels {
   display: flex;
@@ -1136,51 +1079,6 @@
 .fb-levels i.full {
   background: var(--gold);
 }
-.fb-coming {
-  display: grid;
-  grid-template-columns: 40px 1fr auto;
-  gap: 10px;
-  align-items: center;
-}
-.fb-coming button {
-  display: block;
-}
-.fb-coming img {
-  display: block;
-  width: 40px;
-  height: 48px;
-  object-fit: cover;
-  object-position: 50% 14%;
-  border-radius: 2px;
-}
-.fb-coming b,
-.fb-coming small {
-  display: block;
-}
-.fb-coming small {
-  color: var(--dim);
-  font-size: 12px;
-}
-.fb-coming .fb-bar {
-  display: block;
-  width: 100%;
-  margin-top: 5px;
-}
-.fb-coming strong {
-  min-width: 26px;
-  text-align: right;
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
-}
-.fb-dwellings footer {
-  display: flex;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: auto;
-  padding: 4px 0 0;
-  border: 0;
-}
 .fb-hall-forge {
   position: relative;
   grid-row: 4 / 6;
@@ -1190,9 +1088,6 @@
 .fb-hint {
   color: var(--dim);
   font-size: 13px;
-}
-.fb-barracks > section > .fb-hint {
-  margin-top: 6px;
 }
 .fb-hall-body > h2,
 .fb-hall-body > section > h2 {
@@ -1287,76 +1182,6 @@ div.fb-trouble {
 }
 .fb-hall:not(:has(.fb-hall-body)) > .fb-trouble {
   align-self: center;
-}
-/* The painted table behind the page: its map stays open, and battles are plates laid on it. */
-.fb-going {
-  display: grid;
-  gap: 8px;
-  align-content: end;
-  min-height: 25dvh;
-  padding: 13dvh 0 16px;
-  box-sizing: border-box;
-}
-.fb-going article {
-  position: relative;
-  width: min(100%, 400px);
-  box-sizing: border-box;
-  margin: 0 auto;
-}
-.fb .fb-going-open {
-  display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  padding: 7px 58px 7px 6px;
-  text-align: left;
-}
-.fb-going .ui-ring {
-  width: 74px;
-  margin: -4px 0;
-}
-.fb-going b {
-  display: block;
-  overflow: hidden;
-  font: 700 18px / 1.15 var(--serif);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.fb-going small {
-  display: block;
-  margin: 1px 0 4px;
-  color: #e0d3bc;
-  font-size: 14.5px;
-}
-.fb-going em {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  justify-items: center;
-  font: 700 15px / 1 var(--serif);
-  white-space: nowrap;
-}
-.fb-going .fb-bar {
-  width: 100%;
-}
-.fb .fb-going-flag {
-  position: absolute;
-  top: 0;
-  right: 6px;
-  bottom: 0;
-  width: 48px;
-  display: grid;
-  place-items: center;
-}
-.fb-going footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 0 12px 10px;
-  border: 0;
-  font: 700 17px / 1 var(--serif);
 }
 .fb-missed {
   position: absolute;

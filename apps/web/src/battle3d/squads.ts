@@ -40,10 +40,10 @@ export function within(squads: readonly OwnSquad[], troops: Record<string, Troop
 }
 
 /**
- * The strongest army that can be sent: full squads first, small remainders only while there is room. Squads with
+ * Everybody who can be sent, squad by squad, the strongest first: full squads, then small remainders. Squads with
  * a name take recruits before anybody else and are worth more than their number.
  */
-export function strongest(army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] {
+export function everybody(army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] {
   const named: Array<OwnSquad & { worth: number }> = [];
   for (const band of bands) {
     const troop = troops[band.troop];
@@ -63,6 +63,40 @@ export function strongest(army: Army, troops: Record<string, Troop>, bands: read
   });
   return [...named, ...nameless]
     .sort((a, b) => b.worth - a.worth || a.troop.localeCompare(b.troop))
-    .slice(0, mostSquads)
     .map(({ worth: _, ...squad }) => squad);
+}
+
+/** The strongest army that can be sent at once. */
+export const strongest = (army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] =>
+  everybody(army, troops, bands).slice(0, mostSquads);
+
+/**
+ * All squads in their places, with a mark on the chosen ones: a place never moves while others are called or left.
+ * Two squads may be just alike, so one that was chosen here is known by itself, any other by its kind and number.
+ * Chosen squads that cannot be found at home any more come last.
+ */
+export function places(
+  all: readonly OwnSquad[],
+  chosen: readonly OwnSquad[],
+): Array<{ key: string; squad: OwnSquad; on: boolean }> {
+  const seats = all.map((squad) => ({ squad, on: false }));
+  const alike = (a: OwnSquad, b: OwnSquad) => a.troop === b.troop && a.band === b.band;
+  const take = (fits: (at: OwnSquad, s: OwnSquad) => boolean) => (s: OwnSquad) => {
+    const seat = seats.find((x) => !x.on && fits(x.squad, s));
+    if (!seat) return true;
+    seat.on = true;
+    if (seat.squad.count !== s.count) seat.squad = s;
+    return false;
+  };
+  const rest = chosen
+    .filter(take((a, b) => a === b))
+    .filter(take((a, b) => alike(a, b) && a.count === b.count))
+    .filter(take(alike));
+  const nth = new Map<string, number>();
+  return [...seats, ...rest.map((squad) => ({ squad, on: true }))].map((seat) => {
+    const id = seat.squad.band ?? seat.squad.troop;
+    const k = nth.get(id) ?? 0;
+    nth.set(id, k + 1);
+    return { key: `${id}-${k}`, ...seat };
+  });
 }

@@ -1,0 +1,321 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
+/* Fields to choose from stand in one row; the chosen one is wider. */
+.fb-versus {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+}
+.fb-versus img {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 60%;
+  height: 92%;
+  object-fit: cover;
+  object-position: 50% 14%;
+  clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%);
+}
+.fb-versus img + img {
+  inset: 0 0 auto auto;
+  clip-path: polygon(34.8% 0, 100% 0, 100% 100%, 6.8% 100%);
+}
+.fb-versus::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 44%, rgb(24 21 18 / 80%) 72%, #181512 92%);
+}
+
+/* News and battles that are over. */
+.fb .fb-notes ul,
+.fb .fb-past {
+  display: grid;
+  margin-top: 10px;
+  padding: 8px 18px;
+  list-style: none;
+}
+.fb-notes li,
+.fb-past li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+}
+.fb-notes li + li,
+.fb-past li + li {
+  border-top: 1px solid var(--line);
+}
+.fb-notes li svg,
+.fb-past li svg {
+  flex: none;
+  color: var(--gold);
+}
+.fb-notes li span,
+.fb-past li span {
+  flex: 1;
+  display: grid;
+}
+.fb-notes li small,
+.fb-past li small {
+  color: var(--dim);
+  font-size: 14.5px;
+}
+.fb-notes li b,
+.fb-past li b {
+  font: 700 17px / 1.15 var(--serif);
+}
+.fb .fb-past button {
+  padding: 8px 0 8px 12px;
+  color: var(--gold);
+}
+
+/* How strong an enemy is asked for: three plates, each with its prize. */
+.fb-stakes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.fb .fb-stakes button {
+  display: grid;
+  grid-template-rows: 34px 1fr auto;
+  gap: 4px;
+  align-items: center;
+  justify-items: center;
+  min-height: 74px;
+  padding: 6px 4px 8px;
+  text-align: center;
+}
+.fb-stakes b {
+  font: 700 15.5px / 1.05 var(--serif);
+  text-wrap: balance;
+}
+.fb-stakes .ui-price {
+  flex-wrap: wrap;
+  gap: 0 6px;
+  justify-content: center;
+  font-size: 14px;
+}
+.fb-stakes .ui-price > span:first-child {
+  flex-basis: 100%;
+  justify-content: center;
+  font-size: 17px;
+}
+
+/* The table of battles: what waits lies on the map, the fields to train on lie below it. */
+.fb-hall-body.bt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* A row that scrolls sideways has no smallest height of its own. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 8px;
+  width: min(560px, 100%);
+  padding: 0 4px 14px;
+  -webkit-mask: none;
+  mask: none;
+}
+.bt-deck {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+/* The map of the painting ends at 46 percent of the page, and so does the free place above the board. */
+.bt-deck article {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: end;
+  box-sizing: border-box;
+  height: calc(46dvh + 6px);
+  scroll-snap-align: center;
+}
+.bt-deck .bare {
+  height: calc(46dvh - 60px);
+}
+.bt-head {
+  display: grid;
+  gap: 1px;
+  padding: 7px 8px 0;
+  text-align: center;
+  text-shadow:
+    0 2px 3px #000,
+    0 0 16px #000;
+}
+.fb .bt-head .cp-line {
+  margin: 0 40px;
+  color: var(--gold);
+  font-size: 17px;
+}
+.fb .bt-head h2 {
+  margin: 0;
+  font: 800 29px / 1.04 var(--serif);
+  text-wrap: balance;
+}
+.bt-board {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto auto;
+  gap: 11px;
+  align-items: center;
+  min-height: 66px;
+  box-sizing: border-box;
+  padding: 1px 6px 1px 7px;
+}
+.bt-board .ui-ring {
+  width: 70px;
+  margin: -6px -3px -4px;
+}
+.bt-board > span:not(.ui-ring, .wg-beam) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font: 700 17px / 1 var(--serif);
+  white-space: nowrap;
+}
+.fb .bt-board > button:not(.fb-quiet) {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: var(--f-post) left center / 3px 78% no-repeat;
+}
+.bt-board.sure {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  padding-left: 18px;
+}
+.bt-board.sure b {
+  font: 700 19px / 1.1 var(--serif);
+}
+.bt-dots {
+  display: flex;
+  justify-content: center;
+  margin: -6px 0;
+}
+.fb .bt-dots button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+}
+.bt-dots button::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  border: 1.5px solid var(--gold);
+}
+.bt-dots .on::before {
+  background: var(--gold);
+}
+
+.bt-fields {
+  padding: 9px 12px 7px;
+}
+.bt-fields header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 4px 3px;
+}
+.fb .bt-fields h2 {
+  margin: 0;
+  padding: 0;
+  border-image: none;
+  font: 700 20px / 1.1 var(--serif);
+  filter: none;
+}
+.fb .bt-fields ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-fields li {
+  background: linear-gradient(90deg, transparent, #5d5143 10%, #5d5143 90%, transparent) top / 100% 1px no-repeat;
+}
+.fb .bt-fields li > button:first-child {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 22px;
+  gap: 13px;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  color: var(--ink);
+  text-align: left;
+}
+.bt-fields li b,
+.bt-fields li small {
+  display: block;
+}
+.bt-fields li b {
+  font: 700 17.5px / 1.1 var(--serif);
+  text-wrap: balance;
+}
+.bt-fields li small {
+  margin-top: 2px;
+  color: var(--dim);
+  font: 500 15px / 1.15 var(--sans);
+}
+.bt-ground {
+  position: relative;
+  display: block;
+  height: 50px;
+}
+.bt-ground > img {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  object-fit: cover;
+}
+.bt-ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 0 solid transparent;
+  border-image: var(--f-card-1) 70 / 9px stretch;
+}
+.bt-first {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+.fb .bt-fields .bt-first > button:first-child {
+  grid-template-columns: 38px minmax(0, 1fr);
+  min-height: 52px;
+  padding-left: 4px;
+}
+.bt-first b {
+  display: inline;
+}
+.fb .bt-first > button:last-child {
+  display: grid;
+  place-items: center;
+}
+.bt > section:not(.bt-fields) {
+  margin: 8px 4px 0;
+}
+/* A wide screen: the map at the left hand, the lists at the right. */
+@media (min-aspect-ratio: 1 / 1) {
+  .fb-hall:has(.bt) .ui-scene {
+    width: 66%;
+    object-position: 50% 24%;
+    -webkit-mask: linear-gradient(90deg, #000 72%, transparent);
+    mask: linear-gradient(90deg, #000 72%, transparent);
+  }
+  .fb-hall:has(.bt)::before {
+    background: none;
+  }
+  .fb-hall-body.bt,
+  .fb-hall:has(.bt) > .cp-keys {
+    width: min(470px, 47vw);
+    margin: 0 max(3vw, env(safe-area-inset-right)) 0 auto;
+  }
+  .bt-deck article,
+  .bt-deck .bare {
+    height: auto;
+    row-gap: 12px;
+    padding-bottom: 6px;
+  }
+}

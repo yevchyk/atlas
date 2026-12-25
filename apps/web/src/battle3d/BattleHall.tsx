@@ -6,7 +6,6 @@ import { Barracks } from "./Barracks";
 import { DemoCastle } from "./castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios } from "./data";
 import { FieldBattle } from "./FieldBattle";
-import { FieldPicker, facesOf, Versus } from "./FieldPicker";
 import { Forge } from "./forge/Forge";
 import { LocalFieldGame } from "./game";
 import { HallHead, type Page } from "./HallHead";
@@ -14,6 +13,8 @@ import { Mini } from "./Mini";
 import { mapSource } from "./online/NewBattle";
 import { FirstBattle } from "./school/FirstBattle";
 import { FirstCard } from "./school/FirstCard";
+import { Fields, Head } from "./Table";
+import { facesOf, Versus } from "./Versus";
 import "./battle3d.css";
 
 type SideId = "attacker" | "defender";
@@ -97,6 +98,10 @@ export function BattleHall({
     }
   };
 
+  const choose = (id: string) => {
+    setPick(id);
+    setArmies({});
+  };
   if (first) return <FirstBattle known={known} next="До битв" onLeave={() => setFirst(false)} />;
   if (running) {
     return (
@@ -116,12 +121,8 @@ export function BattleHall({
 
   return (
     <div className="fb fb-hall">
-      <HallHead page={page} quiet={page === "castle"} admin={admin} onPage={setPage} onLeave={onLeave} />
-      {page === "army" && (
-        <div className="fb-hall-body">
-          <Barracks known={known} />
-        </div>
-      )}
+      <HallHead page={page} admin={admin} onPage={setPage} onLeave={onLeave} />
+      {page === "army" && <Barracks known={known} onBattles={() => setPage("battles")} />}
       {page === "castle" && <DemoCastle known={known} onDrill={(map, siege) => setRunning(run(map, siege, known))} />}
       {page === "forge" && (
         <div className="fb-hall-forge">
@@ -130,18 +131,23 @@ export function BattleHall({
       )}
       {page !== "battles" ? null : (
         <>
-          <div className="fb-hall-body fb-table">
-            <div className="fb-going" />
-            <FieldPicker
-              onPick={(id) => {
-                setPick(id);
-                setArmies({});
-              }}
-            />
-            <FirstCard onStart={() => setFirst(true)} />
+          <div className="fb-hall-body bt">
+            <div className="bt-deck">
+              <article className="bare">
+                {scenarios[0] && <Head over="Наступний бій" name={scenarios[0].name} />}
+              </article>
+            </div>
+            <Fields onPick={choose}>
+              <FirstCard onStart={() => setFirst(true)} />
+            </Fields>
             {trouble && <Alarm text="Поле не завантажилось. Перевір зв'язок і спробуй ще раз." />}
             <small className="fb-source">{mapSource}</small>
           </div>
+          <footer className="cp-keys">
+            <button type="button" className="fb-main wide" onClick={() => choose(scenarios[0]?.id ?? "")}>
+              Зібрати військо
+            </button>
+          </footer>
           {scenario && (
             <Planned
               key={scenario.id}
