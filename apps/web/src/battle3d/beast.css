@@ -1,0 +1,181 @@
+/* A beast met for the first time: the creature itself, and the page of the journal where it is written down. */
+.fb.met {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #14110f;
+  color: #211d19;
+}
+.met[open] {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  animation: mm-in 0.22s ease-out;
+}
+.met-art {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.met-art > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.met-art :is(img, canvas) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+.met-page {
+  position: relative;
+  display: grid;
+  align-content: start;
+  width: min(480px, calc(100% - 4px));
+  box-sizing: border-box;
+  margin: -18px auto max(2px, env(safe-area-inset-bottom));
+  padding: 14px 14px 12px 34px;
+  border: 0 solid transparent;
+  border-image: var(--f-panel-light) 60 fill / 17px stretch;
+  animation: met-rise 0.28s ease-out;
+}
+/* The page is sewn into the journal. */
+.met-page::before {
+  content: "";
+  position: absolute;
+  inset: 16px auto 16px -3px;
+  width: 32px;
+  background: var(--f-binding) 0 0 / 32px 128px repeat-y;
+  -webkit-mask: linear-gradient(90deg, #000 70%, transparent);
+  mask: linear-gradient(90deg, #000 70%, transparent);
+}
+.met-page > small {
+  color: #782b21;
+  font: 700 18px / 1.2 var(--serif);
+}
+.fb .met-page > h2 {
+  margin: 0;
+  padding: 0;
+  max-width: 60%;
+  border-image: none;
+  color: #211d19;
+  font: 800 33px / 1.02 var(--serif);
+  text-align: left;
+  text-shadow: none;
+  filter: none;
+}
+.met-page > p {
+  margin: 8px 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #806349;
+  color: #33291f;
+  font: italic 500 16px / 1.25 var(--sans);
+}
+/* The same painting as an ink study: no colour, hard darks, the paper shines through. */
+.met-sketch {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 146px;
+  height: 116px;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+  -webkit-mask: radial-gradient(closest-side, #000 66%, transparent);
+  mask: radial-gradient(closest-side, #000 66%, transparent);
+  animation: met-draw 0.42s 0.2s ease-out backwards;
+}
+.met-sketch > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 14%;
+  filter: url("#met-ink");
+}
+.fb .met-page > ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.met-page li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-height: 50px;
+  font: 700 17px / 1.15 var(--serif);
+  animation: met-draw 0.24s ease-out backwards;
+}
+.met-page li:nth-child(1) {
+  animation-delay: 0.3s;
+}
+.met-page li:nth-child(2) {
+  animation-delay: 0.39s;
+}
+.met-page li:nth-child(3) {
+  animation-delay: 0.48s;
+}
+.met-page li > img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.met-page li > .ui-ring {
+  width: 46px;
+}
+.fb .met-page > .fb-main {
+  min-height: 58px;
+}
+@keyframes met-rise {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+}
+@keyframes met-draw {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-height: 700px) {
+  .met-page li {
+    min-height: 40px;
+  }
+  .met-page li > img,
+  .met-page li > .ui-ring {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .met[open] {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+  .met-art {
+    -webkit-mask: linear-gradient(90deg, #000 78%, transparent);
+    mask: linear-gradient(90deg, #000 78%, transparent);
+  }
+  .met-page {
+    align-self: center;
+    width: min(440px, 50vw);
+    margin: 0 max(3vw, env(safe-area-inset-right)) 0 -24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .met[open],
+  .met-page,
+  .met-page li,
+  .met-sketch {
+    animation: none;
+  }
+}

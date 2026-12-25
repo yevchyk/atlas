@@ -10,6 +10,7 @@ import { Details } from "./Details";
 import { dwellings, type Roster, rules, stakes } from "./data";
 import { Icon } from "./icons";
 import { NamedMoment } from "./NamedMoment";
+import { NewBeast, unmet } from "./NewBeast";
 import { time } from "./time";
 import { whyLost, whyWon } from "./why";
 import { resourceNames } from "./words";
@@ -46,6 +47,8 @@ export function Result(p: {
   const { view, side, roster, spoils } = p;
   const [open, setOpen] = useState(false);
   const [letter, setLetter] = useState(false);
+  /** Beasts beaten for the first time: each has its page before the rest is counted. */
+  const [news, setNews] = useState(() => unmet(spoils?.firsts));
   const won = view.winner === side;
   const draw = view.winner === "draw";
   const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
@@ -116,7 +119,11 @@ export function Result(p: {
       </div>
       {open && <Details {...p} onClose={() => setOpen(false)} />}
       {letter && <Letter card={cardOf(p)} onClose={() => setLetter(false)} />}
-      {spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />}
+      {news[0] ? (
+        <NewBeast key={news[0]} id={news[0]} known={roster} onClose={() => setNews((all) => all.slice(1))} />
+      ) : (
+        spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />
+      )}
     </div>
   );
 }
