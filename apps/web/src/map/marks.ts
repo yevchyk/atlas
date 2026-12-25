@@ -10,10 +10,14 @@ export interface Mark {
   face?: string | undefined;
   /** What the seal says: a level, "+5". */
   seal?: string | undefined;
-  tone?: "own" | "foe" | "calm" | "far";
+  tone?: "own" | "foe" | "calm";
+  /** Within reach of the player, or not yet. */
+  light?: "lit" | "dim";
 }
-const SIDE = 232;
-const parts = ["place", "face", "seal", "tone"] as const;
+/** A sign is a square of so many pixels of its picture. */
+export const MARK_SIDE = 232;
+const SIDE = MARK_SIDE;
+const parts = ["place", "face", "seal", "tone", "light"] as const;
 
 /** The name of a sign carries all that is on it, so equal signs are painted once. */
 export const markName = (m: Mark): string => `mark|${parts.map((p) => m[p] ?? "").join("|")}`;
@@ -26,11 +30,25 @@ async function picture(url: string | null): Promise<HTMLImageElement | null> {
   return img;
 }
 
-const rims = { own: "#94d3df", foe: "#c2452d", calm: "#d8b878", far: "#8d857a" } as const;
+const rims = { own: "#94d3df", foe: "#c2452d", calm: "#d8b878" } as const;
+
+/** The light of the circle on the ground under a sign. */
+function glow(c: CanvasRenderingContext2D): void {
+  c.save();
+  c.translate(SIDE / 2, SIDE - 40);
+  c.scale(1, 0.36);
+  const light = c.createRadialGradient(0, 0, 0, 0, 0, SIDE / 2);
+  light.addColorStop(0, "rgb(255 224 150 / 95%)");
+  light.addColorStop(0.55, "rgb(255 205 110 / 55%)");
+  light.addColorStop(1, "rgb(255 205 110 / 0%)");
+  c.fillStyle = light;
+  c.fillRect(-SIDE / 2, -SIDE / 2, SIDE, SIDE);
+  c.restore();
+}
 
 /** Paints one sign by its name without "mark|". */
 export async function markOf(name: string): Promise<ImageData | null> {
-  const [place = "", face = "", seal = "", tone = "calm"] = name.split("|");
+  const [place = "", face = "", seal = "", tone = "calm", light = ""] = name.split("|");
   const [art, portrait, ring, badge] = await Promise.all([
     picture(placeOf(place)),
     picture(face ? anyPortraitOf(face) : placeOf(place) ? null : buildingOf(place)),
@@ -41,8 +59,9 @@ export async function markOf(name: string): Promise<ImageData | null> {
   canvas.width = canvas.height = SIDE;
   const c = canvas.getContext("2d");
   if (!c) return null;
+  if (light === "lit") glow(c);
   if (art) {
-    if (tone === "far") c.filter = "saturate(0.72) brightness(0.92)";
+    if (light === "dim") c.filter = "saturate(0.6) brightness(0.86)";
     const k = Math.min(SIDE / art.naturalWidth, SIDE / art.naturalHeight);
     const [w, h] = [art.naturalWidth * k, art.naturalHeight * k];
     c.drawImage(art, (SIDE - w) / 2, SIDE - h, w, h);

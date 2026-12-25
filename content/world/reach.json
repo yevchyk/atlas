@@ -1,0 +1,5 @@
+{
+  "note": "The hand of a player: one circle on the map for everything. Whatever lies in it can be taken: a chest, a lair, fighters who wait, an own outpost, a handful from a mill, the seal of a sight. The screen counts metres. The server knows only the cell of a player and never a point, so it lets in everything `cellSteps` cells away: that always covers the circle (one step is 182 m at the least).",
+  "metres": 150,
+  "cellSteps": 1
+}

@@ -2,9 +2,10 @@ import type { NearbyObjectView, OutpostSite, OutpostView, StepView } from "@atla
 import { describe, expect, it } from "vitest";
 import objectsJson from "../../../../content/world/objects.json";
 import { signOf, thingOf } from "../ui/art";
-import { around } from "./around";
+import { around, cardsOf, signsOf } from "./around";
 import { findRules } from "./finds";
 import { placeColor, placeName, placeSign } from "./places";
+import { REACH, way } from "./reach";
 import { nextStep } from "./Steps";
 
 const here = { lat: 50.62, lng: 26.25 };
@@ -28,7 +29,7 @@ const site: OutpostSite = {
 };
 const post = (id: string, ready: OutpostView["ready"], dLat = 0) =>
   ({ id, lat: here.lat + dLat, lng: here.lng, ready }) as OutpostView;
-const spotted = { outposts: [], site: null, opened: new Set<string>() };
+const spotted = { outposts: [], site: null, opened: new Set<string>(), emptied: new Set<string>() };
 
 describe("places on the map", () => {
   it("every old thing from a chest is painted, and so is the diary", () => {
@@ -37,14 +38,46 @@ describe("places on the map", () => {
     expect(signOf("book")).toBeTruthy();
   });
 
-  it("a chest opens from near by, a mill only tells about itself", () => {
-    const list = around(here, null, [thing("m", "sawmill"), thing("a", "chest"), thing("b", "chest", 0.02)], []);
+  it("one circle for everything: a chest opens in it, a mill gives a handful, the same thing further off waits", () => {
+    const mill = (id: string, dLat = 0) => ({ ...thing(id, "sawmill", dLat), handful: { wood: 12 } });
+    const [edge, over] = [(REACH - 5) / 111_195, (REACH + 5) / 111_195];
+    const things = [mill("m"), thing("a", "chest", edge), thing("b", "chest", over), mill("n", over)];
+    const list = around(here, null, things, []);
     expect(list.map((a) => [a.key, a.open])).toEqual([
       ["chest:a", true],
-      ["place:m", false],
+      ["place:m", true],
       ["chest:b", false],
+      ["place:n", false],
     ]);
     expect(list[0]?.spot).toEqual({ id: "a", object: "chest", level: 2 });
+    expect([way(REACH), way(REACH + 90)]).toEqual(["У твоєму колі", "Іти 90 м"]);
+  });
+
+  it("a mill that has given its handful only tells about itself", () => {
+    const mill = { ...thing("m", "sawmill"), handful: { wood: 12 } };
+    const open = (emptied: string[]) => around(here, null, [mill], [], { ...spotted, emptied: new Set(emptied) })[0];
+    expect(open([])).toMatchObject({ open: true, handful: { wood: 12 } });
+    expect(open(["m"])).toMatchObject({ open: false, handful: null });
+    expect(
+      cardsOf(
+        [open([])].flatMap((a) => a ?? []),
+        null,
+      ),
+    ).toHaveLength(1);
+    expect(
+      cardsOf(
+        [open(["m"])].flatMap((a) => a ?? []),
+        null,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("only the nearest signs stand outside of the circle, all of them in it", () => {
+    const many = (kind: string, from: number) =>
+      Array.from({ length: 9 }, (_, i) => thing(`${kind}${i}`, kind, from + i * 0.0001));
+    const list = around(here, null, [...many("fair", 0), ...many("lair", 0.004), ...many("chest", 0.004)], []);
+    const count = (kind: string) => signsOf(list, "chest:chest8").filter((a) => a.kind === kind).length;
+    expect([count("place"), count("lair"), count("chest")]).toEqual([9, 3, 4]);
   });
 
   it("an empty chest leaves the map at once", () => {

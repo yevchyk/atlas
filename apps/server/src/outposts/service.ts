@@ -18,6 +18,7 @@ import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
+import { loadReach } from "../location/reach";
 import { loadPlayerConfig } from "../player/config";
 import { getProgress } from "../player/levels";
 import { placeInCell } from "../world/forbidden";
@@ -285,7 +286,7 @@ export async function collectOutpost(
   const row = found.rows[0];
   if (!row) throw new OutpostError("not_found", "Такого аванпоста немає.");
   if (config.presence.collectRequiresPresence) {
-    await requirePresence(pool, playerId, row.cell, config.presence.collectMaxCellSteps);
+    await requirePresence(pool, playerId, row.cell, loadReach().cellSteps);
   }
 
   // The world is read before the transaction: inside it every request would hold one connection and wait for another.

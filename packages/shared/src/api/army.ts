@@ -95,10 +95,6 @@ export interface WildView {
   restUntil: string | null;
   /** Enough have been called today: a walk does not help until the day ends. */
   enough: boolean;
-  /** From how many cells away a band can be called. */
-  takeSteps: number;
-  /** Or from how many metres, whatever the cell. */
-  takeMeters: number;
 }
 
 /** GET /notes */

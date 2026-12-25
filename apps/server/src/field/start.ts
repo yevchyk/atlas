@@ -48,6 +48,7 @@ import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
+import { loadReach } from "../location/reach";
 import { getPlayerCell } from "../location/store";
 import { getLair, type LairView } from "../world/lairs";
 import { loadFieldContent } from "./content";
@@ -298,7 +299,7 @@ async function lairProblem(pool: Pool, playerId: string, lair: LairView): Promis
   const { timing } = loadBattleConfig();
   const problem = await presenceProblem(pool, playerId, lair.cell, {
     maxAgeMinutes: timing.startLocationMaxAgeMinutes,
-    maxSteps: timing.startMaxCellSteps,
+    maxSteps: loadReach().cellSteps,
   });
   if (problem === "too_far") return new FieldError(problem, "Підійди ближче до лігва, щоб почати бій.");
   if (problem) return new FieldError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");

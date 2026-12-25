@@ -1,18 +1,15 @@
 import {
-  cellOf,
-  cellSteps,
   distanceMeters,
   type LatLng,
   type NearbyObjectView,
   type OutpostSite,
   type OutpostView,
   type PublicCastleView,
+  type WalletChanges,
   type WildView,
 } from "@atlas/shared";
-import timing from "../../../../content/battle/timing.json";
-import chestRules from "../../../../content/world/chests.json";
-import outpostRules from "../../../../content/world/outposts.json";
 import { placeName } from "./places";
+import { inCircle } from "./reach";
 
 /**
  * Something around the player worth walking to: fighters who wait, a lair, a castle, a chest, an own outpost, the spot
@@ -30,9 +27,11 @@ export interface Around {
   mark: string;
   /** The beast of the day: worth a long walk. */
   beast?: boolean | undefined;
-  /** Close enough to act now. */
+  /** In the circle, and there is something to do with it now. */
   open: boolean;
   mine: boolean;
+  /** What a hand takes at a mill or a fair today; nothing where it has been taken. */
+  handful?: WalletChanges | null;
   /** Where the button leads; bands are called on the spot instead. */
   href: string | null;
   band: { cell: string; name: string; troop: string } | null;
@@ -46,27 +45,12 @@ export interface Spotted {
   site: OutpostSite | null;
   /** Chests that are empty already. */
   opened: ReadonlySet<string>;
+  /** Mills and fairs that have given their handful since the server was asked. */
+  emptied: ReadonlySet<string>;
 }
-const nothing: Spotted = { outposts: [], site: null, opened: new Set() };
+const nothing: Spotted = { outposts: [], site: null, opened: new Set(), emptied: new Set() };
 
 const stepKinds: Record<string, Around["kind"]> = { lair: "lair", outpost: "site", chest: "chest", wild: "band" };
-
-export function besideCell(from: LatLng, to: LatLng, steps = timing.startMaxCellSteps): boolean {
-  try {
-    return cellSteps(cellOf(from), cellOf(to)) <= steps;
-  } catch {
-    // Too far even to measure in cells.
-    return false;
-  }
-}
-
-function insideCell(from: LatLng, cell: string, steps: number): boolean {
-  try {
-    return cellSteps(cellOf(from), cell) <= steps;
-  } catch {
-    return false;
-  }
-}
 
 /** What a step of the first steps is about, when it is done on the map: the closest one. */
 export function goalOf(step: string, list: readonly Around[]): Around | null {
@@ -81,34 +65,60 @@ export function goalOf(step: string, list: readonly Around[]): Around | null {
 }
 
 /** What the button on a card says when the player is close enough. */
-export const verbs: Record<Exclude<Around["kind"], "place">, string> = {
+export const verbs: Record<Around["kind"], string> = {
   band: "Покликати",
   lair: "Напасти",
   castle: "У гості",
   chest: "Відкрити",
   outpost: "Забрати",
   site: "Поставити",
+  place: "Взяти",
 };
 
 /**
  * What can be done right here comes first, then the beast of the day: it is far and must not be missed. A spot for
  * an outpost is under the player's feet all the time and neighbours are at home every day: they push nobody aside.
  */
-const rank = (a: Around): number => (a.kind === "site" ? 1 : a.kind === "castle" ? 0 : a.open ? 3 : a.beast ? 2 : 0);
+const rank = (a: Around): number => {
+  if (a.kind === "site") return 1;
+  if (a.kind === "castle") return 0;
+  if (a.open) return a.kind === "place" ? 3 : 4;
+  return a.beast ? 2 : 0;
+};
+
+/** So many of a kind stand on the map outside of the circle, the nearest ones: more of them would hide the city. */
+const NEAREST: Record<Around["kind"], number> = {
+  ...{ band: 3, lair: 3, chest: 3, castle: 3, place: 4 },
+  ...{ outpost: 9, site: 0 },
+};
+
+/** What stands on the map: all that lies in the circle, all that is the player's own, and the nearest of the rest. */
+export function signsOf(list: readonly Around[], picked: string | null): Around[] {
+  const met: Partial<Record<Around["kind"], number>> = {};
+  return [...list]
+    .sort((a, b) => a.metres - b.metres)
+    .filter((a) => {
+      if (a.kind === "site") return false;
+      if (a.key === picked || a.mine || a.beast || inCircle(a.metres)) return true;
+      const n = (met[a.kind] ?? 0) + 1;
+      met[a.kind] = n;
+      return n <= NEAREST[a.kind];
+    });
+}
 
 /** So many plates are enough for a walk; the map shows the rest. */
 const SHOWN = 8;
 
 /**
- * The cards under the map: only what the player can do something with. Mills and mines, the own castle (it has a
- * button of its own) and a second flock of the same crows stay on the map.
+ * The cards under the map: only what the player can do something with. Mills and mines with nothing to take, the own
+ * castle (it has a button of its own) and a second flock of the same crows stay on the map.
  */
 export function cardsOf(list: readonly Around[], picked: string | null): Around[] {
   const troops = new Set<string>();
   return list
     .filter((a) => {
       if (a.key === picked) return true;
-      if (a.kind === "place") return false;
+      if (a.kind === "place") return a.open;
       if (a.kind === "castle") return !a.mine;
       if (!a.band) return true;
       if (troops.has(a.band.troop)) return false;
@@ -124,7 +134,7 @@ export function around(
   wild: WildView | null,
   objects: readonly NearbyObjectView[],
   castles: readonly PublicCastleView[],
-  { outposts, site, opened }: Spotted = nothing,
+  { outposts, site, opened, emptied }: Spotted = nothing,
 ): Around[] {
   const bands = (wild?.bands ?? []).map<Around>((b) => ({
     key: `band:${b.cell}`,
@@ -134,9 +144,7 @@ export function around(
     at: b.at,
     metres: distanceMeters(position, b.at),
     mark: `+${b.count}`,
-    // From where the player stands now, not from where the server has seen them last.
-    open:
-      distanceMeters(position, b.at) <= (wild?.takeMeters ?? 0) || insideCell(position, b.cell, wild?.takeSteps ?? 0),
+    open: inCircle(distanceMeters(position, b.at)),
     mine: false,
     href: null,
     band: { cell: b.cell, name: b.name, troop: b.troop },
@@ -153,7 +161,7 @@ export function around(
       metres: distanceMeters(position, o),
       mark: o.beast ? "Звір дня" : "I".repeat(Math.min(3, o.level)),
       beast: o.beast,
-      open: besideCell(position, o),
+      open: inCircle(distanceMeters(position, o)),
       mine: false,
       href: `#/battles/lair/${encodeURIComponent(o.id)}`,
       band: null,
@@ -178,6 +186,7 @@ export function around(
     .filter((o) => o.kind !== "lair" && !opened.has(o.id))
     .map<Around>((o) => {
       const chest = o.kind === "chest";
+      const handful = emptied.has(o.id) ? null : (o.handful ?? null);
       return {
         key: `${chest ? "chest" : "place"}:${o.id}`,
         kind: chest ? "chest" : "place",
@@ -186,8 +195,9 @@ export function around(
         at: { lat: o.lat, lng: o.lng },
         metres: distanceMeters(position, o),
         mark: "I".repeat(Math.min(3, o.level)),
-        open: chest && besideCell(position, o, chestRules.presence.maxCellSteps),
+        open: (chest || handful !== null) && inCircle(distanceMeters(position, o)),
         mine: false,
+        handful,
         href: null,
         band: null,
         spot: { id: o.id, object: o.kind, level: o.level },
@@ -201,8 +211,7 @@ export function around(
     at: { lat: o.lat, lng: o.lng },
     metres: distanceMeters(position, o),
     mark: "",
-    open:
-      Object.values(o.ready).some((n) => n > 0) && besideCell(position, o, outpostRules.presence.collectMaxCellSteps),
+    open: Object.values(o.ready).some((n) => n > 0) && inCircle(distanceMeters(position, o)),
     mine: true,
     href: null,
     band: null,

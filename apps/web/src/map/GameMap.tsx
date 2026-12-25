@@ -5,6 +5,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
 import { dressed } from "./dress";
 import { imagesOnDemand } from "./images";
+import { REACH } from "./reach";
 
 // MapLibre 6 guesses its worker URL from its own module URL, which breaks once Vite bundles it.
 // Point it at the worker file that Vite copies into the build.
@@ -26,6 +27,8 @@ export interface GameMapProps {
   face?: string | null;
   /** How far the player reaches, metres: the light on the ground is so wide. */
   reach?: number;
+  /** Words along the edge of that light. */
+  motto?: string | null;
   /** A touch on the player. */
   onPlayer?: () => void;
   /**
@@ -41,8 +44,15 @@ const EQUATOR = 40_075_016.686;
 /** How much ground one pixel of the map shows: its tiles are 512 pixels wide. */
 const metresPerPixel = (lat: number, zoom: number) => (EQUATOR * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
 
+/** Words along the lower half of the circle, inside of its edge. */
+const round = (words: string): string => `<svg viewBox="0 0 300 300" aria-hidden="true">
+  <path id="gh-round" d="M12 150a138 138 0 0 0 276 0" fill="none"/>
+  <text text-anchor="middle"><textPath href="#gh-round" startOffset="50%">${words}</textPath></text>
+</svg>`;
+
 export function GameMap(p: GameMapProps) {
-  const { center, zoom = 15, onReady, height = 480, player, face = null, follow = false, pitch = 0, reach = 100 } = p;
+  const { center, zoom = 15, onReady, height = 480, player, face = null, follow = false, pitch = 0 } = p;
+  const { reach = REACH, motto = null } = p;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
@@ -129,7 +139,8 @@ export function GameMap(p: GameMapProps) {
     if (!marker.current) {
       const light = document.createElement("div");
       light.className = "player-ground";
-      ground.current = new Marker({ element: light, pitchAlignment: "map", rotationAlignment: "map" })
+      // It lies on the ground, and its words are always at the feet of the reader.
+      ground.current = new Marker({ element: light, pitchAlignment: "map", rotationAlignment: "viewport" })
         .setLngLat([player.lng, player.lat])
         .addTo(instance);
       const dot = document.createElement("button");
@@ -167,6 +178,12 @@ export function GameMap(p: GameMapProps) {
       instance.off("zoom", size);
     };
   }, [here, reach]);
+
+  useEffect(() => {
+    const light = ground.current?.getElement();
+    if (!light || !here) return;
+    light.innerHTML = motto ? round(motto) : "";
+  }, [here, motto]);
 
   if (failed) {
     return (

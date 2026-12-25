@@ -166,11 +166,8 @@ export const campaignSchema = z
         restSteps: z.number().int().positive(),
         /** Meetings of one player in one period. */
         perPeriod: z.number().int().min(1),
-        /** How far around the player the map shows them, in cells, and from how far they can be called. */
+        /** How far around the player the map shows them, in cells. */
         showSteps: z.number().int().min(0).max(4),
-        takeSteps: z.number().int().min(0).max(4),
-        /** Or so many metres, even over the border of a cell: nobody sees that border on the map. */
-        takeMeters: z.number().int().min(0).max(400),
         maxLocationAgeMinutes: z.number().positive(),
       })
       .strict(),

@@ -10,6 +10,7 @@ import { Price } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
 import type { Around } from "./around";
+import { way } from "./reach";
 import "../battle3d/battle3d.css";
 import "./steps.css";
 
@@ -99,7 +100,7 @@ export function Steps(p: {
   return (
     <button type="button" className="st" onClick={() => (goal ? p.onGoal(goal) : p.onAll())}>
       {words}
-      <em>{!goal ? "Як?" : goal.open ? "Поруч" : far(goal.metres)}</em>
+      <em>{!goal ? "Як?" : goal.kind === "site" ? "Тут" : way(goal.metres)}</em>
     </button>
   );
 }

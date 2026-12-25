@@ -54,7 +54,8 @@ const items = [
   item("site", "outpost", "Аванпост тут"),
   item("outpost", "outpost"),
   item("chest", "chest"),
-  item("place", "ore-mine"),
+  { ...item("place", "ore-mine"), handful: { ore: 12 } },
+  { ...item("place", "fair"), key: "emptied", open: false },
 ];
 const leaders: LeaderView[] = [
   {
@@ -147,7 +148,6 @@ export function BetaModule() {
           <Spot
             key={a.key}
             item={a}
-            position={here}
             outposts={[outpost]}
             site={site}
             busy={false}
@@ -155,6 +155,7 @@ export function BetaModule() {
             onCollect={none}
             onRemove={none}
             onOpen={none}
+            onTake={none}
             onClose={none}
           />
         ))}

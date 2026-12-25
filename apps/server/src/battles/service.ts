@@ -43,6 +43,7 @@ import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction, getBalances } from "../economy/wallet";
 import { assignHero, HeroError, heroForBattle, playerBattleLimit, releaseHero } from "../heroes/service";
+import { loadReach } from "../location/reach";
 import { getPlayerCell } from "../location/store";
 import { clearedObjectIds, clearObject, getLair, lairSide } from "../world/lairs";
 import { type BattleKind, loadBattleConfig } from "./config";
@@ -216,7 +217,7 @@ export async function startLairBattle(
   } catch {
     // too far to measure
   }
-  if (steps > timing.startMaxCellSteps) throw new BattleError("too_far", "Підійди ближче до лігва, щоб почати бій.");
+  if (steps > loadReach().cellSteps) throw new BattleError("too_far", "Підійди ближче до лігва, щоб почати бій.");
 
   const strategy = options.strategy ?? "aggressive";
   if (!strategyIds.includes(strategy)) throw new BattleError("invalid_move", `Невідома стратегія ${strategy}.`);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WalletChanges } from "../economy/wallet";
 
 export const nearbyConfigSchema = z.object({
   note: z.string().optional(),
@@ -53,10 +54,14 @@ export interface NearbyObjectView {
   face?: string;
   /** The beast of the day: seen from anywhere in its district. */
   beast?: true;
+  /** What a hand takes here: a mill or a fair the player has not emptied yet. */
+  handful?: WalletChanges;
 }
 
 export interface NearbyResponse {
   /** ISO time when the set is rebuilt at the latest. */
   refreshesAt: string;
   objects: NearbyObjectView[];
+  /** How many handfuls more can be taken in this period of objects. */
+  handfuls: number;
 }

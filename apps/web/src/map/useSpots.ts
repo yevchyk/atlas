@@ -1,6 +1,7 @@
 import {
   type CollectResult,
   distanceMeters,
+  type HandfulResult,
   type LatLng,
   type OutpostSite,
   type OutpostView,
@@ -22,11 +23,17 @@ export interface SpotNews {
 
 const none = "Немає зв'язку з сервером.";
 
-/** The player's outposts, the place for one more under their feet, and chests. `moved` changes when it is time to look again. */
+/**
+ * The player's outposts, the place for one more under their feet, chests, and handfuls from mills and fairs. `moved`
+ * changes when it is time to look again.
+ */
 export function useSpots(position: LatLng | null, moved: number) {
   const [outposts, setOutposts] = useState<OutpostView[]>([]);
   const [site, setSite] = useState<OutpostSite | null>(null);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [emptied, setEmptied] = useState<ReadonlySet<string>>(new Set());
+  /** The last handful of the day has been taken. */
+  const [full, setFull] = useState(false);
   const [busy, setBusy] = useState(false);
   const [news, setNews] = useState<SpotNews | null>(null);
   /** What the chest just opened had in it: shown on the whole screen. */
@@ -72,6 +79,8 @@ export function useSpots(position: LatLng | null, moved: number) {
     outposts,
     site,
     opened,
+    emptied,
+    full,
     busy,
     news,
     forget: () => setNews(null),
@@ -99,6 +108,27 @@ export function useSpots(position: LatLng | null, moved: number) {
         return Object.keys(collected).length > 0
           ? { text: "Забрано:", gain: collected }
           : { text: "Поки нічого забирати." };
+      }),
+    take: (id: string) =>
+      act(async () => {
+        try {
+          const { left } = await api<HandfulResult>(`/world/places/${encodeURIComponent(id)}/handful`, {
+            method: "POST",
+          });
+          coins();
+          sound.play("coins", { rate: 1.2, volume: 0.5 });
+          setFull(left === 0);
+          return left === 0 ? { text: "Торба повна. Завтра буде ще." } : null;
+        } catch (error) {
+          // There is nothing here for this hand any more: the goods leave the map all the same.
+          const over = ["already_taken", "bag_full", "not_found"];
+          if (!(error instanceof ApiError) || !over.includes(error.code)) throw error;
+          setFull(error.code === "bag_full");
+          return { text: error.message };
+        }
+      }).then((ok) => {
+        if (ok) setEmptied((all) => new Set(all).add(id));
+        return ok;
       }),
     remove: (id: string) =>
       act(async () => {

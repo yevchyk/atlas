@@ -12,6 +12,7 @@ import type { FastifyInstance } from "fastify";
 import { type Pool, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { presenceProblem } from "../location/presence";
+import { loadReach } from "../location/reach";
 import { addPlayerXp } from "../player/levels";
 import { takeFind } from "./finds";
 import { currentPeriod } from "./generation";
@@ -57,7 +58,7 @@ export async function openChest(
   }
   const problem = await presenceProblem(pool, playerId, chest.cell, {
     maxAgeMinutes: rules.presence.maxLocationAgeMinutes,
-    maxSteps: rules.presence.maxCellSteps,
+    maxSteps: loadReach().cellSteps,
   });
   if (problem === "location_required")
     throw new ChestError(problem, "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");

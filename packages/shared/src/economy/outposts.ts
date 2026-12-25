@@ -20,7 +20,6 @@ export const outpostConfigSchema = z.object({
     placeMaxCellSteps: z.number().int().min(0),
     /** Whether collecting needs the player near the outpost. */
     collectRequiresPresence: z.boolean(),
-    collectMaxCellSteps: z.number().int().min(0),
   }),
   /** Production older than this many object periods is not replayed (the storage is full by then). */
   maxCatchUpPeriods: z.number().int().min(1).max(60),

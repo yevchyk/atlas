@@ -16,6 +16,7 @@ export const walletReasons = [
   "outpost_collect",
   "trade",
   "chest",
+  "handful",
   "battle_loot",
   "building",
   "castle_income",

@@ -25,8 +25,6 @@ const wild = {
     { cell: "near", at: here, troop: "kruky", name: "Круки", count: 10, until: "", steps: 0 },
   ],
   restUntil: null,
-  takeSteps: 0,
-  takeMeters: 120,
 } as unknown as WildView;
 
 describe("what is around the player", () => {
@@ -76,7 +74,12 @@ describe("what is around the player", () => {
 
   it("does not push the rest aside with a place for an outpost", () => {
     const site = { problem: null, rates: { gold: 10 } } as never;
-    const list = around(here, null, [lair("near", 0), lair("a", 0.01)], [], { outposts: [], site, opened: new Set() });
+    const list = around(here, null, [lair("near", 0), lair("a", 0.01)], [], {
+      outposts: [],
+      site,
+      opened: new Set(),
+      emptied: new Set(),
+    });
     expect(list.map((a) => a.key)).toEqual(["lair:near", "site", "lair:a"]);
   });
 
@@ -107,7 +110,7 @@ describe("what is around the player", () => {
     };
     const view = { ...wild, bands: [band] } as WildView;
     expect(around(here, view, [], [])[0]?.open).toBe(true);
-    expect(around({ lat: here.lat - 0.003, lng: here.lng }, view, [], [])[0]?.open).toBe(false);
+    expect(around({ lat: here.lat - 0.001, lng: here.lng }, view, [], [])[0]?.open).toBe(false);
   });
 
   it("knows where a first step is done: the closest small lair, not the closest one", () => {

@@ -2,6 +2,7 @@ import { distanceMeters, type LatLng } from "@atlas/shared";
 import type { GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
 import rules from "../../../../content/world/landmarks.json";
 import { dayOf } from "../location/walked";
+import { REACH } from "./reach";
 
 /**
  * Real sights of the city: museums, theatres, monuments. They are read from the streets of the map on the phone,
@@ -82,7 +83,7 @@ export function onLandmark(map: MapLibreMap, touch: (id: string) => void): () =>
 export function reached(list: readonly Landmark[], here: LatLng, stamps: readonly Stamp[]): Landmark | null {
   const have = new Set(stamps.map((s) => s.id));
   let best: Landmark | null = null;
-  let least = rules.reachMetres;
+  let least = REACH;
   for (const place of list) {
     const away = distanceMeters(here, place.at);
     if (away <= least && !have.has(place.id)) {

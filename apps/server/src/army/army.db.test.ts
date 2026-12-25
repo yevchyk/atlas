@@ -1,4 +1,4 @@
-import { cellCenter, cellOf, cellSteps, type LatLng, nearbyCells, offsetMeters } from "@atlas/shared";
+import { cellCenter, cellOf, cellSteps, type LatLng, nearbyCells } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -119,7 +119,7 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     await savePlayerCell(db.pool, id, place, "gps");
     const now = Date.now();
     const { bands } = await wildAround(db.pool, id, now);
-    const far = bands?.find((b) => b.steps > 0);
+    const far = bands?.find((b) => b.steps > 1);
     expect(far).toBeDefined();
     await expect(meetWild(db.pool, id, far?.cell as string, now)).rejects.toMatchObject({ code: "too_far" });
 
@@ -148,16 +148,10 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     await chooseNation(db.pool, id, "volnytsia");
     await savePlayerCell(db.pool, id, place, "gps");
     const now = Date.now();
-    const { bands, takeMeters } = await wildAround(db.pool, id, now);
-    const [next, further] = [bands?.find((b) => b.steps === 1), bands?.find((b) => b.steps === 2)];
-    const call = (band: typeof next, at: LatLng) => meetWild(db.pool, id, band?.cell as string, now, at);
-    if (further) {
-      // The word of the phone counts only next to the cell the player was seen in.
-      await expect(call(further, further.at)).rejects.toMatchObject({ code: "too_far" });
-    }
+    const { bands } = await wildAround(db.pool, id, now);
+    const next = bands?.find((b) => b.steps === 1);
     if (!next) throw new Error("nobody in the next cell");
-    await expect(call(next, offsetMeters(next.at, takeMeters + 20, 0))).rejects.toMatchObject({ code: "too_far" });
-    expect((await call(next, next.at)).taken).toEqual({ [next.troop]: next.count });
+    expect((await meetWild(db.pool, id, next.cell, now)).taken).toEqual({ [next.troop]: next.count });
   });
 
   it("forgets where a player was after a few minutes", async () => {

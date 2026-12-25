@@ -2,11 +2,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { anyPortraitOf, buildingOf } from "../battle3d/portraits";
 import { placeOf } from "../ui/art";
+import { Price } from "../ui/Resource";
 import { clock, far } from "../ui/words";
 import { type Around, verbs } from "./around";
 import { PlaceSign } from "./PlaceSign";
 import { Plate } from "./Plate";
 import { placeColor } from "./places";
+import { way } from "./reach";
 
 interface Props {
   /** Plates that come before the things around: news of the night, the first battle. */
@@ -135,17 +137,16 @@ export function Encounters(p: Props) {
   );
 }
 
-/** The circle around the player on the map, metres. */
-const CIRCLE = 100;
-
 /** What is said under the name: how far it is and what comes of it. */
 function saying(a: Around, p: Props): string {
-  const where = !a.open ? far(a.metres) : a.metres <= CIRCLE ? "Поруч" : `${far(a.metres)}, звідси дістанеш`;
+  const where = way(a.metres);
   if (a.kind === "band") {
-    if (!a.open || p.restUntil === null) return `${where}. Підуть з тобою`;
+    if (!a.open) return `${where}, і підуть з тобою`;
+    if (p.restUntil === null) return "Підуть з тобою";
     if (p.enough) return "На сьогодні людей досить";
     return `Наступні підуть з тобою о ${clock(p.restUntil)}. Або пройди кілька кварталів`;
   }
+  if (a.kind === "place" && a.open) return "По жмені щодня";
   if (a.beast) return `Звір дня. ${where}`;
   if (a.kind === "site") return "Збиратиме ресурси без тебе";
   if (a.kind === "castle" && !a.mine) return `Сусідній замок, ${far(a.metres)}`;
@@ -180,7 +181,7 @@ function Encounter(p: Props & { item: Around }) {
       sub={saying(a, p)}
       onWords={() => (a.spot ? p.onAbout(a) : p.onShow(a))}
     >
-      {tired ? null : a.kind === "place" || (a.kind === "outpost" && !a.open) ? (
+      {tired ? null : (a.kind === "place" || a.kind === "outpost") && !a.open ? (
         <button type="button" className="fb-quiet" onClick={() => p.onAbout(a)}>
           Оглянути
         </button>
@@ -199,7 +200,7 @@ function Encounter(p: Props & { item: Around }) {
           disabled={busy}
           onClick={() => (a.band ? p.onCall(a.band) : p.onSpot(a))}
         >
-          {verbs[a.kind]}
+          {a.handful ? <Price of={a.handful} sign="+" /> : verbs[a.kind]}
         </button>
       )}
     </Plate>

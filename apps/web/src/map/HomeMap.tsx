@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../api";
 import type { Player } from "../auth/session";
 import { Icon } from "../battle3d/icons";
+import { circleSkill } from "../battle3d/learned";
 import { useWild } from "../battle3d/online/useWild";
 import { portraitOf } from "../battle3d/portraits";
 import { learned } from "../battle3d/school/learned";
@@ -27,11 +28,12 @@ import { tell } from "../ui/news";
 import { Price } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
 import { Wallet } from "../ui/Wallet";
-import { type Around, around, cardsOf, goalOf } from "./around";
+import { type Around, around, cardsOf, goalOf, signsOf } from "./around";
 import { Diary } from "./Diary";
 import { Encounters } from "./Encounters";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
+import { Gains } from "./Gains";
 import { GameMap } from "./GameMap";
 import { Homeward } from "./Homeward";
 import { HordeSign, useTonight, worried } from "./Horde";
@@ -182,10 +184,16 @@ export function HomeMap({
             outposts: spots.outposts,
             site: spots.site,
             opened: spots.opened,
+            emptied: spots.emptied,
           })
         : [],
-    [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened],
+    [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened, spots.emptied],
   );
+  const poured = useMemo(() => new Set([...spots.emptied].map((id) => `place:${id}`)), [spots.emptied]);
+  // A full bag: no mill has anything for the player until tomorrow, and the server knows it best.
+  useEffect(() => {
+    if (spots.full) setAgain((n) => n + 1);
+  }, [spots.full]);
 
   const home = useMemo(() => list.find((a) => a.kind === "castle" && a.mine) ?? null, [list]);
   const { setGoal } = sights;
@@ -211,12 +219,7 @@ export function HomeMap({
   }, []);
 
   useEffect(() => {
-    if (map)
-      setMedallions(
-        map,
-        list.filter((a) => a.kind !== "site"),
-        picked,
-      );
+    if (map) setMedallions(map, signsOf(list, picked), picked);
   }, [map, list, picked]);
 
   // The way to what is chosen, straight as the crow flies: streets are the walker's own business.
@@ -252,8 +255,10 @@ export function HomeMap({
   const opened = sheet === null ? undefined : list.find((a) => a.key === sheet);
   const act = (work: Promise<boolean>) => void work.then((ok) => ok && setSheet(null));
   const atSpot = (item: Around) => {
+    if (item.open && item.kind !== "site") circleSkill.learn();
     if (item.kind === "chest" && item.spot) act(spots.open(item.spot.id));
     else if (item.kind === "outpost" && item.spot) act(spots.collect(item.spot.id));
+    else if (item.kind === "place" && item.open && item.spot) act(spots.take(item.spot.id));
     else setSheet(item.key);
   };
   const show = (item: Around) => {
@@ -290,6 +295,7 @@ export function HomeMap({
         player={position}
         face={face.url}
         onPlayer={toDiary}
+        motto={circleSkill.known() ? null : "Що в колі, те можна взяти"}
         follow
         height="100%"
         zoom={15.6}
@@ -332,6 +338,7 @@ export function HomeMap({
       ) : null}
       <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
       <Homeward map={map} home={home} onGo={() => home && show(home)} />
+      <Gains map={map} list={list} emptied={poured} onTake={atSpot} />
       <div className="gh-bottom" ref={low}>
         <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={toDiary}>
           <img src={signOf("book") ?? ""} alt="" />
@@ -369,11 +376,10 @@ export function HomeMap({
         )}
         {lost ? (
           <LocationNotice status={status} onRetry={restartGps} />
-        ) : opened && position ? (
+        ) : opened ? (
           <Spot
             key={opened.key}
             item={opened}
-            position={position}
             outposts={spots.outposts}
             site={spots.site}
             busy={spots.busy}
@@ -381,6 +387,7 @@ export function HomeMap({
             onCollect={(id) => act(spots.collect(id))}
             onRemove={(id) => act(spots.remove(id))}
             onOpen={(id) => act(spots.open(id))}
+            onTake={(id) => act(spots.take(id))}
             onClose={() => setSheet(null)}
           />
         ) : sights.goal ? (

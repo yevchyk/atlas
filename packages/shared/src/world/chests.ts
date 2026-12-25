@@ -11,9 +11,7 @@ const range = z
 export const chestRulesSchema = z
   .object({
     note: z.string().optional(),
-    presence: z
-      .object({ maxLocationAgeMinutes: z.number().positive(), maxCellSteps: z.number().int().min(0) })
-      .strict(),
+    presence: z.object({ maxLocationAgeMinutes: z.number().positive() }).strict(),
     /** By level of the chest; higher levels than listed are like the last one. */
     levels: z
       .array(

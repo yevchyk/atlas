@@ -76,21 +76,40 @@
   border-bottom: 0;
   filter: drop-shadow(0 2px 1px rgb(0 0 0 / 60%));
 }
+/* The circle: whatever the light lies on can be taken. */
 .gh .player-ground {
-  width: var(--reach, 190px);
-  height: var(--reach, 190px);
+  width: var(--reach, 300px);
+  height: var(--reach, 300px);
   border-radius: 50%;
   box-sizing: border-box;
-  border: 1.5px solid rgb(255 233 190 / 72%);
-  background: rgb(255 226 160 / 13%);
+  border: 3px solid rgb(255 217 138 / 92%);
+  background: radial-gradient(rgb(255 226 160 / 6%) 45%, rgb(255 214 130 / 24%));
+  box-shadow:
+    0 0 0 1.5px rgb(58 34 12 / 55%),
+    0 0 26px 4px rgb(255 205 110 / 38%),
+    inset 0 0 0 1.5px rgb(58 34 12 / 40%);
   pointer-events: none;
+}
+.gh .player-ground svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.gh .player-ground text {
+  fill: #fff3dc;
+  stroke: rgb(33 29 25 / 88%);
+  stroke-width: 4.5px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  font: 800 19px / 1 var(--serif);
+  letter-spacing: 0.02em;
 }
 .gh .player-ground::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1.5px solid rgb(255 233 190 / 60%);
+  border: 2px solid rgb(255 233 190 / 60%);
   animation: gh-here 4.2s ease-out infinite;
 }
 @keyframes gh-here {
@@ -106,6 +125,90 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .gh .player-ground::after {
+    animation: none;
+  }
+}
+/* Goods over a mill in the circle: a drop of light with the picture of what it gives. */
+.gh .gh-gain {
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.gh .gh-gain::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50% 50% 50% 12%;
+  background: radial-gradient(circle at 38% 32%, #4a4038, #211d19 72%);
+  box-shadow:
+    0 0 0 2px #ffd98a,
+    0 0 0 3.5px #1a1612,
+    0 0 14px 3px rgb(255 205 110 / 60%);
+  rotate: -45deg;
+}
+.gh .gh-gain::before,
+.gh .gh-gain img {
+  animation: gh-gain 1.9s ease-in-out infinite;
+}
+.gh .gh-gain img {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.gh .gh-gain b {
+  position: absolute;
+  opacity: 0;
+  color: #ffe3a1;
+  font: 800 24px / 1 var(--serif);
+  text-shadow:
+    0 0 4px #1a1612,
+    0 1px 2px #1a1612,
+    0 0 10px #1a1612;
+}
+.gh .gh-gain:is(.taken, .gone)::before,
+.gh .gh-gain:is(.taken, .gone) img {
+  animation: none;
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    opacity 0.25s,
+    scale 0.25s;
+}
+.gh .gh-gain.taken b {
+  animation: gh-gain-up 1.1s ease-out both;
+}
+@keyframes gh-gain {
+  50% {
+    translate: 0 -5px;
+  }
+}
+@keyframes gh-gain-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.7);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.15);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-44px) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh .gh-gain::before,
+  .gh .gh-gain img {
     animation: none;
   }
 }

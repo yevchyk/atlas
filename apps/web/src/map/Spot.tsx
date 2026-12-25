@@ -1,6 +1,5 @@
-import { type LatLng, type OutpostSite, type OutpostView, objectResource } from "@atlas/shared";
+import { type OutpostSite, type OutpostView, objectResource } from "@atlas/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import chestRules from "../../../../content/world/chests.json";
 import objectsJson from "../../../../content/world/objects.json";
 import outpostRules from "../../../../content/world/outposts.json";
 import { plural } from "../battle3d/band";
@@ -8,15 +7,15 @@ import { Icon } from "../battle3d/icons";
 import { placeOf } from "../ui/art";
 import { useBack, useEscape } from "../ui/back";
 import { Price } from "../ui/Resource";
-import { clock, far } from "../ui/words";
-import { type Around, besideCell } from "./around";
+import { clock } from "../ui/words";
+import type { Around } from "./around";
 import { PlaceSign } from "./PlaceSign";
 import { placeColor, placeName } from "./places";
+import { inCircle, way } from "./reach";
 import "./spot.css";
 
 interface Props {
   item: Around;
-  position: LatLng;
   outposts: readonly OutpostView[];
   site: OutpostSite | null;
   busy: boolean;
@@ -24,6 +23,8 @@ interface Props {
   onCollect: (id: string) => void;
   onRemove: (id: string) => void;
   onOpen: (id: string) => void;
+  /** A handful from a mill or a fair. */
+  onTake: (id: string) => void;
   onClose: () => void;
 }
 
@@ -82,7 +83,7 @@ export function Spot(p: Props) {
         <h2>
           {item.title} {item.kind === "place" || item.kind === "chest" ? item.mark : ""}
         </h2>
-        {item.kind !== "site" && <small>{far(item.metres)}</small>}
+        {item.kind !== "site" && <small>{way(item.metres)}</small>}
       </header>
       <button type="button" className="fb-round sp-off" aria-label="Закрити" ref={close} onClick={p.onClose}>
         <Icon name="close" size={16} />
@@ -100,7 +101,7 @@ function bodyOf(p: Props): ReactNode {
     return own ? <Outpost {...p} own={own} /> : <p>Цього аванпосту вже немає.</p>;
   }
   if (item.kind === "chest") {
-    const near = besideCell(p.position, item.at, chestRules.presence.maxCellSteps);
+    const near = inCircle(item.metres);
     return (
       <>
         <p>Дістається тому, хто дійшов перший. Завтра з'являться нові.</p>
@@ -110,28 +111,37 @@ function bodyOf(p: Props): ReactNode {
           disabled={p.busy || !near}
           onClick={() => item.spot && p.onOpen(item.spot.id)}
         >
-          {near ? "Відкрити" : `Підійди ближче, ${far(item.metres)}`}
+          {near ? "Відкрити" : way(item.metres)}
         </button>
       </>
     );
   }
-  return <Place item={item} />;
+  return <Place item={item} busy={p.busy} onTake={p.onTake} />;
 }
 
-function Place({ item }: { item: Around }) {
+function Place({ item, busy, onTake }: { item: Around; busy: boolean; onTake: (id: string) => void }) {
   const kind = kinds.get(item.spot?.object ?? "");
   const resource = kind && item.spot ? objectResource(item.spot.id, kind.resource) : null;
   return (
     <>
+      {item.handful ? (
+        <button
+          type="button"
+          className="fb-main"
+          disabled={busy || !item.open}
+          onClick={() => item.spot && onTake(item.spot.id)}
+        >
+          {item.open ? "Взяти жменю" : way(item.metres)} <Price of={item.handful} sign="+" />
+        </button>
+      ) : (
+        <p>Сьогодні тут уже нічого взяти. Завтра буде нова жменя.</p>
+      )}
       {kind && resource && (
         <p className="sp-rate">
-          За добу: <Price of={perDay({ [resource]: kind.ratePerHour * (item.spot?.level ?? 1) })} />
+          Аванпост за добу збирає тут <Price of={perDay({ [resource]: kind.ratePerHour * (item.spot?.level ?? 1) })} />
         </p>
       )}
-      <p>
-        Збирає не гравець, а аванпост. Постав його не далі як за {outpostRules.collectRadiusMeters} м звідси й
-        повертайся по ресурси.
-      </p>
+      <p>Постав його не далі як за {outpostRules.collectRadiusMeters} м звідси й повертайся по ресурси.</p>
     </>
   );
 }
@@ -160,7 +170,7 @@ function NewOutpost({ site, busy, onPlace }: { site: OutpostSite; busy: boolean;
 function Outpost(p: Props & { own: OutpostView }) {
   const { own } = p;
   const [sure, setSure] = useState(false);
-  const near = besideCell(p.position, own, outpostRules.presence.collectMaxCellSteps);
+  const near = inCircle(p.item.metres);
   const ready = Object.values(own.ready).some((n) => n > 0);
   const full = own.fullAt !== null && Date.parse(own.fullAt) <= Date.now();
   return (
@@ -183,7 +193,7 @@ function Outpost(p: Props & { own: OutpostView }) {
           disabled={p.busy || !near || !ready}
           onClick={() => p.onCollect(own.id)}
         >
-          {near ? "Забрати" : `Підійди ближче, ${far(p.item.metres)}`}
+          {near ? "Забрати" : way(p.item.metres)}
         </button>
         <button
           type="button"

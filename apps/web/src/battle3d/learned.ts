@@ -43,5 +43,7 @@ export const spellSkill = skill("atlas.spells", 3);
 export const callSkill = skill("atlas.calls", 24);
 /** In so many battles after the first one the captain asks before the armies meet. */
 export const leadSkill = skill("atlas.led", 3);
+/** After so many things taken from the circle on the map it needs no words around it. */
+export const circleSkill = skill("atlas.circle", 6);
 /** After so many calls nobody has to be told that a word makes a squad strike harder. */
 export const zealSkill = skill("atlas.zeal", 4);

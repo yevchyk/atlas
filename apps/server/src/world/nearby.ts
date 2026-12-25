@@ -20,6 +20,7 @@ import { loadFieldContent } from "../field/content";
 import { beastAround } from "./beast";
 import { placeInCell } from "./forbidden";
 import { currentPeriod, getCellObjects, getObjectsAround, type WorldObject } from "./generation";
+import { handfulFor, handfulsTaken } from "./handfuls";
 import { clearedObjectIds } from "./lairs";
 import { loadNearbyConfig } from "./nearby-config";
 
@@ -201,23 +202,28 @@ export async function getNearby(
   }
 
   // Two of a kind that everybody may see, whatever the window holds: a lair for a newcomer and the beast of the day.
-  const [own, beast] = await Promise.all([
+  const [own, beast, taken] = await Promise.all([
     noviceLair(pool, playerId, point, period, objects),
     beastAround(pool, point, period),
+    handfulsTaken(pool, playerId, period),
   ]);
   const extra = [own, beast].flatMap((o) => (o ? [o] : []));
   const shown = [...objects.filter((o) => !extra.some((e) => e.id === o.id)).slice(0, count), ...extra];
   const lairs = await lairFaces(pool, shown);
-  const views: NearbyObjectView[] = shown
-    .map((o) => ({
-      id: o.id,
-      kind: o.kind,
-      level: o.level,
-      lat: o.lat,
-      lng: o.lng,
-      distance: Math.round(distanceMeters(point, o)),
-      ...lairs.get(o.id),
-    }))
+  const views = shown
+    .map<NearbyObjectView>((o) => {
+      const handful = handfulFor(playerId, o, taken);
+      return {
+        id: o.id,
+        kind: o.kind,
+        level: o.level,
+        lat: o.lat,
+        lng: o.lng,
+        distance: Math.round(distanceMeters(point, o)),
+        ...lairs.get(o.id),
+        ...(handful && { handful }),
+      };
+    })
     .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
-  return { refreshesAt, objects: views };
+  return { refreshesAt, objects: views, handfuls: taken.left };
 }

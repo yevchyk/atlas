@@ -1,4 +1,13 @@
-import { type ArmyView, cellCenter, cellOf, chestLoot, findIn, type OutpostSite, type StepsView } from "@atlas/shared";
+import {
+  type ArmyView,
+  cellCenter,
+  cellOf,
+  chestLoot,
+  findIn,
+  type HandfulResult,
+  type OutpostSite,
+  type StepsView,
+} from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -15,6 +24,8 @@ import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/
 import { loadChestRules } from "../world/chests";
 import { loadFindRules, takeFind } from "../world/finds";
 import { currentPeriod } from "../world/generation";
+import { loadHandfulRules, takeHandful } from "../world/handfuls";
+import { loadObjectsConfig } from "../world/objects-config";
 import { loadPlayerConfig } from "./config";
 import { addPlayerXp } from "./levels";
 
@@ -234,6 +245,80 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
       const old = await chestAt(cell, currentPeriod() - 1);
       expect((await who.call("POST", `/world/chests/${old}/open`)).code).toBe(404);
       expect((await who.call("POST", "/world/chests/nothing/open")).code).toBe(404);
+    });
+  });
+
+  describe("a handful from a mill on the way", () => {
+    const cell = cellOf({ lat: 50.4, lng: 26.4 });
+    const placeAt = async (kind: string, level = 1, period = currentPeriod()) => {
+      count += 1;
+      const id = `place-${count}`;
+      const at = cellCenter(cell);
+      await db.pool.query(
+        `INSERT INTO world_cell_generations (cell, period, terrain, allowed_share, rules_hash)
+         VALUES ($1, $2, 'residential', 1, 'test') ON CONFLICT DO NOTHING`,
+        [cell, period],
+      );
+      await db.pool.query(
+        `INSERT INTO world_objects (id, cell, period, kind, level, location)
+         VALUES ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($7, $6), 4326))`,
+        [id, cell, period, kind, level, at.lat, at.lng],
+      );
+      return id;
+    };
+    const walker = async (at = cellCenter(cell)) => {
+      const who = await player();
+      await savePlayerCell(db.pool, who.id, at, "gps");
+      return { ...who, take: (id: string) => who.call<HandfulResult>("POST", `/world/places/${id}/handful`) };
+    };
+    const { perPeriod } = loadHandfulRules();
+
+    it("is taken once by everybody who comes, and never twice, however fast the fingers are", async () => {
+      const mill = await placeAt("sawmill", 2);
+      const [first, second] = [await walker(), await walker()];
+      const tries = await Promise.all([first.take(mill), first.take(mill), first.take(mill)]);
+      expect(tries.map((t) => t.code).sort()).toEqual([200, 409, 409]);
+      expect(tries.find((t) => t.code === 200)?.body).toEqual({ gained: { wood: 12 }, left: perPeriod - 1 });
+      expect((await getBalances(db.pool, first.id)).wood).toBe(12);
+      expect((await second.take(mill)).body.gained).toEqual({ wood: 12 });
+    });
+
+    it("needs the player there now, a place of today, and something to take", async () => {
+      const [mill, chest] = [await placeAt("sawmill"), await placeAt("chest")];
+      const nobody = await player();
+      expect((await nobody.call("POST", `/world/places/${mill}/handful`)).body.error).toBe("location_required");
+      expect((await (await walker({ lat: 50.41, lng: 26.4 })).take(mill)).body.error).toBe("too_far");
+      const who = await walker();
+      expect((await who.take(chest)).code).toBe(404);
+      expect((await who.take(await placeAt("sawmill", 1, currentPeriod() - 1))).code).toBe(404);
+      expect((await who.take("nothing")).code).toBe(404);
+    });
+
+    it("comes to an end for the day, and the next period begins anew", async () => {
+      const who = await walker();
+      const now = Date.now();
+      const next = now + loadObjectsConfig().config.periodHours * 3_600_000;
+      // Two places can leave the same mark: the second one then looks empty, so there are some to spare.
+      const taken: number[] = [];
+      while (taken.length < perPeriod) {
+        const { code, body } = await who.take(await placeAt("sawmill"));
+        if (code === 200) taken.push(body.left);
+        else expect(body.error).toBe("already_taken");
+      }
+      expect(taken).toEqual(Array.from({ length: perPeriod }, (_, i) => perPeriod - 1 - i));
+      expect((await who.take(await placeAt("sawmill"))).body.error).toBe("bag_full");
+      const tomorrow = await placeAt("sawmill", 1, currentPeriod(next));
+      expect(await takeHandful(db.pool, who.id, tomorrow, next)).toMatchObject({ left: perPeriod - 1 });
+    });
+
+    it("nothing that is kept tells where the player has been", async () => {
+      const who = await walker();
+      const mill = await placeAt("sawmill");
+      expect((await who.take(mill)).code).toBe(200);
+      const kept = await db.pool.query("SELECT * FROM player_handfuls WHERE player_id = $1", [who.id]);
+      const journal = await db.pool.query("SELECT ref FROM wallet_ledger WHERE player_id = $1", [who.id]);
+      expect(JSON.stringify([kept.rows, journal.rows])).not.toContain(mill);
+      expect(JSON.stringify([kept.rows, journal.rows])).not.toContain(cell);
     });
   });
 

@@ -8,8 +8,7 @@
   "presence": {
     "maxLocationAgeMinutes": 5,
     "placeMaxCellSteps": 0,
-    "collectRequiresPresence": true,
-    "collectMaxCellSteps": 2
+    "collectRequiresPresence": true
   },
   "maxCatchUpPeriods": 14
 }

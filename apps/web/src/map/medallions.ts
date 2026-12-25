@@ -2,7 +2,8 @@ import type { LatLng } from "@atlas/shared";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { placeOf } from "../ui/art";
 import type { Around } from "./around";
-import { type Mark, markName } from "./marks";
+import { RATIO } from "./images";
+import { MARK_SIDE, type Mark, markName } from "./marks";
 
 /** All that is around the player, over the houses of the map. */
 const SOURCE = "around";
@@ -23,18 +24,36 @@ function markOfAround(a: Around): Mark {
     const stand = "building" in a.picture ? a.picture.building : place;
     return { place: placeOf(place) ? place : stand, tone: a.mine ? "own" : "calm" };
   }
+  // What can be taken now stands in the light, the rest waits in the shade. An own outpost is never dim.
+  const light = a.open ? "lit" : a.mine ? undefined : "dim";
   if (a.spot) {
-    const tone = a.kind === "outpost" ? "own" : a.open ? "calm" : "far";
-    return { place: a.spot.object, seal: a.spot.level > 1 ? a.mark : undefined, tone };
+    const tone = a.kind === "outpost" ? "own" : "calm";
+    return { place: a.spot.object, seal: a.spot.level > 1 ? a.mark : undefined, tone, light };
   }
   const face = "card" in a.picture ? a.picture.card : undefined;
   if (a.beast) return { place: "beast", face, seal: "★", tone: "foe" };
-  if (a.kind === "lair") return { place: "lair", face: placeOf("lair") ? undefined : face, seal: a.mark, tone: "foe" };
-  return { place: "camp", face, seal: a.mark, tone: a.open ? "calm" : "far" };
+  if (a.kind === "lair")
+    return { place: "lair", face: placeOf("lair") ? undefined : face, seal: a.mark, tone: "foe", light };
+  return { place: "camp", face, seal: a.mark, tone: "calm", light };
 }
 
-/** Mines and mills are the background of the walk: smaller than what can be acted upon. */
-const sizeOf = (a: Around): number => (a.beast ? 1.5 : a.kind === "place" ? 0.72 : a.kind === "chest" ? 0.86 : 1);
+/** Mines and mills are the background of the walk, smaller than the rest. What can be taken now is larger. */
+function sizeOf(a: Around): number {
+  if (a.beast) return 1.5;
+  if (a.kind === "castle") return 1;
+  const own = a.kind === "place" ? 0.72 : a.kind === "chest" ? 0.86 : 0.96;
+  return a.open ? own * 1.2 : own;
+}
+
+/** How high a sign stands over its place, pixels of the page. */
+export function signHeight(zoom: number, a: Around): number {
+  let k: number = zoom < sizes[0] ? sizes[1] : (sizes[sizes.length - 1] ?? 1);
+  for (let i = 0; i + 3 < sizes.length; i += 2) {
+    const [z0, s0, z1, s1] = sizes.slice(i, i + 4) as [number, number, number, number];
+    if (zoom >= z0 && zoom < z1) k = s0 + ((s1 - s0) * (zoom - z0)) / (z1 - z0);
+  }
+  return (MARK_SIDE / RATIO) * k * sizeOf(a);
+}
 
 const WAY = "around-way";
 const nowhere = { type: "FeatureCollection" as const, features: [] };

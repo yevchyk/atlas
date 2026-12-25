@@ -11,8 +11,6 @@ export type BattleKind = (typeof battleKinds)[number];
 const timingSchema = z.object({
   note: z.string().optional(),
   turnSeconds: z.object({ lair: z.number().positive(), monster: z.number().positive(), siege: z.number().positive() }),
-  /** How close (in cells) the player must be to the target to start. */
-  startMaxCellSteps: z.number().int().min(0),
   startLocationMaxAgeMinutes: z.number().positive(),
 });
 export type BattleTiming = z.infer<typeof timingSchema>;

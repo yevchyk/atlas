@@ -1,0 +1,6 @@
+{
+  "note": "What a walker takes by hand from a mill, a mine or a fair on the way: as much as it gives in `hours`, once a period from each, `perPeriod` times in all. An outpost gathers much more, but it has to be built. `xp` for every handful.",
+  "hours": 3,
+  "perPeriod": 8,
+  "xp": 2
+}

@@ -5,6 +5,5 @@
     "monster": 10800,
     "siege": 86400
   },
-  "startMaxCellSteps": 1,
   "startLocationMaxAgeMinutes": 5
 }

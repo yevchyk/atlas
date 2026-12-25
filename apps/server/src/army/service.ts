@@ -4,11 +4,9 @@ import {
   addToArmy,
   type Bestiary,
   type CellId,
-  cellOf,
   cellSteps,
   type DwellingState,
   type DwellingView,
-  distanceMeters,
   dwellingCost,
   dwellingStock,
   type LatLng,
@@ -35,6 +33,7 @@ import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction, InsufficientResourcesError } from "../economy/wallet";
 import { loadFieldContent } from "../field/content";
 import { noteFirstFoes } from "../field/lesson";
+import { loadReach } from "../location/reach";
 import { getPlayerCell } from "../location/store";
 import { placeInCell } from "../world/forbidden";
 import { getCellTerrain } from "../world/terrain";
@@ -373,12 +372,7 @@ export async function wildAround(pool: Pool, playerId: string, now = gameNow()):
   const turnEnds = (wildTurn(now) + 1) * wild.periodHours * 3_600_000;
   const enough = metEnough(row, now);
   const rest = enough ? turnEnds : restEnds(row, here);
-  const view = {
-    restUntil: rest > now ? new Date(rest).toISOString() : null,
-    enough,
-    takeSteps: wild.takeSteps,
-    takeMeters: wild.takeMeters,
-  };
+  const view = { restUntil: rest > now ? new Date(rest).toISOString() : null, enough };
   if (!here) return { ...view, bands: null };
   const found = await Promise.all(
     nearbyCells(here, wild.showSteps).map(async (cell) => {
@@ -400,27 +394,20 @@ export async function wildAround(pool: Pool, playerId: string, now = gameNow()):
   return { ...view, bands: found.flat().sort((a, b) => a.steps - b.steps) };
 }
 
-/**
- * Calls the band of a cell to the player's army. The player must stand there now: in the cell of the band, or close
- * to it. `at` is where they say they are; it counts only next to the cell they were last seen in, and is not kept.
- */
+/** Calls the band of a cell to the player's army. The player must be within reach of it now. */
 export async function meetWild(
   pool: Pool,
   playerId: string,
   cell: CellId,
   now = gameNow(),
-  at?: LatLng,
 ): Promise<{ taken: Army; army: ArmyView }> {
-  const { wild } = loadFieldContent().campaign;
   const here = await freshCell(pool, playerId);
   if (!here)
     throw new ArmyError("location_required", "Телефон ще шукає, де ти. Зачекай кілька секунд і спробуй знову.");
-  const band = await bandIn(pool, cell, now);
-  const beside = () =>
-    at && band && nearbyCells(here, 1).includes(cellOf(at)) && distanceMeters(at, band.at) <= wild.takeMeters;
-  if (!nearbyCells(here, wild.takeSteps).includes(cell) && !beside()) {
+  if (!nearbyCells(here, loadReach().cellSteps).includes(cell)) {
     throw new ArmyError("too_far", "Підійди ближче до них.");
   }
+  const band = await bandIn(pool, cell, now);
   const taken = await withTransaction(pool, async (client) => {
     const row = await lockArmy(client, playerId);
     if (!band || alreadyMet(row, band)) throw new ArmyError("nobody_here", "Тут уже нікого немає.");
