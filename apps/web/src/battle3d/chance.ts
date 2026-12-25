@@ -29,13 +29,14 @@ const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.h
  * Moments a new player would miss, the best first: enemies crowded where fire can fall without touching friends,
  * an enemy busy with one squad while riders stand free, a squad in a fight that only waits for a word. They only
  * point; the rules of the battle decide what is allowed.
- * @param more `soft` lets a moment that is already shown stay while it is still good; `zeal` teaches the word
+ * @param more `soft` lets a moment that is already shown stay while it is still good; `zeal` teaches the word;
+ * `alone` is for a player who finds the places for fire without help
  */
 export function chancesOf(
   view: FieldView,
   side: FieldSide,
   context: FieldContext,
-  more: { soft?: boolean; zeal?: boolean } = {},
+  more: { soft?: boolean; zeal?: boolean; alone?: boolean } = {},
 ): Chance[] {
   const line = view.squads.filter(inLine);
   const [own, foes] = [line.filter((s) => s.side === side), line.filter((s) => s.side !== side)];
@@ -44,7 +45,7 @@ export function chancesOf(
     if (orderProblem(view, side, order, context) === null) found.push({ key, text, order, at });
   };
 
-  const fire = context.rules.spells["fire-rain"];
+  const fire = more.alone ? undefined : context.rules.spells["fire-rain"];
   if (fire) {
     // Around whoever falls into the middle of the circle, with a step to spare for friends who move.
     const spare = more.soft ? 600 : 1_500;

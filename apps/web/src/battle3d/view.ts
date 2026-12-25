@@ -107,6 +107,8 @@ export class FieldScene {
   chosen = new Set<string>();
   aimed: string | null = null;
   lines: Way[] = [];
+  /** The one squad the player leads and whom it goes for: the sign beyond the edge speaks about these two. */
+  leads: { squad: string; foe: string | null } | null = null;
   zone: { x: number; y: number; w: number; h: number } | null = null;
   private zoneFrame = new Frame();
   onTags: ((tags: TagPlace[], far: FarPlace | null) => void) | null = null;
@@ -443,22 +445,31 @@ export class FieldScene {
 
   private farFoe(list: readonly TagPlace[]): FarPlace | null {
     const from = this.camera.middle;
+    const { leads } = this;
+    const own = leads ? this.armies.bodies.get(leads.squad) : undefined;
     let best: Body | null = null;
     let least = Number.POSITIVE_INFINITY;
     for (const p of list) {
       const b = this.armies.bodies.get(p.id);
       if (!b || b.side === this.o.side || b.count === 0 || b.gone) continue;
-      if (p.shown && p.x > 0 && p.x < this.width) return null;
-      const away = Math.hypot(b.x - from.x, b.z - from.z);
+      const seen = p.shown && p.x > 0 && p.x < this.width;
+      // Whom the squad was sent at is the one worth finding.
+      if (leads?.foe) {
+        if (p.id === leads.foe) best = seen ? null : b;
+        continue;
+      }
+      if (seen) return null;
+      const near = own ?? from;
+      const away = Math.hypot(b.x - near.x, b.z - near.z);
       if (away < least) [best, least] = [b, away];
     }
     if (!best) return null;
     const { roof, covered } = this.camera;
     const box = { left: 62, right: this.width - 62, top: roof + 54, bottom: this.height - Math.max(covered, 60) - 30 };
     const sign = edgeOf(from, best, this.camera.turn, box);
-    // How far it is from the own army, not from the middle of the screen.
+    // How far it is from the squad the player leads or from the own army, not from the middle of the screen.
     const foe = best;
-    const gaps = [...this.armies.bodies.values()]
+    const gaps = (own ? [own] : [...this.armies.bodies.values()])
       .filter((b) => b.side === this.o.side && b.count > 0 && !b.gone)
       .map((b) => Math.hypot(b.x - foe.x, b.z - foe.z));
     return { id: foe.id, metres: Math.round(Math.min(...gaps, 9990) / 10) * 10, ...sign };

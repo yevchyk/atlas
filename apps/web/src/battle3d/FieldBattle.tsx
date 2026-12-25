@@ -25,7 +25,7 @@ import { type Roster, veterans } from "./data";
 import { actOf } from "./director";
 import type { FieldGame, LogLine } from "./game";
 import { Icon } from "./icons";
-import { orderSkill } from "./learned";
+import { orderSkill, spellSkill } from "./learned";
 import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
 import { Now } from "./Now";
@@ -45,8 +45,12 @@ import "./battle3d.css";
 import "./board.css";
 
 const speeds = [1, 2, 4] as const;
-/** So long the eye stays on a spell, milliseconds. */
+/** So long the eye stays on a spell, and longer while it still burns there; milliseconds. */
 const WATCH_MS = 5_000;
+const WATCH_MOST_MS = 12_000;
+/** The eye goes back to the fight so long after the player has let the field go, and after they looked round; seconds. */
+const TAPPED_S = 3;
+const LOOKED_S = 12;
 /** The last look at the field, before the count of the fallen, milliseconds. */
 const FINALE_MS = 3_000;
 /** The height of the row of orders on the board, pixels. */
@@ -166,6 +170,7 @@ export function FieldBattle(props: Props) {
       }
       sound.play("order");
       orderSkill.learn();
+      if (order.type === "cast") spellSkill.learn();
       sound.shake(12);
       // A joint order is given to these squads once: the next finger on a squad chooses only that one.
       if (order.type === "move" || order.type === "attack" || order.type === "disengage") setGroup(false);
@@ -194,8 +199,9 @@ export function FieldBattle(props: Props) {
     [rules, say],
   );
 
-  /** Until when the eye stays where a spell has fallen. */
+  /** Until when the eye stays where a spell has fallen, and until when at most. */
   const watched = useRef(0);
+  const watchedMost = useRef(0);
   /** Own squads on their way to a blow. */
   const sent = useRef(new Map<string, true>());
   /** Enemies fallen in the fire that still burns. */
@@ -207,6 +213,7 @@ export function FieldBattle(props: Props) {
   const show = useCallback(
     (at: { x: number; y: number }) => {
       watched.current = Date.now() + WATCH_MS;
+      watchedMost.current = Date.now() + WATCH_MOST_MS;
       scene.current?.camera.look(at.x / 100 - map.size / 200, at.y / 100 - map.size / 200);
     },
     [map],
@@ -288,11 +295,12 @@ export function FieldBattle(props: Props) {
 
   /** The act the eye is with. */
   const act = useRef<string | null>(null);
-  /** The camera goes where the fight is, unless the player has moved it `idle` seconds ago or less. */
+  /** The camera goes where the fight is, unless the player has moved it `looked` seconds ago or less. */
   const followFight = useCallback(
-    (now: FieldView, idle: number) => {
+    (now: FieldView, looked: number) => {
       const made = scene.current;
-      if (!made || made.camera.idle <= idle || Date.now() < watched.current) return;
+      if (!made || made.camera.idle <= Math.min(TAPPED_S, looked) || made.camera.left <= looked) return;
+      if (Date.now() < watched.current) return;
       const next = actOf(now, side, new Set(live.current.chosen), act.current);
       if (!next) return;
       act.current = next.key;
@@ -478,9 +486,12 @@ export function FieldBattle(props: Props) {
       setView(now);
       setMissed(game.missed);
       setAuto(game.auto);
+      // Fire is looked at as long as it burns.
+      if (now.zones.some((z) => z.kind === "fire-rain" && z.side === side) && Date.now() < watched.current)
+        watched.current = Math.min(watchedMost.current, Date.now() + 2_500);
       // Whoever leads looks where they want; the eye goes back to the fight once they have left it alone.
       if (now.phase === "fight" && !live.current.paused && !live.current.aim)
-        followFight(now, game.auto ? 2.5 : live.current.teaching ? 3 : 5);
+        followFight(now, game.auto || live.current.teaching ? TAPPED_S : LOOKED_S);
       const fresh = events.flatMap((e) => {
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];
@@ -613,13 +624,16 @@ export function FieldBattle(props: Props) {
     const m = (p: { x: number; y: number }) => [p.x / 100 - half, p.y / 100 - half] as const;
     const lines: Way[] = [];
     made.aimed = peek;
+    made.leads = null;
     for (const id of chosen) {
       const s = told.squads.find((x) => x.id === id);
       if (!s) continue;
-      const target = s.order.kind === "attack" ? s.order.target : (s.fighting ?? s.shooting);
-      const foe = target ? view.squads.find((x) => x.id === target) : undefined;
+      // Where it was told to go comes before whom it still holds off.
       const path =
         s.order.kind === "move" || s.order.kind === "retreat" ? (s.way.length > 0 ? s.way : s.order.path) : [];
+      const target = path.length > 0 ? null : s.order.kind === "attack" ? s.order.target : (s.fighting ?? s.shooting);
+      const foe = target ? view.squads.find((x) => x.id === target) : undefined;
+      if (chosen.length === 1) made.leads = { squad: id, foe: foe?.id ?? null };
       if (foe) lines.push({ points: [m(s), m(foe)], color: sideColors.foe, dashed: false, arrow: true });
       else if (path.length > 0)
         lines.push({ points: [m(s), ...path.map(m)], color: sideColors.chosen, dashed: true, arrow: true });
@@ -698,9 +712,12 @@ export function FieldBattle(props: Props) {
     const [from, to] = [hero && made?.armies.bodies.get(hero), best && made?.armies.bodies.get(best.squad)];
     if (made && best && from && to && !made.inSight(best.squad)) made.camera.frame(to, from);
   };
-  // The eye goes to whoever the lesson is about, and to whom they face: the words are about both.
+  // The eye goes to whoever the lesson is about, and to whom they face: the words are about both. Not before the
+  // spell of the last lesson has been seen.
   useEffect(() => {
-    if (pointed && lessonId) fly(pointed);
+    if (!pointed || !lessonId) return;
+    const t = setTimeout(() => fly(pointed), Math.max(0, watched.current - Date.now()));
+    return () => clearTimeout(t);
   }, [pointed, lessonId, fly]);
   const total = rules.formats[view.format]?.maxTicks ?? 240;
   /** The battle goes on and it is the player who leads. */

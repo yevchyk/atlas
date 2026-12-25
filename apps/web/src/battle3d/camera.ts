@@ -1,11 +1,13 @@
 import { MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { frameAll, frameOf, type Lens, type Spot } from "./frame";
+import { frameAll, frameOf, holds, type Lens, type Spot } from "./frame";
 
 const floor = new Plane(new Vector3(0, 1, 0), 0);
 
 /** Going along with a fight: metres above it at most, and for how long one step of the eye glides. */
 const FOLLOW_MOST = 96;
 const FOLLOW_S = 2.5;
+/** An eye that hangs this many times higher than it takes comes down to the fight. */
+const TOO_HIGH = 1.7;
 
 export interface TapInfo {
   /** Pixels from the corner of the screen. */
@@ -38,6 +40,10 @@ export class FieldCamera {
   private dragging = false;
   /** When the player last moved the camera or tapped the field. */
   private touched = performance.now();
+  /** When the player last dragged, pinched or turned: a tap is an order, not a look. */
+  private moved = Number.NEGATIVE_INFINITY;
+  /** How far away the player has chosen to look from; the eye that goes along keeps to it. */
+  private liked: number | null = null;
   /** Pixels at the bottom, at the top and on the left under panels: the eye rests in the middle of what is left. */
   covered = 0;
   roof = 0;
@@ -74,7 +80,7 @@ export class FieldCamera {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.touched = performance.now();
+        this.touched = this.moved = performance.now();
         const step = Math.exp(MathUtils.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.008 : 0.0016));
         this.zoom(step, e.clientX, e.clientY);
       },
@@ -83,6 +89,7 @@ export class FieldCamera {
     const key = (down: boolean) => (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       this.touched = performance.now();
+      if (/^(Key[WASDQE]|Arrow)/.test(e.code)) this.moved = this.touched;
       if (down) this.keys.add(e.code);
       else this.keys.delete(e.code);
     };
@@ -124,13 +131,19 @@ export class FieldCamera {
   /** Shows a squad together with the enemy in front of it, from as high as `most`; without one, just the squad. */
   frame(own: Spot, foe: Spot | null, most?: number): void {
     const eye = frameOf(own, foe, this.lens(this.covered + this.roof), most);
-    this.look(eye.x, eye.z, eye.far);
+    this.look(eye.x, eye.z, Math.max(eye.far, this.liked ?? 0));
   }
 
-  /** Goes along with a fight: slowly, and only as much higher or lower as it takes to see all of these squads. */
+  /**
+   * Goes along with a fight: slowly, only when the fight is about to leave the picture, and only as much higher or
+   * lower as it takes to see all of these squads. The height the player has chosen stays.
+   */
   follow(spots: readonly Spot[], most = FOLLOW_MOST): void {
-    const eye = frameAll(spots, this.lens(this.covered + this.roof), most);
-    const far = Math.abs(eye.far / this.goal.far - 1) > 0.15 ? eye.far : this.goal.far;
+    const lens = this.lens(this.covered + this.roof);
+    const eye = frameAll(spots, lens, most);
+    const high = this.liked === null && this.goal.far > eye.far * TOO_HIGH;
+    if (!high && holds(this.goal, this.goal.far, spots, lens)) return;
+    const far = this.liked ?? (Math.abs(eye.far / this.goal.far - 1) > 0.15 ? eye.far : this.goal.far);
     this.look(eye.x, eye.z, far);
     this.flight = Math.max(this.flight, FOLLOW_S);
   }
@@ -156,6 +169,10 @@ export class FieldCamera {
   /** Seconds since the player last used the camera. */
   get idle(): number {
     return (performance.now() - this.touched) / 1000;
+  }
+  /** Seconds since the player last moved the camera by hand. */
+  get left(): number {
+    return (performance.now() - this.moved) / 1000;
   }
   get turn(): number {
     return this.now.turn;
@@ -227,6 +244,7 @@ export class FieldCamera {
       return;
     }
     if (!this.start.moved) return;
+    this.moved = performance.now();
     if (this.fingers.size === 1) {
       if (this.start.button === 2) {
         this.goal.turn -= dx * 0.006;
@@ -281,7 +299,7 @@ export class FieldCamera {
 
   zoom(step: number, x?: number, y?: number): void {
     const before = this.goal.far;
-    this.goal.far = MathUtils.clamp(before * step, this.limits.near, this.limits.far);
+    this.goal.far = this.liked = MathUtils.clamp(before * step, this.limits.near, this.limits.far);
     if (x === undefined || y === undefined) return;
     const at = this.pick(x, y);
     if (!at) return;

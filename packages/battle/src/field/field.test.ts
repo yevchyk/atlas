@@ -249,6 +249,39 @@ describe("after an attack", () => {
   });
 });
 
+describe("whoever was sent somewhere", () => {
+  const far = { troop: "druzhynnyk", at: { x: 24000, y: 9000 } };
+
+  it("stays there instead of running on after an enemy", () => {
+    const { battle, grid } = battleOf([{ troop: "vershnyk", at: { x: 8000, y: 16000 } }, { troop: "kozak" }], [far]);
+    const rider = squad(battle, "a1");
+    const to = { x: 8000, y: 21000 };
+    expect(giveOrder(battle, "attacker", { type: "move", squads: [rider.id], path: [to] }, context)).toBeNull();
+    for (let i = 0; i < 14; i++) stepField(battle, grid, context);
+    expect(rider.stance).toBe("defend");
+    expect(Math.hypot(rider.x - to.x, rider.y - to.y)).toBeLessThan(600);
+    // The rest of the army goes where its doctrine tells it.
+    expect(squad(battle, "a2").x).toBeGreaterThan(9000);
+  });
+
+  it("does not run back into the fight it was led out of", () => {
+    const { battle, grid } = battleOf(
+      [{ troop: "vershnyk", at: { x: 8000, y: 16000 } }],
+      [{ troop: "druzhynnyk", at: { x: 8900, y: 16000 } }],
+    );
+    const [rider, foe] = [squad(battle, "a1"), squad(battle, "d1")];
+    for (let i = 0; i < 4 && !rider.fighting; i++) stepField(battle, grid, context);
+    expect(rider.fighting).toBe(foe.id);
+    foe.stance = "hold-fire";
+    const away = { x: 8000, y: 27000 };
+    expect(giveOrder(battle, "attacker", { type: "disengage", squads: [rider.id], path: [away] }, context)).toBeNull();
+    for (let i = 0; i < 20; i++) stepField(battle, grid, context);
+    expect(rider.order).toEqual({ kind: "hold" });
+    expect(rider.fighting).toBeNull();
+    expect(rider.y).toBeGreaterThan(24000);
+  });
+});
+
 describe("a careful squad under fire", () => {
   // An archer beyond the ring the squad watches, but near enough to shoot into it.
   const far = { x: 21600, y: 16000 };

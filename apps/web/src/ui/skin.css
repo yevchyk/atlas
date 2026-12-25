@@ -137,6 +137,9 @@
   background: var(--f-round) center / 100% 100% no-repeat;
   filter: drop-shadow(0 3px 3px rgb(0 0 0 / 45%));
 }
+.fb .fb-round:disabled {
+  opacity: 0.4;
+}
 .fb .fb-round.on {
   background-image: var(--f-round-on);
   color: #211d19;

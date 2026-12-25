@@ -3,7 +3,20 @@ import { describe, expect, it } from "vitest";
 import { actOf } from "./director";
 
 const squad = (id: string, side: FieldSide, x: number, y: number, more: Partial<Squad> = {}) =>
-  ({ id, side, x, y, hp: 100, maxHp: 100, status: "line", fighting: null, hero: null, ...more }) as Squad;
+  ({
+    id,
+    side,
+    x,
+    y,
+    hp: 100,
+    maxHp: 100,
+    status: "line",
+    fighting: null,
+    shooting: null,
+    order: { kind: "none" },
+    hero: null,
+    ...more,
+  }) as Squad;
 
 describe("actOf", () => {
   it("waits with those who will meet first", () => {
@@ -23,6 +36,18 @@ describe("actOf", () => {
       squad("b1", "defender", 9000, 6000),
     ];
     expect(actOf({ squads }, "attacker", new Set(["a1"]))?.key).toBe("a1|b1");
+  });
+
+  it("does not leave archers the player leads for a fight elsewhere", () => {
+    const squads = [
+      squad("bows", "attacker", 0, 0, { shooting: "b2" }),
+      squad("riders", "attacker", 9000, 0, { fighting: "b1" }),
+      squad("b1", "defender", 9000, 500, { fighting: "riders" }),
+      squad("b2", "defender", 0, 4000),
+      squad("b3", "defender", 0, 3000),
+    ];
+    expect(actOf({ squads }, "attacker", new Set(["bows"]))).toMatchObject({ key: "bows|b2", hot: false });
+    expect(actOf({ squads }, "attacker")?.key).toBe("riders|b1");
   });
 
   it("goes to the fight and takes those who fight next to it into the picture", () => {

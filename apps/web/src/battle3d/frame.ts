@@ -63,6 +63,17 @@ export function frameAll(spots: readonly Spot[], lens: Lens, most: number): Spot
   return { x: mx * cos + mz * sin, z: mz * cos - mx * sin, far: Math.max(margin.close, wanted) };
 }
 
+/** Whether an eye that hangs over `at` sees all of these with room to spare: then there is nothing to go after. */
+export function holds(at: Spot, far: number, spots: readonly Spot[], lens: Lens): boolean {
+  const [sin, cos] = [Math.sin(lens.turn), Math.cos(lens.turn)];
+  const high = 2 * Math.tan(lens.tall / 2) * lens.free * far;
+  const wide = 2 * Math.tan(lens.tall / 2) * lens.aspect * far;
+  return spots.every((p) => {
+    const [dx, dz] = [p.x - at.x, p.z - at.z];
+    return Math.abs(dx * cos - dz * sin) < wide * 0.4 && Math.abs(dx * sin + dz * cos) < high * 0.4;
+  });
+}
+
 /** Where a sign stands that shows the way to something out of sight: at the edge of the free part of the screen. */
 export function edgeOf(
   from: Spot,

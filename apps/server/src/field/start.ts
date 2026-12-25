@@ -24,6 +24,7 @@ import {
   enemyOfWorth,
   type FieldMap,
   type FieldScenario,
+  foeAt,
   lairArmy,
   lairLevel,
   lairLoot,
@@ -232,9 +233,8 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
   if (start.army === "own") {
     const foe = otherSide(scenario.player);
     const spread = createRng(seed).int(-campaign.foeSpread, campaign.foeSpread);
-    const { foeShare } = nextBattle(campaign, await battlesFought(pool, playerId));
-    const usual = (worthOf(start.squads, context.troops) * base.foeShare * foeShare * (100 + spread)) / 1_000_000;
-    const worth = (usual * stake.foe) / 100;
+    const share = foeAt(stake, nextBattle(campaign, await battlesFought(pool, playerId)).foeShare);
+    const worth = (worthOf(start.squads, context.troops) * base.foeShare * share * (100 + spread)) / 1_000_000;
     scenario = {
       ...scenario,
       [foe]: { ...scenario[foe], squads: enemyOfWorth(scenario[foe].squads, context.troops, worth) },

@@ -1,6 +1,6 @@
 import type { FieldView, Squad } from "@atlas/battle/field";
 import { describe, expect, it } from "vitest";
-import { chanceOf } from "./chance";
+import { chanceOf, chancesOf } from "./chance";
 import { firstBattle, loadMap, roster } from "./data";
 import { LocalFieldGame } from "./game";
 
@@ -37,6 +37,8 @@ describe("a good moment", () => {
     const chance = chanceOf(stands, "attacker", context);
     expect(chance?.order).toMatchObject({ type: "cast", spell: "fire-rain" });
     expect(chance?.text).toMatch(/^Вогняний дощ накриє \d+$/);
+    // Who has cast a few spells already finds the places for them without help.
+    expect(chancesOf(stands, "attacker", context, { alone: true })).toEqual([]);
     const beside = await field((own, [foe]) => {
       const hero = own.find((s) => s.hero) as Squad;
       Object.assign(foe as Squad, { x: hero.x, y: hero.y + 1_500, moving: false });

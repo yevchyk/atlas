@@ -15,7 +15,7 @@ const aimHints = {
 };
 
 /** Longer names than this are written smaller, letters. */
-const LONG = 13;
+const LONG = 17;
 
 /** The upper edge of the board: whom it speaks about, the mana, and the orders in stock. */
 export function BoardHead(p: {
@@ -96,34 +96,38 @@ export function BoardHead(p: {
         <p className="fb-who">{text}</p>
       )}
       {fight && hero && (
-        <button type="button" className="fb-mana" onClick={() => p.onHero(hero.id)} aria-label="Мана героя">
-          {view.sides[side].mana}
+        <button type="button" className="fb-stock mana" onClick={() => p.onHero(hero.id)}>
+          <small>Мана</small>
+          <b>
+            <i />
+            {view.sides[side].mana}
+          </b>
         </button>
       )}
-      {fight && <Gems view={view} side={side} game={game} guide={p.guide} />}
+      {fight && <Points view={view} side={side} game={game} guide={p.guide} />}
     </header>
   );
 }
 
-/** Orders in stock: cut stones; the next one fills up before the eyes. */
-function Gems(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
+/** Orders in stock: the same stone that stands on the key as its price; the next one fills up before the eyes. */
+function Points(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
   const { view, side, game } = p;
   const { points, cap } = view.sides[side];
   const gone = view.tick % game.pointEvery;
   const wait = (game.pointEvery - gone) * game.tickSeconds;
+  const fills = points < cap;
   return (
     <div
-      className={`fb-gems ${p.guide ? "guide" : ""}`}
+      className={`fb-stock points ${p.guide ? "guide" : ""}`}
       role="img"
-      aria-label={`Наказів: ${points} з ${cap}${points < cap ? `, ще один за ${time(wait)}` : ""}`}
+      aria-label={`Наказів: ${points} з ${cap}${fills ? `, ще один за ${time(wait)}` : ""}`}
     >
-      {Array.from({ length: cap }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: stones are a counter, their order is their identity
-        <i key={i} className={i < points ? "full" : ""}>
-          {i === points && <s style={{ height: `${(100 * gone) / game.pointEvery}%` }} />}
-        </i>
-      ))}
-      {points < cap && game.tickSeconds > 10 && <small>+1 за {span(wait)}</small>}
+      <small>{fills && game.tickSeconds > 10 ? `+1 за ${span(wait)}` : "Накази"}</small>
+      <b>
+        <i>{fills && <s style={{ height: `${100 - (100 * gone) / game.pointEvery}%` }} />}</i>
+        {points}
+        <span>/{cap}</span>
+      </b>
     </div>
   );
 }

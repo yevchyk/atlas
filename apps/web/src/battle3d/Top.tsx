@@ -87,10 +87,12 @@ export function Top(p: {
         {(!halts || paused) && !teaching && <SoundSwitch />}
         {halts && paused && <Leave onLeave={p.onLeave} />}
       </div>
-      {(walks || (halts && rush)) && (
+      {halts && !paused && (
+        // It keeps its place in a fight as well: a finger on its way to it must not land on the field.
         <button
           type="button"
           className={`fb-round fb-skip ${rush ? "on" : ""}`}
+          disabled={!walks && !rush}
           onClick={p.onRush}
           aria-label="До важливої події"
         >

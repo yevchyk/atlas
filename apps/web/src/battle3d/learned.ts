@@ -29,5 +29,7 @@ function skill(key: string, enough: number) {
 
 /** After so many orders nobody has to be told how to give one. */
 export const orderSkill = skill("atlas.orders.given", 12);
+/** After so many spells the player finds the good places for them; the game points at none any more. */
+export const spellSkill = skill("atlas.spells", 3);
 /** After so many calls nobody has to be told that a word makes a squad strike harder. */
 export const zealSkill = skill("atlas.zeal", 4);

@@ -2,7 +2,7 @@ import type { FieldSide, FieldView } from "@atlas/battle/field";
 import { useEffect, useRef, useState } from "react";
 import { type Chance, chancesOf } from "./chance";
 import type { Roster } from "./data";
-import { zealSkill } from "./learned";
+import { spellSkill, zealSkill } from "./learned";
 import { REST_MS, type Slot, turnSlot } from "./moment";
 
 /** Nothing is offered in the first moments of a battle. */
@@ -26,8 +26,8 @@ export function Now(p: {
   wait.current = p.onWait;
 
   useEffect(() => {
-    const zeal = !zealSkill.known();
-    setSlot((old) => turnSlot(old, (soft) => chancesOf(view, side, context, { soft, zeal }), Date.now()));
+    const [zeal, alone] = [!zealSkill.known(), spellSkill.known()];
+    setSlot((old) => turnSlot(old, (soft) => chancesOf(view, side, context, { soft, zeal, alone }), Date.now()));
   }, [view, side, context]);
 
   const { chance } = slot;

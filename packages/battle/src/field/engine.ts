@@ -448,6 +448,19 @@ const done = (s: Squad) => {
   s.post = { x: s.x, y: s.y };
 };
 
+/**
+ * Whoever was sent somewhere stays there: a squad led out of a fight does not run back into it by itself, one that
+ * has marched to a place defends it. Only a new word sends them on.
+ */
+const arrive = (s: Squad) => {
+  s.post = { x: s.x, y: s.y };
+  if (s.order.kind === "retreat") s.order = { kind: "hold" };
+  else {
+    s.order = { kind: "none" };
+    if (s.stance === "attack") s.stance = "defend";
+  }
+};
+
 /** How dangerous a squad is, for those who like to beat the strong first. */
 const threatOf = (s: Squad, troop: Troop) => fightersOf(s, troop) * troop.power;
 
@@ -474,7 +487,7 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
         goal.leaving = s.order.kind === "retreat";
         continue;
       }
-      s.order = { kind: "none" };
+      arrive(s);
     }
     const enemies = line.filter((e) => e.side !== s.side);
     let wanted: Squad | null = null;
@@ -823,10 +836,7 @@ function march(
       if (distance(s, at) < 400 || (s.way.length === 0 && !held.has(s) && s.wayTo !== null)) {
         s.order.path.shift();
         s.wayTo = null;
-        if (s.order.path.length === 0) {
-          s.order = { kind: "none" };
-          s.post = { x: s.x, y: s.y };
-        }
+        if (s.order.path.length === 0) arrive(s);
       }
     }
     if (s.moving && !view.troop(s).traits.includes("flies")) springTraps(battle, s, view, hurt, events);

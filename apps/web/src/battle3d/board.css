@@ -223,50 +223,59 @@
   position: absolute;
   inset: -8px -4px;
 }
-.fb .fb-mana {
+/* The mana and the orders in stock: a word, a stone, a number. The same stones stand on the keys as prices */
+.fb .fb-stock {
+  position: relative;
   flex: none;
   display: grid;
-  place-items: center;
-  width: 33px;
-  height: 36px;
-  background: var(--f-mana) center / 100% 100% no-repeat;
-  font: 800 15px / 1 var(--serif);
-}
-.fb-gems {
-  position: relative;
-  flex: none;
-  display: flex;
   gap: 1px;
+  padding-left: 9px;
+  box-shadow: inset 1px 0 0 rgb(209 197 178 / 22%);
+  color: #94d3df;
+  text-align: left;
 }
-.fb-gems i {
+.fb-stock.points {
+  color: #eac17f;
+}
+.fb-stock small {
+  color: #d1c5b2;
+  font: 600 12.5px / 1.1 var(--sans);
+  white-space: nowrap;
+}
+.fb-stock b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 800 18px / 1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.fb-stock b span {
+  margin-left: -3px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+.fb-stock i {
   position: relative;
   overflow: hidden;
-  width: 16px;
-  height: 16px;
-  background: var(--f-gem-empty) center / 100% 100% no-repeat;
+  width: 18px;
+  height: 18px;
+  background: var(--f-gem) center / 100% 100% no-repeat;
 }
-.fb-gems i.full {
-  background-image: var(--f-gem);
+.fb-stock.mana i {
+  width: 17px;
+  height: 19px;
+  background-image: var(--f-mana);
 }
-@media (max-width: 375px) {
-  .fb-gems i {
-    width: 14px;
-    height: 14px;
-  }
-}
-/* The next stone fills up from below. */
-.fb-gems s {
+/* The next stone fills up from below: what is still missing covers it from above. */
+.fb-stock s {
   position: absolute;
-  inset: auto 0 0;
-  background: var(--f-gem) center bottom / 16px 16px no-repeat;
-  opacity: 0.55;
+  inset: 0 0 auto;
+  background: #211e1b var(--f-gem-empty) center top / 18px 18px no-repeat;
 }
-.fb-gems small {
+.fb button.fb-stock::after {
+  content: "";
   position: absolute;
-  top: calc(100% + 1px);
-  right: 2px;
-  color: var(--dim);
-  font: 600 12px / 1 var(--sans);
+  inset: -8px 0 -6px;
 }
 .fb .fb-drop {
   flex: none;
@@ -282,38 +291,43 @@
 .fb-acts {
   position: relative;
   display: flex;
-  gap: 5px;
+  gap: 4px;
   height: 52px;
   padding: 0 2px;
   animation: fb-in 0.16s;
 }
 .fb .fb-spell {
   position: relative;
-  flex: 0 1 52px;
-  min-width: 38px;
+  flex: 0 1 58px;
+  min-width: 44px;
   display: grid;
-  place-items: center;
+  align-content: center;
+  justify-items: center;
 }
 .fb .fb-spell:disabled {
   filter: grayscale(0.8) brightness(0.6);
   cursor: default;
 }
 .fb-spell em {
-  position: absolute;
-  right: 5px;
-  bottom: 4px;
-  color: #bcd9ff;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #bfe6ee;
   font: 800 14px / 1 var(--serif);
-  text-shadow:
-    0 0 3px #000,
-    0 0 3px #000;
+}
+.fb-spell em i {
+  width: 11px;
+  height: 12px;
+  background: var(--f-mana) center / 100% 100% no-repeat;
 }
 .fb .fb-stand {
-  align-content: center;
+  flex: none;
+  min-width: 48px;
+  padding-inline: 7px;
   gap: 1px;
 }
 .fb-stand small {
-  font: 700 11.5px / 1 var(--serif);
+  font: 700 12.5px / 1 var(--serif);
 }
 .fb .fb-stand.on small {
   color: #ffe2a8;

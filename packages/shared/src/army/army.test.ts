@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { campaignSchema, forgedFighterSchema, withForged } from "../content/campaign";
+import { campaignSchema, foeAt, forgedFighterSchema, withForged } from "../content/campaign";
 import { troopDwellingListSchema, troopWildsSchema } from "../content/dwellings";
 import { fieldScenarioSchema, troopListSchema } from "../content/field";
 import { cellOf, nearbyCells } from "../geo/cells";
@@ -119,6 +119,13 @@ describe("nextBattle", () => {
     expect(nextBattle(rules, 0)).toEqual({ returnShare: 90, foeShare: 80, novice: 3 });
     expect(nextBattle(rules, 1)).toEqual({ returnShare: 90, foeShare: 90, novice: 2 });
     expect(nextBattle(rules, 2)).toEqual({ returnShare: 90, foeShare: 90, novice: 1 });
+  });
+
+  it("does not water down an enemy the player has asked for", () => {
+    const novice = nextBattle(rules, 0).foeShare;
+    expect(foeAt({ foe: 100 }, novice)).toBe(80);
+    expect(foeAt({ foe: 140 }, novice)).toBe(140);
+    expect(foeAt({ foe: 140 }, 100)).toBe(140);
   });
 
   it("is like for everybody else after them", () => {

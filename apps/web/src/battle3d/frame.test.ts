@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeOf, frameOf, type Lens } from "./frame";
+import { edgeOf, frameOf, holds, type Lens } from "./frame";
 
 const phone: Lens = { turn: 0, tall: (46 * Math.PI) / 180, aspect: 390 / 844, free: 0.5 };
 const seen = (lens: Lens, far: number) => {
@@ -31,6 +31,46 @@ describe("frameOf", () => {
     const eye = frameOf({ x: 0, z: 0 }, { x: 0, z: -400 }, phone);
     expect(eye.far).toBeLessThan(180);
     expect(Math.abs(eye.z)).toBeLessThan(seen(phone, eye.far).along / 2);
+  });
+});
+
+describe("holds", () => {
+  it("rests while everybody is well inside the picture", () => {
+    const eye = frameOf({ x: 0, z: 0 }, { x: 0, z: -24 }, phone);
+    expect(
+      holds(
+        eye,
+        eye.far,
+        [
+          { x: 0, z: 0 },
+          { x: 0, z: -24 },
+        ],
+        phone,
+      ),
+    ).toBe(true);
+    expect(
+      holds(
+        eye,
+        eye.far,
+        [
+          { x: 0, z: -24 },
+          { x: 40, z: 0 },
+        ],
+        phone,
+      ),
+    ).toBe(false);
+    // From further away the same squads are inside again.
+    expect(
+      holds(
+        eye,
+        eye.far * 4,
+        [
+          { x: 0, z: -24 },
+          { x: 40, z: 0 },
+        ],
+        phone,
+      ),
+    ).toBe(true);
   });
 });
 

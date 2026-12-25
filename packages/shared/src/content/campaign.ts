@@ -196,6 +196,13 @@ export type Stake = Campaign["stakes"][number];
 export const stakeOf = ({ stakes }: Pick<Campaign, "stakes">, id?: string | null): Stake =>
   stakes.find((s) => s.id === id) ?? (stakes[0] as Stake);
 
+/**
+ * How strong the enemy is, percent of what is even. The first battles are easier only for those who ask for a calm
+ * one: whoever stakes more gets the enemy they have asked for.
+ */
+export const foeAt = (stake: Pick<Stake, "foe">, novice: number): number =>
+  stake.foe > 100 ? stake.foe : Math.round((stake.foe * novice) / 100);
+
 /** What a victory pays at a stake. */
 export function stakedLoot(loot: Readonly<WalletChanges>, stake: Pick<Stake, "loot">): WalletChanges {
   return Object.fromEntries(Object.entries(loot).map(([id, n]) => [id, Math.round(((n ?? 0) * stake.loot) / 100)]));

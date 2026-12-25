@@ -2,7 +2,7 @@ import { type FieldOrder, type FieldView, formatOf, type Squad, type Stance, spe
 import type { SpellId } from "@atlas/shared";
 import type { Roster } from "./data";
 import { Icon } from "./icons";
-import { Strike } from "./Strike";
+import { Cost, Strike } from "./Strike";
 import { span } from "./time";
 
 /**
@@ -35,12 +35,11 @@ export function Orders(p: {
     return (
       <div className="fb-acts">
         <button type="button" className="fb-strike" onClick={() => p.onOrder({ type: "rally", squads: ids })}>
-          <Icon name="rally" size={26} />
           <span>
             <b>Зібрати!</b>
             <small>поки герой поруч</small>
           </span>
-          <em>{rules.command.costs.rally}</em>
+          <Cost of={rules.command.costs.rally} />
         </button>
       </div>
     );
@@ -64,8 +63,11 @@ export function Orders(p: {
             aria-label={`${name}, ${mana} мани`}
             title={name}
           >
-            <Icon name={id} size={30} />
-            <em>{mana}</em>
+            <Icon name={id} size={26} />
+            <em>
+              <i />
+              {mana}
+            </em>
           </button>
         );
       })}
@@ -87,7 +89,14 @@ export function Orders(p: {
           {spell.about.replace("{t}", span(spell.ticks * formatOf(rules, view.format).tickSeconds))}
         </p>
       ) : (
-        <Strike squads={squads} view={view} roster={roster} guide={guide === "strike"} onOrder={p.onOrder} />
+        <Strike
+          squads={squads}
+          view={view}
+          roster={roster}
+          guide={guide === "strike"}
+          tight={!hero && shoots}
+          onOrder={p.onOrder}
+        />
       )}
     </div>
   );
