@@ -1,6 +1,7 @@
 import type { BandView, Drill } from "@atlas/shared";
 import { useEffect, useRef, useState } from "react";
 import { useBack } from "../ui/back";
+import { Letter } from "../ui/Letter";
 import { bonusOf, drillText, faceOfBand, Scars, Stripes, storyOf, traitOf } from "./band";
 import { type Roster, veterans } from "./data";
 import { Icon } from "./icons";
@@ -40,6 +41,7 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
   useEffect(() => {
     box.current?.showModal();
   }, []);
+  const [letter, setLetter] = useState(false);
   /** The large painting comes a moment later; until then the small one holds its place. */
   const [large, setLarge] = useState<{ id: string; url: string | null } | null>(null);
   useEffect(() => {
@@ -64,7 +66,7 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
     ...troop.traits.map((t) => ({ id: t, ...traits[t] })),
   ];
 
-  return (
+  const card = (
     <dialog
       ref={box}
       className="fb-big"
@@ -96,6 +98,16 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
           <button type="button" className="fb-round" aria-label="Закрити" onClick={() => box.current?.close()}>
             <Icon name="close" size={18} />
           </button>
+          {band && (
+            <button
+              type="button"
+              className="fb-round send"
+              aria-label="Листівка для друзів"
+              onClick={() => setLetter(true)}
+            >
+              <Icon name="letter" size={24} />
+            </button>
+          )}
           {among.length > 1 && (
             <>
               <button type="button" className="fb-round past" aria-label="Попередня картка" onClick={() => turn(-1)}>
@@ -145,6 +157,22 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
         </div>
       </article>
     </dialog>
+  );
+  // The letter lies beside the card, not inside it: a swipe over the letter turns no cards.
+  return (
+    <>
+      {card}
+      {letter && band && face && url && (
+        <Letter
+          card={{
+            art: url,
+            title: band.name,
+            lines: [`${troop.name}, ${veterans.ranks[face.rank]?.name.toLowerCase()}`, sentence(storyOf(band))],
+          }}
+          onClose={() => setLetter(false)}
+        />
+      )}
+    </>
   );
 }
 

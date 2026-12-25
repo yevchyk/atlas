@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { sceneOf } from "../ui/art";
+import { type Scene, sceneOf } from "../ui/art";
 import { GameNav } from "../ui/GameNav";
 import { Icon } from "./icons";
 
@@ -7,7 +7,7 @@ export const pages = { battles: "Битви", army: "Військо", castle: "�
 export type Page = keyof typeof pages;
 /** Pages whose first line already says where one is: their title is only read aloud. */
 const quiet: readonly Page[] = ["battles", "army", "castle"];
-const scenes: Record<Page, string> = { battles: "table", army: "camp", castle: "castle", forge: "forge" };
+const scenes: Record<Page, Scene> = { battles: "table", army: "camp", castle: "castle", forge: "forge" };
 
 /** The head of the hall and the menu under the thumb. The forge is only for those who run the game. */
 export function HallHead(p: {

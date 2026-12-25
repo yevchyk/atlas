@@ -1,0 +1,136 @@
+/** A picture to send to friends: a painting, a name and what was done. Drawn on the device; it never tells where. */
+export interface Postcard {
+  art: string;
+  /** What is cut away when the painting is taller than the card: 0 keeps its top, 1 its bottom. */
+  cut?: number;
+  title: string;
+  lines: readonly string[];
+  /** Round faces in a row over the words. */
+  faces?: readonly string[];
+}
+
+export const size = { width: 1080, height: 1350 } as const;
+const serif = "Alegreya, Georgia, serif";
+const sans = '"Alegreya Sans", sans-serif';
+const title = (px: number) => `800 ${px}px ${serif}`;
+const say = `500 46px ${sans}`;
+const EDGE = 36;
+const FACE = 148;
+
+/** Words laid into lines no wider than `most`; a word that is wider by itself keeps a line of its own. */
+export function wrap(text: string, most: number, wide: (line: string) => number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines.at(-1);
+    if (last !== undefined && wide(`${last} ${word}`) <= most) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+const picture = (url: string): Promise<HTMLImageElement> =>
+  new Promise((done, fail) => {
+    const image = new Image();
+    image.onload = () => done(image);
+    image.onerror = () => fail(new Error(`No picture: ${url}`));
+    image.src = url;
+  });
+
+/** The picture fills the box, its middle in the middle. */
+function cover(g: CanvasRenderingContext2D, of: HTMLImageElement, x: number, y: number, w: number, h: number, cut = 0) {
+  const k = Math.max(w / of.naturalWidth, h / of.naturalHeight);
+  const [sw, sh] = [w / k, h / k];
+  g.drawImage(of, (of.naturalWidth - sw) / 2, (of.naturalHeight - sh) * cut, sw, sh, x, y, w, h);
+}
+
+export async function paint(card: Postcard): Promise<Blob> {
+  const { width, height } = size;
+  const [art, faces] = await Promise.all([
+    picture(card.art),
+    Promise.all((card.faces ?? []).slice(0, 5).map(picture)),
+    document.fonts.load(title(120), "Аб"),
+    document.fonts.load(say, "Аб"),
+  ]);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("No canvas");
+  const middle = width / 2;
+  const inner = width - EDGE * 4;
+  cover(g, art, 0, 0, width, height, card.cut);
+
+  // From the bottom up: the name of the game, the words, the title, the faces.
+  g.font = say;
+  const lines = card.lines.flatMap((line) => wrap(line, inner, (t) => g.measureText(t).width));
+  let px = 132;
+  do {
+    px -= 4;
+    g.font = title(px);
+  } while (px > 60 && g.measureText(card.title).width > inner);
+  const base = height - EDGE * 2 - 58;
+  const words = base - lines.length * 58;
+  const name = words - 30;
+  const top = name - px - (faces.length > 0 ? FACE + 30 : 0);
+
+  const dusk = g.createLinearGradient(0, top - 260, 0, height);
+  dusk.addColorStop(0, "rgb(20 17 15 / 0)");
+  dusk.addColorStop(0.36, "rgb(20 17 15 / 0.74)");
+  dusk.addColorStop(1, "rgb(20 17 15 / 0.96)");
+  g.fillStyle = dusk;
+  g.fillRect(0, 0, width, height);
+
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  g.shadowColor = "rgb(0 0 0 / 0.75)";
+  g.shadowBlur = 14;
+  g.shadowOffsetY = 3;
+  const brass = g.createLinearGradient(0, name - px * 0.72, 0, name + px * 0.1);
+  brass.addColorStop(0, "#fff0c4");
+  brass.addColorStop(0.55, "#eac17f");
+  brass.addColorStop(1, "#b57a3a");
+  g.font = title(px);
+  g.fillStyle = brass;
+  g.fillText(card.title, middle, name);
+  g.font = say;
+  g.fillStyle = "#fff3dc";
+  for (const [i, line] of lines.entries()) g.fillText(line, middle, words + 58 * (i + 0.72));
+  g.font = title(42);
+  g.fillStyle = "#eac17f";
+  g.fillText("Атлас", middle, height - EDGE * 2 + 4);
+  g.shadowColor = "transparent";
+
+  const step = FACE + 26;
+  faces.forEach((face, i) => {
+    const x = middle + (i - (faces.length - 1) / 2) * step;
+    const y = top + FACE / 2;
+    g.save();
+    g.beginPath();
+    g.arc(x, y, FACE / 2, 0, Math.PI * 2);
+    g.clip();
+    cover(g, face, x - FACE / 2, y - FACE / 2, FACE, FACE, 0.12);
+    g.restore();
+    ring(g, x, y, FACE / 2 + 2, 9, "#211d19");
+    ring(g, x, y, FACE / 2 + 2, 5, "#c99a55");
+  });
+
+  // Two brass threads around it all, as on the painted frames.
+  g.strokeStyle = "#8a6433";
+  g.lineWidth = 5;
+  g.strokeRect(EDGE / 2, EDGE / 2, width - EDGE, height - EDGE);
+  g.strokeStyle = "#eac17f";
+  g.lineWidth = 2;
+  g.strokeRect(EDGE / 2 + 9, EDGE / 2 + 9, width - EDGE - 18, height - EDGE - 18);
+
+  return new Promise((done, fail) =>
+    canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("No picture came out"))), "image/jpeg", 0.9),
+  );
+}
+
+function ring(g: CanvasRenderingContext2D, x: number, y: number, r: number, thick: number, color: string) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.lineWidth = thick;
+  g.strokeStyle = color;
+  g.stroke();
+}

@@ -21,7 +21,22 @@ export const waxOf = (kind: string, own: boolean): string | null =>
   byName.get(`seals/${kind}${own ? "" : "-wait"}`) ?? null;
 /** A piece on the plan of a fort, seen from above. */
 export const boardOf = (name: string): string | null => byName.get(`board/${name}`) ?? null;
-/** The painting behind a whole page. */
-export const sceneOf = (id: string): string | null => byName.get(`scenes/${id}`) ?? null;
+/** The paintings behind whole pages. Named here, so that a page cannot ask for one that is not there. */
+export const scenes = [
+  "camp",
+  "castle",
+  "defeat",
+  "forge",
+  "lair",
+  "market",
+  "siege",
+  "table",
+  "victory-kniazivstvo",
+  "victory-volnytsia",
+  "victory-zona",
+  "welcome",
+] as const;
+export type Scene = (typeof scenes)[number];
+export const sceneOf = (id: Scene): string | null => byName.get(`scenes/${id}`) ?? null;
 /** The ground of a ready battle, for its card; names are the ids of scenarios. */
 export const fieldOf = (id: string): string | null => byName.get(`fields/${id}`) ?? null;

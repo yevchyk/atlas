@@ -280,6 +280,23 @@
 .ui-sheet-art.face {
   height: min(40dvh, 330px);
 }
+/* A picture to send, whole and as large as the sheet lets it be. */
+.ui-letter {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 56dvh;
+  margin: 0 auto;
+}
+.ui-letter-say {
+  text-align: center;
+}
+@media (max-height: 520px) {
+  .ui-letter {
+    max-height: 46dvh;
+  }
+}
 /* A long sheet needs its height for what is chosen there. */
 .ui-sheet-box:has(.fb-stakes) .ui-sheet-art {
   height: min(24dvh, 200px);

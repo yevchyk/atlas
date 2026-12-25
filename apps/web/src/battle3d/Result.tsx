@@ -3,13 +3,15 @@ import { type PlayerNation, playerNationSchema, type ResourceId, resourceIds, st
 import { type ReactNode, useEffect, useState } from "react";
 import { sound } from "../sound/player";
 import { sceneOf, signOf } from "../ui/art";
+import { Letter } from "../ui/Letter";
+import type { Postcard } from "../ui/postcard";
 import { ResourceIcon } from "../ui/Resource";
 import { Details } from "./Details";
 import { dwellings, type Roster, rules, stakes } from "./data";
 import { Icon } from "./icons";
 import { NamedMoment } from "./NamedMoment";
 import { time } from "./time";
-import { whyLost } from "./why";
+import { whyLost, whyWon } from "./why";
 import { resourceNames } from "./words";
 import "./battle3d.css";
 import "./result.css";
@@ -43,6 +45,7 @@ export function Result(p: {
 }) {
   const { view, side, roster, spoils } = p;
   const [open, setOpen] = useState(false);
+  const [letter, setLetter] = useState(false);
   const won = view.winner === side;
   const draw = view.winner === "draw";
   const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
@@ -59,11 +62,21 @@ export function Result(p: {
     <div className={`fb-result ${won ? "won" : draw ? "" : "lost"}`}>
       <img
         className="fb-result-art"
-        src={sceneOf(won ? `victory-${nationOf(view, side, roster)}` : draw ? "army" : "defeat") ?? ""}
+        src={sceneOf(won ? `victory-${nationOf(view, side, roster)}` : draw ? "camp" : "defeat") ?? ""}
         alt=""
       />
       <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
       <div className="fb-result-foot">
+        {won && (
+          <button
+            type="button"
+            className="fb-round fb-send"
+            aria-label="Листівка для друзів"
+            onClick={() => setLetter(true)}
+          >
+            <Icon name="letter" size={26} />
+          </button>
+        )}
         {(what || draw) && (
           <div className="fb-why">
             <p>{what ?? "Обидва війська розійшлися."}</p>
@@ -102,6 +115,7 @@ export function Result(p: {
         </div>
       </div>
       {open && <Details {...p} onClose={() => setOpen(false)} />}
+      {letter && <Letter card={cardOf(p)} onClose={() => setLetter(false)} />}
       {spoils?.bands && <NamedMoment news={spoils.bands} known={roster} />}
     </div>
   );
@@ -117,6 +131,21 @@ function nationOf(view: FieldView, side: FieldSide, roster: Roster): PlayerNatio
     if (nation.success) count.set(nation.data, (count.get(nation.data) ?? 0) + (s.hero ? 1.5 : 1));
   }
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "volnytsia";
+}
+
+/** What friends will see: the joy of one's own, those who fought best, how the enemy went. Never the name of the place. */
+function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; tickSeconds: number }): Postcard {
+  const { view, side, roster } = p;
+  const faces = view.squads
+    .filter((s) => s.side === side)
+    .sort((a, b) => b.kills - a.kills)
+    .flatMap((s) => roster.portraits[s.troop] ?? []);
+  return {
+    art: sceneOf(`victory-${nationOf(view, side, roster)}`) ?? "",
+    title: "Перемога",
+    lines: whyWon(view, side, rules).split(/(?<=\.) /),
+    faces: [...new Set(faces)].slice(0, 5),
+  };
 }
 
 interface Bay {

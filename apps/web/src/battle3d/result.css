@@ -56,7 +56,7 @@
   top: 9%;
   mask: linear-gradient(transparent, #000 14% 76%, transparent);
 }
-.fb-result h2 {
+.fb-result > h2 {
   position: relative;
   grid-row: 1;
   padding-top: max(3.4vh, env(safe-area-inset-top));
@@ -77,6 +77,14 @@
   width: min(100%, 480px);
   box-sizing: border-box;
   padding: 0 10px max(18px, env(safe-area-inset-bottom));
+}
+/* Over the plate, where the painting is quiet and the thumb is near. */
+.fb .fb-send {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 10px);
+  width: 54px;
+  height: 54px;
 }
 .fb-why {
   display: grid;
@@ -206,7 +214,7 @@
   height: 44px;
 }
 @media (max-height: 640px) {
-  .fb-result h2 {
+  .fb-result > h2 {
     font-size: 52px;
   }
   .fb-bays img {
@@ -230,14 +238,14 @@
     object-position: 40% 22%;
     mask: linear-gradient(90deg, #000 72%, transparent);
   }
-  .fb-result h2,
+  .fb-result > h2,
   .fb-result-foot {
     grid-column: 2;
     grid-row: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fb-result h2,
+  .fb-result > h2,
   .fb .fb-sum,
   .fb-bays > span {
     animation: none;
@@ -471,7 +479,7 @@
   }
 }
 @media (max-height: 520px) {
-  .fb-result h2 {
+  .fb-result > h2 {
     font-size: 46px;
   }
 }

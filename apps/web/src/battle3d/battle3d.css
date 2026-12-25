@@ -758,6 +758,9 @@
   width: 54px;
   height: 54px;
 }
+.fb .fb-big-art > .send {
+  top: 66px;
+}
 .fb .fb-big-art > :is(.past, .next) {
   top: 50%;
   width: 46px;
