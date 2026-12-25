@@ -1,4 +1,4 @@
-import type { FieldEvent, FieldView, Squad } from "@atlas/battle/field";
+import { type FieldEvent, type FieldView, type Squad, zealOf } from "@atlas/battle/field";
 import type { FarPlace, TagPlace } from "./view";
 
 export interface TagInfo {
@@ -109,7 +109,8 @@ export class Tags {
       this.strike(tag, i);
       const mood =
         squad.status === "fleeing" ? "fleeing" : squad.morale < 3000 ? "shaken" : squad.fighting ? "fighting" : "calm";
-      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${this.chosen.has(squad.id)}|${this.guide === squad.id}`;
+      const lit = squad.status === "line" && zealOf(battle, squad).blows > 0;
+      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${lit}|${this.chosen.has(squad.id)}|${this.guide === squad.id}`;
       if (text === tag.text) continue;
       tag.text = text;
       tag.count.textContent = String(i.count);
@@ -118,8 +119,8 @@ export class Tags {
       tag.root.classList.toggle("chosen", this.chosen.has(squad.id));
       tag.root.classList.toggle("guide", this.guide === squad.id);
       tag.root.classList.toggle("lead", squad.hero !== null);
+      tag.root.classList.toggle("lit", lit);
     }
-    void battle;
   }
 
   /** The fallen are seen: a number flies up from the squad. One at a time, small losses wait for each other. */

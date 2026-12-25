@@ -23,7 +23,8 @@
     },
     "groupMax": 4,
     "groupReach": 6000,
-    "maxWaypoints": 4
+    "maxWaypoints": 4,
+    "zeal": { "percent": 40, "blows": 5, "rest": 9 }
   },
   "move": {
     "base": 200,

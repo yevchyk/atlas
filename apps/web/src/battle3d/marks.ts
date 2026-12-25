@@ -21,7 +21,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }`;
 
-/** A soft frame on the ground around a squad, with a notch that shows where it looks. */
+/** Four corners on the ground around a squad, with a notch that shows where it looks; a zone has a whole line. */
 function frameMaterial(): ShaderMaterial {
   return new ShaderMaterial({
     transparent: true,
@@ -34,10 +34,11 @@ function frameMaterial(): ShaderMaterial {
       uFill: { value: 0.1 },
       uLine: { value: 0.9 },
       uWide: { value: 0.16 },
+      uWhole: { value: 0 },
     },
     vertexShader: head,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; uniform float uFill; uniform float uLine; uniform float uWide;
+      uniform vec3 uColor; uniform float uFill; uniform float uLine; uniform float uWide; uniform float uWhole;
       varying vec2 vAt; varying vec2 vHalf;
       void main() {
         vec2 half_ = vHalf - vec2(1.5);
@@ -49,6 +50,12 @@ function frameMaterial(): ShaderMaterial {
         d = min(d, tip);
         float wide = max(uWide, fwidth(d) * 1.1);
         float line = 1.0 - smoothstep(wide * 0.6, wide * 1.3, abs(d));
+        // How far along its side a point of the line is from the corner.
+        vec2 in_ = half_ - abs(vAt);
+        float along = max(in_.x, in_.y);
+        float reach = min(min(half_.x, half_.y) * 0.62, 3.4);
+        float corner = 1.0 - smoothstep(reach, reach + 0.5, along);
+        line *= max(uWhole, max(corner, step(tip, d) * step(d, tip) * step(p.y, 2.4) * step(p.x, 1.6)));
         float fill = (1.0 - smoothstep(-0.05, 0.05, d)) * uFill * (0.45 + 0.55 * smoothstep(-3.0, 0.0, d));
         float a = max(line * uLine, fill);
         if (a < 0.01) discard;
@@ -76,6 +83,7 @@ export class Frame {
     fill: number,
     line: number,
     thick = 0.16,
+    whole = false,
   ): void {
     const { mesh } = this;
     mesh.visible = true;
@@ -83,11 +91,12 @@ export class Frame {
     mesh.position.z = z;
     mesh.rotation.y = -angle;
     mesh.scale.set(wide * 2 + 3, 1, deep * 2 + 3);
-    const u = mesh.material.uniforms as Record<"uColor" | "uFill" | "uLine" | "uWide", IUniform>;
+    const u = mesh.material.uniforms as Record<"uColor" | "uFill" | "uLine" | "uWide" | "uWhole", IUniform>;
     (u.uColor.value as Color).set(color);
     u.uFill.value = fill;
     u.uLine.value = line;
     u.uWide.value = thick;
+    u.uWhole.value = whole ? 1 : 0;
   }
   dispose(): void {
     this.mesh.geometry.dispose();

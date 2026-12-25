@@ -26,7 +26,7 @@ describe.skipIf(!hasTestDatabase)("the first lair of a player (needs TEST_DATABA
   const { novice } = loadNearbyConfig();
   const day = 24 * 3_600_000;
   const now = Date.now();
-  /** Somewhere the world itself has not put a small lair close by. */
+  /** Somewhere the world itself has not put a small lair close by, today or tomorrow. */
   let home = { lat: 50.62, lng: 26.25 };
   const own = async (id: string, at = home, when = now) =>
     (await getNearby(db.pool, id, at, when)).objects.filter((o) => /-n[0-9a-z]+$/.test(o.id));
@@ -42,8 +42,11 @@ describe.skipIf(!hasTestDatabase)("the first lair of a player (needs TEST_DATABA
     }
     for (let i = 0; i < 12; i++) {
       const at = offsetMeters(home, i * 900, 90);
-      const { objects } = await getObjectsAround(db.pool, at, 700, currentPeriod(now));
-      if (objects.some((o) => o.kind === "lair" && o.level === 1 && o.distance <= novice.maxMeters)) continue;
+      const days = await Promise.all(
+        [now, now + day].map((when) => getObjectsAround(db.pool, at, 700, currentPeriod(when))),
+      );
+      const close = days.flatMap((d) => d.objects).filter((o) => o.distance <= novice.maxMeters);
+      if (close.some((o) => o.kind === "lair" && o.level === novice.level)) continue;
       home = at;
       break;
     }

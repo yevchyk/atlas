@@ -1,7 +1,7 @@
 {
   "id": "first-battle",
   "name": "Перший бій",
-  "about": "Нечисть вилізла просто між будинками. Ярема покаже, як її гнати.",
+  "about": "Нечисть вилізла просто між будинками, а з нею двоє мохових велетнів. Ярема покаже, як їх гнати.",
   "map": "basiv-kut",
   "format": "quick",
   "foeShare": 60,
@@ -32,6 +32,6 @@
   "defender": {
     "name": "Нечисть",
     "doctrine": "defensive",
-    "squads": [{ "troop": "chort" }, { "troop": "rats" }, { "troop": "wolf" }]
+    "squads": [{ "troop": "chort" }, { "troop": "wolf" }, { "troop": "moss-sentinel", "count": 2 }]
   }
 }

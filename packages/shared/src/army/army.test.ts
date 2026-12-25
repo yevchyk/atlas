@@ -113,11 +113,12 @@ describe("fighters from the forge", () => {
 });
 
 describe("nextBattle", () => {
-  const rules = { returnShare: 50, novice: { battles: 3, returnShare: 90, foeShare: 80 } };
+  const rules = { returnShare: 50, novice: { battles: 3, returnShare: 90, foeShare: [80, 90] } };
 
-  it("forgives the first battles and counts them down", () => {
+  it("forgives the first battles, a little less every time, and counts them down", () => {
     expect(nextBattle(rules, 0)).toEqual({ returnShare: 90, foeShare: 80, novice: 3 });
-    expect(nextBattle(rules, 2)).toEqual({ returnShare: 90, foeShare: 80, novice: 1 });
+    expect(nextBattle(rules, 1)).toEqual({ returnShare: 90, foeShare: 90, novice: 2 });
+    expect(nextBattle(rules, 2)).toEqual({ returnShare: 90, foeShare: 90, novice: 1 });
   });
 
   it("is like for everybody else after them", () => {

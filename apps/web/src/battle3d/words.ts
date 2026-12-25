@@ -38,16 +38,19 @@ export const stances: Record<Stance, { name: string; icon: string }> = {
   "hold-fire": { name: "Не стріляти", icon: "quiet" },
 };
 
+/** What a squad does. Names are of every number and gender, so there are no verbs that would have to agree. */
 export function doing(s: Squad, foe: string | null): string {
-  if (s.status === "fleeing") return "Тікає";
-  if (s.status === "gone") return "Утік з поля";
-  if (s.status === "dead") return "Загинув";
-  if (s.fighting) return foe ? `Б'ється: ${foe}` : "У рукопашній";
-  if (s.breaking) return "Ламає стіну";
-  if (s.shooting) return foe ? `Стріляє: ${foe}` : "Стріляє";
-  if (s.moving) return s.order.kind === "retreat" ? "Відходить" : "На марші";
-  if (s.order.kind === "hold") return "Тримає місце";
-  return s.stance === "attack" ? "Чекає ворога, рветься в бій" : "Стоїть в обороні";
+  if (s.status === "fleeing") return "утеча";
+  if (s.status === "gone") return "немає на полі";
+  if (s.status === "dead") return "немає в строю";
+  if (s.fighting) return s.order.kind === "retreat" ? "відхід" : foe ? `у бою: ${foe}` : "у рукопашній";
+  if (s.breaking) return "штурм стіни";
+  if (s.order.kind === "retreat") return "відхід";
+  if (s.order.kind === "attack") return foe ? `на ворога: ${foe}` : "на ворога";
+  if (s.shooting) return foe ? `обстріл: ${foe}` : "обстріл";
+  if (s.moving || s.order.kind === "move") return "на марші";
+  if (s.order.kind === "hold") return "на місці";
+  return s.stance === "attack" ? "наступ" : s.stance === "defend" ? "оборона" : "без стрільби";
 }
 
 export const classes: Record<TroopClassId, string> = {
@@ -97,14 +100,14 @@ export function newsOf(
   switch (event.type) {
     case "shaken": {
       const s = of(event.squad);
-      return s?.side === side ? about(event.squad, "хитається", "", "bad", "good") : null;
+      return s?.side === side ? about(event.squad, "дух падає!", "", "bad", "good") : null;
     }
     case "fled":
-      return about(event.squad, "тікає!", "ворог тікає", "bad", "good");
+      return about(event.squad, "утеча з поля!", "ворог тікає", "bad", "good");
     case "rallied":
       return about(event.squad, "знову в строю", "ворог отямився", "good", "bad");
     case "dead":
-      return about(event.squad, "загинув до останнього", "ворога знищено", "bad", "good");
+      return about(event.squad, "полягли всі", "ворога знищено", "bad", "good");
     case "clash": {
       if (event.side === "front") return null;
       const s = of(event.b);

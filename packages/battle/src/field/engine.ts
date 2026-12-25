@@ -495,7 +495,7 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
     if (wanted) {
       goal.target = wanted;
       if (shoots && goal.shoot === wanted) continue;
-      goal.to = shoots ? wanted : besides(s, wanted, battle, view);
+      goal.to = shoots ? wanted : besides(s, wanted, battle, view, true);
       if (shoots && goal.shoot && distance(s, wanted) < reach) goal.to = null;
       continue;
     }
@@ -698,13 +698,17 @@ function pickFoe(
   return best;
 }
 
-/** A free side of the target: the quick ones look for its back, the rest take what is nearest. */
-function besides(s: Squad, target: Squad, battle: FieldBattle, view: Snapshot): Point {
+/**
+ * A free side of the target. Whoever was sent there by an order looks for its flank or its back, the quick ones most
+ * of all; those who go by themselves take what is nearest.
+ */
+function besides(s: Squad, target: Squad, battle: FieldBattle, view: Snapshot, sent = false): Point {
   const { contact } = view.context.rules.body;
   const reach = pct(contact, 85);
   const troop = view.troop(s);
   if (distance(s, target) <= contact) return target;
-  const sneaky = troop.attack === "assassin" ? 2600 : troop.class === "cavalry" || troop.class === "flyer" ? 1400 : 0;
+  const quick = troop.class === "cavalry" || troop.class === "flyer";
+  const sneaky = !sent ? 0 : troop.attack === "assassin" ? 2600 : quick ? 1400 : 700;
   const flies = troop.traits.includes("flies");
   let best: Point = target;
   let least = Infinity;
@@ -993,6 +997,7 @@ function fight(
     amount = pct(pct(amount, d.scale), percent);
     if (from.band?.drill.power) amount = pct(amount, 100 + from.band.drill.power);
     if (call) amount = pct(amount, 100 + call.power);
+    if (from.zeal && from.zeal.blows > 0) amount = pct(amount, 100 + rules.command.zeal.percent);
     if (skin) amount = div(amount * 100, 100 + skin.power);
     amount = pct(pct(amount, 100 + view.gift(from, "harder")), 100 - view.gift(to, "tougher"));
     return pct(amount, roll());
@@ -1002,6 +1007,7 @@ function fight(
 
   // Turns happen after the blows: whoever is counted first must not gain from it.
   const turned = new Map<Squad, number>();
+  const struck = new Set<Squad>();
   for (const [s, foe] of pairs) {
     const troop = view.troop(s);
     const alive = fightersOf(s, troop);
@@ -1020,6 +1026,7 @@ function fight(
       if (troop.traits.includes("brace") && large) percent = pct(percent, d.braceVsLarge);
       const reach = troop.traits.includes("sweep") ? alive : Math.min(alive, d.frontRanks);
       const amount = strike(s, foe, reach, percent);
+      struck.add(s);
       hurt(foe, amount);
       const fell = Math.min(fightersOf(foe, other), kills(foe, amount));
       s.kills += fell;
@@ -1098,6 +1105,7 @@ function fight(
       if (!magic && !up && view.grid.ground[spot] === ground.park) percent = pct(percent, d.rangedPark);
       if (!up && behindWall(e, s, battle)) percent = pct(percent, d.rangedCover);
       const amount = strike(s, e, alive, percent);
+      struck.add(s);
       hurt(e, amount);
       const fell = Math.min(fightersOf(e, view.troop(e)), kills(e, amount));
       s.kills += fell;
@@ -1109,6 +1117,11 @@ function fight(
     }
   }
   for (const [s, dir] of turned) s.dir = dir;
+  for (const s of struck) {
+    if (!s.zeal || s.zeal.blows === 0) continue;
+    s.zeal.blows -= 1;
+    if (s.zeal.blows === 0) s.zeal.again = battle.tick + rules.command.zeal.rest;
+  }
   towers(battle, view, rng, hurt, events);
 }
 

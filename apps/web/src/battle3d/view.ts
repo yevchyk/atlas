@@ -333,6 +333,7 @@ export class FieldScene {
         0.07,
         0.75,
         thick * 1.4,
+        true,
       );
     } else this.zoneFrame.mesh.visible = false;
     this.ways.show(this.lines, Math.max(1, far / 55), this.clock);

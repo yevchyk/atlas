@@ -1,48 +1,53 @@
 import {
+  afterOrders,
   type FieldEvent,
   type FieldOrder,
   type FieldSide,
   type FieldStage,
   type FieldView,
   fightersOf,
-  formatOf,
   giftOf,
   isGifted,
   otherSide,
   type Squad,
-  type Stance,
   type StrategyId,
-  spellCost,
   strategyIds,
   strengthLeft,
+  zealOf,
+  zealReady,
 } from "@atlas/battle/field";
 import { type FieldMap, type SpellId, type Troop, troopClassIds } from "@atlas/shared";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { usePageStill } from "../ui/still";
-import { Scars, Stripes, traitOf } from "./band";
+import { traitOf } from "./band";
 import type { TapInfo } from "./camera";
-import { type Chance, chanceOf } from "./chance";
 import { type Roster, veterans } from "./data";
 import { actOf } from "./director";
 import type { FieldGame, LogLine } from "./game";
 import { Icon } from "./icons";
+import { orderSkill } from "./learned";
 import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
+import { Now } from "./Now";
 import { Opening } from "./Opening";
+import { Orders } from "./Orders";
 import { Result } from "./Result";
 import { Strength } from "./Scale";
+import { SquadCard } from "./SquadCard";
 import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
 import { Teacher } from "./school/Teacher";
 import { Tags } from "./tags";
-import { span, time } from "./time";
+import { time } from "./time";
 import { FieldScene, sideColors } from "./view";
 import { leftToBreak } from "./why";
-import { doctrines, doing, type News, newsOf, problems, stances } from "./words";
+import { doctrines, type News, newsOf, problems } from "./words";
 import "./battle3d.css";
 
 const speeds = [1, 2, 4] as const;
+/** So long the eye stays on a spell, milliseconds. */
+const WATCH_MS = 5_000;
 /** Seconds: a tick of a replay, and the whole of it at most. */
 const SHOT = 0.55;
 const REPLAY = 12;
@@ -90,6 +95,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   const [paused, setPaused] = useState(game.paused);
   const [auto, setAuto] = useState(game.auto);
   const [rush, setRush] = useState(false);
+  /** A good moment waits for a finger: the battle must not run away from it. */
+  const [waits, setWaits] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad: boolean; key: number } | null>(null);
   const [news, setNews] = useState<Array<News & { key: number }>>([]);
   const [peek, setPeek] = useState<string | null>(null);
@@ -110,8 +117,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   }, [teaching, view, side, rules, chosen, aim, given]);
 
   // Things the frame loop and the finger handlers read: always the latest, never a reason to redraw.
-  const live = useRef({ chosen, group, aim, speed, paused, rush, teaching, hold: false });
-  live.current = { chosen, group, aim, speed, paused, rush, teaching, hold: lesson?.hold ?? false };
+  const live = useRef({ chosen, group, aim, speed, paused, rush, teaching, waits, hold: false });
+  live.current = { chosen, group, aim, speed, paused, rush, teaching, waits, hold: lesson?.hold ?? false };
 
   const say = useCallback((text: string, bad = false) => setToast({ text, bad, key: Math.random() }), []);
   useEffect(() => {
@@ -129,7 +136,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         return false;
       }
       sound.play("order");
-      learnOrder();
+      orderSkill.learn();
       sound.shake(12);
       // A joint order is given to these squads once: the next finger on a squad chooses only that one.
       if (order.type === "move" || order.type === "attack" || order.type === "disengage") setGroup(false);
@@ -161,6 +168,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   const sent = useRef(new Map<string, true>());
   /** Enemies fallen in the fire that still burns. */
   const burned = useRef(0);
+  /** Whether the armies have met. */
+  const met = useRef(false);
 
   /** A spell is worth seeing: the eye goes to where it falls. */
   const show = useCallback(
@@ -369,8 +378,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       frame = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const { speed: chosenSpeed, paused: still, rush: hurry } = live.current;
-      const pace = game.phase !== "fight" || !game.canHurry ? 1 : still ? 0 : hurry ? 9 : chosenSpeed;
+      const { speed: chosenSpeed, paused: still, rush: hurry, waits: slow } = live.current;
+      const pace = game.phase !== "fight" || !game.canHurry ? 1 : still ? 0 : slow ? 1 : hurry ? 9 : chosenSpeed;
       game.pace = pace;
       // While a lesson waits for the player only the hour stands still, not the men and the grass.
       if (game.phase === "fight" && pace > 0 && !live.current.hold) game.advance(dt * pace);
@@ -463,7 +472,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
         burned.current = 0;
       }
       if (fresh.length > 0) setNews((old) => [...old, ...fresh].slice(-3));
-      if (live.current.rush && (fresh.some((n) => n.tone === "bad") || now.phase === "over")) setRush(false);
+      const first = !met.current && now.squads.some((s) => s.fighting || s.shooting);
+      if (first) met.current = true;
+      if (live.current.rush && (first || fresh.some((n) => n.tone === "bad") || now.phase === "over")) setRush(false);
       setChosen((ids) => {
         const alive = ids.filter((id) =>
           now.squads.some((s) => s.id === id && s.status !== "dead" && s.status !== "gone"),
@@ -502,6 +513,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     game.auto = auto;
   }, [game, auto]);
 
+  /** What has just been said is seen at once, also while the battle stands still. */
+  const told = useMemo(() => afterOrders(view, rules), [view, rules]);
   // Labels, frames and lines on the field follow the state.
   const hint: Hint | null = lesson?.touch ?? null;
   const pointed = hint && "squad" in hint ? hint.squad : null;
@@ -535,30 +548,15 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     const lines: Way[] = [];
     made.aimed = peek;
     for (const id of chosen) {
-      const s = view.squads.find((x) => x.id === id);
+      const s = told.squads.find((x) => x.id === id);
       if (!s) continue;
-      const next = [...view.waiting]
-        .reverse()
-        .find((w) => w.order.type !== "cast" && w.order.squads.includes(id))?.order;
-      const target =
-        next?.type === "attack"
-          ? next.target
-          : next
-            ? null
-            : (s.fighting ?? (s.order.kind === "attack" ? s.order.target : s.shooting));
+      const target = s.order.kind === "attack" ? s.order.target : (s.fighting ?? s.shooting);
       const foe = target ? view.squads.find((x) => x.id === target) : undefined;
       const path =
-        next?.type === "move" || next?.type === "disengage"
-          ? next.path
-          : s.order.kind === "move" || s.order.kind === "retreat"
-            ? s.way.length > 0
-              ? s.way
-              : s.order.path
-            : [];
+        s.order.kind === "move" || s.order.kind === "retreat" ? (s.way.length > 0 ? s.way : s.order.path) : [];
       if (foe) lines.push({ points: [m(s), m(foe)], color: sideColors.foe, dashed: false, arrow: true });
-      else if (path.length > 0 && !(next === undefined && s.order.kind === "none")) {
+      else if (path.length > 0)
         lines.push({ points: [m(s), ...path.map(m)], color: sideColors.chosen, dashed: true, arrow: true });
-      }
     }
     // Where the gift of the chosen hero works.
     const lead = view.squads.find((s) => s.id === chosen[0] && s.side === side && s.status === "line");
@@ -566,14 +564,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     if (lead && reach > 0)
       lines.push({ points: circle(m(lead), reach / 100), color: giftColor, dashed: true, arrow: false });
     made.lines = lines;
-  }, [view, chosen, peek, progress, troops, rules, side, map, game, pointed]);
-
-  // The eye goes to whoever the lesson is about.
-  useEffect(() => {
-    const [body, eye] = [pointed && scene.current?.armies.bodies.get(pointed), scene.current?.camera];
-    if (!body || !eye || !lessonId) return;
-    eye.look(body.x, body.z, 58);
-  }, [pointed, lessonId]);
+  }, [view, told, chosen, peek, progress, troops, rules, side, map, game, pointed]);
 
   // The field is framed by what the panels at the bottom leave of the screen.
   const bottom = useRef<HTMLDivElement>(null);
@@ -602,11 +593,12 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
 
   const getScene = useCallback(() => scene.current, []);
   const own = view.sides[side];
-  const mine = view.squads.filter((s) => s.side === side);
-  const picked = chosen.map((id) => view.squads.find((s) => s.id === id)).filter((s): s is Squad => s !== undefined);
+  const mine = told.squads.filter((s) => s.side === side);
+  const picked = chosen.map((id) => told.squads.find((s) => s.id === id)).filter((s): s is Squad => s !== undefined);
   const first = picked[0];
   // While somebody teaches, only what the words are about: the fire, then everything at the end.
-  const orders = !lesson || lesson.id === "alone" || (lesson.id === "spell" && first?.hero !== null);
+  const orders =
+    !lesson || lesson.id === "alone" || lesson.id === "zeal" || (lesson.id === "spell" && first?.hero !== null);
   /** Leads the eye to a squad and to the closest enemy of it: an order needs both on the screen. */
   const fly = useCallback(
     (id: string, most?: number) => {
@@ -623,7 +615,18 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     [game],
   );
   flyTo.current = fly;
+  // The eye goes to whoever the lesson is about, and to whom they face: the words are about both.
+  useEffect(() => {
+    if (pointed && lessonId) fly(pointed);
+  }, [pointed, lessonId, fly]);
   const total = rules.formats[view.format]?.maxTicks ?? 240;
+  /** Strong blows still in a squad, or it stands in a fight and only waits for a word. */
+  const zealSign = (s: Squad): "lit" | "ready" | null => {
+    if (view.phase !== "fight" || s.status !== "line") return null;
+    if (zealOf(told, s).blows > 0) return "lit";
+    const leads = !auto && !game.watching && own.points > 0;
+    return leads && (s.fighting || s.shooting) && zealReady(told, s) ? "ready" : null;
+  };
 
   if (failed) {
     return (
@@ -759,11 +762,11 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
             {view.phase === "fight" && first && orders && (
               <Orders
                 squads={picked}
-                view={view}
+                view={told}
                 roster={roster}
                 group={group}
                 aim={aim}
-                guide={hint && "spell" in hint ? hint.spell : null}
+                guide={hint && "spell" in hint ? hint.spell : hint && "strike" in hint ? "strike" : null}
                 onGroup={() => setGroup((g) => !g)}
                 onAim={(s) => {
                   // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.
@@ -783,10 +786,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                 view={view}
                 side={side}
                 context={roster.context}
+                onWait={(on) => {
+                  setWaits(on);
+                  if (on) setRush(false);
+                }}
                 onTake={(chance) => {
                   if (!give(chance.order)) return;
                   setChosen([]);
-                  show(chance.at);
+                  if (chance.order.type === "cast") show(chance.at);
                 }}
               />
             )}
@@ -802,6 +809,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                     gifted={mine.some((h) => h !== s && isGifted(h, s, troops[s.troop] as Troop, rules))}
                     roster={roster}
                     fight={view.phase === "fight" && !auto && !game.watching && !teaching}
+                    zeal={zealSign(s)}
                     chosen={chosen.includes(s.id)}
                     guide={pointed === s.id}
                     onTap={() => {
@@ -844,64 +852,6 @@ function Brink({ view, side, rules }: { view: FieldView; side: FieldSide; rules:
   return broken && leftToBreak(view, foe, rules) === 1 ? (
     <p className="fb-new good brink">Ворог от-от зламається</p>
   ) : null;
-}
-
-const ordersKey = "atlas.orders";
-/** After so many orders nobody has to be told how to give one. */
-const SEASONED = 12;
-const ordersGiven = (): number => {
-  try {
-    return Number(localStorage.getItem(ordersKey) ?? 0);
-  } catch {
-    return 0;
-  }
-};
-const seasoned = () => ordersGiven() >= SEASONED;
-function learnOrder(): void {
-  if (seasoned()) return;
-  try {
-    localStorage.setItem(ordersKey, String(ordersGiven() + 1));
-  } catch {
-    // A private window: the hint stays.
-  }
-}
-
-/** So long the eye stays on a spell, a good moment waits for a finger, and the next one does not come. */
-const WATCH_MS = 5_000;
-const WAIT_MS = 7_000;
-const REST_MS = 20_000;
-
-/** "Now!": a good moment that one touch takes. It comes rarely and does not wait long. */
-function Now(p: { view: FieldView; side: FieldSide; context: Roster["context"]; onTake: (chance: Chance) => void }) {
-  const { view, side, context } = p;
-  const came = useRef<{ key: string; at: number } | null>(null);
-  const rests = useRef(Date.now() + WATCH_MS);
-  const chance = useMemo(() => {
-    const now = Date.now();
-    const found = now < rests.current ? null : chanceOf(view, side, context);
-    // Another moment while one is on the screen would jump from under the finger.
-    if (came.current && (now - came.current.at > WAIT_MS || found?.key !== came.current.key)) {
-      came.current = null;
-      rests.current = now + REST_MS;
-      return null;
-    }
-    if (found && !came.current) came.current = { key: found.key, at: now };
-    return found;
-  }, [view, side, context]);
-  if (!chance) return null;
-  return (
-    <button
-      type="button"
-      className="fb-now"
-      onClick={() => {
-        rests.current = Date.now() + REST_MS;
-        came.current = null;
-        p.onTake(chance);
-      }}
-    >
-      <b>Зараз!</b> {chance.text}
-    </button>
-  );
 }
 
 function Points(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
@@ -992,7 +942,8 @@ function Top({ box, view, game, side, scenario, total, speed, paused, auto, rush
             </button>
           </>
         )}
-        <SoundSwitch />
+        {/* During the fight the thumb needs these places for the time; the bell waits for a pause. */}
+        {(view.phase !== "fight" || paused || !game.canHurry) && <SoundSwitch />}
       </div>
     </div>
   );
@@ -1076,12 +1027,6 @@ function Deploy(p: {
   );
 }
 
-const aimHints = {
-  place: "Торкнись місця на полі",
-  "own-squad": "Торкнись свого загону",
-  hero: "Торкнись знаку ще раз, щоб гукнути",
-};
-
 /** A ring on the ground, metres. */
 const circle = ([x, z]: readonly [number, number], r: number): Way["points"] =>
   Array.from({ length: 49 }, (_, i) => {
@@ -1089,225 +1034,6 @@ const circle = ([x, z]: readonly [number, number], r: number): Way["points"] =>
     return [x + Math.cos(a) * r, z + Math.sin(a) * r] as const;
   });
 const giftColor = "#e8c46a";
-
-interface OrdersProps {
-  squads: Squad[];
-  view: FieldView;
-  roster: Roster;
-  group: boolean;
-  aim: SpellId | null;
-  /** The spell a lesson is about. */
-  guide: SpellId | null;
-  onGroup: () => void;
-  onAim: (spell: SpellId) => void;
-  onOrder: (order: FieldOrder) => boolean;
-  onClose: () => void;
-}
-
-/** Whether the player keeps the further orders open: remembered from battle to battle. */
-const moreOrders = {
-  get: () => localStorage.getItem("atlas.orders") === "all",
-  turn(on: boolean) {
-    if (on) localStorage.setItem("atlas.orders", "all");
-    else localStorage.removeItem("atlas.orders");
-    return on;
-  },
-};
-
-function Orders({ squads, view, roster, group, aim, guide, ...on }: OrdersProps) {
-  const { rules, troops } = roster.context;
-  const first = squads[0] as Squad;
-  const ids = squads.map((s) => s.id);
-  const many = squads.length > 1;
-  const { costs } = rules.command;
-  const own = view.sides[first.side];
-  const target = first.fighting ?? first.shooting;
-  const foe = target ? (view.squads.find((s) => s.id === target)?.name ?? null) : null;
-  const fleeing = squads.every((s) => s.status === "fleeing");
-  const shoots = squads.some((s) => troops[s.troop]?.attack === "ranged" || troops[s.troop]?.attack === "magic-area");
-  const spells = first.hero ? (first.hero.spells ?? (Object.keys(rules.spells) as SpellId[])) : [];
-  const lasts = aim ? (rules.spells[aim]?.ticks ?? 0) * formatOf(rules, view.format).tickSeconds : 0;
-  const hint = aim
-    ? aimHints[rules.spells[aim]?.aim ?? "place"]
-    : fleeing
-      ? "Поклич назад, поки герой поруч"
-      : squads.some((s) => s.fighting)
-        ? "Торкнись поля, щоб вийти з бою (−2)"
-        : seasoned()
-          ? null
-          : "Торкнись поля: іти. Торкнись ворога: бити";
-  // The common hint is for the first orders; later it only takes up the screen.
-  const taught = own.spent > 4 && !aim && !fleeing;
-  /** Touching the field and the enemy is enough for most battles; the rest opens for those who want it. */
-  const [more, setMore] = useState(moreOrders.get);
-  const open = more || group || many;
-  const next: Stance[] = shoots ? ["attack", "defend", "hold-fire"] : ["attack", "defend"];
-  return (
-    <div className="fb-orders">
-      {/* What comes and goes stands above the buttons: they never move from under a thumb. */}
-      {!taught && <small className="fb-hint">{hint}</small>}
-      <button type="button" className="ui-plate fb-orders-head" onClick={on.onClose} aria-label="Зняти вибір">
-        <b>{many ? `Разом: ${squads.length} загони` : (first.hero?.name ?? first.name)}</b>
-        <small>{many ? squads.map((s) => s.name).join(", ") : doing(first, foe)}</small>
-        <Icon name="close" size={12} />
-      </button>
-      {first.hero && !many && aim && (
-        <p className="fb-tells" role="status">
-          <b>{rules.spells[aim]?.name}.</b> {rules.spells[aim]?.about.replace("{t}", span(lasts))}
-        </p>
-      )}
-      {first.hero && !many && (
-        <div className="fb-spells">
-          <span className="fb-mana">
-            <span className="ui-unseen">Мана </span>
-            {own.mana}
-          </span>
-          {spells.map((id) => {
-            const mana = spellCost(view, first.side, id, rules);
-            const name = rules.spells[id]?.name ?? id;
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`fb-spell ${aim === id ? "on" : ""} ${guide === id ? "guide" : ""}`}
-                disabled={own.mana < mana}
-                onClick={() => on.onAim(id)}
-                aria-label={`${name}, ${mana} мани`}
-                title={name}
-              >
-                <Icon name={id} size={32} />
-                <em>{mana}</em>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {!open && !fleeing && (
-        <button type="button" className="fb-link" onClick={() => setMore(moreOrders.turn(true))}>
-          Ще накази
-        </button>
-      )}
-      <div className="fb-buttons" hidden={!open && !fleeing}>
-        {fleeing ? (
-          <Order
-            icon="rally"
-            name="Зібрати"
-            cost={costs.rally}
-            onTap={() => on.onOrder({ type: "rally", squads: ids })}
-          />
-        ) : (
-          <>
-            {squads.some((s) => s.moving) && (
-              <Order
-                icon="hold"
-                name="Стій"
-                cost={many ? costs.group : costs.hold}
-                onTap={() => on.onOrder({ type: "hold", squads: ids })}
-              />
-            )}
-            {next.map((s) => (
-              <Order
-                key={s}
-                icon={stances[s].icon}
-                name={stances[s].name}
-                cost={many ? costs.group : costs.stance}
-                on={squads.every((x) => x.stance === s)}
-                onTap={() => on.onOrder({ type: "stance", squads: ids, stance: s })}
-              />
-            ))}
-          </>
-        )}
-        <Order icon="group" name="Разом" on={group} onTap={on.onGroup} />
-        {!fleeing && !group && <Order icon="close" name="Сховати" onTap={() => setMore(moreOrders.turn(false))} />}
-      </div>
-    </div>
-  );
-}
-
-/** An order: a sign on a round iron plate, its price on the seal. */
-function Order(p: { icon: string; name: string; cost?: number; on?: boolean; onTap: () => void }) {
-  return (
-    <button type="button" className={`fb-order ${p.on ? "on" : ""}`} onClick={p.onTap} aria-pressed={p.on}>
-      <i>
-        <Icon name={p.icon} size={27} />
-      </i>
-      <span>{p.name}</span>
-      {p.cost !== undefined && <em>{p.cost}</em>}
-    </button>
-  );
-}
-
-function SquadCard(p: {
-  squad: Squad;
-  roster: Roster;
-  /** The gift of a hero nearby works for this squad. */
-  gifted: boolean;
-  /** The battle goes on, and the player leads it. */
-  fight: boolean;
-  chosen: boolean;
-  guide: boolean;
-  onTap: () => void;
-  onHold: () => void;
-}) {
-  const { squad, roster } = p;
-  const troop = roster.troops[squad.troop];
-  const picture = roster.portraits[squad.hero?.model ?? squad.troop] ?? roster.portraits[squad.troop];
-  const lost = squad.status === "dead" || squad.status === "gone";
-  /** Stands with nothing to do: with many squads one is easily forgotten. */
-  const idle =
-    p.fight &&
-    squad.status === "line" &&
-    squad.order.kind === "none" &&
-    !squad.moving &&
-    !squad.fighting &&
-    !squad.shooting &&
-    !squad.breaking;
-  const count = lost || !troop ? 0 : fightersOf(squad, troop);
-  const mood = lost
-    ? "lost"
-    : squad.status === "fleeing"
-      ? "fleeing"
-      : squad.morale < 3000
-        ? "shaken"
-        : squad.fighting
-          ? "fighting"
-          : "calm";
-  return (
-    <button
-      type="button"
-      className={`fb-card ${p.chosen ? "chosen" : ""} ${p.guide ? "guide" : ""}`}
-      data-mood={mood}
-      disabled={lost}
-      onClick={p.onTap}
-      onDoubleClick={p.onHold}
-      aria-label={`${squad.hero?.name ?? squad.name}: ${count}`}
-    >
-      {picture ? <img src={picture} alt="" draggable={false} /> : <span className="fb-card-blank">{squad.name}</span>}
-      {squad.band && <Scars of={squad.band} />}
-      {squad.band && <Stripes rank={squad.band.rank} />}
-      <span className={`fb-card-class ${p.gifted && !lost ? "gifted" : ""}`}>
-        <Icon name={troop?.class ?? "infantry"} size={14} />
-      </span>
-      {squad.hero && (
-        <span className="fb-card-hero">
-          <Icon name="star" size={12} />
-        </span>
-      )}
-      {idle && (
-        <span className="fb-card-idle" title="Чекає наказу">
-          <Icon name="condition" size={15} />
-        </span>
-      )}
-      <span className="fb-card-foot">
-        <b>{lost ? "—" : count}</b>
-        <span className="fb-card-bars">
-          <i className="hp" style={{ width: `${(100 * squad.hp) / squad.maxHp}%` }} />
-          <i className="morale" style={{ width: `${squad.morale / 100}%` }} />
-        </span>
-      </span>
-    </button>
-  );
-}
 
 function Peek({ squad, roster, onClose }: { squad: Squad | undefined; roster: Roster; onClose: () => void }) {
   if (!squad) return null;

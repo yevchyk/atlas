@@ -8,6 +8,7 @@ import {
   ground,
   type Squad,
   solid,
+  zealOf,
 } from "@atlas/battle/field";
 import {
   type BakedModel,
@@ -114,6 +115,8 @@ export interface Body {
   /** Shots per fighter already made in this tick. */
   seen: boolean;
   gone: boolean;
+  /** Strikes with zeal now. */
+  lit: boolean;
 }
 
 interface Place {
@@ -314,6 +317,7 @@ export class Armies {
       aim: null,
       seen: true,
       gone: false,
+      lit: false,
     };
     const loose = troop.class === "swarm" ? 0.34 : troop.class === "flyer" ? 0.25 : 0.15;
     const spacing = troop.spacing / 100;
@@ -432,6 +436,9 @@ export class Armies {
       }
       const left = s.status === "dead" || s.status === "gone" ? 0 : fightersOf(s, b.troop);
       if (s.status === "gone") b.gone = true;
+      const lit = s.status === "line" && zealOf(battle, s).blows > 0;
+      if (lit && !b.lit && seconds > 0) this.cheer(b);
+      b.lit = lit;
       this.lose(b, b.count - left, seconds, battle);
       const columns = this.columnsOf(b.troop, Math.max(1, b.count), s);
       if (Math.abs(columns - b.columns) > (b.squad.fighting ? 3 : 0)) b.columns = columns;
@@ -445,6 +452,16 @@ export class Armies {
       b.aim = (b.squad.shooting && this.bodies.get(b.squad.shooting)) || null;
     }
     for (const e of events) this.show(e, battle);
+  }
+
+  /** A word has reached them: those behind the front raise their weapons, and sparks go up from all. */
+  private cheer(b: Body): void {
+    const height = b.crowd.model.height;
+    for (const s of b.soldiers) {
+      if (s.state !== "alive") continue;
+      if (s.hero || s.slot >= b.columns * 2 || !b.foe) this.play(s, "cheer", Math.random() * 0.25);
+      this.o.puffs.burst("ember", 2, s.x, s.y + height * 0.7, s.z, 1.6);
+    }
   }
 
   /** Picks who falls: those at the front in a fight, anyone under fire. */
@@ -593,6 +610,11 @@ export class Armies {
     const [vx, vz] =
       this.passed < this.span ? [(b.to.x - b.from.x) / this.span, (b.to.z - b.from.z) / this.span] : [0, 0];
     const rank = b.columns * (b.troop.class === "swarm" || b.troop.class === "monster" ? 4 : 2);
+    if (b.lit && Math.random() < dt * 22) {
+      const s = b.soldiers[Math.floor(Math.random() * b.soldiers.length)];
+      if (s?.state === "alive")
+        this.o.puffs.add("ember", s.x, s.y + height * (0.5 + Math.random() * 0.6), s.z, [0, 0.8, 0], 1);
+    }
     const ranged = b.troop.attack === "ranged" || b.troop.attack === "magic-area";
     const front = b.foe
       ? b.foe.soldiers.filter(

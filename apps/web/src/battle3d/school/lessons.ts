@@ -1,4 +1,4 @@
-import type { FieldOrder, FieldSide, FieldView, Squad } from "@atlas/battle/field";
+import { type FieldOrder, type FieldSide, type FieldView, type Squad, zealReady } from "@atlas/battle/field";
 import type { FieldRules, SpellId } from "@atlas/shared";
 
 /** What the pupil has in front of them. */
@@ -13,7 +13,7 @@ export interface Desk {
 }
 
 /** What to touch next: it glows. */
-export type Hint = { squad: string } | { spell: SpellId } | { gems: true };
+export type Hint = { squad: string } | { spell: SpellId } | { gems: true } | { strike: true };
 
 interface Lesson {
   id: string;
@@ -65,6 +65,14 @@ const send = (d: Desk, squad: Squad | undefined): Hint | null => {
 
 const fire: SpellId = "fire-rain";
 
+/** The strongest squad in a fight that would answer a word now. */
+const eager = (d: Desk): Squad | undefined =>
+  own(d)
+    .filter((s) => s.fighting && zealReady(d.view, s))
+    .sort((a, b) => b.hp - a.hp || (a.id < b.id ? -1 : 1))[0];
+/** Somebody strikes with zeal while the word is being taught. */
+const answered = (d: Desk) => own(d).some((s) => s.fighting && (s.zeal?.blows ?? 0) > 0);
+
 /** One thing after another, each of them once. The captain says it himself. */
 export const lessons: readonly Lesson[] = [
   {
@@ -115,6 +123,19 @@ export const lessons: readonly Lesson[] = [
     pointless: (d) => !byTroop(d, "vershnyk") || foes(d).length === 0,
     until: (d) => attacks(d, byTroop(d, "vershnyk")),
     touch: (d) => send(d, byTroop(d, "vershnyk")),
+  },
+  {
+    id: "zeal",
+    // Those who were sent have spent their first strong blows and got their breath back.
+    when: (d) => eager(d) !== undefined && !answered(d),
+    say: "Важко йде! Обери загін у бою й гукни: навались! Удар стане сильнішим.",
+    pointless: (d) => !leader(d) || foes(d).length === 0,
+    until: (d) => answered(d) || d.view.waiting.some((w) => w.order.type === "attack"),
+    touch: (d) => {
+      const squad = eager(d);
+      if (!squad) return null;
+      return d.chosen.includes(squad.id) ? { strike: true } : { squad: squad.id };
+    },
   },
   {
     id: "heart",

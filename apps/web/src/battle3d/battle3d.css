@@ -375,6 +375,19 @@
     box-shadow: 0 0 18px 4px rgb(255 180 80 / 75%);
   }
 }
+/* It stays for a moment after its time, so that a finger on the way does not order the squads about. */
+.fb .fb-now.leaves {
+  animation: none;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.6s;
+  @starting-style {
+    opacity: 1;
+  }
+}
+.fb .fb-now.taken {
+  background: linear-gradient(#e2a94a, #a9651c);
+}
 @media (prefers-reduced-motion: reduce) {
   .fb .fb-now {
     animation: none;
@@ -658,7 +671,7 @@
 /* The whole army stays in sight: many squads stand closer together instead of going off the screen. */
 .fb-bottom .fb-cards .fb-card {
   flex: 0 1 84px;
-  min-width: 33px;
+  min-width: 29px;
 }
 .fb-bottom .fb-cards:has(.fb-card:nth-child(6)) {
   gap: 3px;

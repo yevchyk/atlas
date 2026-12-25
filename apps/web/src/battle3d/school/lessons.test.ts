@@ -31,6 +31,11 @@ function attend(seed: number, obedient = true, field = map, plan = scenario) {
       aim = hint.spell;
       return;
     }
+    if ("strike" in hint) {
+      const own = game.view.squads.find((s) => s.id === chosen[0]);
+      order({ type: "attack", squads: chosen, target: own?.fighting ?? "nobody" });
+      return;
+    }
     const squad = game.view.squads.find((s) => s.id === hint.squad);
     if (!squad) throw new Error(`nobody called ${hint.squad}`);
     if (aim) {
@@ -62,8 +67,8 @@ describe("the first battle", () => {
       const { game, heard, touches } = attend(seed);
       expect(game.view.winner, `seed ${seed}`).toBe("attacker");
       expect(heard, `seed ${seed}`).toEqual(lessons.map((l) => l.id));
-      // Choose and attack three times, the hero, the fire and the enemy.
-      expect(touches).toBeLessThanOrEqual(9);
+      // Choose and attack three times, the hero, the fire and the enemy, a squad and the word to it.
+      expect(touches).toBeLessThanOrEqual(11);
       // Three minutes, the pauses for reading included.
       expect(game.view.tick * game.tickSeconds, `seed ${seed}`).toBeLessThan(170);
     }

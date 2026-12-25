@@ -94,6 +94,11 @@ export interface Squad {
   kills: number;
   /** Tick it broke and ran. */
   fledAt: number;
+  /**
+   * What an order to strike lights in a squad: so many strong blows are still in it; once they are spent, the next
+   * order lights it anew from the tick `again` on. Missing until the first such order.
+   */
+  zeal?: { blows: number; again: number };
   /** A squad with a name of its own and what it has learned. */
   band?: SquadBand;
   /** Missing in battles that began before deeds were written down. */

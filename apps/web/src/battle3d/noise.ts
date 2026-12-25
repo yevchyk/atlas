@@ -1,4 +1,4 @@
-import type { FieldEvent, FieldSide, FieldView, Squad } from "@atlas/battle/field";
+import { type FieldEvent, type FieldSide, type FieldView, type Squad, zealOf } from "@atlas/battle/field";
 import { sound } from "../sound/player";
 import type { SoundName } from "../sound/synth";
 import type { Armies, Body } from "./armies";
@@ -11,6 +11,7 @@ const needed: SoundName[] = [
   "drums",
   "wind",
   "order",
+  "cry",
   "hooves",
   "arrows",
   "shot",
@@ -31,6 +32,8 @@ const near = 34;
 /** What is heard on the field: the closer the eye, the louder. Told by the events of the engine. */
 export class BattleNoise {
   private begun = false;
+  /** Squads that strike with zeal now. */
+  private lit = new Set<string>();
 
   constructor(
     private readonly armies: Armies,
@@ -71,7 +74,31 @@ export class BattleNoise {
     const span = Math.max(0.2, seconds);
     let shaken = 0;
     for (const e of events) shaken = Math.max(shaken, this.hear(e, battle, span));
+    this.cries(battle);
     if (shaken > 0) sound.shake(shaken);
+  }
+
+  /** A squad that has just heard the word answers it; large beasts roar. */
+  private cries(battle: FieldView): void {
+    for (const s of battle.squads) {
+      const lit = s.status === "line" && zealOf(battle, s).blows > 0;
+      if (lit === this.lit.has(s.id)) continue;
+      if (!lit) {
+        this.lit.delete(s.id);
+        continue;
+      }
+      this.lit.add(s.id);
+      const b = this.at(s.id);
+      if (!b) continue;
+      const way = this.ear(b.x, b.z);
+      const own = s.side === this.side;
+      const beast = b.crowd.model.height > 3;
+      sound.play(beast ? "roar" : "cry", {
+        ...way,
+        volume: own ? Math.max(0.55, way.volume) : way.volume * 0.8,
+        rate: (own ? 0.96 : 0.8) + Math.random() * 0.12,
+      });
+    }
   }
 
   /** Plays one event; the answer is how strongly it is felt in the hand, milliseconds. */

@@ -179,6 +179,11 @@ export const fieldRulesSchema = z
         /** Squads of a joint order stand no farther from each other than this. */
         groupReach: whole.min(0),
         maxWaypoints: whole.min(1),
+        /**
+         * Zeal: a squad ordered to strike hits `percent` harder for so many blows, then rests for so many ticks
+         * before an order can light it again. Only while its army has a hero in line.
+         */
+        zeal: z.object({ percent, blows: whole.min(1), rest: whole }).strict(),
       })
       .strict(),
     move: z

@@ -35,7 +35,7 @@ describe("whyLost", () => {
       { ...rules, defeatPercent: 34 },
     );
     expect(what).toContain("лишилось 1 з 3");
-    expect(next).toContain("Вершники так і не вступили в бій");
+    expect(next).toContain("Не дійшли до бою: Вершники");
   });
 
   it("speaks of fear when squads ran, of orders when they were left, of tactics otherwise", () => {

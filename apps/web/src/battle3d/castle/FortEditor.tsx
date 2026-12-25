@@ -160,7 +160,7 @@ export function FortEditor(p: {
                   setTold(null);
                 }}
               >
-                <Icon name="trash" size={30} />
+                <Icon name="shovel" size={34} />
               </button>
             </div>
             <div className="fc-under">

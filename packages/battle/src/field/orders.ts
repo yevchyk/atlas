@@ -25,6 +25,18 @@ export const squadOf = (battle: Pick<FieldBattle, "squads">, id: string): Squad 
   battle.squads.find((s) => s.id === id);
 export const inLine = (s: Squad): boolean => s.status === "line";
 
+/** How it is with the zeal of a squad: strong blows still in it, or ticks until a word can light it again. */
+export const zealOf = (battle: Pick<OpenBattle, "tick">, s: Squad): { blows: number; rests: number } => {
+  const blows = s.zeal?.blows ?? 0;
+  return { blows, rests: blows > 0 ? 0 : Math.max(0, (s.zeal?.again ?? 0) - battle.tick) };
+};
+
+/** Whether an order to strike would light this squad: a hero leads the army, and it has rested since the last time. */
+export const zealReady = (battle: Pick<OpenBattle, "squads" | "tick">, s: Squad): boolean => {
+  const { blows, rests } = zealOf(battle, s);
+  return blows === 0 && rests === 0 && battle.squads.some((h) => h.side === s.side && h.hero && inLine(h));
+};
+
 /** Heroes in line who can cast this. */
 const casters = (battle: OpenBattle, side: FieldSide, spell: SpellId): Squad[] =>
   battle.squads.filter((s) => s.side === side && s.hero && inLine(s) && knowsSpell(s.hero, spell));
@@ -124,7 +136,11 @@ export function giveOrder(
 }
 
 /** Standing formations: how a joint move keeps the places of its squads. */
-export function applyOrder(battle: FieldBattle, order: Exclude<FieldOrder, { type: "cast" }>, rules: FieldRules): void {
+export function applyOrder(
+  battle: Pick<FieldBattle, "squads" | "tick">,
+  order: Exclude<FieldOrder, { type: "cast" }>,
+  rules: FieldRules,
+): void {
   const squads = order.squads.map((id) => squadOf(battle, id)).filter((s): s is Squad => s !== undefined);
   const lead = squads[0];
   if (!lead) return;
@@ -145,8 +161,10 @@ export function applyOrder(battle: FieldBattle, order: Exclude<FieldOrder, { typ
     else if (order.type === "hold") {
       s.order = { kind: "hold" };
       s.post = { x: s.x, y: s.y };
-    } else if (order.type === "attack") s.order = { kind: "attack", target: order.target };
-    else {
+    } else if (order.type === "attack") {
+      s.order = { kind: "attack", target: order.target };
+      if (zealReady(battle, s)) s.zeal = { blows: rules.command.zeal.blows, again: 0 };
+    } else {
       const off = { x: s.x - lead.x, y: s.y - lead.y };
       const path = order.path.map((p) => ({ x: p.x + off.x, y: p.y + off.y }));
       s.order = { kind: order.type === "disengage" ? "retreat" : "move", path };
@@ -155,4 +173,15 @@ export function applyOrder(battle: FieldBattle, order: Exclude<FieldOrder, { typ
     s.way = [];
     s.wayTo = null;
   }
+}
+
+/** The field as it will be once the orders given since the last tick begin to work: what the player has just said. */
+export function afterOrders<T extends Pick<FieldBattle, "squads" | "tick" | "waiting">>(
+  battle: T,
+  rules: FieldRules,
+): T {
+  if (battle.waiting.every((w) => w.order.type === "cast")) return battle;
+  const next = structuredClone(battle);
+  for (const { order } of next.waiting) if (order.type !== "cast") applyOrder(next, order, rules);
+  return next;
 }

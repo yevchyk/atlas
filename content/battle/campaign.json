@@ -10,7 +10,7 @@
   },
   "foeSpread": 10,
   "returnShare": 50,
-  "novice": { "battles": 3, "returnShare": 90, "foeShare": 80 },
+  "novice": { "battles": 3, "returnShare": 90, "foeShare": [80, 90, 95] },
   "firstWin": { "gold": 150 },
   "joinShare": 20,
   "cardChance": 25,

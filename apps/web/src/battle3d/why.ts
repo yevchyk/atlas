@@ -16,7 +16,11 @@ const squadsWord = (n: number): string => {
   if (one === 1 && ten !== 11) return "загін";
   return one >= 2 && one <= 4 && (ten < 12 || ten > 14) ? "загони" : "загонів";
 };
-const ranWord = (n: number): string => ({ загін: "утік", загони: "утекли" })[squadsWord(n)] ?? "утекло";
+/** A verb that agrees with a number of squads. */
+const agree = (n: number, one: string, few: string, many: string): string =>
+  ({ загін: one, загони: few })[squadsWord(n)] ?? many;
+const ranWord = (n: number): string => agree(n, "утік", "утекли", "утекло");
+const fellWord = (n: number): string => agree(n, "поліг", "полягли", "полягло");
 const names = (squads: readonly Squad[]): string =>
   [...new Set(squads.map((s) => s.hero?.name ?? s.name))].slice(0, 2).join(" і ");
 
@@ -38,10 +42,11 @@ export function whyLost(
   const idle = own.filter((s) => s.kills === 0 && s.hp === s.maxHp && s.status !== "dead");
   const { points, cap } = view.sides[side];
   if (idle.length > 0) {
-    return [what, `${names(idle)} так і не вступили в бій. Торкнись картки загону й покажи йому ворога.`];
+    return [what, `Не дійшли до бою: ${names(idle)}. Торкнись картки загону й покажи йому ворога.`];
   }
   if (fled.length * 2 >= own.length) {
-    const many = `${fled.length} ${squadsWord(fled.length)} утекли, а не полягли`;
+    const n = fled.length;
+    const many = `${n} ${squadsWord(n)} ${ranWord(n)}, а не ${fellWord(n)}`;
     return [
       what,
       `${many}: дух падає від ударів у бік і втечі сусідів. Тримай загони поруч, а тих, хто тікає, збирай героєм.`,

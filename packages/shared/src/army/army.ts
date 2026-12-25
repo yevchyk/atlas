@@ -68,15 +68,16 @@ export interface NextBattle {
 
 /** What a battle is like for somebody who has fought `fought` of their own before: the first ones forgive. */
 export function nextBattle(
-  rules: { returnShare: number; novice: { battles: number; returnShare: number; foeShare: number } },
+  rules: { returnShare: number; novice: { battles: number; returnShare: number; foeShare: readonly number[] } },
   fought: number,
   /** Of a hundred fallen, so many more come back: the infirmary. */
   rescued = 0,
 ): NextBattle {
   const share = (of: number): number => Math.min(100, of + rescued);
-  const left = Math.max(0, rules.novice.battles - fought);
+  const { battles, returnShare, foeShare } = rules.novice;
+  const left = Math.max(0, battles - fought);
   return left > 0
-    ? { returnShare: share(rules.novice.returnShare), foeShare: rules.novice.foeShare, novice: left }
+    ? { returnShare: share(returnShare), foeShare: foeShare[fought] ?? foeShare.at(-1) ?? 100, novice: left }
     : { returnShare: share(rules.returnShare), foeShare: 100, novice: 0 };
 }
 

@@ -1,0 +1,134 @@
+/* The main order of the chosen squads, and the signs of zeal: on the card, on the pennant. */
+.fb-strikes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.fb .fb-strike {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  flex: 0 1 280px;
+  min-width: 0;
+  min-height: 54px;
+  margin: 0;
+  padding: 5px 16px 7px 12px;
+  border: 1px solid #f7dba0;
+  border-radius: 4px;
+  background: linear-gradient(#e0a850, #a8661f);
+  box-shadow:
+    0 0 0 1px #17110b,
+    0 4px 10px rgb(0 0 0 / 55%),
+    inset 0 1px 0 rgb(255 255 255 / 35%);
+  color: #20140a;
+  text-align: left;
+}
+.fb-strike b {
+  font: 800 19px / 1.05 var(--serif);
+}
+.fb-strike > span {
+  display: grid;
+  gap: 2px;
+}
+.fb-strike small {
+  overflow: hidden;
+  max-width: 180px;
+  color: #3b2410;
+  font: 600 13.5px / 1.1 var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-strike em {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-left: 4px;
+  background: var(--f-badge) center / 100% 100% no-repeat;
+  color: var(--ink);
+  font: 800 14px / 1 var(--serif);
+}
+.fb button.fb-strike:active {
+  transform: translateY(1px);
+  filter: brightness(1.12);
+}
+/* They are at it, or they get their breath back: nothing to press. */
+.fb .fb-strike:is(.lit, .rests) {
+  min-height: 40px;
+  border-color: rgb(247 219 160 / 45%);
+  background: rgb(24 19 15 / 82%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 50%);
+  color: var(--ink);
+}
+.fb .fb-strike.lit {
+  color: #ffd98a;
+}
+.fb-strike.rests b {
+  font-weight: 700;
+  font-size: 16px;
+}
+.fb-strike.rests small {
+  color: #d9cdb8;
+  font-variant-numeric: tabular-nums;
+}
+.fb-strike > .fb-blows {
+  display: flex;
+  gap: 5px;
+}
+.fb-blows i {
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  background: #4b3a26;
+}
+.fb-blows i.full {
+  background: radial-gradient(#fff3c4, #ff9a3a);
+  box-shadow: 0 0 6px 1px rgb(255 150 50 / 80%);
+}
+
+.fb-card-zeal {
+  position: absolute;
+  z-index: 4;
+  left: 1px;
+  bottom: 24px;
+  display: grid;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.fb-card-zeal img {
+  position: static;
+}
+.fb .fb-card[data-zeal="lit"] {
+  box-shadow:
+    0 0 0 2px #ffb347,
+    0 0 16px 4px rgb(255 140 40 / 80%);
+}
+.fb-card[data-zeal="ready"] .fb-card-zeal {
+  animation: fb-ready 1.1s ease-in-out infinite alternate;
+}
+@keyframes fb-ready {
+  from {
+    opacity: 0.55;
+    scale: 0.9;
+  }
+  to {
+    opacity: 1;
+    scale: 1.12;
+  }
+}
+/* A squad with zeal in it: its pennant burns. */
+.fb .fb-tag.lit {
+  filter: drop-shadow(0 0 1px #0f0d0b) drop-shadow(0 0 5px #ff9d2e) drop-shadow(0 0 2px #ffd36b);
+}
+.fb-tag.lit .fb-tag-cloth {
+  border-top-color: #ffe08a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-card[data-zeal="ready"] .fb-card-zeal {
+    animation: none;
+  }
+}

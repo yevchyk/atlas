@@ -30,6 +30,7 @@ export type PuffKind =
   | "meteor"
   | "blast"
   | "spark"
+  | "ember"
   | "magic"
   | "blood"
   | "heal"
@@ -186,6 +187,18 @@ const looks: Record<PuffKind, PuffLook> = {
     alpha: 1,
     rise: -5,
     drag: 0.2,
+    glow: 1,
+  },
+  /** Rises from a squad that strikes with zeal. */
+  ember: {
+    color: "#ffb545",
+    color2: "#ff5a14",
+    from: 0.26,
+    to: 0.05,
+    life: 1.1,
+    alpha: 1,
+    rise: 2.4,
+    drag: 0.4,
     glow: 1,
   },
   magic: {

@@ -32,8 +32,11 @@ export const campaignSchema = z
     foeSpread: percent,
     /** Of the fallen, how many come back after the battle. */
     returnShare: percent,
-    /** The first battles forgive: more of the fallen come back, and the enemy of a scenario is weaker. */
-    novice: z.object({ battles: count, returnShare: percent, foeShare: percent }).strict(),
+    /**
+     * The first battles forgive: more of the fallen come back, and the enemy of a scenario is weaker. `foeShare` goes
+     * battle by battle, so that every one of them asks for a little more; the last number stays till the end.
+     */
+    novice: z.object({ battles: count, returnShare: percent, foeShare: z.array(percent).min(1) }).strict(),
     /** Of one beaten enemy squad, how many join the winner. */
     joinShare: percent,
     /** For the first victory over every kind of beasts that lives on the map. */

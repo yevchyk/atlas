@@ -1,6 +1,6 @@
 import { type FieldGrid, nearestFree, solid } from "./grid";
 import { distance, div, type Point, towards } from "./math";
-import { inLine, orderCost, orderProblem, spellCost } from "./orders";
+import { inLine, orderCost, orderProblem, spellCost, zealReady } from "./orders";
 import type { FieldBattle, FieldContext, FieldOrder, FieldSide, Squad } from "./types";
 
 /** A hero whose squad is down to this share of itself is worth more alive than in the front row. */
@@ -135,6 +135,11 @@ export function commandSide(
   }
   // Keep a reserve: points are worth more when something goes wrong.
   if (own.points < 4) return null;
+  // A word to the hero's own squad in a fight: it strikes harder. To light the others takes a player.
+  if (hero?.fighting && zealReady(battle, hero)) {
+    const order = allowed({ type: "attack", squads: [hero.id], target: hero.fighting });
+    if (order) return order;
+  }
   const quick = (s: Squad) => {
     const t = troops[s.troop];
     return t?.class === "cavalry" || t?.class === "flyer" || t?.attack === "assassin";

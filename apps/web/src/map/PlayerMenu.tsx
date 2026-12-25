@@ -98,7 +98,7 @@ export function PlayerMenu({ player, face, progress, onDiary, onLeave }: Props) 
                 onDiary();
               }}
             >
-              <Icon name="chest" />
+              <Icon name="book" />
               Щоденник мандрівника
             </button>
             <SoundSwitch className="ui-row" text />

@@ -102,7 +102,8 @@ export function NewBattle(p: {
           {squads.length > 0 && (
             <p className="fb-odds">
               Ворог: сила близько <b>{foeWorth}</b>
-              <em>{chances(worth, foeWorth)}</em>
+              {/* What is even here the scenario says itself: walls help, streets hinder. */}
+              <em>{chances((worth * scenario.foeShare) / 100, foeWorth)}</em>
             </p>
           )}
           <p className="fb-hint">{comesBack(p.next)} Перемога дає здобич і нових бійців.</p>

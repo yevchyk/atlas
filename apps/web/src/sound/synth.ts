@@ -151,6 +151,35 @@ function gun(rate: number, seed: number) {
     tail(n(), 700 + 900 * fall(u, 0.2), 0.8) * fall(u, 0.75) * 0.42;
 }
 
+/** Many throats at once: a short closed "hu" that rolls and opens into a long "ra". */
+function shout(rate: number, people: number, seed: number): Voice {
+  const r = hiss(seed);
+  const some = () => (r() + 1) / 2;
+  const men = Array.from({ length: people }, () => ({
+    hz: 112 + 96 * some(),
+    late: 0.1 * some(),
+    shake: 4 + 3 * some(),
+    phase: some(),
+  }));
+  const [throat, mouth] = [filter(rate, "band"), filter(rate, "band")];
+  const breath = hiss(seed + 9);
+  return (t) => {
+    let sum = 0;
+    for (const m of men) {
+      const u = t - m.late;
+      if (u < 0) continue;
+      const pitch = 0.8 + 0.5 * rise(u, 0.3) - 0.24 * rise(u - 0.6, 0.6);
+      m.phase += (m.hz * pitch * (1 + 0.012 * Math.sin(tau * m.shake * u))) / rate;
+      const saw = (m.phase % 1) * 2 - 1;
+      sum += saw * rise(u, 0.05) * (u > 0.72 ? fall(u - 0.72, 0.6) : 1);
+    }
+    const open = rise(t - 0.2, 0.13);
+    const roll = t > 0.13 && t < 0.27 ? 0.6 + 0.4 * Math.sin(tau * 27 * t) : 1;
+    const source = ((sum / people) * 2 + breath() * 0.16 * rise(t, 0.05) * fall(t - 0.5, 0.8)) * roll;
+    return throat(source, 360 + 400 * open, 2.6) + mouth(source, 840 + 420 * open, 3.4) * 0.75 * (0.3 + 0.7 * open);
+  };
+}
+
 interface Recipe {
   seconds: number;
   loop?: true;
@@ -221,6 +250,8 @@ export const recipes = {
     make: (rate) => many([0, 0.42, 0.84, 1.05, 1.26], (i) => drum(rate, 40 + i, i % 2 ? 62 : 54, 0.8), 1.3),
   },
   order: { seconds: 0.4, gain: 0.35, make: (rate) => many([0, 0.09], (i) => drum(rate, 60 + i, 118, 0.16), 0.3) },
+  /** A squad answers a word of its leader. */
+  cry: { seconds: 1.5, gain: 0.5, make: (rate) => shout(rate, 14, 171) },
   /** One clash of blades; played at different speeds it is never the same twice. */
   blade: { seconds: 0.55, gain: 0.2, make: (rate) => blade(rate, 3, 1120, 0.45) },
   blow: { seconds: 0.26, gain: 0.45, make: (rate) => thud(rate, 9, 170, 0.16) },

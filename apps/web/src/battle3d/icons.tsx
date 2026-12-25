@@ -110,6 +110,7 @@ const paths: Record<string, ReactNode> = {
       <path d="M6 3h12M6 21h12M8 3c0 6 8 6 8 9s-8 3-8 9M16 3c0 6-8 6-8 9s8 3 8 9" />
     </>
   ),
+  zeal: <path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-8z" />,
   pause: <path d="M8 5v14M16 5v14" />,
   play: <path d="M7 4l12 8-12 8z" />,
   bird: <path d="M2 9c5-3 8-1 10 4 2-5 5-7 10-4-4 0-7 2-8 7l-2 2-2-2C9 11 6 9 2 9z" />,
@@ -277,7 +278,6 @@ const paths: Record<string, ReactNode> = {
       <path d="M12 7v5l3.5 2" />
     </>
   ),
-  trash: <path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" />,
 };
 
 export type IconName = keyof typeof paths | TroopClassId;
@@ -290,10 +290,11 @@ const painted: Record<string, string> = {
   speed: signOf("stat-speed") ? "stat-speed" : "role-cavalry",
   hold: "order-hold",
   attack: "order-attack",
-  quiet: "order-shoot",
+  quiet: "order-quiet",
   condition: "time",
   retreat: "order-retreat",
   rally: "order-rally",
+  zeal: "order-zeal",
   group: "order-group",
   "fire-rain": "spell-fire-rain",
   "thorn-wall": "spell-thorn-wall",
@@ -316,7 +317,10 @@ const painted: Record<string, string> = {
   moat: "fort-moat",
   trap: "fort-trap",
 };
-const alike = ["time", "skull", "star", "close", "back", "sound", "mute", "menu", "lock", "point"];
+const alike = [
+  ...["time", "skull", "star", "close", "back", "sound", "mute", "menu", "lock", "point"],
+  ...["mace", "pause", "play", "skip", "sun", "moon", "bird", "house", "chest", "walk", "book", "shovel"],
+];
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const url = signOf(painted[name] ?? (alike.includes(name) ? name : ""));
