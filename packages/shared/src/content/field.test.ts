@@ -3,10 +3,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { modelRecipeSchema, terrainIds } from "..";
-import { playerNationSchema, spellsKnown } from "./campaign";
+import { spellsKnown } from "./campaign";
 import { type TroopDwelling, troopDwellingListSchema, troopWildsSchema } from "./dwellings";
 import { fieldMapSchema, fieldRulesSchema, fieldScenarioSchema, troopListSchema } from "./field";
 import { fortRulesSchema } from "./fort";
+import { playerNationSchema } from "./models";
 
 const content = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../content");
 const read = (path: string): unknown => JSON.parse(readFileSync(join(content, path), "utf8"));

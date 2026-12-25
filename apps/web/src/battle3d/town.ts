@@ -24,23 +24,32 @@ class Stock {
   /** `empty`: rooms without furniture, for a slow phone. */
   constructor(private readonly empty = false) {}
 
-  private get shapes(): Shape[] {
+  protected get shapes(): Shape[] {
     const { plaster, timber, stone, red, slate, planks, window, metal } = this;
     return [plaster, timber, stone, red, slate, planks, window, metal];
   }
 
-  /** All that is built from now on is one house: it opens apart from the others when it hides somebody. */
-  unit(rings: ReadonlyArray<readonly Flat[]>, o: { rooms?: boolean; left?: number; home?: Box } = {}): void {
+  /**
+   * All that is built from now on is one house: it opens apart from the others when it hides somebody.
+   * Says its number, for `again`.
+   */
+  unit(rings: ReadonlyArray<readonly Flat[]>, o: { rooms?: boolean; left?: number; home?: Box } = {}): number {
     const left = o.left ?? 2.2;
-    this.units.push({ rings, left });
-    for (const shape of this.shapes) shape.unit = this.units.length;
+    const number = this.units.push({ rings, left });
+    this.again(number);
     if (o.rooms ?? true) for (const ring of rings) rooms(this, ring, left);
     if (o.home && !this.empty) furnish(this, o.home, left);
+    return number;
+  }
+
+  /** All that is built from now on belongs to a house begun before. */
+  again(number: number): void {
+    for (const shape of this.shapes) shape.unit = number;
   }
 
   /** All that is built from now on is never opened. */
   common(): void {
-    for (const shape of this.shapes) shape.unit = 0;
+    this.again(0);
   }
 
   /** The houses with their heights: roofs and chimneys above four fifths hide nobody. */
@@ -200,7 +209,7 @@ function furnish(stock: Stock, b: Box, high: number): void {
 }
 
 /** The great hall of a keep: a carpet to the high seat, long tables, barrels in the towers. */
-function feastHall(stock: Stock, b: Box): void {
+export function feastHall(stock: Stock, b: Box): void {
   const at = (s: number, t: number): Flat => [b.x + b.dx * s - b.dy * t, b.y + b.dy * s + b.dx * t];
   const yaw = Math.atan2(-b.dy, b.dx);
   const [w, d] = [b.a - 0.5, b.b - 0.5];
@@ -219,7 +228,7 @@ function feastHall(stock: Stock, b: Box): void {
 }
 
 /** Something round, as a ring of corners. */
-const round = (x: number, y: number, r: number): Flat[] =>
+export const round = (x: number, y: number, r: number): Flat[] =>
   Array.from({ length: 12 }, (_, i) => {
     const a = (-i / 12) * Math.PI * 2;
     return [x + Math.cos(a) * r, y + Math.sin(a) * r];
@@ -978,76 +987,13 @@ function lid(shape: Shape, ring: readonly Flat[], y: number): void {
   }
 }
 
-/** The keep: a tall hall between four round towers, and one more tower above everything. */
-function keep(stock: Stock, rng: Rng, place: Box) {
-  const b: Box = { ...place, a: place.a - 1.9, b: place.b - 1.9 };
-  const pale = "#d3c8b2";
-  const ring = cornersOf({ ...b, a: b.a - 1.2, b: b.b - 1.2 });
-  const hall: Box = { ...b, a: b.a - 1.2, b: b.b - 1.2 };
-  stock.unit([ring, ...cornersOf(b).map(([x, y]) => round(x, y, 2.3))], { left: 3.2 });
-  feastHall(stock, hall);
-  band(stock.stone.dye("#948a7c"), ring, 0, 1.6, 0.5);
-  walls(stock, rng, ring, 0.4, 11, {
-    shape: stock.stone.dye(pale),
-    storey: 5.2,
-    every: 3.1,
-    size: [1.1, 2.4],
-    lit: 0.55,
-  });
-  band(stock.stone.dye("#bdb29d"), ring, 5.6, 0.35, 0.25);
-  // Teeth along the top of the walls.
-  band(stock.stone.dye("#bdb29d"), ring, 10.6, 0.6, 0.55);
-  ring.forEach((p, i) => {
-    const q = ring[(i + 1) % ring.length] as Flat;
-    const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    const n = Math.floor(long / 1.7);
-    for (let k = 0; k < n; k++) {
-      const t = (k + 0.5) / n;
-      stock.stone
-        .dye(pale)
-        .box(
-          p[0] + (q[0] - p[0]) * t,
-          11.2,
-          p[1] + (q[1] - p[1]) * t,
-          0.9,
-          1.1,
-          0.6,
-          Math.atan2(-(q[1] - p[1]), q[0] - p[0]),
-        );
-    }
-  });
-  const inner: Box = { ...hall, a: hall.a - 1.3, b: hall.b - 1.3 };
-  walls(stock, rng, cornersOf(inner), 11, 13.4, {
-    shape: stock.timber.dye("#d8c49c"),
-    storey: 2.4,
-    every: 2.4,
-    size: [0.8, 1.1],
-    lit: 0.6,
-  });
-  ridgeRoof(
-    stock,
-    stock.slate.dye("#ffffff"),
-    stock.timber.dye("#d8c49c"),
-    inner,
-    13.4,
-    inner.b * 1.15,
-    inner.b * 0.6,
-    0.7,
-  );
-  cornersOf(b).forEach((p, i) => {
-    turret(stock, stock.slate, p[0], p[1], 0, 14 + (i % 2) * 2.2, 2.3, 7.5, pale);
-  });
-  turret(stock, stock.slate, b.x + b.dx * 1.4, b.y + b.dy * 1.4, 10, 24, 2.1, 9, pale);
-}
-
 function build(stock: Stock, building: Building, size: number, seed: number) {
   const points = footprint(building.outline, size);
   if (points.length < 3 || -areaOf(points) < 8) return;
   const rng = createRng(seed);
   const b = boxAround(points);
   const height = building.height / 10;
-  if (building.kind === "castle") keep(stock, rng, b);
-  else if (building.kind === "church" && b.b > 2.5) church(stock, rng, b, height);
+  if (building.kind === "church" && b.b > 2.5) church(stock, rng, b, height);
   else if (building.kind === "tower") {
     stock.unit([round(b.x, b.y, Math.max(2.2, b.b))]);
     turret(stock, stock.slate, b.x, b.y, 0, Math.min(26, Math.max(12, height)), Math.max(2.2, b.b), 9, "#c9bda6");
@@ -1165,7 +1111,8 @@ export function createTown(
 ): Promise<Town> {
   const stock = new Stock(plain);
   map.buildings.forEach((b, i) => {
-    build(stock, b, map.size, 1000 + i * 17);
+    // The keep of a castle is a building of its own.
+    if (b.kind !== "castle") build(stock, b, map.size, 1000 + i * 17);
   });
   stock.common();
   for (const b of map.bridges) bridge(stock, b.line, b.width, map.size);

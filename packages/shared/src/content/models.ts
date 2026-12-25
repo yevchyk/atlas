@@ -153,6 +153,9 @@ export type BirdBuild = z.infer<typeof birdBuildSchema>;
 export const nationIds = ["volnytsia", "zona", "kniazivstvo", "wild"] as const;
 export type NationId = (typeof nationIds)[number];
 export const nationSchema = z.enum(nationIds);
+/** Nations a player can belong to; the wild ones belong to nobody. */
+export const playerNationSchema = nationSchema.exclude(["wild"]);
+export type PlayerNation = z.infer<typeof playerNationSchema>;
 
 export const modelRecipeSchema = z
   .object({

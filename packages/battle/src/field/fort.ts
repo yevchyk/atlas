@@ -375,6 +375,8 @@ export interface Stronghold {
   owner: string;
   nation: PlayerNation;
   castle: Point & { size: number };
+  /** Level of the town hall: the keep on the field looks like it. */
+  townHall: number;
   zones: FieldMap["zones"];
   pieces: readonly FortPiece[];
   garrison: OwnSquads;
@@ -395,7 +397,7 @@ export function castleScenario(
     ...about,
     map: hold.mapId,
     foeShare: 100,
-    castle: hold.castle,
+    castle: { ...hold.castle, nation: hold.nation, hall: hold.townHall },
     zones: hold.zones,
     attacker,
     defender: {

@@ -1,5 +1,5 @@
 import { createRng } from "@atlas/shared";
-import { type Box, band, chimney, cornersOf, turret } from "../battle3d/town";
+import { type Box, band, chimney, cornersOf, feastHall, round, turret } from "../battle3d/town";
 import {
   across,
   awning,
@@ -84,8 +84,12 @@ function board(s: Stuff, x: number, z: number, yaw = 0): void {
   }
 }
 
-/** The heart of the town: a stone and log hall, then wings and a tower, then something seen from afar. */
-const townHall: Maker = (s, level, style) => {
+/**
+ * The heart of the town: a stone and log hall, then wings and a tower, then something seen from afar.
+ * `tight`: on a battlefield it has fifteen metres and no more. The wings are gone, the towers stand at the corners
+ * of the hall, and the hall and every tower can be opened apart.
+ */
+export const townHall = (s: Stuff, level: number, style: Style, tight = false): void => {
   const rng = createRng(71 + level);
   const zona = style.house === "shed";
   const prince = style.house === "log";
@@ -94,6 +98,28 @@ const townHall: Maker = (s, level, style) => {
   const hall = rect(0, 0, 6.6, 4.6);
   const upper = rect(0, 0, 6.9, 4.9);
   const lower = { every: 2.6, size: [0.9, 1.3], lit: 0.6, shape: wall } as const;
+  const corners: ReadonlyArray<readonly [number, number]> = tight
+    ? [
+        [-6.3, 4.9],
+        [6.3, 4.9],
+        [6.3, -5.2],
+        [-6.3, -5.2],
+      ]
+    : [
+        [-13, 7.2],
+        [13, 7.2],
+        [13, -7.6],
+        [-13, -7.6],
+      ];
+  // Flags fly on while the hall is open.
+  const poles = tight ? 6.9 : 7.6;
+  flagpole(s, -poles, poles, 8.5, style);
+  if (level > 2) flagpole(s, poles, poles, 9.5, style, 0, 1.3);
+  const main = tight ? s.unit([cornersOf(hall)], { left: 3.2 }) : 0;
+  const tower = (x: number, z: number, r: number) => {
+    if (tight) s.unit([round(x, z, r)], { left: 3.2 });
+  };
+  if (tight) feastHall(s, hall);
   foot(s, hall, 0.8, 0.25);
   plastered(s, rng, hall, 0.2, 3.9, stone, lower);
   band(s.planks.dye("#6d5540"), cornersOf(hall), 3.75, 0.25, 0.4);
@@ -119,15 +145,14 @@ const townHall: Maker = (s, level, style) => {
   steps(s, 0, 6.2, 4.2, 3);
   lantern(s, -2.3, 2.5, 5.0);
   lantern(s, 2.3, 2.5, 5.0);
-  board(s, 5.2, 7.4, -0.2);
+  if (!tight) board(s, 5.2, 7.4, -0.2);
   s.extras.smokes.push({ at: [3.4, 11, -1.2], big: 1 });
   chimney(s, rng, 3.4, -1.2, 8.4, 2.4, 0);
-  flagpole(s, -7.6, 7.6, 8.5, style);
   if (level === 1) belfry(s, 0, 0, 10.3, style);
   if (level < 2) return;
 
   // Two wings turn their gables to the square.
-  for (const k of [-1, 1]) {
+  for (const k of tight ? [] : [-1, 1]) {
     const wing = across(k * 9.4, 1.6, 5.4, 3);
     foot(s, wing, 0.8, 0.22);
     plastered(s, rng, wing, 0.2, 3.7, stone, lower);
@@ -144,6 +169,7 @@ const townHall: Maker = (s, level, style) => {
   }
   // The watch tower behind the hall.
   const tall = level > 2 ? 21 : 15;
+  tower(0, -4.4, 3);
   if (zona) {
     plastered(s, rng, rect(0, -4.2, 2.7, 2.7), 0, tall, "#b9b7ac", { shape: s.concrete, every: 2.6, lit: 0.4 });
     band(s.concrete.dye("#8f8d84"), cornersOf(rect(0, -4.2, 2.7, 2.7)), tall - 0.3, 0.6, 0.5);
@@ -176,6 +202,7 @@ const townHall: Maker = (s, level, style) => {
     s.extras.lamps.push({ at: [0, tall + 9.2, -4.2], big: 1.4 });
   } else if (prince) {
     turret(s, s.slate, 0, -4.4, 0, tall, 3, 9.5, stone);
+    if (tight) s.again(main);
     if (level === 2) belfry(s, 0, 0.4, 10.3, style, 0.8);
   } else {
     octagon(s, 0, -4.4, 3.3, 0, 9, s.stone, stone, false);
@@ -194,19 +221,16 @@ const townHall: Maker = (s, level, style) => {
     octagon(s, 0, -4.4, 1.9, tall - 1.8, tall, s.plaster, style.wash[0] as string);
     pear(s, 0, -4.4, tall, 1.9, "#5f8b7c", style.metal);
   }
-  streetLamp(s, -5, 9.6);
-  streetLamp(s, 4.6, 9.6);
+  if (!tight) {
+    streetLamp(s, -5, 9.6);
+    streetLamp(s, 4.6, 9.6);
+  }
   if (level < 3) return;
 
   // The third level is seen from the other bank of the river.
-  const corners: Array<readonly [number, number]> = [
-    [-13, 7.2],
-    [13, 7.2],
-    [13, -7.6],
-    [-13, -7.6],
-  ];
   corners.forEach(([x, z], i) => {
     const high = i < 2 ? 9.5 : 12.5;
+    tower(x, z, 2);
     if (zona) {
       plastered(s, rng, rect(x, z, 1.7, 1.7), 0, high, "#aeaca0", { shape: s.concrete, every: 1.6, lit: 0.8 });
       roofed(s, style, rect(x, z, 1.9, 1.9), high, 1.2, { hip: 1.8, eave: 0.4 });
@@ -219,14 +243,16 @@ const townHall: Maker = (s, level, style) => {
       pear(s, x, z, high, 1.55, "#5f8b7c", style.metal);
     }
   });
+  if (tight) s.again(main);
   // Walls between the corner towers, a terrace before the door.
   const line = zona ? s.concrete : s.stone;
   const tone = zona ? "#a3a196" : stone;
-  for (const [a, b] of [
+  const sides = [
     [corners[1], corners[2]],
     [corners[2], corners[3]],
     [corners[3], corners[0]],
-  ] as const) {
+  ] as const;
+  for (const [a, b] of tight ? [] : sides) {
     if (!a || !b) continue;
     const [mx, mz] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -267,8 +293,7 @@ const townHall: Maker = (s, level, style) => {
       pear(s, x, -3.6, 12.4, 1.35, "#5f8b7c", style.metal);
     }
   }
-  flagpole(s, 7.6, 7.6, 9.5, style, 0, 1.3);
-  for (const x of [-3.4, 3.4]) brazier(s, x, 9);
+  if (!tight) for (const x of [-3.4, 3.4]) brazier(s, x, 9);
 };
 
 /** A barn on stone feet, then a loft with a hoist, then round towers for the grain. */

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { playerNationSchema } from "./campaign";
 import { battleFormatIds, leaderSkills, structureKinds } from "./field";
+import { playerNationSchema } from "./models";
 import { idSchema, resourceIdSchema } from "./schemas";
 
 const whole = z.number().int().min(0);

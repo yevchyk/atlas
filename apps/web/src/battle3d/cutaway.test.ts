@@ -59,6 +59,21 @@ describe("houses in the way of the eye", () => {
     expect(cutaway.open).toBe(0);
   });
 
+  it("a tower stays whole for a few men behind it and opens for half of a squad", () => {
+    const ring = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      const a = (-i / 8) * Math.PI * 2;
+      return [Math.cos(a) * 2, Math.sin(a) * 2] as const;
+    });
+    const tower = new Cutaway([{ ...house, rings: [ring] }]);
+    const row = (...at: number[]) => at.map((x) => [x, -4, 0.8] as const);
+    tower.look(eye, [row(-6, -4, -1, 0, 1, 4, 6)]);
+    tower.update(Number.POSITIVE_INFINITY);
+    expect(tower.open).toBe(0);
+    tower.look(eye, [row(-1.5, -1, -0.5, 0, 1, 4, 6)]);
+    tower.update(Number.POSITIVE_INFINITY);
+    expect(tower.open).toBe(1);
+  });
+
   it("open gently, not at once", () => {
     const cutaway = new Cutaway([house]);
     const levels = cutaway.cuts.value.image.data as unknown as Float32Array;

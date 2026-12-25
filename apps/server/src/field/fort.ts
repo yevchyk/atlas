@@ -162,7 +162,8 @@ export async function strongholdOf(
 ): Promise<Stronghold> {
   const nation = await nationOf(db, row.owner_id);
   const militia = militiaOf(nation, townHall, loadFieldContent().fort, (await gameSources(db)).troops);
-  return { mapId: place.map.id, owner: row.owner_name, nation, castle, zones, pieces, garrison, militia, doctrine };
+  const plan = { pieces, garrison, militia, doctrine };
+  return { mapId: place.map.id, owner: row.owner_name, nation, castle, townHall, zones, ...plan };
 }
 
 // ---------------------------------------------------------------------------------------------------

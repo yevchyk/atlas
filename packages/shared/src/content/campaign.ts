@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { WalletChanges } from "../economy/wallet";
 import type { TroopDwelling, TroopWilds } from "./dwellings";
 import { battleFormatIds, leaderSkills, type SpellId, type Troop, troopClassIds, troopTraitIds } from "./field";
-import { modelRecipeSchema, nationSchema } from "./models";
+import { modelRecipeSchema, playerNationSchema } from "./models";
 import { idSchema, resourceIdSchema, terrainSchema } from "./schemas";
 
 const percent = z.number().int().min(0).max(100);
@@ -12,10 +12,6 @@ const count = z.number().int().min(0);
 const doctrine = z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]);
 /** A name, a recipe in content/models, and what this leader can do. */
 const figure = z.object({ name: z.string().min(1), model: idSchema, ...leaderSkills }).strict();
-
-/** Nations a player can belong to; the wild ones belong to nobody. */
-export const playerNationSchema = nationSchema.exclude(["wild"]);
-export type PlayerNation = z.infer<typeof playerNationSchema>;
 
 /** content/battle/campaign.json: what a battle costs and brings, and how fighters are met on the map. */
 export const campaignSchema = z

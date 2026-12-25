@@ -317,7 +317,9 @@ export async function createGround(
       // Water and puddles mirror the torn clouds, not the brightest strip of the sky.
       .replace(
         "#include <aomap_fragment>",
-        "reflectedLight.indirectSpecular *= mix(mix(1.0, 0.7, gWet), 0.42, gWater);",
+        // The sun in a puddle is a glint: as strong as on polished metal it is a white hole in the ground.
+        `reflectedLight.indirectSpecular *= mix(mix(1.0, 0.7, gWet), 0.42, gWater);
+        reflectedLight.directSpecular *= mix(1.0, 0.12, gWet * (1.0 - gWater));`,
       );
   };
   const geometry = new PlaneGeometry(plane, plane, 1, 1).rotateX(-Math.PI / 2);

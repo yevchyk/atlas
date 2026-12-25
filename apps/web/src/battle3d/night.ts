@@ -77,7 +77,9 @@ function warm(material: Material, light: LampLight): void {
 
 /** Everything that burns on a field at night. */
 export class NightFires {
-  private readonly light = new LampLight(hourLooks.night.lamps);
+  readonly light = new LampLight(hourLooks.night.lamps);
+  /** Lanterns of the keep: nobody puts them out. */
+  lanterns: readonly Lamp[] = [];
   private fires: Fire[] = [];
   private seconds = 0;
 
@@ -97,7 +99,8 @@ export class NightFires {
       const own = (x as Mesh).material;
       for (const m of own ? [own].flat() : []) {
         const lit = "isMeshStandardMaterial" in m || "isMeshLambertMaterial" in m;
-        if (!lit || seen.has(m)) continue;
+        // Buildings of the yard know the lamps already.
+        if (!lit || seen.has(m) || m.userData.lamps) continue;
         seen.add(m);
         warm(m, this.light);
       }
@@ -110,7 +113,7 @@ export class NightFires {
     const all = firesOf(this.map, structures);
     const ids = new Set(stands.map((s) => s.id));
     this.fires = all.filter((f) => f.of === undefined || ids.has(f.of));
-    this.light.set(this.fires);
+    this.light.set([...this.fires, ...this.lanterns]);
   }
 
   /** `dt` is 0 while the battle stands still: the fires do too. */

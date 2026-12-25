@@ -94,6 +94,7 @@ interface Props {
 
 export function FieldBattle(props: Props) {
   const { map, scenario, roster, game, onLeave, onAgain, school = false } = props;
+  const { castle } = scenario;
   const night = scenario.id === nightId;
   const { rules, troops } = roster.context;
   usePageStill();
@@ -369,6 +370,7 @@ export function FieldBattle(props: Props) {
         side,
         plain: weak(),
         night,
+        castle,
       });
     } catch {
       setFailed(true);
@@ -477,7 +479,7 @@ export function FieldBattle(props: Props) {
       scene.current = null;
       tags.current = null;
     };
-  }, [game, map, roster, troops, side, play, school, night]);
+  }, [game, map, roster, troops, side, play, school, night, castle]);
 
   // What the engine tells after every tick.
   useEffect(() => {

@@ -10,7 +10,9 @@
   "castle": {
     "x": 21300,
     "y": 15600,
-    "size": 1500
+    "size": 1500,
+    "nation": "volnytsia",
+    "hall": 3
   },
   "zones": {
     "attacker": {

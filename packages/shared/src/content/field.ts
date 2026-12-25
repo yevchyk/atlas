@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { playerNationSchema } from "./models";
 import { idSchema } from "./schemas";
 
 /**
@@ -409,7 +410,12 @@ export const fieldScenarioSchema = z
     player: z.enum(["attacker", "defender"]).default("attacker"),
     /** The castle's keep: stands at its public point, never at anyone's real home. */
     castle: place
-      .extend({ size: whole.min(600).max(4000) })
+      .extend({
+        size: whole.min(600).max(4000),
+        /** Whose it is and how grand their town hall: the keep looks like the one in their yard. */
+        nation: playerNationSchema.optional(),
+        hall: whole.min(1).max(20).optional(),
+      })
       .strict()
       .optional(),
     /** Zones of this battle, when the map's own ones do not fit. */

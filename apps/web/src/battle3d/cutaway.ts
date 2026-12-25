@@ -19,6 +19,8 @@ export const WHOLE = 1000;
 export type Man = readonly [x: number, z: number, chest: number];
 /** A house stays open for a moment after it is no longer in the way, or it would blink. */
 const LINGER = 0.7;
+/** A tower or a shed no wider than this, metres to its corner, hides a few men and not a squad: it opens for half of one. */
+const NARROW = 3.6;
 
 const crosses = (p: Flat, q: Flat, a: Flat, b: Flat): boolean => {
   const side = (u: Flat, v: Flat, w: Flat) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
@@ -83,11 +85,12 @@ export class Cutaway {
     this.units.forEach((unit, i) => {
       const round = this.rounds[i] as { x: number; z: number; r: number };
       this.inWay[i] = squads.some((men) => {
+        const many = round.r < NARROW ? Math.ceil(men.length / 2) : Math.min(2, men.length);
         let unseen = 0;
         for (const man of men) {
           const reach = (unit.high / Math.max(eye.y, 0.1)) * Math.hypot(eye.x - man[0], eye.z - man[1]);
           if (Math.hypot(man[0] - round.x, man[1] - round.z) < round.r + reach && hides(unit, eye, man)) unseen++;
-          if (unseen >= Math.min(2, men.length)) return true;
+          if (unseen >= many) return true;
         }
         return false;
       });

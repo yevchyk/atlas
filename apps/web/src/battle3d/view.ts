@@ -3,6 +3,7 @@ import {
   type FieldEvent,
   type FieldGrid,
   type FieldSide,
+  type FieldStage,
   type FieldView,
   ground,
   solid,
@@ -15,6 +16,7 @@ import { Footing } from "./footing";
 import { Fort } from "./fort";
 import { edgeOf } from "./frame";
 import { createGround, type Ground } from "./ground";
+import { createKeep, type Keep } from "./keep";
 import { daySky, type FieldSky } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
 import { NightFires, nightSky, nightWindows } from "./night";
@@ -42,6 +44,8 @@ export interface ViewOptions {
   plain: boolean;
   /** Under the moon, by the light of fires. */
   night?: boolean;
+  /** Whose keep stands on the field. */
+  castle?: FieldStage["castle"];
 }
 
 export const sideColors = { own: "#7fb6ff", foe: "#ff6f5a", chosen: "#ffd98a" } as const;
@@ -88,6 +92,7 @@ export class FieldScene {
   private fires: NightFires | null = null;
   private ground: Ground | null = null;
   private town: Town | null = null;
+  private keep: Keep | null = null;
   private trees: Trees | null = null;
   private scatter: Scatter | null = null;
   private fort = new Fort();
@@ -174,11 +179,18 @@ export class FieldScene {
     await breath();
     this.town = await createTown(map, { plain, ...(this.o.night ? { windows: nightWindows } : {}) });
     this.scene.add(this.town.group);
+    if (this.o.castle) {
+      const [enemy, light] = [map.zones.attacker, this.fires?.light ?? null];
+      this.keep = await createKeep(this.o.castle, { size: map.size, enemy, plain, light });
+      this.scene.add(this.keep.group);
+      if (this.fires) this.fires.lanterns = this.keep.lamps;
+    }
+    const houses = [this.town, this.keep].flatMap((x) => x?.cutaway.units ?? []);
     const wet = (x: number, z: number) =>
       grid.ground[cellAt(grid, { x: (x + this.half) * 100, y: (z + this.half) * 100 })] === ground.water;
     this.armies.footing = new Footing(
       this.half * 2,
-      this.town.cutaway.units.flatMap((u) => u.rings),
+      houses.flatMap((u) => u.rings),
       wet,
     );
     onStep(0.34, "city");
@@ -379,7 +391,7 @@ export class FieldScene {
   /** Opens houses and crowns between the camera and the squads. */
   private lookThrough(dt: number): void {
     const eye = this.camera.camera.position;
-    const walls = [...(this.town ? [this.town.cutaway] : []), ...this.fort.cutaways()];
+    const walls = [this.town, this.keep].flatMap((x) => (x ? [x.cutaway] : [])).concat(...this.fort.cutaways());
     this.peek -= dt;
     if (this.peek <= 0 || dt === 0) {
       this.peek = 0.1;
@@ -433,6 +445,7 @@ export class FieldScene {
       this.shots.update(time);
       this.weather.update(this.battle?.zones ?? [], time);
       this.fires?.update(time);
+      this.keep?.update(this.clock, time, this.puffs);
       this.puffs.update(time, this.camera.camera.matrixWorldInverse);
       this.traces?.update(time);
     }
@@ -535,6 +548,7 @@ export class FieldScene {
     this.armies.dispose();
     this.fort.dispose();
     this.town?.dispose();
+    this.keep?.dispose();
     this.trees?.dispose();
     this.scatter?.dispose();
     this.traces?.dispose();

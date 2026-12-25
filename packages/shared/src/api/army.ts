@@ -2,8 +2,8 @@ import type { Army, NextBattle } from "../army/army";
 import type { Bestiary } from "../army/bestiary";
 import type { Band } from "../army/veterans";
 import type { DwellingStock } from "../castle/dwellings";
-import type { PlayerNation } from "../content/campaign";
 import type { SpellId } from "../content/field";
+import type { PlayerNation } from "../content/models";
 import type { WalletChanges } from "../economy/wallet";
 import type { LatLng } from "../geo/geo";
 

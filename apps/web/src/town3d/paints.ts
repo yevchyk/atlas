@@ -19,6 +19,7 @@ import {
 } from "three";
 import { noiseField } from "../battle3d/grain";
 import { Shape, type Vec } from "../battle3d/shape";
+import { cutHouses } from "../battle3d/sight";
 import { type SurfaceName, surface, windowPictures } from "../battle3d/tiles";
 import { type PartOf, Stock } from "../battle3d/town";
 import { type LampLight, lampColor, lampHead } from "./lamps";
@@ -216,6 +217,11 @@ export class Stuff extends Stock {
   /** Shines by itself: lanterns, embers, runes. */
   readonly glow = new Shape();
   readonly extras = nothing();
+
+  protected override get shapes(): Shape[] {
+    const { thatch, logs, shingle, rock, rust, concrete, cloth, leaves, glow } = this;
+    return [...super.shapes, thatch, logs, shingle, rock, rust, concrete, cloth, leaves, glow];
+  }
 }
 
 type Part = PartOf<Stuff>;
@@ -284,6 +290,8 @@ export class Paints {
     private lamps: number,
     private readonly light: LampLight,
     private readonly cut: Cut | null,
+    /** On a battlefield: where the building is open for the eye. */
+    private readonly cuts: IUniform | null = null,
   ) {
     for (const [part, picture, , relief] of makeUp) this.made.set(part, this.make(part, picture, relief));
     if (cut) {
@@ -304,11 +312,17 @@ export class Paints {
     }
   }
 
-  static async load(lamps: number, light: LampLight): Promise<Paints> {
-    const names = [...new Set(makeUp.flatMap(([, picture]) => (picture ? [picture] : [])))];
+  /** `only`: one building needs few of the pictures. */
+  static async load(
+    lamps: number,
+    light: LampLight,
+    { only, cuts = null }: { only?: Stuff; cuts?: IUniform | null } = {},
+  ): Promise<Paints> {
+    const needed = makeUp.filter(([part]) => !only || only[part].triangles > 0);
+    const names = [...new Set(needed.flatMap(([, picture]) => (picture ? [picture] : [])))];
     const tiles = new Map(await Promise.all(names.map(async (n) => [n, await tile(n)] as const)));
     const shared = { ...windowPictures(), leaves: leafPatch() };
-    const paints = new Paints(tiles, shared, lamps, light, null);
+    const paints = new Paints(tiles, shared, lamps, light, null, cuts);
     paints.pictures.push(shared.face, shared.light, shared.leaves);
     return paints;
   }
@@ -352,8 +366,10 @@ export class Paints {
       m.metalness = 0.85;
       m.roughness = 0.4;
     }
-    const { cut, light } = this;
+    const { cut, cuts, light } = this;
+    m.alphaToCoverage = cuts !== null;
     m.onBeforeCompile = (s) => {
+      if (cuts) cutHouses(cuts)(s);
       s.uniforms.uLampMap = light.map;
       s.uniforms.uLampPower = light.power;
       if (cut) s.uniforms.uTop = cut.top;
@@ -377,7 +393,9 @@ export class Paints {
             : `#include <emissivemap_fragment>\n${lampColor("vWorld")}`,
         );
     };
-    m.customProgramCacheKey = () => `town-${part === "glow" ? "glow" : "wall"}-${cut ? "cut" : "whole"}`;
+    m.customProgramCacheKey = () =>
+      `town-${part === "glow" ? "glow" : "wall"}-${cut ? "cut" : cuts ? "open" : "whole"}`;
+    m.userData.lamps = true;
     return m;
   }
 
