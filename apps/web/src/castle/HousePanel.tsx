@@ -1,0 +1,205 @@
+import type { Balances, CastleBuildingsView, ResourceId } from "@atlas/shared";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Icon } from "../battle3d/icons";
+import { useBack, useEscape } from "../ui/back";
+import { Levels } from "../ui/HouseTile";
+import { Lack, Price, ResourceIcon } from "../ui/Resource";
+import { duration, many } from "../ui/words";
+import type { Work, YardHouse } from "./yard";
+import { yields } from "./yard";
+import "./panel.css";
+
+export const workNames: Record<Work["what"], string> = {
+  build: "Збудувати",
+  raise: "Покращити",
+  repair: "Полагодити",
+};
+
+const big = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+const span = (minutes: number) => duration(minutes * 60_000);
+
+/** Why a work waits, or what it brings when nothing is in its way. */
+export function workLine(work: Work, now: number): string | null {
+  const { stop } = work;
+  if (stop?.why === "needs") return `Спершу ${stop.name}, рівень ${stop.level}`;
+  if (stop?.why === "blueprint") return "Потрібне креслення: його здобувають у битвах";
+  if (stop?.why === "busy") {
+    return stop.until === null ? "Будівельники зайняті" : `Будівельники зайняті ще ${duration(stop.until - now)}`;
+  }
+  return work.gives && big(work.gives);
+}
+
+/** What the treasury says of itself under the number. */
+function goldLine(income: CastleBuildingsView["income"], weak: boolean, now: number): string {
+  const day = `${(income.perDay.gold ?? 0).toLocaleString("uk-UA")} на добу`;
+  const left = income.fullAt ? Date.parse(income.fullAt) - now : 0;
+  const when = left > 0 ? `повна через ${duration(left)}` : "повна, більше не влазить";
+  return weak ? `після облоги лише ${day}` : `${day}, ${when}`;
+}
+
+/**
+ * The chosen house in two lines over the menu: what it gives now with a key to take it, and what its next level
+ * costs with a key to order it. The town stays in sight and in hand; a touch on the name tells the rest.
+ */
+export function HousePanel(p: {
+  house: YardHouse;
+  income: CastleBuildingsView["income"];
+  /** After a lost siege the treasury fills slowly. */
+  weak: boolean;
+  /** Game time, milliseconds. */
+  now: number;
+  purse: Balances | null;
+  busy?: boolean | undefined;
+  /** Those who come to a house of the nation: a face, how many wait, when the next one comes. */
+  comers?: ReactNode;
+  onOrder: (house: YardHouse, work: Work) => void;
+  onCancel: (house: YardHouse) => void;
+  /** Takes the gold or the fighters; `from` is the key. */
+  onTake: (house: YardHouse, from: Element) => void;
+  /** Goes in: to the counter of the market, to the heroes who wait. */
+  onEnter?: ((house: YardHouse) => void) | undefined;
+  onChoose: (id: string) => void;
+  onClose: () => void;
+}) {
+  const { house, now } = p;
+  const { work, works } = house;
+  const [more, setMore] = useState(false);
+  const root = useRef<HTMLElement>(null);
+  useBack(p.onClose);
+  useEscape(p.onClose);
+  useEffect(() => root.current?.focus({ preventScroll: true }), []);
+  const lack: readonly ResourceId[] = work?.stop?.why === "lack" ? work.stop.of : [];
+  const men = house.men.reduce((sum, m) => sum + m.n, 0);
+  const hall = house.id === "town-hall" && house.level > 0;
+
+  return (
+    <section ref={root} className="hp" tabIndex={-1} aria-label={house.name}>
+      <header>
+        <button type="button" className="hp-name" aria-expanded={more} onClick={() => setMore(!more)}>
+          <h2>{house.name}</h2>
+          <Levels level={house.level} most={house.most} />
+          <span className="hp-more" aria-hidden="true" />
+        </button>
+        <button type="button" className="hp-close" aria-label="Закрити" onClick={p.onClose}>
+          <Icon name="close" size={17} />
+        </button>
+      </header>
+      {more && (
+        <p className="hp-about">
+          {house.about}
+          {work?.helped && work.minutes !== null && ` Перші будинки зводять із сусідами, тож за ${span(work.minutes)}.`}
+        </p>
+      )}
+
+      {house.hurt ? (
+        <div className="hp-row">
+          <p className="hp-bad">Пошкоджена в облозі, не працює</p>
+        </div>
+      ) : hall ? (
+        <div className="hp-row">
+          <ResourceIcon id="gold" />
+          <p>
+            <b>{house.gold.toLocaleString("uk-UA")} золота</b>
+            <small>{goldLine(p.income, p.weak, now)}</small>
+          </p>
+          <button
+            type="button"
+            className="fb-main"
+            disabled={p.busy || house.gold < 1}
+            onClick={(e) => p.onTake(house, e.currentTarget)}
+          >
+            Забрати
+          </button>
+        </div>
+      ) : house.fighters && house.level > 0 ? (
+        <div className="hp-row">
+          {p.comers}
+          <button
+            type="button"
+            className="fb-main"
+            disabled={p.busy || men === 0}
+            onClick={(e) => p.onTake(house, e.currentTarget)}
+          >
+            {men === 0 ? "Ще нікого" : "Забрати"}
+          </button>
+        </div>
+      ) : (
+        house.now && (
+          <div className="hp-row">
+            <p>
+              <b>
+                {p.onEnter && house.heroes > 0
+                  ? many(house.heroes, ["герой чекає", "герої чекають", "героїв чекають"])
+                  : big(house.now)}
+              </b>
+            </p>
+            {p.onEnter && (
+              <button type="button" className="fb-main" onClick={() => p.onEnter?.(house)}>
+                {house.id === "market" ? "Торгувати" : "Найняти"}
+              </button>
+            )}
+          </div>
+        )
+      )}
+
+      {works ? (
+        <div className="hp-row">
+          <Icon name="time" size={24} />
+          <p>
+            <b>
+              Рівень {works.level}: {duration(works.until - now)}
+            </b>
+            <span className="fb-bar">
+              <i
+                style={{
+                  width: `${Math.min(100, Math.max(0, (100 * (now - works.from)) / Math.max(1, works.until - works.from)))}%`,
+                }}
+              />
+            </span>
+          </p>
+          <button type="button" className="fb-quiet" disabled={p.busy} onClick={() => p.onCancel(house)}>
+            Скасувати
+          </button>
+        </div>
+      ) : work ? (
+        <div className="hp-row">
+          <p>
+            <Price of={work.cost} purse={p.purse} />
+            <small>{workLine(work, now)}</small>
+          </p>
+          {lack.length > 0 ? (
+            <button type="button" className="fb-quiet" onClick={() => setMore(true)}>
+              Де взяти?
+            </button>
+          ) : work.stop?.why === "needs" ? (
+            <button
+              type="button"
+              className="fb-quiet"
+              onClick={() => work.stop?.why === "needs" && p.onChoose(work.stop.building)}
+            >
+              Туди
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={yields(house) ? "fb-quiet" : "fb-main"}
+              disabled={p.busy || work.stop !== null}
+              onClick={() => p.onOrder(house, work)}
+            >
+              {workNames[work.what]}
+              {work.minutes !== null && !work.stop && (
+                <span className="hp-time">
+                  <Icon name="time" size={13} />
+                  {span(work.minutes)}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="hp-done">Вищого рівня немає</p>
+      )}
+      {more && <Lack of={lack} />}
+    </section>
+  );
+}

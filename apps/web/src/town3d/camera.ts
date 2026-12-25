@@ -137,7 +137,8 @@ export class TownCamera {
     const turn = this.now.turn + MathUtils.euclideanModulo(look.turn - this.now.turn + Math.PI, Math.PI * 2) - Math.PI;
     this.goal = { x, y: this.heightAt(x, z) + up, z, far: this.framed(look).far, turn, lean: look.lean };
     this.spin.turn = this.spin.lean = 0;
-    this.pull = 2.4;
+    // Quick enough not to be waited for, slow enough not to lose one's way.
+    this.pull = 4.6;
     if (jump) {
       this.now = { ...this.goal };
       this.place();

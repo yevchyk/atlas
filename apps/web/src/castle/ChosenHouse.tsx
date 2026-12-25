@@ -1,0 +1,88 @@
+import type { Balances, CastleBuildingsView, DwellingView, TroopSources } from "@atlas/shared";
+import { useState } from "react";
+import { BigCard } from "../battle3d/BigCard";
+import type { Roster } from "../battle3d/data";
+import { sceneOf } from "../ui/art";
+import { Sheet } from "../ui/Sheet";
+import { Comers } from "./Comers";
+import { type Doings, order, take } from "./doings";
+import { HousePanel } from "./HousePanel";
+import { Market } from "./Market";
+import { Recruits } from "./Recruits";
+import type { YardHouse } from "./yard";
+
+/** What the faces of a castle know about it. */
+export interface Household {
+  view: CastleBuildingsView;
+  /** Buildings of the nation that send fighters. */
+  dwellings: readonly DwellingView[];
+  from: TroopSources;
+  known: Roster;
+  balances: Balances | null;
+  busy?: boolean | undefined;
+}
+
+/** The chosen house over the menu, and what opens from it: the counter of the market, the heroes, a fighter's card. */
+export function ChosenHouse(
+  p: Household & {
+    house: YardHouse;
+    /** Game time, milliseconds. */
+    now: number;
+    doings: Doings;
+    onChoose: (id: string | null) => void;
+  },
+) {
+  const { house, view, known, doings, busy } = p;
+  const [inside, setInside] = useState(false);
+  const [card, setCard] = useState<{ id: string; among: readonly string[] } | null>(null);
+  const about = p.from.dwellings.find((d) => d.id === house.id);
+  const state = p.dwellings.find((d) => d.id === house.id);
+  const { debuffUntil } = view.siege;
+  const market = house.id === "market";
+  const enters = house.level > 0 && !house.hurt && (market || (!house.fighters && house.heroes > 0));
+  return (
+    <>
+      <HousePanel
+        house={house}
+        income={view.income}
+        weak={debuffUntil !== null && Date.parse(debuffUntil) > p.now}
+        now={p.now}
+        purse={p.balances}
+        busy={busy}
+        comers={
+          about &&
+          state && (
+            <Comers
+              about={about}
+              state={state}
+              known={known}
+              onFighter={(id) => setCard({ id, among: about.fighters.map((f) => f.troop) })}
+            />
+          )
+        }
+        onOrder={(h, work) => order(h, work, doings)}
+        onCancel={(h) => doings.onCancel(h.id)}
+        onTake={(h, at) => take(h, at, known, doings)}
+        onEnter={enters ? () => setInside(true) : undefined}
+        onChoose={p.onChoose}
+        onClose={() => p.onChoose(null)}
+      />
+      {inside && (
+        <Sheet
+          title={house.name}
+          art={market && <img className="counter" src={sceneOf("market") ?? ""} alt="" />}
+          onClose={() => setInside(false)}
+        >
+          {market ? (
+            <Market market={view.market} balances={p.balances} busy={busy} onTrade={doings.onTrade} />
+          ) : (
+            <Recruits offers={view.recruits} busy={busy} onRecruit={doings.onRecruit} />
+          )}
+        </Sheet>
+      )}
+      {card && (
+        <BigCard {...card} known={known} onTurn={(id) => setCard({ ...card, id })} onClose={() => setCard(null)} />
+      )}
+    </>
+  );
+}

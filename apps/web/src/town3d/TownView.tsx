@@ -3,33 +3,49 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { Icon } from "../battle3d/icons";
 import { TownWait } from "../castle/TownWait";
 import { sound } from "../sound/player";
+import { signOf } from "../ui/art";
 import { Levels } from "../ui/HouseTile";
+import { type Hour, hourOf } from "./hour";
+import { layPlates, type Plate } from "./plates";
 import { canDraw, type HouseState, type TagPlace, TownScene } from "./scene";
-import { type Hour, hourOf } from "./sky";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./town.css";
 
-/** One building as its label shows it. */
+/** The one thing to say over a building. Where there is nothing to do now, nothing hangs. */
+export type Mark =
+  /** Lies there and waits to be taken: a touch on the plate takes it. */
+  | { is: "gold" | "men"; n: number }
+  /** Can be ordered now. The best of them are named, the rest only wear a hammer. */
+  | { is: "build"; named: boolean }
+  | { is: "hero" }
+  | { is: "hurt" }
+  | { is: "works"; left: string; part: number };
+
+/** One building as the town shows it. */
 export interface TownHouse extends HouseState {
   name: string;
   most: number;
-  /** One short line about now: how long it is being built, what is wrong. */
-  note?: string | null;
-  /** 0..1: how far the work is. */
-  part?: number | null;
-  /** How many wait to be picked up. */
-  ready?: number;
-  /** The next level can begin at once. */
-  can?: boolean;
+  mark: Mark | null;
+  /** The same in words, for those who listen. */
+  says?: string | null;
+  /** What it gives as it stands: said when it has just been built. */
+  gives?: string | null;
 }
 
 /** A phone, or a computer that draws in software. */
 const weak = () => Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** The menu under the thumb hides this much of the picture, pixels; the middle of the view is above it. */
+/** What lies over the picture, pixels: the purse above, the menu with the two keys below. */
+const purse = 62;
 const menu = 74;
+const keys = 58;
+/** A touch on the bare ground names everything for so long. */
+const naming = 4500;
+
+/** What matters most over the town keeps its place when plates crowd. */
+const weights: Record<Mark["is"], number> = { gold: 6e4, men: 5e4, hurt: 4e4, works: 3e4, hero: 2e4, build: 1e4 };
 
 const levelsKey = (name: string) => `atlas.town.${name}`;
 /** What the player saw here the last time: whatever has grown since then grows once more before their eyes. */
@@ -49,6 +65,37 @@ function rememberLevels(name: string, houses: readonly HouseState[]): void {
 }
 const arrived = new Set<string>();
 
+const pictures: Record<Mark["is"], string> = {
+  gold: "res-gold",
+  men: "nav-army",
+  build: "hammer",
+  hurt: "hammer",
+  hero: "star",
+  works: "time",
+};
+const Sign = ({ of }: { of: Mark }) => <img src={signOf(pictures[of.is]) ?? ""} alt="" draggable={false} />;
+
+/** The face of a plate: a sign, and the least that must be said with it. */
+function Face({ mark, name }: { mark: Mark; name: string }) {
+  return (
+    <>
+      <Sign of={mark} />
+      {(mark.is === "gold" || mark.is === "men") && <b>{mark.n.toLocaleString("uk-UA")}</b>}
+      {mark.is === "build" && mark.named && <b>{name}</b>}
+      {mark.is === "hurt" && <b>Полагодити</b>}
+      {mark.is === "hero" && <b>Герой</b>}
+      {mark.is === "works" && (
+        <span>
+          <b>{mark.left}</b>
+          <span className="fb-bar">
+            <i style={{ width: `${Math.round(Math.min(1, Math.max(0, mark.part)) * 100)}%` }} />
+          </span>
+        </span>
+      )}
+    </>
+  );
+}
+
 /**
  * The town in 3D with labels over the buildings and the camera in the player's hands. It only shows and asks:
  * what a touch on a building opens, the page decides and gives as `children`.
@@ -62,30 +109,41 @@ export function TownView(p: {
   now: () => number;
   chosen: string | null;
   onChoose: (id: string | null) => void;
+  /** Takes what lies ready there. `from` is the plate that was touched. */
+  onTake: (id: string, from: Element) => void;
   onWalls?: (() => void) | undefined;
   /** The same buildings as a list, for those who are in a hurry. */
   onList?: (() => void) | undefined;
-  /** One thing worth doing right now, at hand without opening anything. */
-  quick?: ReactNode;
+  /** The hour over the town; null: as it is outside. */
+  hour?: Hour | null | undefined;
+  /** The town begins with a flight round it. */
+  flight?: boolean | undefined;
   /** This device cannot draw the town. */
   onFail?: (() => void) | undefined;
+  /** Something is to be seen here: a flight, a house that rises. Nothing should come up over it. */
+  onShow?: ((going: boolean) => void) | undefined;
   /** What was touched, in full: a panel from below. */
   children?: ReactNode;
 }) {
   const root = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<TownScene | null>(null);
+  /** The house the eye went to by itself: it goes back when the news is over. */
+  const looked = useRef<string | null>(null);
   const labels = useRef(new Map<string, HTMLButtonElement>());
-  const sizes = useRef(new Map<string, { w: number; h: number; mini: boolean }>());
+  const sizes = useRef(new Map<string, { w: number; h: number; small: boolean }>());
   const live = useRef(p);
   live.current = p;
   /** 0..1 while the town is being built in memory, null when it is there. */
   const [share, setShare] = useState<number | null>(0);
   const [flying, setFlying] = useState(false);
-  const [near, setNear] = useState(false);
-  const [hour, setHour] = useState<Hour>(() => hourOf(new Date()));
-  const [news, setNews] = useState<string | null>(null);
-  const first = useRef({ hour });
+  const [rising, setRising] = useState(false);
+  /** Every building wears its name for a moment. */
+  const [names, setNames] = useState(false);
+  const [news, setNews] = useState<{ title: string; line: string | null } | null>(null);
+  const hour = p.hour ?? hourOf(new Date());
+  const first = useRef({ hour, names });
+  first.current.names = names;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the scene is made once for a town, the rest comes to it
   useEffect(() => {
@@ -138,13 +196,20 @@ export function TownView(p: {
       const old = seen[h.id];
       return old !== undefined && old < h.level ? { ...h, level: old, works: null } : h;
     });
-    s.onPick = (id) => live.current.onChoose(id);
-    s.onTags = (list) => place(list, box.clientWidth, live.current.chosen);
+    s.onPick = (id) => {
+      // The bare ground answers too: back to the whole town, and what is what.
+      if (!id && !live.current.chosen) {
+        s.focus(null);
+        setNames(true);
+      }
+      live.current.onChoose(id);
+    };
+    s.onTags = (list) => place(list, box.clientWidth, box.clientHeight);
     s.onBorn = (id) => {
       const h = live.current.houses.find((x) => x.id === id);
       if (!h) return;
       sound.play("horn", { volume: 0.4 });
-      setNews(h.level > 1 ? `${h.name}: рівень ${h.level}` : `${h.name}: збудовано`);
+      setNews({ title: h.level > 1 ? `${h.name}: рівень ${h.level}` : `${h.name}: збудовано`, line: h.gives ?? null });
     };
     s.prepare(before, (x) => !gone && setShare(x))
       .then(() => {
@@ -154,8 +219,14 @@ export function TownView(p: {
         const show = () => {
           setFlying(false);
           grow();
+          // Whoever has never been here is told what is what.
+          if (Object.keys(seen).length === 0) setNames(true);
         };
-        if (arrived.has(name) || still()) show();
+        if (live.current.flight) {
+          arrived.add(name);
+          setFlying(true);
+          s.tour(show);
+        } else if (arrived.has(name) || still()) show();
         else {
           arrived.add(name);
           setFlying(true);
@@ -185,10 +256,11 @@ export function TownView(p: {
     rememberLevels(name, houses);
     const one = born.at(-1);
     if (!one) return;
+    setRising(true);
     sound.play("breach", { volume: 0.3, rate: 0.7 });
     if (!chosen && !s.camera.flying) {
       s.focus(one);
-      setNear(true);
+      looked.current = one;
     }
   };
   const ready = share === null && !flying;
@@ -202,21 +274,20 @@ export function TownView(p: {
     const s = scene.current;
     if (!s || share !== null) return;
     if (!p.chosen) {
-      s.release();
-      const tall = (root.current?.clientHeight ?? 0) > (root.current?.clientWidth ?? 0) * 1.25;
+      if (!looked.current && !s.camera.flying) s.focus(null);
       s.camera.aside = 0;
-      // On a phone the buttons take the corner too.
-      s.camera.covered = menu + (tall ? 40 : 0);
+      s.camera.covered = menu + keys - purse;
       return;
     }
+    looked.current = null;
+    setNames(false);
     s.focus(p.chosen);
-    setNear(true);
-    const sheet = root.current?.querySelector(".ui-sheet-box");
+    const sheet = root.current?.querySelector(".hp");
     const panel = () => {
       const box = sheet?.getBoundingClientRect();
-      const wide = (root.current?.clientWidth ?? 0) > 860;
-      s.camera.aside = wide ? (box?.width ?? 0) : 0;
-      s.camera.covered = wide ? menu : (box?.height ?? 0);
+      const beside = (root.current?.clientWidth ?? 0) >= 640;
+      s.camera.aside = beside ? (box?.width ?? 0) : 0;
+      s.camera.covered = beside ? menu - purse : menu + (box?.height ?? 0) - purse;
     };
     panel();
     if (!sheet) return;
@@ -230,73 +301,85 @@ export function TownView(p: {
   }, [hour, share]);
   useEffect(() => {
     if (!news) return;
-    const t = setTimeout(() => setNews(null), 4200);
+    const t = setTimeout(() => {
+      setNews(null);
+      setRising(false);
+      if (looked.current && !live.current.chosen) scene.current?.focus(null);
+      looked.current = null;
+    }, 4200);
     return () => clearTimeout(t);
   }, [news]);
+  const going = share !== null || flying || rising;
+  useEffect(() => {
+    live.current.onShow?.(going);
+    return () => live.current.onShow?.(false);
+  }, [going]);
+  useEffect(() => {
+    if (!names) return;
+    const t = setTimeout(() => setNames(false), naming);
+    return () => clearTimeout(t);
+  }, [names]);
 
   // Labels change their size only together with their words.
   useLayoutEffect(() => {
     for (const [id, el] of labels.current) {
       const old = sizes.current.get(id);
       const full = el.firstElementChild as HTMLElement | null;
-      const size = { w: full?.offsetWidth ?? 80, h: full?.offsetHeight ?? 30, mini: old?.mini ?? false };
-      sizes.current.set(id, size);
-      el.style.setProperty("--half", `${size.w / 2}px`);
+      sizes.current.set(id, { w: full?.offsetWidth ?? 80, h: full?.offsetHeight ?? 30, small: old?.small ?? false });
     }
   });
 
-  /** Hangs the labels over the buildings. Where they would lie on each other, the less urgent one shrinks. */
-  const place = (list: TagPlace[], wide: number, chosen: string | null) => {
-    const { houses } = live.current;
-    const weight = (t: TagPlace) => {
-      const h = houses.find((x) => x.id === t.id);
-      return (t.id === chosen ? 1e6 : 0) + (h?.works ? 4e4 : 0) + (h?.ready ? 3e4 : 0) + (h?.hurt ? 2e4 : 0) - t.away;
-    };
-    const taken: Array<readonly [number, number, number, number]> = [];
-    // The buttons of the view stand in a corner: labels step aside.
-    const tools = root.current?.querySelector<HTMLElement>(".town-tools");
-    const right = (tools?.offsetLeft ?? 0) > wide / 2;
-    for (const t of [...list].sort((a, b) => weight(b) - weight(a))) {
+  /** Hangs the plates over the roofs; what waits beyond the edge of the picture is pointed at from the edge. */
+  const place = (list: TagPlace[], wide: number, high: number) => {
+    const { houses, chosen } = live.current;
+    const { names } = first.current;
+    const s = scene.current;
+    const low = high - (chosen && s ? s.camera.covered + purse : menu + keys) - 4;
+    const right = wide - (chosen && s ? s.camera.aside : 0);
+    const plates: Plate[] = [];
+    const beyond = new Map<string, "left" | "right">();
+    for (const t of list) {
+      const size = sizes.current.get(t.id);
+      const mark = houses.find((x) => x.id === t.id)?.mark ?? null;
+      // The panel says all about the chosen one.
+      if (!size || !t.ahead || t.id === chosen || t.y <= purse || t.y >= low || !(names || mark)) continue;
+      const edge = t.x < 8 ? "left" : t.x > right - 8 ? "right" : null;
+      if (edge) {
+        // Beyond the edge only what is worth turning to is pointed at.
+        if (!mark || chosen || names || (mark.is === "build" && !mark.named)) continue;
+        beyond.set(t.id, edge);
+      }
+      const named = mark?.is === "build" && mark.named ? 5e3 : 0;
+      plates.push({
+        id: t.id,
+        x: t.x,
+        y: t.y,
+        w: size.w,
+        h: size.h,
+        // What stands in the picture has its place; what is pointed at from the edge can move aside.
+        weight: (mark ? weights[mark.is] + named : 0) - t.away - (edge ? 1e5 : 0),
+        small: size.small,
+        moves: names || edge !== null,
+        sign: !names,
+      });
+    }
+    const spots = layPlates(plates, { right, top: purse, low });
+    for (const t of list) {
       const el = labels.current.get(t.id);
       const size = sizes.current.get(t.id);
       if (!el || !size) continue;
-      const shown = t.shown && (!chosen || chosen === t.id);
-      el.classList.toggle("off", !shown);
-      if (!shown) continue;
-      const beside = tools && t.y + size.h > tools.offsetTop && t.y < tools.offsetTop + tools.offsetHeight;
-      const from = beside && !right ? tools.offsetLeft + tools.offsetWidth : 0;
-      const to = beside && right ? tools.offsetLeft : wide;
-      const x = Math.min(to - size.w / 2 - 6, Math.max(from + size.w / 2 + 6, t.x));
-      // A label that has just shrunk wants more room before it opens again: nothing blinks.
-      const gap = size.mini ? 9 : 1;
-      const [l, r, up, low] = [x - size.w / 2 - gap, x + size.w / 2 + gap, t.y - gap, t.y + size.h + gap];
-      const mini = taken.some(([a, b, c, d]) => l < b && r > a && up < d && low > c);
-      if (!mini) taken.push([l, r, up, low]);
-      size.mini = mini;
-      el.classList.toggle("mini", mini);
-      el.style.transform = `translate(${(mini ? t.x : x).toFixed(1)}px, ${t.y.toFixed(1)}px)`;
+      const spot = spots.get(t.id);
+      el.classList.toggle("off", !spot);
+      size.small = !spot || spot.mini;
+      if (!spot) continue;
+      el.classList.toggle("mini", spot.mini);
+      const edge = beyond.get(t.id);
+      if (edge) el.dataset.beyond = edge;
+      else delete el.dataset.beyond;
+      el.style.transform = `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`;
       el.style.zIndex = String(Math.round(1000 - t.away));
     }
   };
-
-  const whole = () => {
-    p.onChoose(null);
-    scene.current?.focus(null);
-    setNear(false);
-  };
-  const tour = () => {
-    const s = scene.current;
-    if (!s) return;
-    p.onChoose(null);
-    setNear(false);
-    setFlying(true);
-    s.tour(() => {
-      setFlying(false);
-      setNear(true);
-    });
-  };
-  const order: readonly Hour[] = ["morning", "day", "evening", "night"];
-  const hourNames: Record<Hour, string> = { morning: "Ранок", day: "День", evening: "Вечір", night: "Ніч" };
 
   return (
     <section
@@ -305,7 +388,7 @@ export function TownView(p: {
       aria-label="Місто"
     >
       <div ref={host} className="town-scene" />
-      <div className="town-labels">
+      <div className={`town-labels ${names ? "named" : ""}`}>
         {p.houses
           .filter((h) => canDraw(h.id))
           .map((h) => (
@@ -316,77 +399,49 @@ export function TownView(p: {
                 else labels.current.delete(h.id);
               }}
               type="button"
-              className={`town-label off ${h.level === 0 && !h.works ? "empty" : ""} ${h.hurt ? "bad" : ""}`}
-              aria-haspopup="dialog"
-              onClick={() => p.onChoose(h.id)}
+              className={`town-label off ${names ? "is-name" : `is-${h.mark?.is ?? "none"}`}`}
+              aria-label={h.says ? `${h.name}: ${h.says}` : h.name}
+              onClick={(e) => {
+                if (!names && (h.mark?.is === "gold" || h.mark?.is === "men")) p.onTake(h.id, e.currentTarget);
+                else p.onChoose(h.id);
+              }}
             >
-              <span className="town-label-full ui-plate">
-                <b>{h.name}</b>
-                <span className="town-label-line">
-                  <Levels level={h.level} most={h.most} />
-                  {h.note ? <small>{h.note}</small> : h.can && <i className="town-can" />}
-                </span>
-                {h.part != null && (
-                  <span className="fb-bar">
-                    <i style={{ width: `${Math.round(Math.min(1, Math.max(0, h.part)) * 100)}%` }} />
-                  </span>
+              <span className="town-label-full">
+                {names || !h.mark ? (
+                  <>
+                    <b>{h.name}</b>
+                    <Levels level={h.level} most={h.most} />
+                  </>
+                ) : (
+                  <Face mark={h.mark} name={h.name} />
                 )}
               </span>
-              <span className="town-label-mini" />
-              {(h.ready ?? 0) > 0 && <span className="ui-seal">{h.ready}</span>}
+              <span className="town-label-mini">{h.mark && !names && <Sign of={h.mark} />}</span>
             </button>
           ))}
       </div>
       {news && (
         <p className="town-news ui-panel" role="status">
-          {news}
+          {news.title}
+          {news.line && <small>{news.line}</small>}
         </p>
       )}
-      {share === null && (
-        <div className="town-tools">
-          <button type="button" onClick={tour}>
-            <span className="fb-round">
-              <Icon name="bird" size={26} />
-            </span>
-            Обліт
-          </button>
-          {near && (
-            <button type="button" onClick={whole}>
-              <span className="fb-round">
-                <Icon name="house" size={24} />
-              </span>
-              Усе місто
-            </button>
-          )}
+      {share === null && !p.chosen && (p.onWalls || p.onList) && (
+        <div className="town-keys">
           {p.onWalls && (
-            <button type="button" onClick={p.onWalls}>
-              <span className="fb-round">
-                <Icon name="gate" size={24} />
-              </span>
+            <button type="button" className="fb-quiet" onClick={p.onWalls}>
+              <Icon name="gate" size={28} />
               Мури
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setHour(order[(order.indexOf(hour) + 1) % order.length] as Hour)}
-            aria-label={`Пора дня: ${hourNames[hour]}`}
-          >
-            <span className="fb-round">
-              <Icon name={hour === "night" ? "moon" : "sun"} size={24} />
-            </span>
-            {hourNames[hour]}
-          </button>
           {p.onList && (
-            <button type="button" onClick={p.onList}>
-              <span className="fb-round">
-                <Icon name="menu" size={24} />
-              </span>
+            <button type="button" className="fb-quiet" onClick={p.onList}>
+              <Icon name="ledger" size={28} />
               Списком
             </button>
           )}
         </div>
       )}
-      {share === null && p.quick && <div className="town-quick">{p.quick}</div>}
       {flying && <p className="town-hint">Торкнись, щоб зупинити політ</p>}
       {share !== null && <TownWait share={share} />}
       {p.children}

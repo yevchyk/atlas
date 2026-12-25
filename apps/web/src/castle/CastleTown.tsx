@@ -1,75 +1,54 @@
-import type {
-  Balances,
-  BuildingStatus,
-  CastleBuildingsView,
-  DwellingView,
-  PlayerNation,
-  ResourceId,
-  TroopSources,
-} from "@atlas/shared";
+import type { PlayerNation } from "@atlas/shared";
 import { useMemo, useState } from "react";
-import { BigCard } from "../battle3d/BigCard";
-import { DwellingSheet, readyIn } from "../battle3d/DwellingSheet";
-import type { Roster } from "../battle3d/data";
-import { plotOf } from "../town3d/plan";
-import { type TownHouse, TownView } from "../town3d/TownView";
-import { ResourceIcon } from "../ui/Resource";
-import { BuildingSheet, duration, shareDone } from "./BuildingSheet";
-import { useNow } from "./CastleScreen";
-import { Market } from "./Market";
-import { Recruits, Treasury } from "./parts";
+import type { Hour } from "../town3d/hour";
+import { type Mark, type TownHouse, TownView } from "../town3d/TownView";
+import { duration } from "../ui/words";
+import { ChosenHouse, type Household } from "./ChosenHouse";
+import { type Doings, take } from "./doings";
+import { workNames } from "./HousePanel";
+import { useNow } from "./now";
+import { advised, affordable, type YardHouse, yardOf } from "./yard";
 
-/** Gold calls for its owner when this much of the treasury is full. */
-const callsAt = 0.25;
+/** So many hammers over the town have a name beside them: the advice comes first, the rest is only marked. */
+const named = 3;
 
-/** The purse holds this much now. While it is not known yet, nothing is promised. */
-const affords = (purse: Balances | null, cost: Partial<Record<ResourceId, number>> | null | undefined): boolean =>
-  !!purse && !!cost && Object.entries(cost).every(([id, n]) => (purse[id as ResourceId] ?? 0) >= (n ?? 0));
-
-const houseOf = (b: BuildingStatus, now: number, purse: Balances | null): TownHouse => {
-  const c = b.construction;
-  return {
-    id: b.id,
-    name: b.name,
-    level: b.level,
-    most: b.maxLevel,
-    works: c ? { from: Date.parse(c.startedAt), until: Date.parse(c.finishesAt) } : null,
-    hurt: b.damaged ?? false,
-    note: b.damaged ? "пошкоджена" : c ? duration(Date.parse(c.finishesAt) - now) : null,
-    part: c ? shareDone(c, now) : null,
-    can: b.problem === null && affords(purse, b.next?.cost),
-  };
-};
-
-export interface CastleTownProps {
+export interface CastleTownProps extends Household, Doings {
   /** Whose castle it is; the town remembers what was seen here. */
   name: string;
   nation: PlayerNation;
-  view: CastleBuildingsView;
   /** Client time when `view` came from the server. */
   receivedAt: number;
-  /** Buildings of the nation that send fighters. */
-  dwellings: readonly DwellingView[];
-  from: TroopSources;
-  known: Roster;
-  balances: Balances | null;
-  busy?: boolean;
   message?: string | null;
-  /** How often the labels count, milliseconds. */
+  /** How often the plates count, milliseconds. */
   every?: number;
   /** How many times faster than the clock the game goes: only a try-out hurries. */
   speed?: number;
-  onBuild: (building: string) => void;
-  onCancel: (building: string) => void;
-  onRepair: (building: string) => void;
-  onRaise: (dwelling: string, level: number) => void;
-  onTake: (dwelling: string) => void;
-  onRecruit: (creature: string) => void;
-  onCollect: () => void;
-  onTrade: (trade: { give: ResourceId; amount: number; take: ResourceId }) => void;
+  /** The hour over the town; null: as it is outside. */
+  hour?: Hour | null;
+  /** Begins with a flight round the town. */
+  flight?: boolean;
   onWalls?: () => void;
   onList?: () => void;
   onFail?: () => void;
+  /** Something is to be seen in the town right now. */
+  onShow?: (going: boolean) => void;
+}
+
+function markOf(h: YardHouse, best: ReadonlySet<string>, now: number): { mark: Mark | null; says: string | null } {
+  if (h.calls) return { mark: { is: "gold", n: h.gold }, says: `забрати ${h.gold} золота` };
+  const men = h.men.reduce((sum, m) => sum + m.n, 0);
+  if (men > 0) return { mark: { is: "men", n: men }, says: `забрати бійців: ${men}` };
+  if (h.works) {
+    const { from, until } = h.works;
+    const left = duration(until - now);
+    return { mark: { is: "works", left, part: (now - from) / Math.max(1, until - from) }, says: `будується, ${left}` };
+  }
+  if (h.hurt) return { mark: { is: "hurt" }, says: "пошкоджена" };
+  if (h.heroes > 0) return { mark: { is: "hero" }, says: "герой чекає" };
+  if (h.work && affordable(h)) {
+    return { mark: { is: "build", named: best.has(h.id) }, says: workNames[h.work.what].toLowerCase() };
+  }
+  return { mark: null, says: null };
 }
 
 /** The household of a castle as a town in 3D: a touch on a building opens what it can do. Pure view; actions go up. */
@@ -79,112 +58,56 @@ export function CastleTown(p: CastleTownProps) {
   const start = Date.parse(view.now);
   const now = start + (clock - p.receivedAt) * speed;
   const [chosen, setChosen] = useState<string | null>(null);
-  const [card, setCard] = useState<{ id: string; among: readonly string[] } | null>(null);
 
-  const houses = useMemo((): TownHouse[] => {
-    const own = view.buildings.map((b): TownHouse => {
-      const house = houseOf(b, now, balances);
-      const waiting = plotOf[b.id] === "guest" ? view.recruits.reduce((sum, r) => sum + r.available, 0) : 0;
-      return waiting > 0 ? { ...house, ready: waiting } : house;
-    });
-    const nation = dwellings.flatMap((d): TownHouse[] => {
-      const about = from.dwellings.find((x) => x.id === d.id);
-      if (!about) return [];
-      const ready = readyIn(d);
-      return [
-        {
-          id: d.id,
-          name: about.name,
-          level: d.level,
-          most: about.cost.length,
-          works: null,
-          hurt: false,
-          note: d.open ? null : "потрібне креслення",
-          can: d.open && affords(balances, d.cost),
-          ready,
-        },
-      ];
-    });
-    return [...own, ...nation];
-  }, [view, dwellings, from, now, balances]);
+  const yard = useMemo(
+    () => yardOf({ view, dwellings, from, known, purse: balances }),
+    [view, dwellings, from, known, balances],
+  );
+  const best = useMemo(() => new Set(advised(yard, view.market.values).slice(0, named)), [yard, view.market.values]);
+  const houses = useMemo(
+    () =>
+      yard.map(
+        (h): TownHouse => ({
+          id: h.id,
+          name: h.name,
+          level: h.level,
+          most: h.most,
+          works: h.works,
+          hurt: h.hurt,
+          gives: h.now,
+          ...markOf(h, best, now),
+        }),
+      ),
+    [yard, best, now],
+  );
 
-  const building = view.buildings.find((b) => b.id === chosen);
-  const about = from.dwellings.find((d) => d.id === chosen);
-  const state = dwellings.find((d) => d.id === chosen);
-  const [gold, cap] = [view.income.ready.gold ?? 0, view.income.caps.gold ?? 0];
-  const close = () => setChosen(null);
-  const nameOf = (id: string) => view.buildings.find((b) => b.id === id)?.name ?? id;
+  const house = yard.find((h) => h.id === chosen);
 
   return (
-    <>
-      <TownView
-        name={p.name}
-        nation={p.nation}
-        houses={houses}
-        now={() => start + (Date.now() - p.receivedAt) * speed}
-        chosen={chosen}
-        onChoose={setChosen}
-        onWalls={p.onWalls}
-        onList={p.onList}
-        onFail={p.onFail}
-        quick={
-          cap > 0 &&
-          gold / cap >= callsAt &&
-          !chosen && (
-            <button type="button" className="fb-main" disabled={p.busy} onClick={p.onCollect}>
-              <ResourceIcon id="gold" />
-              Забрати {gold}
-            </button>
-          )
-        }
-      >
-        {building && (
-          <BuildingSheet
-            key={building.id}
-            building={building}
-            now={now}
-            nameOf={nameOf}
-            busy={p.busy}
-            purse={p.balances}
-            onBuild={p.onBuild}
-            onCancel={p.onCancel}
-            onRepair={p.onRepair}
-            onClose={close}
-          >
-            {building.id === "town-hall" && (
-              <Treasury income={view.income} now={now} busy={p.busy} onCollect={p.onCollect} />
-            )}
-            {building.id === "market" && view.market.rate > 0 && (
-              <Market market={view.market} balances={p.balances} busy={p.busy} onTrade={p.onTrade} />
-            )}
-            {plotOf[building.id] === "guest" && building.level > 0 && view.recruits.length > 0 && (
-              <Recruits offers={view.recruits} busy={p.busy} onRecruit={p.onRecruit} />
-            )}
-          </BuildingSheet>
-        )}
-        {about && state && (
-          <DwellingSheet
-            key={about.id}
-            about={about}
-            state={state}
-            known={known}
-            busy={p.busy}
-            purse={p.balances}
-            onRaise={p.onRaise}
-            onTake={p.onTake}
-            onFighter={(id) => setCard({ id, among: about.fighters.map((f) => f.troop) })}
-            onClose={close}
-          />
-        )}
-        {p.message && (
-          <p className="town-said ui-panel" role="status">
-            {p.message}
-          </p>
-        )}
-      </TownView>
-      {card && (
-        <BigCard {...card} known={known} onTurn={(id) => setCard({ ...card, id })} onClose={() => setCard(null)} />
+    <TownView
+      name={p.name}
+      nation={p.nation}
+      houses={houses}
+      now={() => start + (Date.now() - p.receivedAt) * speed}
+      chosen={chosen}
+      onChoose={setChosen}
+      onTake={(id, at) => {
+        const h = yard.find((x) => x.id === id);
+        if (h && !p.busy) take(h, at, known, p);
+      }}
+      onWalls={p.onWalls}
+      onList={p.onList}
+      onFail={p.onFail}
+      onShow={p.onShow}
+      hour={p.hour}
+      flight={p.flight}
+    >
+      {house && <ChosenHouse key={house.id} {...p} house={house} now={now} doings={p} onChoose={setChosen} />}
+      {p.message && (
+        <p className="town-said ui-panel" role="status">
+          {p.message}
+        </p>
       )}
-    </>
+    </TownView>
   );
 }

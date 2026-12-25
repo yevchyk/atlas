@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import buildingsJson from "../../../../content/buildings.json";
 import { sources } from "../battle3d/data";
 import { commonMakers } from "./common";
+import { hourOf } from "./hour";
 import { createLand, riverHalf, riverLine, roadLines, wallLine } from "./land";
 import { nationMakers } from "./nations";
 import { hidesTown, treesOf } from "./nature";
 import { Stuff } from "./paints";
 import { arrival, gate, heights, type PlotName, plotOf, plots, styles } from "./plan";
 import { canDraw } from "./scene";
-import { hourOf } from "./sky";
 
 const playerNations = Object.keys(styles) as PlayerNation[];
 const own = sources([]).dwellings;

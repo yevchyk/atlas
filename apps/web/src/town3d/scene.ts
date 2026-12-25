@@ -1,26 +1,15 @@
 import type { PlayerNation } from "@atlas/shared";
-import {
-  ACESFilmicToneMapping,
-  AdditiveBlending,
-  Color,
-  type Group,
-  type IUniform,
-  Mesh,
-  PCFShadowMap,
-  PlaneGeometry,
-  Scene,
-  ShaderMaterial,
-  Vector3,
-  WebGLRenderer,
-} from "three";
+import { ACESFilmicToneMapping, type Group, type Mesh, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
 import { seeThrough } from "../battle3d/sight";
 import { createTrees, type Trees } from "../battle3d/trees";
 import { type Frame, TownCamera } from "./camera";
+import { ChosenMarks } from "./chosen";
 import { commonMakers, cottage } from "./common";
 import { createForest, type Forest } from "./forest";
 import { createEarth, type Earth } from "./ground";
+import type { Hour } from "./hour";
 import { LampLight } from "./lamps";
-import { createLand, type Land } from "./land";
+import { createLand, type Land, pondLevel } from "./land";
 import { Life } from "./life";
 import { nationMakers } from "./nations";
 import { housePlaces, treesOf } from "./nature";
@@ -36,9 +25,10 @@ import {
   type PlotName,
   plotOf,
   plots,
+  standing,
   styles,
 } from "./plan";
-import { createSky, type Hour, type Sky } from "./sky";
+import { createSky, type Sky } from "./sky";
 import { buildBridge, buildWalls } from "./walls";
 import { emptyPlot, mill, scaffold, wreck } from "./works";
 
@@ -55,12 +45,13 @@ export interface HouseState {
 
 export interface TagPlace {
   id: string;
-  /** Pixels on the canvas: the foot of the building on the side of the eye. */
+  /** Pixels on the canvas: over the roof, whatever stands there now. */
   x: number;
   y: number;
   /** Metres from the eye. */
   away: number;
-  shown: boolean;
+  /** Before the eye, though it may be beyond the edge of the picture. */
+  ahead: boolean;
 }
 
 export interface TownOptions {
@@ -102,35 +93,6 @@ const tallOf = (plot: PlotName, level: number): number => {
   return tall[Math.min(level, tall.length - 1)] as number;
 };
 
-/** A ring of light on the ground around the chosen place. */
-function chosenRing(): Mesh<PlaneGeometry, ShaderMaterial> {
-  const ring = new Mesh(
-    new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2),
-    new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-      uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uColor: { value: new Color("#e8b866") } },
-      vertexShader:
-        "varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: /* glsl */ `
-        uniform float uTime; uniform float uShow; uniform vec3 uColor; varying vec2 vAt;
-        void main() {
-          float d = length(vAt);
-          float a = atan(vAt.y, vAt.x);
-          float line = smoothstep(0.03, 0.0, abs(d - 1.0));
-          float dashes = smoothstep(0.02, 0.0, abs(d - 1.09)) * step(0.35, fract(a * 5.09 + uTime * 0.12));
-          float glow = smoothstep(0.35, 0.0, abs(d - 1.0)) * 0.16 * step(d, 1.3);
-          gl_FragColor = vec4(uColor * (line * 0.34 + dashes * 0.22 + glow * 0.8) * uShow, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }),
-  );
-  ring.renderOrder = 4;
-  ring.visible = false;
-  return ring;
-}
-
 /**
  * The town of a player: a hill over a river with walls around it. Buildings appear on their places, grow with
  * every level and stand in scaffolding while the masons work. It knows nothing of the server: the page gives it
@@ -157,7 +119,7 @@ export class TownScene {
   /** Walls, the houses of townspeople and the bridge: they follow the town hall. */
   private rest: { walls: Group | null; homes: Group | null; level: number } = { walls: null, homes: null, level: -1 };
   private homes: ReturnType<typeof housePlaces>;
-  private ring = chosenRing();
+  private marks: ChosenMarks;
   private chosen: string | null = null;
   private size = { w: 1, h: 1 };
   private sharpness = 1;
@@ -181,7 +143,9 @@ export class TownScene {
     this.sky = this.makeSky(o.hour);
     this.light = new LampLight(this.sky.look.lamps);
     this.homes = housePlaces(this.land, houseCounts[3] as number);
-    this.scene.add(this.ring);
+    // No place of the town lies lower than the pond: the marks stay over its water.
+    this.marks = new ChosenMarks((x, z) => Math.max(this.land.heightAt(x, z), pondLevel));
+    this.scene.add(this.marks.mesh);
   }
 
   private makeSky(hour: Hour): Sky {
@@ -221,8 +185,8 @@ export class TownScene {
     if (this.gone) return;
     this.shadows();
     await this.renderer.compileAsync(this.scene, this.camera.camera);
-    this.camera.look(overview.x, overview.z, this.whole, true, 0);
-    this.camera.onCut = () => this.camera.look(overview.x, overview.z, this.whole, false, 0);
+    this.camera.look(this.whole.x, this.whole.z, this.whole, true, 0);
+    this.camera.onCut = () => this.camera.look(this.whole.x, this.whole.z, this.whole, false, 0);
     onStep(1);
   }
 
@@ -402,29 +366,23 @@ export class TownScene {
 
   // ---------- The eye ----------
 
-  /** Hangs over one building, or over the whole town. */
+  /** Hangs over one building with its neighbours in sight, or over the whole town. */
   focus(id: string | null): void {
     this.chosen = id;
     const plot = id ? plots[plotOf[id] as PlotName] : null;
     if (!plot) {
-      this.camera.look(overview.x, overview.z, this.whole, false, 0);
+      this.camera.look(this.whole.x, this.whole.z, this.whole, false, 0);
       return;
     }
-    this.ring.position.set(plot.x, this.land.heightAt(plot.x, plot.z) + 0.22, plot.z);
-    this.ring.scale.setScalar(plot.reach * 0.86);
+    this.marks.lay(plot);
     const level = this.houses.get(id as string)?.state.level ?? 0;
     this.camera.look(
       plot.x,
       plot.z,
-      plot.look,
+      this.tall ? { ...plot.look, far: plot.look.far * 1.5, lean: Math.max(0.42, plot.look.lean) } : plot.look,
       false,
       Math.min(9, tallOf(plotOf[id as string] as PlotName, level) * 0.36),
     );
-  }
-
-  /** The building is no longer looked at; the eye stays where it is. */
-  release(): void {
-    this.chosen = null;
   }
 
   /** Looks at the gate: the way to the fortifications. */
@@ -433,19 +391,21 @@ export class TownScene {
     this.camera.look(gate.x, gate.z - 4, { far: 62, turn: 0.18, lean: 0.3 }, false, 5);
   }
 
-  /** The whole town on this screen: on a tall one from farther away and from higher up. */
-  private get whole(): Look {
-    const tall = this.size.w < this.size.h * 0.8;
-    return tall ? { ...overview, far: 180, lean: 0.6 } : overview;
+  private get tall(): boolean {
+    return this.size.w < this.size.h * 0.8;
+  }
+
+  /** The whole town on this screen: on a tall one from farther away and from higher up, the gate at the bottom. */
+  private get whole(): Look & { x: number; z: number } {
+    return this.tall ? standing : overview;
   }
 
   private end(): Frame {
+    const { x, z } = this.whole;
     const { far, turn, lean } = this.camera.framed(this.whole);
-    const y = this.land.heightAt(overview.x, overview.z);
-    return {
-      eye: [Math.sin(turn) * Math.cos(lean) * far, y + Math.sin(lean) * far, Math.cos(turn) * Math.cos(lean) * far],
-      look: [overview.x, y, overview.z],
-    };
+    const y = this.land.heightAt(x, z);
+    const [out, up] = [Math.cos(lean) * far, Math.sin(lean) * far];
+    return { eye: [x + Math.sin(turn) * out, y + up, z + Math.cos(turn) * out], look: [x, y, z] };
   }
 
   /** The first look at the town: from the far bank over the river. */
@@ -538,10 +498,7 @@ export class TownScene {
     this.trees.setTime(this.clock);
     this.grow(dt);
     this.life.update(dt, this.clock, this.camera, this.size.h);
-    const ring = this.ring.material.uniforms as { uTime: IUniform<number>; uShow: IUniform<number> };
-    ring.uTime.value = this.clock;
-    ring.uShow.value += ((this.chosen ? 1 : 0) - ring.uShow.value) * Math.min(1, dt * 5);
-    this.ring.visible = ring.uShow.value > 0.01;
+    this.marks.update(dt, this.chosen !== null);
     this.tags();
     this.renderer.render(this.scene, this.camera.camera);
   }
@@ -596,9 +553,8 @@ export class TownScene {
     const list: TagPlace[] = [];
     const eye = this.camera.camera.position;
     for (const [id, h] of this.houses) {
-      const [dx, dz] = [eye.x - h.at.x, eye.z - h.at.z];
-      const k = (plots[h.plot].reach * 0.62) / Math.max(1, Math.hypot(dx, dz));
-      this.point.set(h.at.x + dx * k, h.at.y + 0.6, h.at.z + dz * k);
+      const tall = h.state.level === 0 && h.state.works ? this.grownTo(h) : tallOf(h.plot, h.state.level);
+      this.point.set(h.at.x, h.at.y + Math.max(3, tall * 0.86), h.at.z);
       const away = this.point.distanceTo(eye);
       this.point.project(this.camera.camera);
       const { x, y, z } = this.point;
@@ -607,7 +563,7 @@ export class TownScene {
         x: ((x + 1) / 2) * this.size.w,
         y: ((1 - y) / 2) * this.size.h,
         away,
-        shown: z < 1 && Math.abs(x) < 1.05 && Math.abs(y) < 1.05,
+        ahead: z < 1,
       });
     }
     this.onTags(list);
@@ -643,8 +599,7 @@ export class TownScene {
     this.paints?.dispose();
     this.light.dispose();
     this.sky.dispose();
-    this.ring.geometry.dispose();
-    this.ring.material.dispose();
+    this.marks.dispose();
     this.scene.traverse((x) => (x as Mesh).geometry?.dispose());
     this.renderer.dispose();
   }

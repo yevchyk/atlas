@@ -54,3 +54,16 @@ export function useBack(close: () => void): void {
     };
   }, []);
 }
+
+/** Escape closes a panel that is not a dialog, as long as no dialog lies over it. */
+export function useEscape(close: () => void): void {
+  const latest = useRef(close);
+  latest.current = close;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) latest.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+}

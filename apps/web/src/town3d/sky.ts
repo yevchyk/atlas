@@ -19,9 +19,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from "three";
-
-export type Hour = "morning" | "day" | "evening" | "night";
-export const hours: readonly Hour[] = ["morning", "day", "evening", "night"];
+import type { Hour } from "./hour";
 
 export interface HourLook {
   zenith: string;
@@ -111,15 +109,6 @@ export const hourLooks: Record<Hour, HourLook> = {
     fog: [130, 680],
   },
 };
-
-/** The hour of the town follows the clock on the wall. */
-export function hourOf(date: Date): Hour {
-  const h = date.getHours() + date.getMinutes() / 60;
-  if (h >= 5.5 && h < 9.5) return "morning";
-  if (h >= 9.5 && h < 16) return "day";
-  if (h >= 16 && h < 19.5) return "evening";
-  return "night";
-}
 
 export const sunWay = ([turn, high]: readonly [number, number]): Vector3 =>
   new Vector3(Math.sin(turn) * Math.cos(high), Math.sin(high), Math.cos(turn) * Math.cos(high));

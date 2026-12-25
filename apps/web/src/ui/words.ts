@@ -16,3 +16,13 @@ export function many(n: number, [one, few, lots]: readonly [string, string, stri
 }
 
 export const nights = (n: number): string => many(n, ["ніч", "ночі", "ночей"]);
+
+/** How long something still takes: "готово", "12 хв", "3 год 20 хв", "2 дн". */
+export function duration(ms: number): string {
+  if (ms <= 0) return "готово";
+  const minutes = Math.ceil(ms / 60_000);
+  if (minutes < 60) return `${minutes} хв`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 === 0 ? `${hours} год` : `${hours} год ${minutes % 60} хв`;
+  return `${Math.round(hours / 24)} дн`;
+}

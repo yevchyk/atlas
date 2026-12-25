@@ -35,11 +35,11 @@ import { recipes } from "../battle3d/data";
 import { Puffs } from "../battle3d/puffs";
 import { createTrees, type Trees } from "../battle3d/trees";
 import type { TownCamera } from "./camera";
+import type { Hour } from "./hour";
 import type { Lamp, LampLight } from "./lamps";
 import { type Land, riverHalf, riverLine, roadLines } from "./land";
 import { type Extras, type Paints, Stuff } from "./paints";
 import { bridge } from "./plan";
-import type { Hour } from "./sky";
 
 /** Everybody who lives in the town and has no card. */
 const townsfolk: ModelRecipe[] = (folkJson as unknown[]).map((r) => modelRecipeSchema.parse(r));

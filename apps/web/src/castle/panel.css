@@ -1,0 +1,231 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
+/* The chosen house in two lines over the menu; the town above it stays in hand. */
+.hp {
+  position: absolute;
+  z-index: 3;
+  right: 4px;
+  bottom: calc(var(--menu, 0px) + 2px);
+  left: 4px;
+  display: grid;
+  box-sizing: border-box;
+  max-height: calc(100% - var(--menu, 0px) - 130px);
+  padding: 4px 12px 9px 14px;
+  overflow: auto;
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
+  outline: none;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
+  animation: hp-rise 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes hp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(46px);
+  }
+}
+.hp header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fb .hp-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 46px;
+  color: var(--ink);
+  text-align: left;
+}
+.fb .hp h2 {
+  font: 800 25px / 1.05 var(--serif);
+}
+.hp .fb-levels {
+  gap: 6px;
+}
+.hp .fb-levels i {
+  width: 11px;
+  height: 11px;
+  border-width: 1.5px;
+}
+/* A small arrow: the name opens. */
+.hp-more {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 2px;
+  rotate: 45deg;
+  border: solid #a4957f;
+  border-width: 0 2px 2px 0;
+  transition: rotate 0.16s;
+}
+.hp-name[aria-expanded="true"] .hp-more {
+  margin-top: 5px;
+  rotate: 225deg;
+}
+.fb .hp-close {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 46px;
+  margin-right: -6px;
+}
+.hp-close img {
+  padding: 5px;
+  background: var(--f-slot) center / 100% 100% no-repeat;
+}
+.hp-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 11px;
+  align-items: center;
+  min-height: 58px;
+  box-sizing: border-box;
+  padding: 4px 0;
+  background: linear-gradient(90deg, transparent, #5d5143 12%, #5d5143 88%, transparent) top / 100% 1px no-repeat;
+}
+.hp-row > p:first-child {
+  grid-column: 1 / 3;
+}
+.hp-row > p:only-child {
+  grid-column: 1 / -1;
+}
+.hp-row > img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.fb .hp-row > :is(.fb-main, .fb-quiet) {
+  grid-column: 3;
+  min-width: 134px;
+  padding-inline: 12px;
+}
+.fb .hp-row p {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+.hp-row b {
+  font: 700 19px / 1.05 var(--serif);
+  text-wrap: balance;
+}
+.hp-row small {
+  color: var(--dim);
+  font: 500 14.5px / 1.15 var(--sans);
+  text-wrap: balance;
+}
+.hp-row .ui-price {
+  gap: 2px 10px;
+}
+.hp-row .ui-price img {
+  width: 24px;
+  height: 24px;
+}
+.hp-row .ui-price span {
+  gap: 4px;
+}
+/* How long it will take, on the key itself. */
+.fb .hp-row button:has(.hp-time) {
+  grid-auto-flow: row;
+  gap: 1px;
+  padding-block: 5px 8px;
+}
+.hp-time {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font: 700 14px / 1 var(--sans);
+}
+.hp-row .fb-bar {
+  width: auto;
+  height: 11px;
+  margin-right: 6px;
+  padding: 3px 4px;
+  border-image-width: 6px 7px;
+}
+.fb .hp-about {
+  margin: 0 0 9px;
+  color: var(--ink);
+  font: 500 16px / 1.3 var(--sans);
+}
+.fb .hp-bad b,
+.fb p.hp-bad {
+  color: var(--foe);
+  font: 700 18px / 1.1 var(--serif);
+}
+.fb .hp-done {
+  margin: 0;
+  padding: 9px 0 5px;
+  background: linear-gradient(90deg, transparent, #5d5143 12%, #5d5143 88%, transparent) top / 100% 1px no-repeat;
+  color: var(--dim);
+  font: 500 15px / 1.2 var(--sans);
+}
+.fb .hp > .fb-hint {
+  margin: 5px 0 2px;
+}
+/* Who comes to a house: faces with their number, and how long until the next one. */
+.hp-comers {
+  grid-column: 1 / 3;
+  display: flex;
+  gap: 9px;
+}
+.fb .hp-comers button {
+  display: grid;
+  grid-template-columns: 42px auto;
+  gap: 0 7px;
+  align-items: center;
+  color: var(--ink);
+  text-align: left;
+}
+.hp-comers img {
+  grid-row: 1 / 3;
+  width: 42px;
+  height: 46px;
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: 50% 10%;
+  box-shadow: 0 0 0 1px #6d5e4b;
+}
+.hp-comers b {
+  align-self: end;
+}
+.hp-comers small {
+  align-self: start;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hp-comers .later small {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.hp-comers .later img {
+  filter: grayscale(0.9) brightness(0.6);
+}
+@media (max-width: 374px) {
+  .fb .hp-row > :is(.fb-main, .fb-quiet) {
+    min-width: 116px;
+    padding-inline: 8px;
+    font-size: 17px;
+  }
+  .fb .hp h2 {
+    font-size: 23px;
+  }
+  .hp-row b {
+    font-size: 17px;
+  }
+}
+/* Where there is room beside the town, the panel stands beside it. */
+@media (min-width: 640px) {
+  .hp {
+    left: auto;
+    right: 12px;
+    width: 384px;
+    bottom: calc(var(--menu, 0px) + 10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp {
+    animation: none;
+  }
+}

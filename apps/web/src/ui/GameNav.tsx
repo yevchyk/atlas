@@ -30,6 +30,7 @@ export function GameNav(p: {
           <button
             key={place}
             type="button"
+            data-place={place}
             aria-current={place === p.at ? "page" : undefined}
             onClick={() => p.onGo(place)}
           >

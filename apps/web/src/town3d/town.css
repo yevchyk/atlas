@@ -39,153 +39,191 @@
 .town-labels {
   pointer-events: none;
 }
-/* A name on its plate at the foot of a building. */
+/* A plate over a roof: what lies there, what can be built, how long it takes. No plate: nothing to do now. */
 .fb .town-label {
   position: absolute;
   top: 0;
   left: 0;
   width: 0;
   height: 0;
+  color: var(--ink);
   pointer-events: auto;
-  transition: opacity 0.25s;
+  transition: opacity 0.2s;
 }
 .town-label-full {
   position: absolute;
-  top: 0;
+  bottom: 0;
   left: 0;
   translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 2px 12px 3px 8px;
+  border: 0 solid transparent;
+  border-image: var(--f-plate) 46 fill / 11px stretch;
+  font: 700 18px / 1 var(--serif);
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 45%));
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.16s,
+    scale 0.16s;
+}
+/* A thumb is wider than a plate. */
+.town-label-full::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+.town-label img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+/* Honey: this is what one can do here. */
+.town-label.is-build .town-label-full {
+  padding: 1px 13px 4px 8px;
+  border-image: var(--f-button) 70 48 74 fill / 15px 10px 16px stretch;
+  color: #211d19;
+  font-size: 17px;
+}
+.town-label.is-build .town-label-full:not(:has(b)) {
+  padding: 2px 9px 4px;
+}
+.town-label.is-build img {
+  width: 25px;
+  height: 25px;
+}
+.town-label.is-hurt b {
+  color: var(--foe);
+}
+.town-label.is-works .town-label-full {
+  padding: 4px 11px 5px 7px;
+}
+.town-label.is-works .town-label-full > span {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  min-width: 62px;
+}
+.town-label.is-works b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.town-label .fb-bar {
+  width: 100%;
+  height: 9px;
+  padding: 2px 3px;
+  border-image-width: 5px 6px;
+}
+.town-label.is-name .town-label-full {
   display: grid;
   justify-items: center;
   gap: 4px;
-  padding: 4px 13px 6px;
-  color: var(--ink);
-  font-size: 15px;
-  white-space: nowrap;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 50%));
-  transition:
-    opacity 0.2s,
-    scale 0.2s;
-  transform-origin: 50% 0;
-}
-.town-label b {
-  font-weight: 700;
-}
-.town-label-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 10px;
-}
-.town-label .fb-levels {
-  gap: 4px;
+  padding: 4px 12px 7px;
+  font-size: 16px;
 }
 .town-label .fb-levels i {
   width: 6px;
   height: 6px;
 }
-.town-label small {
-  font: 700 13px / 1 var(--sans);
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
+/* What lies ready stirs a little: it can simply be picked up. */
+.town-label:is(.is-gold, .is-men) .town-label-full {
+  animation: town-stir 2.6s infinite ease-in-out;
 }
-.town-label .fb-bar {
-  width: 100%;
-  min-width: 70px;
+@keyframes town-stir {
+  50% {
+    transform: translateY(-4px);
+  }
 }
-.town-label.bad small {
-  color: var(--foe);
-}
-.town-label.empty b {
-  color: var(--dim);
-}
-.town-can {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background:
-    linear-gradient(#211d19, #211d19) center / 7px 2px no-repeat,
-    linear-gradient(#211d19, #211d19) center / 2px 7px no-repeat,
-    var(--gold);
-}
-.town-label > .ui-seal {
-  position: absolute;
-  top: -15px;
-  left: calc(var(--half, 40px) - 14px);
-}
-/* No room for words: a stud of brass stays, and it can still be touched. */
+/* Two plates in one place: the less urgent one keeps only its sign. */
 .town-label-mini {
   position: absolute;
-  top: -14px;
-  left: -20px;
-  width: 40px;
-  height: 40px;
+  bottom: -2px;
+  left: -21px;
   display: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--f-badge) center / 30px 30px no-repeat;
 }
-.town-label-mini::before {
+.town-label-mini img {
+  width: 19px;
+  height: 19px;
+}
+.town-label.is-build .town-label-mini {
+  background-image: none;
+}
+.town-label.is-build .town-label-mini::before {
   content: "";
   position: absolute;
-  inset: 14px;
-  rotate: 45deg;
-  border: 1.5px solid var(--gold);
-  border-radius: 2px;
-  background: #211d19;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
+  z-index: -1;
+  inset: 5px;
+  border: 0 solid transparent;
+  border-image: var(--f-button) 70 48 74 fill / 13px 9px 14px stretch;
 }
 .town-label.mini .town-label-mini {
-  display: block;
+  display: grid;
 }
 .town-label.mini .town-label-full {
   opacity: 0;
   scale: 0.6;
   pointer-events: none;
 }
-.town-label.mini > .ui-seal {
-  top: -18px;
-  left: 2px;
+/* The house itself is beyond the edge of the picture. */
+.town-label[data-beyond] .town-label-full::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 6px);
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  border: solid var(--gold);
+  filter: drop-shadow(0 0 2px #000);
+}
+.town-label[data-beyond="left"] .town-label-full::before {
+  left: -3px;
+  border-width: 0 0 2.5px 2.5px;
+}
+.town-label[data-beyond="right"] .town-label-full::before {
+  right: -3px;
+  border-width: 2.5px 2.5px 0 0;
 }
 .town-label.off,
-.town:is(.flying, .asked) .town-label,
+.town.flying .town-label,
 .town.loading .town-label {
   opacity: 0;
   pointer-events: none;
 }
-/* What can be done with the view itself. */
-.town-tools {
+/* Whoever walks with the keyboard sees every house, whether it has something to say or not. */
+.fb .town-label:focus-visible {
+  opacity: 1;
+  outline: none;
+}
+.town-label:focus-visible .town-label-full {
+  outline: 2px solid var(--gold);
+}
+
+/* The two other faces of the castle: its walls, and the same houses as a ledger. */
+.town-keys {
   position: absolute;
   z-index: 2;
-  right: max(8px, env(safe-area-inset-right));
-  bottom: calc(var(--menu, 0px) + 12px);
+  right: 0;
+  bottom: calc(var(--menu, 0px) + 5px);
+  left: 0;
   display: grid;
-  gap: 8px;
-  transition: opacity 0.4s;
+  grid-template-columns: repeat(2, minmax(0, 182px));
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  transition: opacity 0.3s;
 }
-.fb .town-tools button {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  width: 58px;
-  color: var(--ink);
-  font: 700 13px / 1.05 var(--sans);
-  text-shadow:
-    0 1px 2px #000,
-    0 0 6px rgb(0 0 0 / 80%);
+.fb .town-keys .fb-quiet {
+  padding-inline: 8px 14px;
 }
-.town-quick {
-  position: absolute;
-  z-index: 2;
-  left: 12px;
-  bottom: calc(var(--menu, 0px) + 14px);
-  transition: opacity 0.4s;
-}
-.fb .town-quick .fb-main {
-  padding-inline: 14px 18px;
-}
-.town-quick .fb-main svg,
-.town-quick .fb-main img {
-  width: 30px;
-  height: 30px;
-}
-.town:is(.flying, .asked) :is(.town-tools, .town-quick) {
+.town.flying .town-keys {
   opacity: 0;
   pointer-events: none;
 }
@@ -217,6 +255,12 @@
   font: 800 25px / 1.1 var(--serif);
   color: var(--gold);
   animation: town-in 0.5s both;
+}
+.town-news small {
+  display: block;
+  margin-top: 5px;
+  color: var(--ink);
+  font: 500 16px / 1.2 var(--sans);
 }
 @keyframes town-in {
   from {
@@ -251,41 +295,10 @@
 .town-wait p {
   font: 800 26px / 1.2 var(--serif);
 }
-/* Over the town a panel needs no painting: the building itself stands above it. */
-.town .ui-sheet::backdrop {
-  background: none;
-}
-.town .ui-sheet-art {
-  display: none;
-}
-.town .ui-sheet-art + header {
-  margin-top: 0;
-}
-.town .ui-sheet-box {
-  max-height: min(56dvh, 560px);
-}
-@media (min-width: 861px) {
-  .town .ui-sheet[open] {
-    align-items: center;
-    justify-items: end;
-  }
-  .town .ui-sheet-box {
-    width: 420px;
-    max-height: calc(100dvh - 190px);
-    margin-right: 16px;
-  }
-  .town-tools {
-    left: 16px;
-    right: auto;
-  }
-  .town-quick {
-    left: 50%;
-    translate: -50% 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .fb .town-news,
-  .fb .town-hint {
+  .fb .town-hint,
+  .fb .town-label .town-label-full {
     animation: none;
   }
 }

@@ -6,6 +6,7 @@ import outpostRules from "../../../../content/world/outposts.json";
 import { plural } from "../battle3d/band";
 import { Icon } from "../battle3d/icons";
 import { placeOf } from "../ui/art";
+import { useBack, useEscape } from "../ui/back";
 import { Price } from "../ui/Resource";
 import { clock, far } from "../ui/words";
 import { type Around, besideCell } from "./around";
@@ -65,12 +66,9 @@ export function Spot(p: Props) {
   const kind = item.spot?.object ?? "outpost";
   const picture = placeOf(kind);
   const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    close.current?.focus({ preventScroll: true });
-    const key = (e: KeyboardEvent) => e.key === "Escape" && p.onClose();
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [p.onClose]);
+  useBack(p.onClose);
+  useEscape(p.onClose);
+  useEffect(() => close.current?.focus({ preventScroll: true }), []);
   return (
     <section className="fb-panel sp" aria-label={item.title}>
       {picture ? (

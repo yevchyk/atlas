@@ -66,6 +66,8 @@ export const bridge = { from: [14.6, 70], to: [19, 128], wide: 6.4 } as const;
 
 /** One look at the whole town: where the camera hangs when nothing is chosen. */
 export const overview = { x: 0, z: 0, ...({ far: 146, turn: 0.32, lean: 0.33 } satisfies Look) } as const;
+/** The same look on a phone held upright: steeper, the gate below and the hall above. */
+export const standing = { x: 2, z: 13, ...({ far: 158, turn: 0.2, lean: 0.84 } satisfies Look) } as const;
 
 /** A windmill on the hill behind the town: something turns there in any wind. */
 export const mill = { x: 78, z: -112, yaw: -0.25 } as const;

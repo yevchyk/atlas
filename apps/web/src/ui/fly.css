@@ -1,0 +1,12 @@
+.ui-fly {
+  position: fixed;
+  z-index: 90;
+  top: -17px;
+  left: -17px;
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 55%));
+}

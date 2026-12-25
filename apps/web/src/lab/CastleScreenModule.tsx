@@ -1,8 +1,8 @@
-import type { CastleBuildingsView, CastleView } from "@atlas/shared";
+import type { CastleBuildingsView, CastleView, DwellingView } from "@atlas/shared";
 import { useMemo, useState } from "react";
-import { CastleScreen } from "../castle/CastleScreen";
-import { CastleTabs } from "../castle/CastleTabs";
 import { creatureName } from "../castle/creatures";
+import { Ledger } from "../castle/Ledger";
+import type { Hour } from "../town3d/hour";
 import { InFrame } from "./InFrame";
 
 const HOUR = 3_600_000;
@@ -114,11 +114,33 @@ function fixture(now: number): { castle: CastleView; view: CastleBuildingsView }
   };
 }
 
-/** The castle screen on fixture data: no server needed; buttons only say what they would do. */
+/** One house with fighters at the door, one that is yet to be built. */
+const dwellings: DwellingView[] = [
+  {
+    id: "kurin",
+    level: 1,
+    open: true,
+    cost: { gold: 2500, wood: 25 },
+    stock: [
+      { troop: "kozak", perDay: 8, ready: 11, most: 24, next: 2 * HOUR },
+      { troop: "kharakternyk", perDay: 0, ready: 0, most: 0, next: null },
+    ],
+  },
+  {
+    id: "steppe-stable",
+    level: 0,
+    open: true,
+    cost: { gold: 1800, wood: 12, ore: 4 },
+    stock: [{ troop: "vershnyk", perDay: 3, ready: 0, most: 9, next: null }],
+  },
+];
+
+/** The ledger of a castle on fixture data: no server needed; buttons only say what they would do. */
 export function CastleScreenModule() {
   const [receivedAt] = useState(() => Date.now());
   const data = useMemo(() => fixture(receivedAt), [receivedAt]);
   const [message, setMessage] = useState<string | null>(null);
+  const [hour, setHour] = useState<Hour | null>(null);
   return (
     <div>
       <p className="muted">
@@ -131,14 +153,18 @@ export function CastleScreenModule() {
             <h2 className="fb-hall-title">Замок</h2>
           </header>
           <div className="fb-hall-body">
-            <CastleTabs at="household" />
-            <CastleScreen
+            <Ledger
               castle={data.castle}
-              factionName="Вольниця"
+              army={{ nation: "volnytsia", dwellings }}
               view={data.view}
               receivedAt={receivedAt}
               balances={{ gold: 6200, wood: 34, ore: 21, mercury: 1, sulfur: 0, crystal: 7, gems: 2 }}
               message={message}
+              hour={hour}
+              onHour={setHour}
+              onFlight={() => setMessage("(фікстура) Обліт міста")}
+              onRaise={(id) => setMessage(`(фікстура) Збудувати: ${id}`)}
+              onTake={(id) => setMessage(`(фікстура) Забрати бійців: ${id}`)}
               onBuild={(id) => setMessage(`(фікстура) Будувати: ${id}`)}
               onCancel={(id) => setMessage(`(фікстура) Скасувати: ${id}`)}
               onRepair={(id) => setMessage(`(фікстура) Відремонтувати: ${id}`)}

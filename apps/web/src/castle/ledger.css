@@ -1,0 +1,168 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: a line of the ledger, part by part */
+/* The houses of a castle as a ledger: one board, a line for each. */
+.yl {
+  display: grid;
+  gap: 14px;
+  width: min(560px, 100%);
+  margin-inline: auto;
+}
+.yl .hs-said {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  padding: 11px 14px;
+}
+.yl-siege {
+  display: grid;
+  gap: 7px;
+  padding: 10px 14px 11px 11px;
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
+}
+.fb .yl-siege p {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  font: 500 15.5px / 1.2 var(--sans);
+}
+.fb .yl-rows {
+  display: grid;
+  margin: 0;
+  padding: 5px 12px 5px 9px;
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
+  list-style: none;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
+}
+.yl-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 76px;
+}
+.yl-rows li {
+  scroll-margin-block: 20px 215px;
+}
+.yl-rows li.chosen {
+  background: linear-gradient(90deg, transparent, rgb(234 193 127 / 20%) 12%, rgb(234 193 127 / 12%) 80%, transparent);
+}
+.yl-rows li:not(.chosen) + li:not(.chosen) {
+  background: linear-gradient(90deg, transparent, #5d5143 10%, #5d5143 90%, transparent) top / 100% 1px no-repeat;
+}
+.fb .yl-about {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 11px;
+  align-items: center;
+  min-height: 74px;
+  color: var(--ink);
+  text-align: left;
+}
+.yl-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+}
+.yl-art > img:not(.ui-sign) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.yl-art::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 0 solid transparent;
+  border-image: var(--f-card-1) 70 / 9px stretch;
+}
+.unbuilt .yl-art > img {
+  filter: grayscale(0.85) brightness(0.62);
+}
+.yl-words {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+.yl-words b {
+  font: 700 18px / 1.02 var(--serif);
+}
+.yl-words small {
+  color: var(--dim);
+  font: 500 14.5px / 1.15 var(--sans);
+}
+.yl-words .fb-levels {
+  gap: 5px;
+}
+.yl-words .fb-bar {
+  width: 150px;
+  height: 10px;
+  padding: 2px 4px;
+  border-image-width: 5px 6px;
+}
+.yl-words .ui-price {
+  gap: 1px 7px;
+  font-size: 15px;
+}
+.yl-words .ui-price span {
+  gap: 3px;
+}
+.yl-words .ui-price img {
+  width: 20px;
+  height: 20px;
+}
+.fb .yl-rows li > :is(.fb-main, .fb-quiet) {
+  min-width: 104px;
+  padding-inline: 7px;
+  font-size: 16px;
+}
+/* The panel of the chosen house lies where it lies over the town: on top of the menu. */
+.yl.asked {
+  padding-bottom: 170px;
+}
+.yl .hp {
+  --menu: calc(74px + env(safe-area-inset-bottom));
+  position: fixed;
+  z-index: 5;
+  max-height: calc(100dvh - 230px);
+}
+.fb-hall:has(.yl.asked) > .yl-keys {
+  display: none;
+}
+/* One key for one thing: the panel holds it now. */
+.yl-rows li.chosen > :is(.fb-main, .fb-quiet) {
+  visibility: hidden;
+}
+/* How the town looks: nothing of it changes the game. */
+.yl-look {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  margin-top: 8px;
+}
+.yl-look .fb-segment {
+  width: 100%;
+}
+.fb .yl-look .fb-segment button {
+  padding-inline: 2px;
+  font-size: 15px;
+}
+.fb .yl-look > p {
+  text-align: center;
+}
+/* The two other faces of the castle stand where they stand over the town. */
+.fb-hall > .yl-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 182px));
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px 5px;
+}
+.fb .yl-keys .fb-quiet {
+  padding-inline: 8px 14px;
+}

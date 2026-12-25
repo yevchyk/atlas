@@ -302,6 +302,10 @@
 .ui-sheet-art.face > img {
   object-position: 50% 4%;
 }
+/* The painting of a counter: everything stands at its far edge. */
+.ui-sheet-art > .counter {
+  object-position: 50% 13%;
+}
 .ui-sheet-art > .unbuilt {
   filter: grayscale(0.8) brightness(0.72);
 }

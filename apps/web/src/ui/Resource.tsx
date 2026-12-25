@@ -20,7 +20,7 @@ export function Wallet({ balances }: { balances: Balances | null }) {
   return (
     <ul className="ui-wallet" aria-label="Ресурси">
       {[...always, ...rare].map((id) => (
-        <li key={id} title={`${resourceNames[id]}: ${balances[id].toLocaleString("uk-UA")}`}>
+        <li key={id} data-goods={id} title={`${resourceNames[id]}: ${balances[id].toLocaleString("uk-UA")}`}>
           <ResourceIcon id={id} />
           <span aria-hidden="true">{short(balances[id])}</span>
         </li>
