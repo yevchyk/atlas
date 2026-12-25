@@ -1,0 +1,66 @@
+/* The name of the castle: two wheels of words, and a band across them where the choice stands. */
+.nm {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 4px 0 10px;
+}
+.nm::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 23px) 0 auto;
+  height: 46px;
+  border-block: 1px solid var(--gold);
+  background: linear-gradient(90deg, transparent, rgb(234 193 127 / 16%) 18% 82%, transparent);
+  pointer-events: none;
+}
+.nm-wheel {
+  height: 230px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -webkit-mask: linear-gradient(transparent, #000 38% 62%, transparent);
+  mask: linear-gradient(transparent, #000 38% 62%, transparent);
+}
+.nm-wheel::-webkit-scrollbar {
+  display: none;
+}
+.nm-wheel::before,
+.nm-wheel::after {
+  content: "";
+  display: block;
+  height: 92px;
+}
+.fb .nm-wheel button,
+.ui-sheet .nm-wheel button {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft, #d1c5b2);
+  font: 700 19px / 1 var(--serif);
+  text-align: center;
+  scroll-snap-align: center;
+}
+.nm-wheel:first-child button {
+  text-align: right;
+}
+.nm-wheel:last-child button {
+  text-align: left;
+}
+.ui-sheet .nm-wheel button[aria-selected="true"] {
+  color: #fff3dc;
+  font-size: 23px;
+}
+@media (max-height: 480px) {
+  .nm-wheel {
+    height: 138px;
+  }
+  .nm-wheel::before,
+  .nm-wheel::after {
+    height: 46px;
+  }
+}

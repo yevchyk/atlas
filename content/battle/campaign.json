@@ -50,16 +50,28 @@
     },
     "cards": {
       "moss-sentinel": {
+        "names": [
+          ["Дід", "Старий", "Зелений", "Дрімучий", "Кошлатий", "Сивий"],
+          ["Мох", "Дуб", "Боровик", "Кореняк", "Пень", "Яр"]
+        ],
         "model": "moss-sentinel",
         "gift": "moss-wall",
         "spells": ["stone-skin", "thorn-wall", "rally-call", "regrowth"]
       },
       "willow-healer": {
+        "names": [
+          ["Росава", "Любава", "Мотря", "Оришка", "Явдоха", "Устя"],
+          ["Лоза", "Тиха", "Роса", "Калина", "Джерельна", "Вербівна"]
+        ],
         "model": "mavka",
         "gift": "willow-dew",
         "spells": ["regrowth", "fog", "stone-skin", "rally-call"]
       },
       "cog-gunner": {
+        "names": [
+          ["Данило", "Северин", "Гнат", "Тиміш", "Панас", "Лук'ян"],
+          ["Сокіл", "Кремінь", "Влучний", "Дозорець", "Порохівник", "Шуліка"]
+        ],
         "model": "strilets",
         "gift": "true-sight",
         "spells": ["fire-rain", "fog", "rally-call", "thorn-wall"]

@@ -1,4 +1,4 @@
-import type { ArmyView, LeaderView, PlayerCard } from "@atlas/shared";
+import { type ArmyView, heroName, type LeaderView, type PlayerCard } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import heroesJson from "../../../../../content/heroes.json";
 import { api } from "../../api";
@@ -14,6 +14,11 @@ import "../battle3d.css";
 import "./leaders.css";
 
 const cardsOf = leaderRules.cards;
+/** The name they will have as a hero is theirs already. */
+export const nameOf = ({ id, creatureId }: Pick<PlayerCard, "id" | "creatureId">): string => {
+  const names = cardsOf[creatureId]?.names;
+  return names ? heroName(names, id) : creatureName(creatureId);
+};
 const doing = (l: LeaderView): string =>
   l.battleId ? "веде битву" : l.outUntil ? `оговтається о ${clock(l.outUntil)}` : "чекає наказу";
 
@@ -45,7 +50,7 @@ export function LeadersView(p: {
             <div>
               <b>{l.name}</b>
               <small>
-                {l.id === "captain" ? "капітан" : "герой"}, рівень {l.level}, {doing(l)}
+                {l.title?.toLowerCase() ?? "капітан"}, рівень {l.level}, {doing(l)}
               </small>
             </div>
             {l.id !== "captain" && !l.battleId && (
@@ -71,8 +76,10 @@ export function LeadersView(p: {
                 <li key={c.id} className="ui-slot">
                   <Face model={cardsOf[c.creatureId]?.model} />
                   <div>
-                    <b>{creatureName(c.creatureId)}</b>
-                    <small>рівень {c.level}</small>
+                    <b>{nameOf(c)}</b>
+                    <small>
+                      {creatureName(c.creatureId).toLowerCase()}, рівень {c.level}
+                    </small>
                     {giftBy(cardsOf[c.creatureId]?.gift) && (
                       <small>дар: {giftBy(cardsOf[c.creatureId]?.gift)?.name}</small>
                     )}

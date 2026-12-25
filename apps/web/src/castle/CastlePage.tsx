@@ -13,6 +13,7 @@ import { api } from "../api";
 import { HallHead } from "../battle3d/HallHead";
 import { Icon } from "../battle3d/icons";
 import { server } from "../battle3d/online/api";
+import { nameOf } from "../battle3d/online/Leaders";
 import { refreshWallet, useWallet } from "../economy/wallet";
 import { claimDone } from "../map/claims";
 import { useHour } from "../town3d/hour";
@@ -154,15 +155,18 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
         async () => {
           const { card } = await api<{ card: PlayerCard }>("/castle/recruit", { method: "POST", body: { creature } });
           // Whoever is hired leads at once, as long as there is room for one more hero.
-          return api("/heroes", { method: "POST", body: { cardId: card.id } }).then(
+          const leads = await api("/heroes", { method: "POST", body: { cardId: card.id } }).then(
             () => true,
             () => false,
           );
+          return { leads, who: `${nameOf(card)}, ${creatureName(creature).toLowerCase()}` };
         },
-        (leads) =>
-          leads
-            ? `${creatureName(creature)} тепер твій герой і може вести битву.`
-            : `Найнято: ${creatureName(creature)}. Героїв уже досить, змінити їх можна у «Війську».`,
+        (hired) => {
+          const { leads, who } = hired as { leads: boolean; who: string };
+          return leads
+            ? `${who}: ще один герой, готовий вести битву.`
+            : `Найнято: ${who}. Героїв уже досить, змінити їх можна у «Війську».`;
+        },
       ),
     // The coins fly into the purse before everybody's eyes: no words.
     onCollect: () => run(() => api("/castle/collect", { method: "POST" })),
@@ -228,6 +232,9 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
             onPut={put}
             owner={owner}
             invitation={inviteTo(castle.id, window.location)}
+            title={castle.name}
+            // The new name appears over the town by itself: no words.
+            onName={(name) => void run(() => api("/castle/name", { method: "PUT", body: { name } }))}
             onWalls={toWalls}
             onList={() => {
               setFlight(false);

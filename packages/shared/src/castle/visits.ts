@@ -27,6 +27,8 @@ export interface Guest {
 /** GET /castles/:id/yard: somebody's yard as a guest sees it. Nothing of stores, fighters or walls. */
 export interface YardView {
   id: string;
+  /** What the castle is called. */
+  name: string;
   owner: string;
   nation: PlayerNation;
   mine: boolean;

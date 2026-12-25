@@ -352,3 +352,44 @@
 .town:has(> .yd-said) .town-labels {
   visibility: hidden;
 }
+/* The name of the castle, as at the beginning of a film: it is there while the eye flies in, and goes. */
+.fb .town-title {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 21%);
+  left: 50%;
+  width: max-content;
+  max-width: 92%;
+  margin: 0;
+  translate: -50% 0;
+  color: #fff3dc;
+  font: 700 clamp(34px, 11vw, 62px) / 1 var(--serif);
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 2px 3px rgb(0 0 0 / 70%),
+    0 0 26px rgb(0 0 0 / 75%);
+  opacity: 0;
+  pointer-events: none;
+  animation: town-title 4.6s ease-out 0.3s;
+}
+@keyframes town-title {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.16em;
+  }
+  22%,
+  70% {
+    opacity: 1;
+    letter-spacing: 0.02em;
+  }
+  100% {
+    opacity: 0;
+    letter-spacing: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb .town-title {
+    animation: none;
+  }
+}

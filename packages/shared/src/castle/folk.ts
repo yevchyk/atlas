@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { playerNationSchema } from "../content/models";
+
+const lines = z.array(z.string().min(3).max(70)).min(1);
+
+/** content/town/says.json: what the people of a town answer when somebody touches them. */
+export const folkWordsSchema = z
+  .object({
+    note: z.string().optional(),
+    people: z
+      .record(
+        z.string(),
+        z
+          .object({
+            name: z.string().min(2).max(20),
+            /** Without words of their own they speak as any fighter. */
+            says: lines.optional(),
+            /** Only after dark. */
+            night: lines.optional(),
+          })
+          .strict(),
+      )
+      .refine((of) => of.fighter?.says, "Somebody has to speak for the fighters."),
+    /** What townspeople of a nation say besides. */
+    home: z.record(playerNationSchema, lines),
+  })
+  .strict();
+export type FolkWords = z.infer<typeof folkWordsSchema>;

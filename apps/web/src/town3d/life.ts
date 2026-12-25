@@ -23,6 +23,7 @@ import {
   MeshDepthMaterial,
   MeshStandardMaterial,
   Quaternion,
+  type Raycaster,
   RGBADepthPacking,
   SRGBColorSpace,
   Vector3,
@@ -87,7 +88,7 @@ const wardrobe: Record<PlayerNation, ReadonlyArray<Partial<Record<"cloth" | "clo
   ],
 };
 
-interface Person {
+export interface Person {
   who: string;
   model: string;
   outfit: number;
@@ -100,6 +101,23 @@ interface Person {
   palette: number;
   dye: number;
   scale: number;
+  /** Pixels on the screen in the last frame; 0 while nobody can make them out. */
+  tall?: number;
+  /** Somebody has spoken to them: so many seconds they stand, turned to the eye, before they go back to `work`. */
+  talk?: { left: number; yaw: number; work: ClipName };
+}
+
+/** The smallest figure a finger can mean, pixels. */
+const plainToSee = 17;
+/** Somebody who is spoken to stands so long, seconds. */
+const talking = 4.4;
+/** Whoever flies answers to nobody, and a dog is not as tall as its master. */
+const heights: Record<string, number> = { pes: 0.8, vepr: 1.1, vershnyk: 2.4, vytiaz: 2.4 };
+
+/** Who has been touched, and the figure to follow with the eye. */
+export interface Somebody {
+  who: string;
+  at: Person;
 }
 
 interface Walker extends Person {
@@ -563,12 +581,14 @@ export class Life {
       if (!crowd) return;
       const far = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
       const tall = pixelsTall(crowd.model.height, far, camera.camera, screenHeight);
+      p.tall = tall;
       if (tall < 2.5) return;
       const lod = lodFor(tall);
       crowd.add(p.outfit, plain && lod === 0 ? 1 : lod, p);
     };
     for (const p of this.people) {
       p.time += dt;
+      this.listen(p, dt);
       const clip = this.crowds.get(p.model)?.model.clips[p.clip];
       // Blows and shots are played once and again after a breath.
       if (clip && !clip.loop && p.time > clip.seconds + 0.5) p.time = 0;
@@ -582,8 +602,56 @@ export class Life {
     for (const c of this.crowds.values()) c.end();
   }
 
+  /**
+   * Whoever is under a finger: people on the roads, at work and at their drill, not the birds. They stop and look at
+   * the one who has called them. `hidden` tells whether something stands before that place.
+   */
+  touch(ray: Raycaster, thick: number, hidden: (far: number) => boolean): Somebody | null {
+    let best: { p: Person; off: number; far: number } | null = null;
+    const { origin } = ray.ray;
+    for (const p of [...this.people, ...this.walkers]) {
+      if ((p.tall ?? 0) < plainToSee) continue;
+      const head = heights[p.who] ?? 1.7;
+      const off = Math.sqrt(
+        ray.ray.distanceSqToSegment(new Vector3(p.x, p.y + 0.2, p.z), new Vector3(p.x, p.y + head, p.z)),
+      );
+      const far = Math.hypot(p.x - origin.x, p.y + 1 - origin.y, p.z - origin.z);
+      if (off < Math.max(0.5, far * thick * 0.8) && off < (best?.off ?? Number.POSITIVE_INFINITY))
+        best = { p, off, far };
+    }
+    // A counter or a fence before somebody does not hide them, a house does.
+    if (!best || hidden(best.far - 2.5)) return null;
+    const { p } = best;
+    const yaw = Math.atan2(origin.x - p.x, origin.z - p.z);
+    p.talk = { left: talking, yaw, work: p.talk?.work ?? p.clip };
+    p.clip = "idle";
+    p.time = 0;
+    return { who: p.who, at: p };
+  }
+
+  /** Where the words of somebody belong: over the head, wherever they are now. */
+  headOf(at: Person, into: Vector3): Vector3 {
+    return into.set(at.x, at.y + (heights[at.who] ?? 1.7) + 0.7, at.z);
+  }
+
+  /** Somebody who is spoken to turns round and waits; afterwards the work goes on. */
+  private listen(p: Person, dt: number): boolean {
+    if (!p.talk) return false;
+    p.talk.left -= dt;
+    if (p.talk.left <= 0) {
+      p.clip = p.talk.work;
+      p.time = 0;
+      p.talk = undefined;
+      return false;
+    }
+    const turn = ((p.talk.yaw - p.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    p.yaw += turn * Math.min(1, dt * 6);
+    return true;
+  }
+
   private walk(w: Walker, dt: number, land: Land): void {
     w.time += dt;
+    if (this.listen(w, dt)) return;
     if (w.rest > 0) {
       w.rest -= dt;
       if (w.rest <= 0) {

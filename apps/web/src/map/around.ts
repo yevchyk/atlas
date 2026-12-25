@@ -27,6 +27,8 @@ export interface Around {
   mark: string;
   /** The beast of the day: worth a long walk. */
   beast?: boolean | undefined;
+  /** Of a castle: its owner. */
+  whose?: string;
   /** In the circle, and there is something to do with it now. */
   open: boolean;
   mine: boolean;
@@ -170,7 +172,8 @@ export function around(
   const keeps = castles.map<Around>((c) => ({
     key: `castle:${c.id}`,
     kind: "castle",
-    title: c.mine ? "Твій замок" : c.ownerName,
+    title: c.name,
+    whose: c.mine ? "Твій замок" : c.ownerName,
     picture: { place: c.mine ? "castle" : "castle-foe" },
     at: { lat: c.lat, lng: c.lng },
     metres: c.distance,

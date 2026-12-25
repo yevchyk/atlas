@@ -16,6 +16,7 @@ import { duelScore } from "../field/score";
 import { loadCastleRules } from "./config";
 import { commonAt } from "./decor";
 import { CastleError } from "./errors";
+import { nameOf } from "./names";
 
 const file = fileURLToPath(new URL("../../../../content/castle/presents.json", import.meta.url));
 let cached: PresentRules | undefined;
@@ -57,6 +58,7 @@ export async function guestsOf(db: Pool | PoolClient, castleId: string, now: num
 
 interface YardRow {
   id: string;
+  name: string | null;
   owner_id: string;
   owner: string;
   decor: Common;
@@ -65,7 +67,7 @@ interface YardRow {
 
 async function yardRow(db: Pool | PoolClient, castleId: string): Promise<YardRow> {
   const { rows } = await db.query<YardRow>(
-    `SELECT c.id, c.owner_id, p.name AS owner, c.decor, a.nation
+    `SELECT c.id, c.name, c.owner_id, p.name AS owner, c.decor, a.nation
      FROM castles c JOIN players p ON p.id = c.owner_id JOIN army_players a ON a.player_id = c.owner_id
      WHERE c.id = $1`,
     [castleId],
@@ -95,6 +97,7 @@ export async function getYard(
   const guests = await guestsOf(db, castle.id, now);
   return {
     id: castle.id,
+    name: nameOf(castle),
     owner: castle.owner,
     nation: castle.nation,
     mine: castle.owner_id === guestId,

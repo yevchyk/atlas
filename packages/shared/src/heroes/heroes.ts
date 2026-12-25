@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { seedFromString } from "../random/rng";
 
 /** Heroes (issue H1): content/heroes.json. */
 export const heroConfigSchema = z.object({
@@ -40,6 +41,12 @@ export interface HeroView {
   battleId: string | null;
   /** After a lost battle the hero is out until this moment (null: here). */
   outUntil: string | null;
+}
+
+/** Everybody who leads has a name of their own. It comes from the card, so it is the same before and after the oath. */
+export function heroName([first, second]: readonly [readonly string[], readonly string[]], card: string): string {
+  const seed = seedFromString(card);
+  return `${first[seed % first.length]} ${second[Math.floor(seed / first.length) % second.length]}`;
 }
 
 /** Hero level reached with this much total XP, capped at the maximum. */

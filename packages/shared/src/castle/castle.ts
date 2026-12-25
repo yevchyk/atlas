@@ -124,6 +124,7 @@ export type CastleRules = z.infer<typeof castleRulesSchema>;
 /** The owner's own castle. */
 export interface CastleView {
   id: string;
+  name: string;
   faction: string;
   /** Where the castle is shown on the map (the public point), not where the owner stood. */
   lat: number;
@@ -136,6 +137,7 @@ export interface CastleView {
 /** Someone else's castle: only the public point, nothing about the owner's real location. */
 export interface PublicCastleView {
   id: string;
+  name: string;
   ownerName: string;
   faction: string;
   lat: number;

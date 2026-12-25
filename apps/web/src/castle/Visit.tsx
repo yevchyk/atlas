@@ -71,9 +71,9 @@ export function Visit(p: VisitProps) {
           <Icon name="back" />
         </button>
         <h1 className="ui-plate">
-          {yard.owner}
+          {yard.name}
           <small>
-            {nations[yard.nation]}, ратуша {yard.levels["town-hall"] ?? 1} рівня
+            {yard.owner}, {nations[yard.nation]}
           </small>
         </h1>
       </header>

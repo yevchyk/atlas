@@ -24,6 +24,8 @@ export interface LeaderView {
   /** `captain` or the id of the card. */
   id: string;
   name: string;
+  /** The creature a hero has been made of; null for the captain. */
+  title: string | null;
   /** Recipe in content/models. */
   model: string;
   level: number;

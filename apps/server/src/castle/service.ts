@@ -20,24 +20,27 @@ import { loadForbiddenConfig } from "../world/forbidden-config";
 import { grantStartingBuildings } from "./buildings";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
+import { nameOf } from "./names";
 
 export { CastleError } from "./errors";
 
 interface CastleRow {
   id: string;
+  name: string | null;
   faction: string;
   lat: number;
   lng: number;
   placed_at: Date;
 }
 
-const selectCastle = `SELECT id, faction, ST_Y(public_location) AS lat, ST_X(public_location) AS lng, placed_at
+const selectCastle = `SELECT id, name, faction, ST_Y(public_location) AS lat, ST_X(public_location) AS lng, placed_at
   FROM castles`;
 
 function toView(row: CastleRow): CastleView {
   const rules = loadCastleRules();
   return {
     id: row.id,
+    name: nameOf(row),
     faction: row.faction,
     lat: row.lat,
     lng: row.lng,
@@ -227,6 +230,7 @@ export async function castlesNear(
 ): Promise<PublicCastleView[]> {
   const { rows } = await pool.query<{
     id: string;
+    name: string | null;
     owner_id: string;
     owner_name: string;
     faction: string;
@@ -235,7 +239,7 @@ export async function castlesNear(
     distance: number;
   }>(
     `WITH pt AS (SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography AS g)
-     SELECT c.id, c.owner_id, p.name AS owner_name, c.faction,
+     SELECT c.id, c.name, c.owner_id, p.name AS owner_name, c.faction,
             ST_Y(c.public_location) AS lat, ST_X(c.public_location) AS lng,
             ST_Distance(c.public_location::geography, pt.g) AS distance
      FROM castles c JOIN players p ON p.id = c.owner_id, pt
@@ -245,6 +249,7 @@ export async function castlesNear(
   );
   return rows.map((row) => ({
     id: row.id,
+    name: nameOf(row),
     ownerName: row.owner_name,
     faction: row.faction,
     lat: row.lat,

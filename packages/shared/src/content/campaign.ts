@@ -13,6 +13,8 @@ const doctrine = z.enum(["aggressive", "defensive", "focus-strongest", "protect-
 /** A name, a recipe in content/models, and what this leader can do. */
 const figure = z.object({ name: z.string().min(1), model: idSchema, ...leaderSkills }).strict();
 
+const words = z.array(z.string().min(2).max(16)).min(3);
+
 /** content/battle/campaign.json: what a battle costs and brings, and how fighters are met on the map. */
 export const campaignSchema = z
   .object({
@@ -68,8 +70,14 @@ export const campaignSchema = z
         note: z.string().optional(),
         /** Everybody has one from the start; heroes made of cards come on top. */
         captains: z.record(playerNationSchema, figure),
-        /** The 3D figure and the skills of a hero card, by creature; all others take after the captain. */
-        cards: z.record(idSchema, z.object({ model: idSchema, ...leaderSkills }).strict()),
+        /**
+         * What becomes of a hero card, by creature: a name out of two lists (any first one goes with any second one),
+         * the 3D figure and the skills. All others take after the captain.
+         */
+        cards: z.record(
+          idSchema,
+          z.object({ names: z.tuple([words, words]), model: idSchema, ...leaderSkills }).strict(),
+        ),
         /** How many spells of their own list a leader knows, by level; higher levels know as many as the last one. */
         spellsByLevel: z.array(z.number().int().min(1)).min(1),
         /** Every level after the first brings so much more mana to the start of a battle. */

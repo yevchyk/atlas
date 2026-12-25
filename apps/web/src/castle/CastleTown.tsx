@@ -15,6 +15,7 @@ import { Decor, firstPlace } from "./Decor";
 import { type Doings, take } from "./doings";
 import { GuestList } from "./GuestList";
 import { workNames } from "./HousePanel";
+import { Naming } from "./Naming";
 import { useNow } from "./now";
 import { broughtBy, newGuests, onTable, rememberGuests, whoCame } from "./presents";
 import { fresh, remember, thingOf, wordsOf } from "./shelf";
@@ -48,6 +49,9 @@ export interface CastleTownProps extends Household, Doings {
   owner?: string;
   /** Goes along with a postcard of the yard: the way in for a friend. */
   invitation?: string;
+  /** What the castle is called, and what to do with another name for it. */
+  title?: string;
+  onName?: (name: string) => void;
 }
 
 const nothing: ReadonlyArray<string | null> = [];
@@ -112,6 +116,7 @@ export function CastleTown(p: CastleTownProps) {
   const [place, setPlace] = useState<number | null>(null);
   const camera = useRef<((width: number, height: number) => HTMLCanvasElement | null) | null>(null);
   const [letter, setLetter] = useState<Postcard | null>(null);
+  const [naming, setNaming] = useState(false);
   const openDecor = useCallback(() => {
     if (!decor) return;
     setChosen(null);
@@ -164,14 +169,15 @@ export function CastleTown(p: CastleTownProps) {
     const hall = view.levels["town-hall"] ?? 1;
     setLetter({
       art: picture.toDataURL("image/jpeg", 0.92),
-      title: owner ?? nations[p.nation],
-      lines: [owner ? `Мій двір. ${nations[p.nation]}, ратуша ${hall} рівня.` : `Мій двір, ратуша ${hall} рівня.`],
+      title: p.title ?? owner ?? nations[p.nation],
+      lines: [`${owner && p.title ? owner : "Мій двір"}. ${nations[p.nation]}, ратуша ${hall} рівня.`],
     });
   };
 
   return (
     <TownView
       name={p.name}
+      title={p.title}
       nation={p.nation}
       houses={houses}
       now={() => start + (Date.now() - p.receivedAt) * speed}
@@ -208,7 +214,29 @@ export function CastleTown(p: CastleTownProps) {
       waits={decor && place === null ? fresh(decor, "seen").length : 0}
       camera={camera}
     >
-      {house && <ChosenHouse key={house.id} {...p} house={house} now={now} doings={p} onChoose={setChosen} />}
+      {house && (
+        <ChosenHouse
+          key={house.id}
+          {...p}
+          house={house}
+          now={now}
+          doings={p}
+          onChoose={setChosen}
+          onNaming={p.onName && (() => setNaming(true))}
+        />
+      )}
+      {naming && p.title && p.onName && (
+        <Naming
+          name={p.title}
+          busy={p.busy}
+          onName={(name) => {
+            p.onName?.(name);
+            setNaming(false);
+            setChosen(null);
+          }}
+          onClose={() => setNaming(false)}
+        />
+      )}
       {decor && onPut && place !== null && (
         <Decor
           view={decor}

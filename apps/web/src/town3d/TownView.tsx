@@ -6,7 +6,9 @@ import { sound } from "../sound/player";
 import { decorOf, signOf } from "../ui/art";
 import { Levels } from "../ui/Levels";
 import { now as heard } from "../ui/news";
+import { folkSays } from "./folk";
 import { type Hour, hourOf } from "./hour";
+import type { Somebody } from "./life";
 import { layPlates, type Plate } from "./plates";
 import { canDraw, type HouseState, type TagPlace, TownScene } from "./scene";
 import "../battle3d/battle3d.css";
@@ -118,6 +120,8 @@ export function TownView(p: {
   onList?: (() => void) | undefined;
   /** The one house that is asked for now: the first look at the town takes it in. */
   toward?: string | null | undefined;
+  /** What the castle is called: it is written over the town for a while when somebody comes in. */
+  title?: string | undefined;
   /** The hour over the town; null: as it is outside. */
   hour?: Hour | null | undefined;
   /** The town begins with a flight round it. */
@@ -163,12 +167,17 @@ export function TownView(p: {
   /** 0..1 while the town is being built in memory, null when it is there. */
   const [share, setShare] = useState<number | null>(0);
   const [flying, setFlying] = useState(false);
+  /** The name of the castle that has been shown already: once for everybody who comes in, and once for a new name. */
+  const [titled, setTitled] = useState<string | undefined>();
   /** Every building wears its name for a moment. */
   const [names, setNames] = useState(false);
   /** The house that has just grown: the eye rests on it for a while. */
   const [news, setNews] = useState<{ of: string } | null>(null);
   /** A thing of the green speaks: its place and its words. */
-  const [said, setSaid] = useState<{ place: number; name: string; line: string; at: number } | null>(null);
+  /** Words over a thing of the green (`by` is its place) or over the head of somebody who has been touched. */
+  const [said, setSaid] = useState<{ by: number | Somebody; name: string; line: string; at: number } | null>(null);
+  const speaks = useRef<number | Somebody | null>(null);
+  speaks.current = said?.by ?? null;
   const bubble = useRef<HTMLDivElement>(null);
   const hour = p.hour ?? hourOf(new Date());
   const first = useRef({ hour, names });
@@ -217,7 +226,8 @@ export function TownView(p: {
       const dt = Math.min(0.1, (at - last) / 1000);
       last = at;
       s.frame(dt);
-      const over = bubble.current && s.over(Number(bubble.current.dataset.place));
+      const by = speaks.current;
+      const over = by === null ? null : typeof by === "number" ? s.over(by) : s.overHead(by);
       if (over && bubble.current) {
         const half = bubble.current.firstElementChild?.clientWidth ?? 0;
         const x = Math.max(half / 2 + 6, Math.min(box.clientWidth - half / 2 - 6, over.x));
@@ -250,7 +260,12 @@ export function TownView(p: {
       if (!words) return;
       if (live.current.chosen) live.current.onChoose(null);
       s.visit(place);
-      setSaid({ place, ...words, at: performance.now() });
+      setSaid({ by: place, ...words, at: performance.now() });
+    };
+    s.onSomebody = (somebody) => {
+      const words = folkSays(somebody.who, live.current.nation, s.hour === "night");
+      if (!words) return;
+      setSaid({ by: somebody, ...words, at: performance.now() });
     };
     if (live.current.camera) live.current.camera.current = (w, h) => scene.current?.snap(w, h) ?? null;
     s.onTags = (list) => place(list, box.clientWidth, box.clientHeight);
@@ -507,8 +522,13 @@ export function TownView(p: {
             </button>
           ))}
       </div>
+      {p.title && p.title !== titled && share === null && !p.chosen && !arranging && (
+        <h1 className="town-title" key={p.title} onAnimationEnd={() => setTitled(p.title)}>
+          {p.title}
+        </h1>
+      )}
       {said && !arranging && (
-        <div ref={bubble} className="yd-said" data-place={said.place} key={said.at} role="status">
+        <div ref={bubble} className="yd-said" key={said.at} role="status">
           <p className="ui-panel">
             <b>{said.name}</b>
             <span>{said.line}</span>

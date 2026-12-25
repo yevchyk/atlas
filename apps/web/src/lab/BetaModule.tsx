@@ -61,6 +61,7 @@ const leaders: LeaderView[] = [
   {
     id: "captain",
     name: "Ярема Сивий",
+    title: null,
     model: "kharakternyk",
     level: 3,
     gift: "char-fire",
@@ -71,7 +72,8 @@ const leaders: LeaderView[] = [
   },
   {
     id: "h",
-    name: "Моховий вартовий",
+    name: "Кореняк",
+    title: "Моховий вартовий",
     model: "moss-sentinel",
     level: 1,
     gift: "moss-wall",

@@ -26,6 +26,7 @@ const known = roster();
 
 const yardOf = (nation: PlayerNation): YardView => ({
   id: `lab-visit-${nation}`,
+  name: "Вовче Гніздо",
   owner: "Соломія",
   nation,
   mine: false,

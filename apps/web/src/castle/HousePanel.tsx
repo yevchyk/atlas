@@ -58,6 +58,9 @@ export function HousePanel(p: {
   onTake: (house: YardHouse, from: Element) => void;
   /** Goes in: to the counter of the market, to the heroes who wait. */
   onEnter?: ((house: YardHouse) => void) | undefined;
+  /** What the castle is called; the hall is where it gets another name. */
+  title?: string | undefined;
+  onNaming?: (() => void) | undefined;
   onChoose: (id: string) => void;
   onClose: () => void;
 }) {
@@ -200,6 +203,17 @@ export function HousePanel(p: {
         </div>
       ) : (
         <p className="hp-done">Вищого рівня немає</p>
+      )}
+      {hall && p.title && p.onNaming && (
+        <div className="hp-row">
+          <Icon name="flag" size={24} />
+          <p>
+            <b>{p.title}</b>
+          </p>
+          <button type="button" className="fb-quiet" onClick={p.onNaming}>
+            Назвати
+          </button>
+        </div>
       )}
       {more && <Lack of={lack} />}
     </section>

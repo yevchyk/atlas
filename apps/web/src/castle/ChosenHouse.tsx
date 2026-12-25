@@ -32,6 +32,9 @@ export function ChosenHouse(
     now: number;
     doings: Doings;
     onChoose: (id: string | null) => void;
+    /** What the castle is called, and the way to another name. */
+    title?: string | undefined;
+    onNaming?: (() => void) | undefined;
   },
 ) {
   const { house, view, known, doings, busy } = p;
@@ -67,6 +70,8 @@ export function ChosenHouse(
         onTake={(h, at) => take(h, at, known, doings)}
         onEnter={enters ? () => setInside(true) : undefined}
         onChoose={p.onChoose}
+        title={p.title}
+        onNaming={p.onNaming}
         onClose={() => p.onChoose(null)}
       />
       {inside && view && (

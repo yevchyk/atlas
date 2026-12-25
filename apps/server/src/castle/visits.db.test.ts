@@ -6,7 +6,8 @@ import { loadConfig } from "../config";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { getDecor, putDecor } from "./decor";
-import { placeCastle } from "./service";
+import { nameCastle, nameOf } from "./names";
+import { castlesNear, placeCastle } from "./service";
 import { getYard, leavePresent } from "./visits";
 
 const noon = Date.parse("2027-06-01T09:00:00Z");
@@ -52,6 +53,7 @@ describe.skipIf(!hasTestDatabase)("guests in somebody's yard (needs TEST_DATABAS
     const yard = await getYard(db.pool, guest, castle, noon);
     expect(yard).toEqual({
       id: castle,
+      name: nameOf({ id: castle, name: null }),
       owner: "Соломія",
       nation: "volnytsia",
       mine: false,
@@ -63,6 +65,25 @@ describe.skipIf(!hasTestDatabase)("guests in somebody's yard (needs TEST_DATABAS
       score: { own: 0, foe: 0 },
     });
     expect(await getYard(db.pool, owner, castle, noon)).toMatchObject({ mine: true, siege: false });
+  });
+
+  it("a castle is called as its owner wants, in words from the lists only", async () => {
+    const owner = await newPlayer("Соломія");
+    const guest = await newPlayer("Павло");
+    await expect(nameCastle(db.pool, owner, "Вовче Гніздо")).rejects.toMatchObject({ code: "no_castle" });
+    const castle = await settle(owner);
+    const { rows } = await db.pool.query<{ lat: number; lng: number }>(
+      "SELECT ST_Y(public_location) AS lat, ST_X(public_location) AS lng FROM castles WHERE id = $1",
+      [castle],
+    );
+    const seen = async () => (await castlesNear(db.pool, guest, rows[0] as { lat: number; lng: number }, 100))[0]?.name;
+    // It has had a name from the first day.
+    expect(await seen()).toBe((await getYard(db.pool, guest, castle, noon)).name);
+    await nameCastle(db.pool, owner, "Вовче Гніздо");
+    expect(await seen()).toBe("Вовче Гніздо");
+    expect((await getYard(db.pool, guest, castle, noon)).name).toBe("Вовче Гніздо");
+    await expect(nameCastle(db.pool, owner, "Погане Слово")).rejects.toMatchObject({ code: "no_name" });
+    expect(await seen()).toBe("Вовче Гніздо");
   });
 
   it("a present stands for a day, and one a day is enough", async () => {

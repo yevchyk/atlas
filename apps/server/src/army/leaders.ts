@@ -1,6 +1,7 @@
 import type { LeaderGrowth, SquadHero } from "@atlas/battle/field";
 import {
   heroLevelFromXp,
+  heroName,
   type LeaderView,
   type PlayerNation,
   type SpellId,
@@ -50,21 +51,27 @@ export async function listLeaders(db: Pool | PoolClient, playerId: string, now =
     {
       id: CAPTAIN,
       name: captain.name,
+      title: null,
       model: captain.model,
       level,
       ...skillsAt(captain, level),
       battleId: row.captain_battle,
       outUntil: out && out.getTime() > now ? out.toISOString() : null,
     },
-    ...(await listHeroes(db, playerId, now)).map((h) => ({
-      id: h.cardId,
-      name: loadContent().creatureById.get(h.creatureId)?.name ?? "Герой",
-      model: (cards[h.creatureId] ?? captain).model,
-      level: h.level,
-      ...skillsAt(cards[h.creatureId] ?? captain, h.level),
-      battleId: h.battleId,
-      outUntil: h.outUntil,
-    })),
+    ...(await listHeroes(db, playerId, now)).map((h) => {
+      const title = loadContent().creatureById.get(h.creatureId)?.name ?? "Герой";
+      const about = cards[h.creatureId];
+      return {
+        id: h.cardId,
+        name: about ? heroName(about.names, h.cardId) : title,
+        title,
+        model: (about ?? captain).model,
+        level: h.level,
+        ...skillsAt(about ?? captain, h.level),
+        battleId: h.battleId,
+        outUntil: h.outUntil,
+      };
+    }),
   ];
 }
 

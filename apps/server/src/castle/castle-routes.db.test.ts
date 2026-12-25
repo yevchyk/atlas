@@ -244,7 +244,16 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
       const { castles } = response.json() as { castles: Record<string, unknown>[] };
       const mine = castles.find((c) => c.mine === true);
       expect(mine).toBeDefined();
-      expect(Object.keys(mine ?? {}).sort()).toEqual(["distance", "faction", "id", "lat", "lng", "mine", "ownerName"]);
+      expect(Object.keys(mine ?? {}).sort()).toEqual([
+        "distance",
+        "faction",
+        "id",
+        "lat",
+        "lng",
+        "mine",
+        "name",
+        "ownerName",
+      ]);
       expect(mine?.ownerName).toBe("Я");
 
       // The point shown is not where the owner stood, nor the centre of the cell they stood in.

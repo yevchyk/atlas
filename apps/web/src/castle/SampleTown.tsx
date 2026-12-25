@@ -89,6 +89,7 @@ export function SampleTown({
     taken: born - day * 0.8,
   }));
   // Here everything has been earned, except for one thing: so that an unearned one can be seen too.
+  const [title, setTitle] = useState("Вишневий Хутір");
   const [decor, setDecor] = useState<DecorView>(() => ({
     places: Array.from({ length: decorRules.places }, () => null),
     things: Object.fromEntries(
@@ -235,6 +236,8 @@ export function SampleTown({
         message={message}
         decor={decor}
         invitation={inviteTo("lab", window.location)}
+        title={title}
+        onName={setTitle}
         onPut={(thing, place) =>
           setDecor((d) => ({ ...d, places: arrange(d.places, decorRules.places, thing, place) }))
         }

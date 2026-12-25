@@ -20,7 +20,7 @@ import { createEarth, type Earth } from "./ground";
 import type { Hour } from "./hour";
 import { LampLight } from "./lamps";
 import { createLand, type Land, pondLevel } from "./land";
-import { Life } from "./life";
+import { Life, type Somebody } from "./life";
 import { nationMakers } from "./nations";
 import { housePlaces, treesOf } from "./nature";
 import { type Cut, drop, Paints, Stuff } from "./paints";
@@ -124,6 +124,8 @@ export class TownScene {
   onPlace: ((place: number) => void) | null = null;
   /** The table with the presents of guests was touched. */
   onTable: (() => void) | null = null;
+  /** Somebody of the town has been touched: the figure keeps moving, so its words follow it (`overHead`). */
+  onSomebody: ((somebody: Somebody) => void) | null = null;
   /** A house has just come out of the ground. */
   onBorn: ((id: string) => void) | null = null;
   private renderer: WebGLRenderer;
@@ -321,6 +323,12 @@ export class TownScene {
   /** Where on the canvas the top of a thing is, pixels; `null` behind the eye. */
   over(place: number): { x: number; y: number } | null {
     const { x, y, z } = this.green.over(place, this.point).project(this.camera.camera);
+    return z < 1 ? { x: ((x + 1) / 2) * this.size.w, y: ((1 - y) / 2) * this.size.h } : null;
+  }
+
+  /** The same over the head of somebody. */
+  overHead({ at }: Somebody): { x: number; y: number } | null {
+    const { x, y, z } = this.life.headOf(at, this.point).project(this.camera.camera);
     return z < 1 ? { x: ((x + 1) / 2) * this.size.w, y: ((1 - y) / 2) * this.size.h } : null;
   }
 
@@ -573,8 +581,22 @@ export class TownScene {
   private tap(x: number, y: number): void {
     const place = this.green.hit(this.camera.rayAt(x, y), finger);
     if (place !== null) this.onPlace?.(place);
-    else if (!this.arranging && this.presents.hit(this.camera.rayAt(x, y), finger)) this.onTable?.();
-    else if (!this.arranging) this.onPick?.(this.pick(x, y));
+    else if (this.arranging) return;
+    else if (this.presents.hit(this.camera.rayAt(x, y), finger)) this.onTable?.();
+    else {
+      const somebody = this.life.touch(this.camera.rayAt(x, y), finger, (far) => this.wallBefore(x, y, far));
+      if (somebody) this.onSomebody?.(somebody);
+      else this.onPick?.(this.pick(x, y));
+    }
+  }
+
+  /** Whether a house stands between the eye and a place so many metres away under a finger. */
+  private wallBefore(x: number, y: number, far: number): boolean {
+    const ray = this.camera.rayAt(x, y);
+    const bodies = [...this.houses.values()].flatMap((h) => (h.body ? [h.body] : []));
+    return ray
+      .intersectObjects(this.rest.homes ? [...bodies, this.rest.homes] : bodies, true)
+      .some((hit) => hit.distance < far);
   }
 
   /** What is under a finger: a building, its place, or the walls. */
@@ -718,7 +740,7 @@ export class TownScene {
 
   dispose(): void {
     this.gone = true;
-    this.onTags = this.onPick = this.onBorn = this.onPlace = this.onTable = null;
+    this.onTags = this.onPick = this.onBorn = this.onPlace = this.onTable = this.onSomebody = null;
     this.camera.dispose();
     for (const h of this.houses.values()) {
       for (const g of [h.body, h.around]) if (g) drop(g);

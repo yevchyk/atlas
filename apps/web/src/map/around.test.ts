@@ -54,6 +54,7 @@ describe("what is around the player", () => {
   it("lays out only cards the player can do something with", () => {
     const castle = (id: string, mine: boolean): PublicCastleView => ({
       id,
+      name: "Вовче Гніздо",
       ownerName: "Петро",
       faction: "",
       ...here,
@@ -86,6 +87,7 @@ describe("what is around the player", () => {
   it("leads home, and to neighbours as a guest", () => {
     const castle = (id: string, distance: number, mine = false): PublicCastleView => ({
       id,
+      name: "Вовче Гніздо",
       ownerName: "Петро",
       faction: "",
       ...here,
@@ -94,10 +96,10 @@ describe("what is around the player", () => {
     });
     const list = around(here, null, [lair("a", 0.01)], [castle("x", 9000), castle("y", 10), castle("z", 5000, true)]);
     expect(list.map((a) => [a.title, a.open, a.href])).toEqual([
-      ["Петро", true, "#/castle/guest/y"],
+      ["Вовче Гніздо", true, "#/castle/guest/y"],
       ["Лігво", false, "#/battles/lair/a"],
-      ["Твій замок", true, "#/castle"],
-      ["Петро", true, "#/castle/guest/x"],
+      ["Вовче Гніздо", true, "#/castle"],
+      ["Вовче Гніздо", true, "#/castle/guest/x"],
     ]);
   });
 

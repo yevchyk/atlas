@@ -13,6 +13,7 @@ function fixture(now: number): { castle: CastleView; view: CastleBuildingsView }
   return {
     castle: {
       id: "fixture-castle",
+      name: "Вишневий Хутір",
       faction: "grove-wardens",
       lat: 47.1712,
       lng: 9.5103,

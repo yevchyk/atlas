@@ -1,0 +1,35 @@
+{
+  "note": "The name of a castle is put together of two words from these lists, so nobody writes anything of their own and there is nothing to watch over. `first` has three forms, for a second word of he, she and it. A castle nobody has named yet has a name too: it comes from its id.",
+  "first": [
+    ["Вовчий", "Вовча", "Вовче"],
+    ["Соколиний", "Соколина", "Соколине"],
+    ["Сивий", "Сива", "Сиве"],
+    ["Тихий", "Тиха", "Тихе"],
+    ["Веселий", "Весела", "Веселе"],
+    ["Медовий", "Медова", "Медове"],
+    ["Вишневий", "Вишнева", "Вишневе"],
+    ["Золотий", "Золота", "Золоте"],
+    ["Чорний", "Чорна", "Чорне"],
+    ["Кам'яний", "Кам'яна", "Кам'яне"],
+    ["Зоряний", "Зоряна", "Зоряне"],
+    ["Відьмин", "Відьмина", "Відьмине"],
+    ["Крилатий", "Крилата", "Крилате"],
+    ["Упертий", "Уперта", "Уперте"]
+  ],
+  "second": [
+    { "word": "Гніздо", "is": "it" },
+    { "word": "Яр", "is": "he" },
+    { "word": "Гора", "is": "she" },
+    { "word": "Хутір", "is": "he" },
+    { "word": "Криниця", "is": "she" },
+    { "word": "Городище", "is": "it" },
+    { "word": "Брід", "is": "he" },
+    { "word": "Вежа", "is": "she" },
+    { "word": "Дуб", "is": "he" },
+    { "word": "Брама", "is": "she" },
+    { "word": "Озеро", "is": "it" },
+    { "word": "Острів", "is": "he" },
+    { "word": "Левада", "is": "she" },
+    { "word": "Поріг", "is": "he" }
+  ]
+}

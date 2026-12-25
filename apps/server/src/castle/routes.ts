@@ -18,6 +18,7 @@ import {
 import { loadCastleRules } from "./config";
 import { getDecor, putDecor } from "./decor";
 import { getGarrison, setGarrison } from "./garrison";
+import { nameCastle } from "./names";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 import { getYard, leavePresent } from "./visits";
 
@@ -35,6 +36,7 @@ const statusOf: Record<CastleError["code"], number> = {
   relocate_cooldown: 409,
   no_nation: 409,
   unknown_faction: 400,
+  no_name: 400,
   no_thing: 404,
   not_earned: 409,
   own_castle: 409,
@@ -66,6 +68,7 @@ const marketSchema = z
   })
   .refine((trade) => trade.give !== trade.take, "give and take must differ");
 
+const nameSchema = z.object({ name: z.string().max(40) });
 const decorSchema = z.object({
   thing: z.string().regex(/^[a-z0-9-]{1,64}$/),
   place: z.number().int().min(0).max(11).nullable(),
@@ -104,6 +107,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle/recruit {creature} — recruit one permanent card from the castle's dwellings.
  * POST /castle/market {give, amount, take, requestId?} — exchange resources at the castle market.
  * GET /castle/decor, PUT /castle/decor {thing, place} — things on the common of the town and what earns them.
+ * PUT /castle/name {name} — a name made of the words in content/castle/names.json.
  * GET /castle/garrison, PUT /castle/garrison {slots} — the cards that defend the castle (issue C8).
  * POST /castle/buildings/:id/repair — repair a building damaged in a siege (issue C9).
  */
@@ -133,6 +137,18 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     try {
       return { castle: await relocateCastle(pool, request.player.id, parsed.data) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.put("/castle/name", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = nameSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібна назва." });
+    try {
+      await nameCastle(pool, request.player.id, parsed.data.name);
+      return { castle: await getCastle(pool, request.player.id) };
     } catch (error) {
       return sendError(reply, error);
     }

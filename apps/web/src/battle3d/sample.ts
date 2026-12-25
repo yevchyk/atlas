@@ -14,7 +14,20 @@ export function sampleLeaders(nation: PlayerNation): LeaderView[] {
   if (!captain) return [];
   const { spells, next } = spellsKnown(captain.spells ?? spellIds, 1, leaderRules.spellsByLevel);
   const { name, model, gift = null } = captain;
-  return [{ id: "captain", name, model, level: 1, gift, spells, nextSpell: next, battleId: null, outUntil: null }];
+  return [
+    {
+      id: "captain",
+      name,
+      title: null,
+      model,
+      level: 1,
+      gift,
+      spells,
+      nextSpell: next,
+      battleId: null,
+      outUntil: null,
+    },
+  ];
 }
 
 /** Squads with names for the try-out of the barracks: there nobody fights, so nobody could earn one. */
