@@ -5,6 +5,16 @@ import json from "../../../../content/castle/decor.json";
 export const decorRules: DecorRules = decorRulesSchema.parse(json);
 export const thingOf = (id: string) => decorRules.things.find((t) => t.id === id);
 
+/** Things speak in turn: nobody hears the same words twice in a row. */
+const spoken = new Map<string, number>();
+export function wordsOf(id: string): { name: string; line: string } | null {
+  const thing = thingOf(id);
+  if (!thing) return null;
+  const n = spoken.get(id) ?? Math.floor(Math.random() * thing.says.length);
+  spoken.set(id, n + 1);
+  return { name: thing.name, line: thing.says[n % thing.says.length] as string };
+}
+
 const earned = (view: DecorView, id: string): boolean => {
   const p = view.things[id];
   return p !== undefined && isEarned(p);

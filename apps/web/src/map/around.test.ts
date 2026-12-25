@@ -66,13 +66,12 @@ describe("what is around the player", () => {
     const flocks = { ...wild, bands: [...(wild.bands ?? []), crows] } as WildView;
     const mill = { ...lair("m", 0), kind: "sawmill" };
     const list = around(here, flocks, [mill, lair("a", 0.01)], [castle("home", true), castle("foe", false)]);
-    const keys = (level: number, picked: string | null = null) => cardsOf(list, level, picked).map((a) => a.key);
-    // One flock of crows is enough, and nobody besieges a castle in their first days.
-    expect(keys(1).sort()).toEqual(["band:far", "band:near", "lair:a"]);
-    expect(keys(3)).toContain("castle:foe");
+    const keys = (picked: string | null = null) => cardsOf(list, picked).map((a) => a.key);
+    // One flock of crows is enough, and the own castle has a button of its own.
+    expect(keys().sort()).toEqual(["band:far", "band:near", "castle:foe", "lair:a"]);
     // What was touched on the map always has its card.
-    expect(keys(1, "band:more")).toContain("band:more");
-    expect(keys(1, "place:m")).toContain("place:m");
+    expect(keys("band:more")).toContain("band:more");
+    expect(keys("place:m")).toContain("place:m");
   });
 
   it("does not push the rest aside with a place for an outpost", () => {
@@ -81,7 +80,7 @@ describe("what is around the player", () => {
     expect(list.map((a) => a.key)).toEqual(["lair:near", "site", "lair:a"]);
   });
 
-  it("leads to the walls of the own castle and to a siege of a near one", () => {
+  it("leads home, and to neighbours as a guest", () => {
     const castle = (id: string, distance: number, mine = false): PublicCastleView => ({
       id,
       ownerName: "Петро",
@@ -90,11 +89,12 @@ describe("what is around the player", () => {
       distance,
       mine,
     });
-    const list = around(here, null, [], [castle("x", 90_000), castle("y", 10), castle("z", 5000, true)]);
+    const list = around(here, null, [lair("a", 0.01)], [castle("x", 9000), castle("y", 10), castle("z", 5000, true)]);
     expect(list.map((a) => [a.title, a.open, a.href])).toEqual([
-      ["Петро", true, "#/battles/castle/y"],
+      ["Петро", true, "#/castle/guest/y"],
+      ["Лігво", false, "#/battles/lair/a"],
       ["Твій замок", true, "#/castle"],
-      ["Петро", false, "#/battles/castle/x"],
+      ["Петро", true, "#/castle/guest/x"],
     ]);
   });
 

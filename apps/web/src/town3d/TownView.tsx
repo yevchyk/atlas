@@ -127,6 +127,12 @@ export function TownView(p: {
   onPlace: (place: number) => void;
   /** Words of a thing that was touched, the next ones every time. */
   onTouched: (thing: string) => { name: string; line: string } | null;
+  /** Presents of guests on the table, the latest first. */
+  presents?: readonly string[] | undefined;
+  /** The table was touched. */
+  onTable?: (() => void) | undefined;
+  /** The eye stays at the table while this is true. */
+  atTable?: boolean | undefined;
   /** Opens the things of the green. `waits`: so many of them the player has not seen yet. */
   onDecor?: (() => void) | undefined;
   waits?: number | undefined;
@@ -134,6 +140,8 @@ export function TownView(p: {
   camera?: RefObject<((width: number, height: number) => HTMLCanvasElement | null) | null> | undefined;
   /** This device cannot draw the town. */
   onFail?: (() => void) | undefined;
+  /** The town stands before the player's eyes, the flight over it is done. */
+  onReady?: (() => void) | undefined;
   /** What was touched, in full: a panel from below. */
   children?: ReactNode;
 }) {
@@ -245,7 +253,8 @@ export function TownView(p: {
       sound.play("horn", { volume: 0.4 });
       setNews({ title: h.level > 1 ? `${h.name}: рівень ${h.level}` : `${h.name}: збудовано`, line: h.gives ?? null });
     };
-    s.prepare(before, live.current.things, (x) => !gone && setShare(x))
+    s.onTable = () => live.current.onTable?.();
+    s.prepare(before, live.current.things, live.current.presents ?? [], (x) => !gone && setShare(x))
       .then(() => {
         if (gone) return;
         setShare(null);
@@ -297,15 +306,23 @@ export function TownView(p: {
     }
   };
   const ready = share === null && !flying;
-  const arranging = p.place !== null;
+  /** The hand is busy over the green or over the table: nothing hangs over them. */
+  const arranging = p.place !== null || Boolean(p.atTable);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `grow` reads what is live
   useEffect(() => {
     if (ready) grow();
   }, [p.houses, ready]);
 
   useEffect(() => {
+    if (ready) live.current.onReady?.();
+  }, [ready]);
+  useEffect(() => {
     if (ready) scene.current?.setThings(p.things);
   }, [p.things, ready]);
+  const presents = p.presents?.join() ?? "";
+  useEffect(() => {
+    if (ready) scene.current?.setPresents(presents ? presents.split(",") : []);
+  }, [presents, ready]);
   useEffect(() => {
     if (!said) return;
     const t = setTimeout(() => setSaid(null), 4200);
@@ -316,7 +333,7 @@ export function TownView(p: {
   useEffect(() => {
     const s = scene.current;
     if (!s || share !== null) return;
-    const shelf = arranging ? root.current?.querySelector(".yd") : null;
+    const shelf = arranging ? root.current?.querySelector(".yd, .ui-sheet-box") : null;
     if (shelf) {
       setSaid(null);
       const lie = () => {
@@ -355,6 +372,9 @@ export function TownView(p: {
   useEffect(() => {
     if (share === null) scene.current?.arrange(p.place);
   }, [p.place, share]);
+  useEffect(() => {
+    if (ready && p.atTable) scene.current?.toTable();
+  }, [p.atTable, ready]);
 
   useEffect(() => {
     if (share === null) scene.current?.setHour(hour);

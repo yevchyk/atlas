@@ -1,0 +1,117 @@
+/* A guest in somebody's yard: whose it is above, a present below. There is no menu here. */
+.fb-hall:has(> .vs-top) > .town {
+  --menu: env(safe-area-inset-bottom);
+}
+.fb .vs-top h1 {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  max-width: 420px;
+  margin: 0 48px 0 0;
+  padding: 7px 18px 10px;
+  overflow: hidden;
+  font: 800 21px / 1.05 var(--serif);
+  text-align: center;
+  text-overflow: ellipsis;
+}
+.vs-top small {
+  color: var(--dim);
+  font: 600 14px / 1.1 var(--sans);
+}
+.vs-keys {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(var(--menu, 0px) + 10px);
+  left: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 270px);
+  grid-auto-columns: auto;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+.town:is(.flying, .loading) .vs-keys {
+  opacity: 0;
+  pointer-events: none;
+}
+.fb .vs-keys button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+}
+.fb .vs-keys p {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 16px 13px;
+  font: 600 15px / 1.2 var(--sans);
+}
+.fb .vs {
+  gap: 4px;
+  padding-top: 8px;
+}
+.vs-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.fb .vs-list button {
+  position: relative;
+  min-height: 48px;
+  padding: 6px 8px 8px;
+  color: var(--dim);
+  font: 700 19px / 1.05 var(--serif);
+}
+.fb .vs-list button[aria-checked="true"] {
+  color: var(--ink);
+}
+.vs-list button[aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 14% 1px;
+  height: 14px;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 60%,
+    rgb(255 190 92 / 85%),
+    rgb(255 160 60 / 22%) 62%,
+    transparent
+  );
+}
+.fb .vs .yd-about {
+  padding-block: 2px 8px;
+  text-align: center;
+}
+.vs-guests {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vs-guests li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+}
+.vs-guests li + li {
+  border-top: 1px solid #5d5143;
+}
+.fb .vs-guests p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.vs-guests b {
+  font: 700 19px / 1.1 var(--serif);
+}
+.vs-guests small {
+  color: var(--dim);
+  font: 500 15px / 1.15 var(--sans);
+}

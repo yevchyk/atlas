@@ -62,7 +62,7 @@ function lying(shape: Shape, rings: readonly Ring[], sides = 12): void {
     true,
   );
 }
-function ball(shape: Shape, x: number, y: number, z: number, r: number, sides = 9): void {
+export function ball(shape: Shape, x: number, y: number, z: number, r: number, sides = 9): void {
   const rings = Array.from({ length: 6 }, (_, i): readonly [number, number] => {
     const a = (i / 5 - 0.5) * Math.PI;
     return [Math.max(0.0001, Math.cos(a) * r), Math.sin(a) * r];
@@ -70,7 +70,7 @@ function ball(shape: Shape, x: number, y: number, z: number, r: number, sides = 
   shape.turned(x, y, z, rings, sides);
 }
 /** A board from its upper face, counter-clockwise as seen from outside. */
-function board(shape: Shape, top: readonly Vec[], down: Vec): void {
+export function board(shape: Shape, top: readonly Vec[], down: Vec): void {
   const low = top.map(([x, y, z]): Vec => [x + down[0], y + down[1], z + down[2]]);
   shape.face(top).face([...low].reverse());
   top.forEach((p, i) => {

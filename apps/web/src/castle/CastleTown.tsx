@@ -1,5 +1,6 @@
 import type { DecorView, PlayerNation } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "../battle3d/icons";
 import { nations } from "../battle3d/words";
 import type { Hour } from "../town3d/hour";
 import { type Mark, type TownHouse, TownView } from "../town3d/TownView";
@@ -11,9 +12,11 @@ import { duration } from "../ui/words";
 import { ChosenHouse, type Household } from "./ChosenHouse";
 import { Decor, firstPlace } from "./Decor";
 import { type Doings, take } from "./doings";
+import { GuestList } from "./GuestList";
 import { workNames } from "./HousePanel";
 import { useNow } from "./now";
-import { fresh, remember, thingOf } from "./shelf";
+import { newGuests, onTable, presentOf, rememberGuests, whoCame } from "./presents";
+import { fresh, remember, thingOf, wordsOf } from "./shelf";
 import { advised, affordable, guarded, menAt, type YardHouse, yardOf } from "./yard";
 
 /** So many hammers over the town have a name beside them: the advice comes first, the rest is only marked. */
@@ -45,15 +48,6 @@ export interface CastleTownProps extends Household, Doings {
 }
 
 const nothing: ReadonlyArray<string | null> = [];
-/** Things speak in turn: nobody hears the same words twice in a row. */
-const spoken = new Map<string, number>();
-function words(id: string): { name: string; line: string } | null {
-  const thing = thingOf(id);
-  if (!thing) return null;
-  const n = spoken.get(id) ?? Math.floor(Math.random() * thing.says.length);
-  spoken.set(id, n + 1);
-  return { name: thing.name, line: thing.says[n % thing.says.length] as string };
-}
 
 function markOf(h: YardHouse, best: ReadonlySet<string>, now: number): { mark: Mark | null; says: string | null } {
   if (h.calls) return { mark: { is: "gold", n: h.gold }, says: `забрати ${h.gold} золота` };
@@ -120,8 +114,10 @@ export function CastleTown(p: CastleTownProps) {
     remember(decor, "seen");
     setPlace(firstPlace(decor));
   }, [decor]);
+  /** News of the yard waits until there is a yard to look at. */
+  const [stands, setStands] = useState(false);
   // Something has been earned since the last time: it is said once.
-  const earned = decor && onPut && owner ? fresh(decor, "told")[0] : undefined;
+  const earned = decor && onPut && owner && stands ? fresh(decor, "told")[0] : undefined;
   useEffect(() => {
     const thing = earned ? thingOf(earned) : undefined;
     if (!thing || !decor) return;
@@ -134,6 +130,22 @@ export function CastleTown(p: CastleTownProps) {
       open: openDecor,
     });
   }, [earned, decor, openDecor]);
+  /** The owner has come to the table with the presents. */
+  const [atTable, setAtTable] = useState(false);
+  const guests = decor?.guests;
+  useEffect(() => {
+    if (!guests || !owner || !stands) return;
+    const came = newGuests(guests);
+    if (!came[0]) return;
+    rememberGuests(guests);
+    tell({
+      id: `guests:${came[0].at}`,
+      sign: <Icon name="gift" size={38} />,
+      say: `Гості: ${whoCame(came)}`,
+      about: came.length === 1 ? `${presentOf(came[0].present)?.name} на твоєму столі` : "На твоєму столі свіже",
+      open: () => setAtTable(true),
+    });
+  }, [guests, owner, stands]);
   const send = () => {
     const picture = camera.current?.(letterSize.width, letterSize.height);
     if (!picture) return;
@@ -160,14 +172,18 @@ export function CastleTown(p: CastleTownProps) {
       onWalls={p.onWalls}
       onList={p.onList}
       onFail={p.onFail}
+      onReady={() => setStands(true)}
       toward={guarded(yard) ? null : [...best][0]}
       hour={p.hour}
       flight={p.flight}
       things={decor?.places ?? nothing}
       place={decor ? place : null}
       onPlace={setPlace}
-      onTouched={words}
+      onTouched={wordsOf}
       onDecor={decor && onPut ? openDecor : undefined}
+      presents={guests && onTable(guests)}
+      onTable={() => setAtTable(true)}
+      atTable={atTable}
       waits={decor && place === null ? fresh(decor, "seen").length : 0}
       camera={camera}
     >
@@ -183,6 +199,7 @@ export function CastleTown(p: CastleTownProps) {
         />
       )}
       {letter && <Letter card={letter} onClose={() => setLetter(null)} />}
+      {atTable && guests && <GuestList guests={guests} onClose={() => setAtTable(false)} />}
       {p.message && (
         <p className="town-said ui-panel" role="status">
           {p.message}

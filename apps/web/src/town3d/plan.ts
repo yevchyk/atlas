@@ -71,6 +71,8 @@ export const greenPlaces: readonly Point[] = [30.4, 36.9, 43.4].flatMap((z): Poi
 ]);
 /** How the eye looks at the green while the things are being placed. */
 export const greenLook = { x: green.x, z: green.z - 1, ...({ far: 47, turn: 0, lean: 0.72 } satisfies Look) } as const;
+/** Where the table with the presents of guests stands: by the way from the gate to the green. */
+export const table = { x: -6.4, z: 49.2, yaw: 0.22 } as const;
 /** The steps: across the middle, from the foot to the top. */
 export const stairs = { x: green.x, foot: 27.9, top: 21, wide: 2.6 } as const;
 

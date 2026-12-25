@@ -19,6 +19,7 @@ import { loadCastleRules } from "./config";
 import { getDecor, putDecor } from "./decor";
 import { getGarrison, setGarrison } from "./garrison";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
+import { getYard, leavePresent } from "./visits";
 
 const placeSchema = z.object({ ...pointFields, faction: z.string().min(1).optional() });
 const relocateSchema = z.object(pointFields);
@@ -36,6 +37,8 @@ const statusOf: Record<CastleError["code"], number> = {
   unknown_faction: 400,
   no_thing: 404,
   not_earned: 409,
+  own_castle: 409,
+  already_greeted: 409,
 };
 
 const buildingStatusOf: Record<BuildingError["code"], number> = {
@@ -68,7 +71,10 @@ const decorSchema = z.object({
   place: z.number().int().min(0).max(11).nullable(),
 });
 
+const presentSchema = z.object({ present: decorSchema.shape.thing });
+
 const buildingParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) });
+const castleParams = z.object({ id: z.string().uuid() });
 
 function sendError(reply: FastifyReply, error: unknown) {
   if (error instanceof BuildingError) {
@@ -89,6 +95,8 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle {lat, lng, faction?} — place it where I stand; without a faction it takes the one of my nation.
  * POST /castle/relocate {lat, lng} — move it where I stand (rarely).
  * GET /castles?lat&lng&radius — castles around, at their public points (never an owner's address).
+ * GET /castles/:id/yard — somebody's yard as a guest sees it: houses, the green, the table with presents.
+ * POST /castles/:id/presents {present} — leave a present on that table, once a day.
  * GET /castle/buildings — my castle's buildings: levels, what is being built, what can be built next.
  * POST /castle/buildings/:id/build — start the next level (asking twice charges once).
  * POST /castle/buildings/:id/cancel — stop it and get part of the cost back.
@@ -254,5 +262,29 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     const { radius, ...at } = parsed.data;
     return { castles: await castlesNear(pool, request.player.id, at, radius) };
+  });
+
+  app.get("/castles/:id/yard", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const params = castleParams.safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: "no_castle", message: "Цього замку вже немає." });
+    try {
+      return await getYard(pool, request.player.id, params.data.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/castles/:id/presents", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const params = castleParams.safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: "no_castle", message: "Цього замку вже немає." });
+    const body = presentSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: "invalid_input", message: "Який гостинець лишити?" });
+    try {
+      return await leavePresent(pool, request.player.id, params.data.id, body.data.present);
+    } catch (error) {
+      return sendError(reply, error);
+    }
   });
 }

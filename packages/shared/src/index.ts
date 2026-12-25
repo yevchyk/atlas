@@ -14,6 +14,7 @@ export * from "./castle/income";
 export * from "./castle/market";
 export * from "./castle/siege";
 export * from "./castle/view";
+export * from "./castle/visits";
 export * from "./content/campaign";
 export * from "./content/cards";
 export * from "./content/credits";

@@ -17,6 +17,7 @@ import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { loadFieldContent } from "../field/content";
 import { getFinds, loadFindRules } from "../world/finds";
 import { CastleError } from "./errors";
+import { guestsOf } from "./visits";
 
 const file = fileURLToPath(new URL("../../../../content/castle/decor.json", import.meta.url));
 let cached: DecorRules | undefined;
@@ -70,7 +71,17 @@ async function deedsOf(db: Pool | PoolClient, playerId: string, castleId: string
 
 export async function getDecor(db: Pool | PoolClient, playerId: string, now = gameNow()): Promise<DecorView> {
   const castle = await castleOf(db, playerId);
-  return commonOf(loadDecorRules(), castle.decor, await deedsOf(db, playerId, castle.id), dayOfYear(now));
+  const view = commonOf(loadDecorRules(), castle.decor, await deedsOf(db, playerId, castle.id), dayOfYear(now));
+  return { ...view, guests: await guestsOf(db, castle.id, now) };
+}
+
+/** What stands on the green of any castle today. */
+export async function commonAt(
+  db: Pool | PoolClient,
+  castle: { id: string; owner: string; decor: Common },
+  now: number,
+): Promise<Common> {
+  return commonOf(loadDecorRules(), castle.decor, await deedsOf(db, castle.owner, castle.id), dayOfYear(now)).places;
 }
 
 /** Puts an earned thing on a place of the common, or takes it away when there is no place. */

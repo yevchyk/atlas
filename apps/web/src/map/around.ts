@@ -10,7 +10,6 @@ import {
   type WildView,
 } from "@atlas/shared";
 import timing from "../../../../content/battle/timing.json";
-import castleRules from "../../../../content/castle/rules.json";
 import chestRules from "../../../../content/world/chests.json";
 import outpostRules from "../../../../content/world/outposts.json";
 import { placeName } from "./places";
@@ -85,7 +84,7 @@ export function goalOf(step: string, list: readonly Around[]): Around | null {
 export const verbs: Record<Exclude<Around["kind"], "place">, string> = {
   band: "Покликати",
   lair: "Напасти",
-  castle: "Облога",
+  castle: "У гості",
   chest: "Відкрити",
   outpost: "Забрати",
   site: "Поставити",
@@ -93,24 +92,24 @@ export const verbs: Record<Exclude<Around["kind"], "place">, string> = {
 
 /**
  * What can be done right here comes first, then the beast of the day: it is far and must not be missed. A spot for
- * an outpost is under the player's feet all the time, so it does not push the rest aside.
+ * an outpost is under the player's feet all the time and neighbours are at home every day: they push nobody aside.
  */
-const rank = (a: Around): number => (a.kind === "site" ? 1 : a.open ? 3 : a.beast ? 2 : 0);
+const rank = (a: Around): number => (a.kind === "site" ? 1 : a.kind === "castle" ? 0 : a.open ? 3 : a.beast ? 2 : 0);
 
 /** So many plates are enough for a walk; the map shows the rest. */
 const SHOWN = 8;
 
 /**
  * The cards under the map: only what the player can do something with. Mills and mines, the own castle (it has a
- * button of its own), castles nobody of this level may besiege, and a second flock of the same crows stay on the map.
+ * button of its own) and a second flock of the same crows stay on the map.
  */
-export function cardsOf(list: readonly Around[], level: number, picked: string | null): Around[] {
+export function cardsOf(list: readonly Around[], picked: string | null): Around[] {
   const troops = new Set<string>();
   return list
     .filter((a) => {
       if (a.key === picked) return true;
       if (a.kind === "place") return false;
-      if (a.kind === "castle") return !a.mine && level >= castleRules.siege.minPlayerLevel;
+      if (a.kind === "castle") return !a.mine;
       if (!a.band) return true;
       if (troops.has(a.band.troop)) return false;
       troops.add(a.band.troop);
@@ -168,9 +167,10 @@ export function around(
     at: { lat: c.lat, lng: c.lng },
     metres: c.distance,
     mark: "",
-    open: c.mine || c.distance <= castleRules.siege.radiusMeters,
+    // Guests are welcome from anywhere.
+    open: true,
     mine: c.mine,
-    href: c.mine ? "#/castle" : `#/battles/castle/${c.id}`,
+    href: c.mine ? "#/castle" : `#/castle/guest/${c.id}`,
     band: null,
     spot: null,
   }));

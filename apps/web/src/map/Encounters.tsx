@@ -148,7 +148,7 @@ function saying(a: Around, p: Props): string {
   }
   if (a.beast) return `Звір дня. ${where}`;
   if (a.kind === "site") return "Збиратиме ресурси без тебе";
-  if (a.kind === "castle" && !a.mine) return `Чужий замок. ${where}`;
+  if (a.kind === "castle" && !a.mine) return `Сусідній замок, ${far(a.metres)}`;
   return where;
 }
 

@@ -30,6 +30,7 @@ import { WorldObjectsModule } from "./WorldObjectsModule";
 /** Brings its own 3D library, so it loads only when opened. */
 const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => ({ default: m.FieldBattleModule })));
 const TownModule = lazy(() => import("./TownModule").then((m) => ({ default: m.TownModule })));
+const VisitModule = lazy(() => import("./VisitModule").then((m) => ({ default: m.VisitModule })));
 const LivingCardsModule = lazy(() => import("./LivingCardsModule").then((m) => ({ default: m.LivingCardsModule })));
 
 export interface LabModule {
@@ -201,6 +202,17 @@ export const labModules: LabModule[] = [
     render: () => (
       <Suspense>
         <TownModule />
+      </Suspense>
+    ),
+  },
+  {
+    id: "visit",
+    name: "У гості",
+    description: "Чужий двір очима гостя: доми, речі на майдані, стіл із гостинцями.",
+    status: "ready",
+    render: () => (
+      <Suspense fallback={<p>Стукаємо у браму…</p>}>
+        <VisitModule />
       </Suspense>
     ),
   },

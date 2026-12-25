@@ -39,7 +39,9 @@ import {
   plots,
   standing,
   styles,
+  table,
 } from "./plan";
+import { Presents } from "./presents";
 import { createSky, type Sky } from "./sky";
 import { buildBridge, buildWalls } from "./walls";
 import { emptyPlot, mill, scaffold, wreck } from "./works";
@@ -120,6 +122,8 @@ export class TownScene {
   onTags: ((tags: TagPlace[]) => void) | null = null;
   /** A thing of the green was touched, or an empty place of it while things are being placed. */
   onPlace: ((place: number) => void) | null = null;
+  /** The table with the presents of guests was touched. */
+  onTable: (() => void) | null = null;
   /** A house has just come out of the ground. */
   onBorn: ((id: string) => void) | null = null;
   private renderer: WebGLRenderer;
@@ -132,6 +136,7 @@ export class TownScene {
   private paints!: Paints;
   private life!: Life;
   private green!: Green;
+  private presents!: Presents;
   /** The things of the green are being placed now. */
   private arranging = false;
   private houses = new Map<string, House>();
@@ -175,6 +180,7 @@ export class TownScene {
   async prepare(
     states: readonly HouseState[],
     things: ReadonlyArray<string | null>,
+    presents: readonly string[],
     onStep: (share: number) => void = () => undefined,
   ): Promise<void> {
     const { nation, plain } = this.o;
@@ -192,6 +198,9 @@ export class TownScene {
     this.green = new Green(this.land, this.paints, styles[nation]);
     this.green.onSettled = () => this.shadows();
     this.scene.add(this.green.group);
+    this.presents = new Presents(this.land, this.paints);
+    this.presents.onSettled = () => this.shadows();
+    this.scene.add(this.presents.group);
     const taken = this.homes.map((h) => [h.x, h.z, h.size * 4.6] as const);
     const woods = treesOf(this.land, nation, taken, plain ? 0.6 : 1);
     this.trees = await createTrees(woods.near);
@@ -205,6 +214,7 @@ export class TownScene {
     await breath();
     for (const s of states) this.settle(s, false);
     this.stand(things, false);
+    this.lay(presents, false);
     this.follow(false);
     this.life.settle();
     onStep(0.85);
@@ -268,6 +278,23 @@ export class TownScene {
     if (!this.green.set(things, live)) return false;
     for (const { id, extras, ...where } of this.green.extras()) this.life.set(id, extras, where);
     return true;
+  }
+
+  /** Presents of guests on the table, the latest first. */
+  setPresents(presents: readonly string[]): void {
+    if (!this.lay(presents, true)) return;
+    this.life.settle();
+    this.shadows();
+  }
+  private lay(presents: readonly string[], live: boolean): boolean {
+    if (!this.presents.set(presents, live)) return false;
+    this.life.set("table", this.presents.extras, this.presents.where);
+    return true;
+  }
+  /** The eye comes to the table. */
+  toTable(): void {
+    this.chosen = null;
+    this.camera.look(table.x, table.z, { far: this.tall ? 17 : 14, turn: table.yaw, lean: 0.4 }, false, 1.6);
   }
 
   /** Things are placed now: the eye hangs over the green and empty places show themselves. `null`: no more. */
@@ -545,6 +572,7 @@ export class TownScene {
   private tap(x: number, y: number): void {
     const place = this.green.hit(this.camera.rayAt(x, y), finger);
     if (place !== null) this.onPlace?.(place);
+    else if (!this.arranging && this.presents.hit(this.camera.rayAt(x, y), finger)) this.onTable?.();
     else if (!this.arranging) this.onPick?.(this.pick(x, y));
   }
 
@@ -600,6 +628,7 @@ export class TownScene {
     this.grow(dt);
     this.life.update(dt, this.clock, this.camera, this.size.h);
     this.green.update(dt, this.clock, this.life.puffs);
+    this.presents.update(dt, this.life.puffs);
     this.marks.update(dt, this.chosen !== null);
     this.tags();
     this.renderer.render(this.scene, this.camera.camera);
@@ -688,7 +717,7 @@ export class TownScene {
 
   dispose(): void {
     this.gone = true;
-    this.onTags = this.onPick = this.onBorn = this.onPlace = null;
+    this.onTags = this.onPick = this.onBorn = this.onPlace = this.onTable = null;
     this.camera.dispose();
     for (const h of this.houses.values()) {
       for (const g of [h.body, h.around]) if (g) drop(g);
@@ -696,6 +725,7 @@ export class TownScene {
     }
     this.life?.dispose();
     this.green?.dispose();
+    this.presents?.dispose();
     this.earth?.dispose();
     this.trees?.dispose();
     this.forest?.dispose();

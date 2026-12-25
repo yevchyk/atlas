@@ -151,7 +151,7 @@ export function FortEditor(p: {
     if (able.length >= fort.ready.length) return;
     setTold(
       able.length > fort.pieces.length
-        ? "Стоїть те, на що вистачає. Решту додаси згодом."
+        ? "Стоїть те, на що вистачає. Знак оклику: тут ворог ще пройде."
         : "Поки не вистачає навіть на паркан. Дерево лежить у скринях і лігвах.",
     );
   };
@@ -219,7 +219,7 @@ export function FortEditor(p: {
                 <b>{about.name}.</b> {about.about}
               </p>
             ) : (
-              holes.length > 0 && <p className="fc-word tip">Де знак оклику, там паркан не зімкнувся.</p>
+              holes.length > 0 && <p className="fc-word tip">Де знак оклику, там паркан не зімкнувся: ворог пройде.</p>
             ))
           )}
           {broken > 0 && !fort.besieged && (

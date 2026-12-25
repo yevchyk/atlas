@@ -242,7 +242,7 @@
   border-radius: 4px;
   background: #7c2417e6;
   color: #ffe9d8;
-  font: 800 15px / 1 var(--serif);
+  font: 800 17px / 1 var(--serif);
   white-space: nowrap;
   pointer-events: none;
   animation: fb-blow 2.4s ease-out forwards;

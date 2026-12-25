@@ -12,6 +12,9 @@ import { Splash } from "./ui/Splash";
 /** The big battles bring a 3D engine with them: loaded only when somebody goes there. */
 const OnlineHall = lazy(() => import("./battle3d/online/OnlineHall").then((m) => ({ default: m.OnlineHall })));
 
+/** Somebody's yard is the same town in 3D: it comes with the engine too. */
+const VisitPage = lazy(() => import("./castle/VisitPage").then((m) => ({ default: m.VisitPage })));
+
 /** The Lab is not a part of the game that players get: it stays out of their download. */
 const LabPage = import.meta.env.DEV ? lazy(() => import("./lab/LabPage").then((m) => ({ default: m.LabPage }))) : null;
 
@@ -53,6 +56,15 @@ export function App() {
   if (path === "/credits") return <CreditsPage />;
   if (path === "/castle" && session.state.status === "player") {
     return <CastlePage admin={session.state.player.role === "admin"} owner={session.state.player.name} />;
+  }
+
+  if (path.startsWith("/castle/guest/") && session.state.status === "player") {
+    const id = path.split("/")[3] ?? "";
+    return (
+      <Suspense fallback={<Splash text="Стукаємо у браму…" />}>
+        <VisitPage key={id} id={id} />
+      </Suspense>
+    );
   }
 
   if (path === "/reports" && session.state.status === "player" && session.state.player.role === "admin") {

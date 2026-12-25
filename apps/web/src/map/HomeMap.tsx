@@ -395,7 +395,7 @@ export function HomeMap({
         ) : (
           <Encounters
             lead={lead}
-            list={cardsOf(list, steps.view?.progress.level ?? 1, picked)}
+            list={cardsOf(list, picked)}
             picked={picked}
             busy={wild.busy || spots.busy}
             restUntil={wild.restUntil}

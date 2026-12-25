@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "../content/schemas";
+import type { Guest } from "./visits";
 
 const times = z.number().int().positive();
 const dayOfYear = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "month-day");
@@ -90,6 +91,8 @@ export interface DecorView {
   places: Common;
   /** By thing: how far the player is from it. */
   things: Record<string, Progress>;
+  /** Whose presents stand on the table, the latest first. */
+  guests?: Guest[];
 }
 
 /** The common as it is seen: a thing of a season stands there only in its days. */

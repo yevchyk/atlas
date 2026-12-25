@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { listen, next, now, tell } from "./news";
+import { leave, listen, look, next, now, tell } from "./news";
 
 describe("good news", () => {
   afterEach(() => {
@@ -20,6 +20,25 @@ describe("good news", () => {
     tell({ id: "level.4", sign: null, say: "Рівень 4" });
     next();
     tell({ id: "level.4", sign: null, say: "Рівень 4" });
+    expect(now()).toBeNull();
+  });
+
+  it("counts on from page to page, and begins anew with the next strip", () => {
+    tell({ sign: null, say: "Печатка" });
+    tell({ sign: null, say: "Рівень 5" });
+    look(700);
+    expect(look(200)).toBe(900);
+    next();
+    expect(look()).toBe(0);
+  });
+
+  it("stays on the page where it can be opened, and goes once it has been noticed", () => {
+    tell({ sign: null, say: "Гру збережено" });
+    tell({ sign: null, say: "Театр", open: () => undefined });
+    leave();
+    expect(now()?.say).toBe("Гру збережено");
+    look(1500);
+    leave();
     expect(now()).toBeNull();
   });
 
