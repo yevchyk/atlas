@@ -1,0 +1,59 @@
+import type { FieldView, Squad } from "@atlas/battle/field";
+import { describe, expect, it } from "vitest";
+import { marksOf } from "./aim";
+import { firstBattle, loadMap, roster } from "./data";
+import { LocalFieldGame } from "./game";
+
+const { context } = roster([], []);
+const { reach } = context.rules.mana;
+const size = context.rules.spells["fire-rain"]?.size ?? 0;
+
+/** The hero in the corner, everybody else where the test puts them. */
+async function field(places: Record<string, [number, number]>): Promise<{ view: FieldView; ids: string[] }> {
+  const game = new LocalFieldGame(await loadMap(firstBattle.map), firstBattle, context, 7);
+  const view = structuredClone(game.view);
+  const own = view.squads.filter((s) => s.side === "attacker");
+  const foes = view.squads.filter((s) => s.side === "defender");
+  const hero = own.find((s) => s.hero) as Squad;
+  const others = own.filter((s) => s !== hero);
+  Object.assign(hero, { x: 1_000, y: 1_000 });
+  others.forEach((s, i) => {
+    const [x, y] = places[`own${i}`] ?? [1_000, 1_000];
+    Object.assign(s, { x, y });
+  });
+  foes.forEach((s, i) => {
+    const [x, y] = places[`foe${i}`] ?? [1_000 + reach * 2, 1_000];
+    Object.assign(s, { x, y });
+  });
+  return { view, ids: foes.map((s) => s.id) };
+}
+
+describe("where a spell could fall", () => {
+  it("is every enemy within reach, the largest crowd first", async () => {
+    const { view, ids } = await field({ foe0: [9_000, 1_000], foe1: [9_000 + size / 2, 1_000], foe2: [1_000, 9_000] });
+    const marks = marksOf(view, "attacker", context, "fire-rain");
+    expect(marks.map((m) => m.squad).sort()).toEqual([...ids].sort());
+    expect(marks[0]?.foes).toBeGreaterThan(marks.at(-1)?.foes ?? 0);
+    expect(marks.every((m) => m.own === 0)).toBe(true);
+    const far = await field({ foe0: [9_000, 1_000] });
+    expect(marksOf(far.view, "attacker", context, "fire-rain").map((m) => m.squad)).toEqual([far.ids[0]]);
+  });
+
+  it("comes last where friends would burn too", async () => {
+    const { view, ids } = await field({
+      foe0: [9_000, 1_000],
+      foe1: [9_100, 1_000],
+      own0: [9_000 + size - 100, 1_000],
+      foe2: [1_000, 9_000],
+    });
+    const marks = marksOf(view, "attacker", context, "fire-rain");
+    expect(marks[0]?.squad).toBe(ids[2]);
+    expect(marks.at(-1)?.own).toBeGreaterThan(0);
+  });
+
+  it("is nothing for spells that hurt nobody", async () => {
+    const { view } = await field({ foe0: [9_000, 1_000] });
+    expect(marksOf(view, "attacker", context, "fog")).toEqual([]);
+    expect(marksOf(view, "attacker", context, "regrowth")).toEqual([]);
+  });
+});

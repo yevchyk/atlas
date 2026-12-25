@@ -3,12 +3,12 @@ import {
   type FieldOrder,
   type FieldSide,
   type FieldView,
-  fightersOf,
   inLine,
   orderProblem,
   type Squad,
   zealReady,
 } from "@atlas/battle/field";
+import { caughtAt } from "./aim";
 
 /** A good moment on the field: what one touch would do right now. */
 export interface Chance {
@@ -40,10 +40,6 @@ export function chancesOf(
 ): Chance[] {
   const line = view.squads.filter(inLine);
   const [own, foes] = [line.filter((s) => s.side === side), line.filter((s) => s.side !== side)];
-  const men = (s: Squad) => {
-    const troop = context.troops[s.troop];
-    return troop ? fightersOf(s, troop) : 0;
-  };
   const found: Chance[] = [];
   const add = (key: string, text: string, order: FieldOrder, at: { x: number; y: number }) => {
     if (orderProblem(view, side, order, context) === null) found.push({ key, text, order, at });
@@ -55,7 +51,7 @@ export function chancesOf(
     const spare = more.soft ? 600 : 1_500;
     const crowds = foes
       .filter((f) => (more.soft || !f.moving) && own.every((s) => gap(s, f) > fire.size + spare))
-      .map((f) => ({ f, under: foes.filter((x) => gap(x, f) < fire.size * 0.7).reduce((sum, x) => sum + men(x), 0) }))
+      .map((f) => ({ f, under: caughtAt(view, side, context, f, fire.size).foes }))
       .filter((c) => c.under >= (more.soft ? WORTH / 2 : WORTH))
       .sort((a, b) => b.under - a.under);
     for (const { f, under } of crowds)

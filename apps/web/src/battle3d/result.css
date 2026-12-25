@@ -1,5 +1,35 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: rules go block by block, each with its own states */
 /* The end of a battle: a painting of who decided it, and under it what the battle has cost and brought. */
+/* The word stands over the field where it will stand on the page of the count. */
+.fb .fb-finale {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding-top: max(3.4vh, env(safe-area-inset-top));
+  background: linear-gradient(rgb(18 16 14 / 62%), transparent 34%);
+}
+/* Nothing else to read or to press: who has won is all there is to see. */
+.fb-field[data-phase="over"] :is(.fb-top, .fb-news, .fb-map) {
+  visibility: hidden;
+}
+.fb-finale b {
+  font: 800 68px / 1.05 var(--serif);
+  animation: fb-finale 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes fb-finale {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-finale b {
+    animation: none;
+  }
+}
 .fb-result {
   position: absolute;
   inset: 0;

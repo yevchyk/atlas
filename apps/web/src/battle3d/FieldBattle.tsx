@@ -21,6 +21,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { sound } from "../sound/player";
 import { SoundSwitch } from "../sound/SoundSwitch";
 import { usePageStill } from "../ui/still";
+import { marksOf } from "./aim";
 import { traitOf } from "./band";
 import type { TapInfo } from "./camera";
 import { type Roster, veterans } from "./data";
@@ -48,6 +49,8 @@ import "./battle3d.css";
 const speeds = [1, 2, 4] as const;
 /** So long the eye stays on a spell, milliseconds. */
 const WATCH_MS = 5_000;
+/** The last look at the field, before the count of the fallen, milliseconds. */
+const FINALE_MS = 3_000;
 /** Seconds: a tick of a replay, and the whole of it at most. */
 const SHOT = 0.55;
 const REPLAY = 12;
@@ -105,6 +108,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   /** What was missed is being shown on the field; nothing can be ordered meanwhile. */
   const [replaying, setReplaying] = useState(false);
   const stopReplay = useRef<(() => void) | null>(null);
+  /** The count stands over the field; a battle that ends before the player's eyes shows the winners first. */
+  const [counted, setCounted] = useState(game.phase === "over");
+  const over = view.phase === "over";
+  useEffect(() => {
+    if (!over || counted) return;
+    const t = setTimeout(() => setCounted(true), FINALE_MS);
+    return () => clearTimeout(t);
+  }, [over, counted]);
   const { side } = game;
 
   /** How far the lesson has come; everything is learned from the start where there is none. */
@@ -271,6 +282,15 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     [side, map],
   );
 
+  /** The last look: at those who did the most of what decided the battle. */
+  const bow = useCallback((now: FieldView) => {
+    const [best] = now.squads
+      .filter((s) => s.side === now.winner && s.status === "line")
+      .sort((a, b) => b.kills - a.kills);
+    const body = best && scene.current?.armies.bodies.get(best.id);
+    if (body) scene.current?.camera.look(body.to.x, body.to.z, 46);
+  }, []);
+
   /** Shows the missed ticks one after another, then the field as it is now. */
   const play = useCallback(() => {
     stopReplay.current?.();
@@ -323,7 +343,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       return;
     }
     scene.current = made;
-    if (import.meta.env.DEV) Object.assign(window, { battle: game });
+    if (import.meta.env.DEV) Object.assign(window, { battle: game, field: made });
     const marks = new Tags(
       labels,
       (id) => handlers.current.touchSquad(id),
@@ -368,7 +388,8 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       return true;
     };
     made.camera.onTap = (tap) => {
-      const id = made.squadAt(tap);
+      const points = live.current.chosen.length > 0 && !live.current.group && game.phase === "fight";
+      const id = made.squadAt(tap, undefined, points ? otherSide(side) : undefined);
       if (id && !tap.other) handlers.current.touchSquad(id);
       else handlers.current.touchGround(tap);
     };
@@ -475,6 +496,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       const first = !met.current && now.squads.some((s) => s.fighting || s.shooting);
       if (first) met.current = true;
       if (live.current.rush && (first || fresh.some((n) => n.tone === "bad") || now.phase === "over")) setRush(false);
+      if (now.phase === "over") bow(now);
       setChosen((ids) => {
         const alive = ids.filter((id) =>
           now.squads.some((s) => s.id === id && s.status !== "dead" && s.status !== "gone"),
@@ -501,7 +523,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       game.onChange = null;
       game.onTrouble = null;
     };
-  }, [game, side, rules, followFight, play]);
+  }, [game, side, rules, followFight, play, bow]);
 
   useEffect(() => {
     if (news.length === 0) return;
@@ -515,6 +537,11 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
 
   /** What has just been said is seen at once, also while the battle stands still. */
   const told = useMemo(() => afterOrders(view, rules), [view, rules]);
+  /** Where the spell in the hand could fall, the best place first. */
+  const targets = useMemo(
+    () => (aim ? marksOf(view, side, roster.context, aim) : []),
+    [aim, view, side, roster.context],
+  );
   // Labels, frames and lines on the field follow the state.
   const hint: Hint | null = lesson?.touch ?? null;
   const pointed = hint && "squad" in hint ? hint.squad : null;
@@ -526,6 +553,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     made.chosen = new Set(chosen);
     marks.chosen = made.chosen;
     marks.guide = pointed;
+    marks.aims = new Map(
+      targets.map((t, i) => [
+        t.squad,
+        t.own > 0
+          ? { text: "свої поруч!", tone: "own" }
+          : { text: `накриє ${t.foes}`, tone: i === 0 ? "best" : "plain" },
+      ]),
+    );
     marks.sync(
       view.squads
         .filter((s) => s.status !== "dead" && s.status !== "gone")
@@ -563,8 +598,15 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     const reach = giftOf(lead?.hero ?? null, rules)?.reach ?? 0;
     if (lead && reach > 0)
       lines.push({ points: circle(m(lead), reach / 100), color: giftColor, dashed: true, arrow: false });
+    // How far the hand of the hero reaches, and how wide the spell falls on the best place.
+    const rule = aim ? rules.spells[aim] : undefined;
+    if (lead && rule?.aim === "place")
+      lines.push({ points: circle(m(lead), rules.mana.reach / 100), color: giftColor, dashed: true, arrow: false });
+    const [best] = targets;
+    if (rule && best)
+      lines.push({ points: circle(m(best.at), rule.size / 100), color: fireColor, dashed: false, arrow: false });
     made.lines = lines;
-  }, [view, told, chosen, peek, progress, troops, rules, side, map, game, pointed]);
+  }, [view, told, chosen, peek, progress, troops, rules, side, map, game, pointed, aim, targets]);
 
   // The field is framed by what the panels at the bottom leave of the screen.
   const bottom = useRef<HTMLDivElement>(null);
@@ -615,6 +657,13 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
     [game],
   );
   flyTo.current = fly;
+  /** Nobody aims at what cannot be seen: the eye goes to the best place for a spell. */
+  const seek = (spell: SpellId) => {
+    const [best] = marksOf(view, side, roster.context, spell);
+    const [made, hero] = [scene.current, first?.id];
+    const [from, to] = [hero && made?.armies.bodies.get(hero), best && made?.armies.bodies.get(best.squad)];
+    if (made && best && from && to && !made.inSight(best.squad)) made.camera.frame(to, from);
+  };
   // The eye goes to whoever the lesson is about, and to whom they face: the words are about both.
   useEffect(() => {
     if (pointed && lessonId) fly(pointed);
@@ -772,6 +821,7 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
                   // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.
                   if (aim === s && rules.spells[s]?.aim === "hero") give({ type: "cast", spell: s });
                   setAim((now) => (now === s ? null : s));
+                  if (aim !== s) seek(s);
                 }}
                 onOrder={give}
                 onClose={() => {
@@ -823,7 +873,14 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
               </div>
             )}
           </div>
-          {view.phase === "over" && (
+          {over && !counted && (
+            <button type="button" className="fb-finale" onClick={() => setCounted(true)}>
+              <b className={`ui-cast ${view.winner === otherSide(side) ? "steel" : ""}`}>
+                {view.winner === side ? "Перемога" : view.winner === "draw" ? "Нічия" : "Поразка"}
+              </b>
+            </button>
+          )}
+          {over && counted && (
             <Result
               view={view}
               side={side}
@@ -1034,6 +1091,7 @@ const circle = ([x, z]: readonly [number, number], r: number): Way["points"] =>
     return [x + Math.cos(a) * r, z + Math.sin(a) * r] as const;
   });
 const giftColor = "#e8c46a";
+const fireColor = "#ff8a3a";
 
 function Peek({ squad, roster, onClose }: { squad: Squad | undefined; roster: Roster; onClose: () => void }) {
   if (!squad) return null;

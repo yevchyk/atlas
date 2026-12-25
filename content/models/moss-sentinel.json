@@ -7,7 +7,7 @@
   "human": {
     "build": {
       "sex": "male",
-      "height": 4.6,
+      "height": 6.8,
       "bulk": 1.75,
       "shoulders": 1.5,
       "arms": 1.4,
@@ -28,10 +28,10 @@
     }
   },
   "palette": {
-    "skin": "#5a4a35",
-    "hair": "#5d7434",
-    "cloth": "#4d6330",
-    "cloth2": "#6d8040",
+    "skin": "#74634a",
+    "hair": "#8d6a28",
+    "cloth": "#7a5a26",
+    "cloth2": "#a9772f",
     "bone": "#7a684c",
     "wood": "#5a4632",
     "glow": "#ffd76a"

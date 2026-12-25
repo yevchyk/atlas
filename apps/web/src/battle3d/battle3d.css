@@ -152,6 +152,31 @@
 .fb-tag.chosen .fb-tag-cloth::before {
   color: #7a4d12;
 }
+/* What the spell in the hand would do here. */
+.fb-tag-aim {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 3px);
+  translate: -50% 0;
+  padding: 3px 7px 4px;
+  border-radius: 3px;
+  background: #211b16e0;
+  color: #f3e6cf;
+  font: 700 13px / 1 var(--serif);
+  white-space: nowrap;
+}
+.fb-tag-aim[hidden] {
+  display: none;
+}
+.fb-tag-aim[data-tone="best"] {
+  background: #c8622a;
+  color: #fff4dc;
+  font-size: 15px;
+}
+.fb-tag-aim[data-tone="own"] {
+  background: #5d5750e0;
+  color: #ffb9a4;
+}
 .fb .fb-far {
   position: absolute;
   z-index: 3000;
@@ -560,7 +585,8 @@
     transform 0.15s,
     border-color 0.15s;
 }
-.fb-card img {
+/* The face; small signs inside are laid out by themselves. */
+.fb-card > img {
   position: absolute;
   inset: 4px;
   width: calc(100% - 8px);

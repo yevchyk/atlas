@@ -5,7 +5,7 @@
   "kind": "monster",
   "beast": {
     "species": "boar",
-    "size": 2.1,
+    "size": 2.4,
     "bulk": 1.15,
     "spikes": "quills",
     "horns": "none"

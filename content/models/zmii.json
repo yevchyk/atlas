@@ -5,7 +5,7 @@
   "kind": "monster",
   "beast": {
     "species": "wyrm",
-    "size": 2.6,
+    "size": 3.3,
     "heads": 3,
     "wings": "membrane",
     "wingSpan": 1.15,

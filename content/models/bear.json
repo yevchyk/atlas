@@ -5,7 +5,7 @@
   "kind": "monster",
   "beast": {
     "species": "bear",
-    "size": 1.7,
+    "size": 2.1,
     "bulk": 1.15
   },
   "palette": {

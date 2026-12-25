@@ -247,8 +247,11 @@ export class FieldScene {
     );
   }
 
-  /** The squad under a finger: the closest one within a fingertip. */
-  squadAt(tap: Pick<TapInfo, "x" | "y" | "ground">, side?: FieldSide): string | null {
+  /**
+   * The squad under a finger: the closest one within a fingertip. `prefer` wins against a neighbour of the other
+   * side that is as close: with a squad in the hand one points at an enemy.
+   */
+  squadAt(tap: Pick<TapInfo, "x" | "y" | "ground">, side?: FieldSide, prefer?: FieldSide): string | null {
     let best: string | null = null;
     let least = Number.POSITIVE_INFINITY;
     const box = this.o.canvas.getBoundingClientRect();
@@ -271,8 +274,9 @@ export class FieldScene {
         ((1 - this.point.y) / 2) * box.height + box.top - 22 - tap.y,
       );
       const score = Math.min(near / reach, pixels / 34, label / 30);
-      if (score < 1 && score < least) {
-        least = score;
+      const wish = prefer && b.side !== prefer ? score * 2 : score;
+      if (score < 1 && wish < least) {
+        least = wish;
         best = b.id;
       }
     }

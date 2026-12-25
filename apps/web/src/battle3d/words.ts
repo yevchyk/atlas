@@ -122,11 +122,10 @@ export function newsOf(
         squad: null,
       };
     case "cast":
-      return {
-        text: `${event.side === side ? "Ти" : "Ворог"}: ${spells[event.spell]?.name ?? event.spell}`,
-        tone: event.side === side ? "good" : "bad",
-        squad: event.squad,
-      };
+      // The own spells are seen where they fall.
+      return event.side === side
+        ? null
+        : { text: `Ворог: ${spells[event.spell]?.name ?? event.spell}`, tone: "bad", squad: event.squad };
     case "condition":
       return about(
         event.squad,

@@ -199,6 +199,8 @@ export class Armies {
   /** Seconds one tick lasts on the screen and how much of it has passed. */
   private span = 2;
   private passed = 0;
+  /** Who has won: they shout for as long as anybody looks. */
+  private joy: FieldSide | null = null;
 
   constructor(private readonly o: ArmiesOptions) {
     this.half = o.grid.map.size / 200;
@@ -550,6 +552,9 @@ export class Armies {
       const kind =
         e.spell === "fire-rain" ? "fire" : e.spell === "regrowth" || e.spell === "rally-call" ? "heal" : "magic";
       if (e.spell !== "fog") puffs.burst(kind, 22, x, 1, z, 7, 1.5);
+    } else if (e.type === "over" && e.winner !== "draw") {
+      this.joy = e.winner;
+      for (const b of this.bodies.values()) if (b.side === e.winner && b.squad.status === "line") this.cheer(b);
     }
   }
 
@@ -700,7 +705,8 @@ export class Armies {
           this.shoot(b, s, b.aim, clips.shoot.seconds * 0.55);
         } else if (!busy) this.play(s, "idle", s.dye * 3);
       } else if (!busy) {
-        if (b.foe && !fleeing && Math.random() < dt * 0.12) this.play(s, "cheer");
+        const loud = this.joy === b.side ? 0.9 : b.foe ? 0.12 : 0;
+        if (!fleeing && Math.random() < dt * loud) this.play(s, "cheer");
         else this.play(s, "idle", s.dye * 3);
       }
     }

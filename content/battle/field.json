@@ -75,7 +75,7 @@
     "shaken": 30
   },
   "defeatPercent": 30,
-  "mana": { "start": 40, "cap": 100, "ticksPerPoint": 2, "reach": 12000 },
+  "mana": { "start": 60, "cap": 100, "ticksPerPoint": 2, "reach": 12000 },
   "spells": {
     "fire-rain": {
       "name": "Вогняний дощ",

@@ -5,7 +5,7 @@
   "kind": "monster",
   "beast": {
     "species": "tur",
-    "size": 1.7,
+    "size": 2.2,
     "bulk": 1.15,
     "horns": "long",
     "tack": "ram"

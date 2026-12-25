@@ -16,6 +16,7 @@ interface Tag {
   root: HTMLButtonElement;
   count: HTMLElement;
   morale: HTMLElement;
+  aim: HTMLElement;
   text: string;
   y: number;
   /** How many were seen the last time, and how many have fallen since the last number over the squad. */
@@ -30,6 +31,15 @@ const TALL = 45;
 const NOTED = 4;
 /** A blow that takes so much of a squad at once is a hard one, percent. */
 const HARD = 15;
+/** Nearer than this nobody counts metres. */
+const CLOSE = 20;
+
+/** What the spell in the hand would do to those around a squad. */
+export interface TagAim {
+  text: string;
+  /** The best place of all, or one where friends would be hurt too. */
+  tone: "best" | "plain" | "own";
+}
 
 /**
  * Labels over squads: a class icon, how many are left and their morale. They move every frame,
@@ -41,6 +51,8 @@ export class Tags {
   chosen = new Set<string>();
   /** The one a lesson is about. */
   guide: string | null = null;
+  /** While a spell is aimed: what it would do, by squad. */
+  aims: ReadonlyMap<string, TagAim> = new Map();
 
   private far: { root: HTMLButtonElement; arrow: HTMLElement; text: HTMLElement; id: string } | null = null;
 
@@ -70,7 +82,7 @@ export class Tags {
     far.root.hidden = !place;
     if (!place) return;
     far.id = place.id;
-    const text = `Ворог ${place.metres} м`;
+    const text = place.metres < CLOSE ? "Ворог поруч" : `Ворог ${place.metres} м`;
     if (far.text.textContent !== text) far.text.textContent = text;
     far.arrow.style.transform = `rotate(${place.angle.toFixed(2)}rad)`;
     far.root.style.transform = `translate(${place.x.toFixed(1)}px, ${place.y.toFixed(1)}px) translate(-50%, -50%)`;
@@ -81,7 +93,7 @@ export class Tags {
     root.type = "button";
     root.className = `fb-tag ${info.own ? "own" : "foe"}${info.named ? " named" : ""}`;
     root.setAttribute("aria-label", info.name);
-    root.innerHTML = `<span class="fb-tag-cloth">${info.icon}<b></b><span class="fb-tag-morale"><i></i></span></span>`;
+    root.innerHTML = `<span class="fb-tag-cloth">${info.icon}<b></b><span class="fb-tag-morale"><i></i></span></span><em class="fb-tag-aim" hidden></em>`;
     root.addEventListener("click", (e) => {
       e.stopPropagation();
       this.onTap(id);
@@ -92,6 +104,7 @@ export class Tags {
       root,
       count: find("b"),
       morale: find("i"),
+      aim: find("em"),
       text: "",
       y: 0,
       seen: info.count,
@@ -110,7 +123,8 @@ export class Tags {
       const mood =
         squad.status === "fleeing" ? "fleeing" : squad.morale < 3000 ? "shaken" : squad.fighting ? "fighting" : "calm";
       const lit = squad.status === "line" && zealOf(battle, squad).blows > 0;
-      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${lit}|${this.chosen.has(squad.id)}|${this.guide === squad.id}`;
+      const aim = this.aims.get(squad.id);
+      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${lit}|${this.chosen.has(squad.id)}|${this.guide === squad.id}|${aim?.text}|${aim?.tone}`;
       if (text === tag.text) continue;
       tag.text = text;
       tag.count.textContent = String(i.count);
@@ -120,6 +134,11 @@ export class Tags {
       tag.root.classList.toggle("guide", this.guide === squad.id);
       tag.root.classList.toggle("lead", squad.hero !== null);
       tag.root.classList.toggle("lit", lit);
+      tag.aim.hidden = !aim;
+      if (aim) {
+        tag.aim.textContent = aim.text;
+        tag.aim.dataset.tone = aim.tone;
+      }
     }
   }
 

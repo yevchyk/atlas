@@ -99,9 +99,6 @@
   display: grid;
   filter: drop-shadow(0 1px 2px #000);
 }
-.fb-card-zeal img {
-  position: static;
-}
 .fb .fb-card[data-zeal="lit"] {
   box-shadow:
     0 0 0 2px #ffb347,
