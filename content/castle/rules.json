@@ -7,7 +7,13 @@
   "publicResolution": 8,
   "presence": { "maxLocationAgeMinutes": 5, "placeMaxCellSteps": 0 },
   "startingBuildings": { "town-hall": 1 },
-  "construction": { "parallel": 1, "cancelRefundShare": 0.5, "requiresPresence": false, "presenceMaxCellSteps": 2 },
+  "construction": {
+    "parallel": 1,
+    "cancelRefundShare": 0.5,
+    "helpers": { "levels": 4, "minutes": 1 },
+    "requiresPresence": false,
+    "presenceMaxCellSteps": 2
+  },
   "income": {
     "baseStorage": { "gold": 2000 },
     "collectRequiresPresence": false,

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   type FieldContext,
   type NightPlan,
@@ -44,6 +45,8 @@ import type { TileSource } from "./tiles";
 export const NIGHT_REF = "night";
 /** So many ticks are played before other players get their turn at the server. */
 const BREATH = 4;
+/** So many forecasts are kept: a castle is looked at far more often than it changes. */
+const FORESEEN = 300;
 
 interface Result {
   worth: number;
@@ -116,6 +119,39 @@ async function playNight(map: FieldMap, scenario: FieldScenario, seed: number, c
     await new Promise((resolve) => setImmediate(resolve));
   }
   return battle;
+}
+
+const foreseen = new Map<string, Promise<number>>();
+
+/**
+ * How often the castle holds against this horde, as everything stands now. The nights that are rehearsed are not
+ * the one that comes: that one has a seed of its own.
+ */
+function rehearse(map: FieldMap, scenario: FieldScenario, tries: number, context: FieldContext): Promise<number> {
+  const kinds = [...scenario.attacker.squads, ...scenario.defender.squads].map((s) => context.troops[s.troop]);
+  const key = createHash("sha1")
+    .update(JSON.stringify([map.id, scenario, kinds, tries]))
+    .digest("base64");
+  const known = foreseen.get(key);
+  // Asked for again: it is the last one to be forgotten.
+  foreseen.delete(key);
+  const held =
+    known ??
+    (async () => {
+      let nights = 0;
+      for (let i = 0; i < tries; i++) {
+        const battle = await playNight(map, scenario, seedFromString(`rehearsal:${i}`), context);
+        if (battle.winner !== "attacker") nights += 1;
+      }
+      return nights;
+    })();
+  foreseen.set(key, held);
+  held.catch(() => foreseen.delete(key));
+  for (const old of foreseen.keys()) {
+    if (foreseen.size <= FORESEEN) break;
+    foreseen.delete(old);
+  }
+  return held;
 }
 
 /**
@@ -253,17 +289,27 @@ export async function planNight(
   await settle(pool, tiles, castle, now, log);
   const [night, last, context] = [nextNight(now, rules), await latest(pool, castle.id), await contextOf(pool)];
   const wave = nextWave(last, rules);
-  const { horde, scenario } = await scenarioFor(pool, tiles, castle, night, wave, context, log);
+  const { hold, horde, scenario } = await scenarioFor(pool, tiles, castle, night, wave, context, log);
+  const tries = rules.rehearsals;
+  const held = await rehearse(hold.place.map, scenario, tries, context);
   const squads = scenario.attacker.squads.map(({ troop, count }) => ({
     troop,
     count: count ?? context.troops[troop]?.count ?? 1,
   }));
   return {
     strikesAt: new Date(night.strikesAt).toISOString(),
-    horde: { name: horde.name, about: horde.about, advice: horde.advice, doctrine: horde.doctrine, squads },
+    horde: {
+      name: horde.name,
+      way: horde.way,
+      about: horde.about,
+      advice: horde.advice,
+      doctrine: horde.doctrine,
+      squads,
+    },
     format: rules.format,
     worth: Math.round(worthOf(squads, context)),
     own: Math.round(worthOf(scenario.defender.squads, context)),
+    odds: { held, tries },
     held: last?.held ?? 0,
     loot: nightLoot(wave, rules),
     staysIn: rules.joins.every - ((last?.held ?? 0) % rules.joins.every),

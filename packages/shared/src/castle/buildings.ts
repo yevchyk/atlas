@@ -18,6 +18,14 @@ export interface ConstructionRules {
   parallel: number;
   /** Share of the cost given back when a construction is cancelled. */
   cancelRefundShare: number;
+  /** While all levels of a castle together are fewer than `levels`, neighbours help: nothing takes over `minutes`. */
+  helpers?: { levels: number; minutes: number } | undefined;
+}
+
+/** How long a level takes in this castle. */
+export function buildMinutes(minutes: number, levels: BuildingLevels, { helpers }: ConstructionRules): number {
+  const grown = Object.values(levels).reduce((sum, level) => sum + level, 0);
+  return helpers && grown < helpers.levels ? Math.min(minutes, helpers.minutes) : minutes;
 }
 
 /**
@@ -74,7 +82,8 @@ export function planBuild(
   const current = levels[buildingId] ?? 0;
   const next = building.levels[current];
   if (!next) return { plan: null, problem: "max_level" };
-  const plan: BuildPlan = { building: buildingId, level: current + 1, cost: { ...next.cost }, minutes: next.minutes };
+  const minutes = buildMinutes(next.minutes, levels, rules);
+  const plan: BuildPlan = { building: buildingId, level: current + 1, cost: { ...next.cost }, minutes };
   if (running.some((item) => item.building === buildingId)) return { plan, problem: "already_building" };
   const missing: BuildingLevels = {};
   for (const [id, needed] of Object.entries(next.requires)) {
@@ -142,7 +151,12 @@ export function buildingStatuses(
           }
         : null,
       next: next
-        ? { level: level + 1, cost: { ...next.cost }, minutes: next.minutes, requires: { ...next.requires } }
+        ? {
+            level: level + 1,
+            cost: { ...next.cost },
+            minutes: buildMinutes(next.minutes, levels, rules),
+            requires: { ...next.requires },
+          }
         : null,
       problem: check.problem,
       missing: (check.problem === "requirements" && check.missing) || {},

@@ -97,18 +97,19 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       const started = await startBuilding(db.pool, player, "storage", T0);
       expect(building(started, "storage")).toMatchObject({
         level: 0,
-        construction: { level: 1, finishesAt: new Date(T0 + 30 * MINUTE).toISOString() },
+        // The castle is young: the neighbours help.
+        construction: { level: 1, finishesAt: new Date(T0 + MINUTE).toISOString() },
       });
       const after = await getBalances(db.pool, player);
       expect(before.gold - after.gold).toBe(800);
       expect(before.wood - after.wood).toBe(10);
 
-      expect(building(await getCastleBuildings(db.pool, player, T0 + 29 * MINUTE), "storage")?.level).toBe(0);
+      expect(building(await getCastleBuildings(db.pool, player, T0 + MINUTE / 2), "storage")?.level).toBe(0);
       // Nothing ran in between: reading after the finish time already shows the new level.
-      const done = await getCastleBuildings(db.pool, player, T0 + 30 * MINUTE);
+      const done = await getCastleBuildings(db.pool, player, T0 + MINUTE);
       expect(building(done, "storage")).toMatchObject({ level: 1, construction: null });
       // The next write folds it into the stored levels.
-      await startBuilding(db.pool, player, "market", T0 + 31 * MINUTE);
+      await startBuilding(db.pool, player, "market", T0 + 2 * MINUTE);
       const { rows } = await db.pool.query(
         "SELECT building, level FROM castle_buildings b JOIN castles c ON c.id = b.castle_id WHERE c.owner_id = $1 ORDER BY building",
         [player],
@@ -122,8 +123,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
     it("checks requirements and builds one thing at a time", async () => {
       const player = await castleOwner("Нетерплячий");
       await startBuilding(db.pool, player, "storage", T0);
-      await expectError(startBuilding(db.pool, player, "market", T0 + MINUTE), "busy");
-      const later = T0 + 30 * MINUTE;
+      await expectError(startBuilding(db.pool, player, "market", T0 + MINUTE / 2), "busy");
+      const later = T0 + MINUTE;
       const error = await startBuilding(db.pool, player, "storage", later).catch((e: unknown) => e);
       expect(error).toMatchObject({ code: "requirements", details: { missing: { "town-hall": 2 } } });
     }, 60_000);
@@ -131,8 +132,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
     it("charges once when asked twice", async () => {
       const player = await castleOwner("Двічі");
       await startBuilding(db.pool, player, "grove-dwelling-1", T0);
-      await startBuilding(db.pool, player, "grove-dwelling-1", T0 + MINUTE);
-      await Promise.all([1, 2, 3].map(() => startBuilding(db.pool, player, "grove-dwelling-1", T0 + 2 * MINUTE)));
+      await startBuilding(db.pool, player, "grove-dwelling-1", T0 + MINUTE / 4);
+      await Promise.all([1, 2, 3].map(() => startBuilding(db.pool, player, "grove-dwelling-1", T0 + MINUTE / 2)));
       const charges = (await getLedger(db.pool, player)).filter(
         (e) => e.reason === "building" && e.resource === "gold",
       );
@@ -150,7 +151,7 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       const player = await castleOwner("Передумав");
       const before = await getBalances(db.pool, player);
       await startBuilding(db.pool, player, "market", T0);
-      const { refund, castle } = await cancelBuilding(db.pool, player, "market", T0 + MINUTE);
+      const { refund, castle } = await cancelBuilding(db.pool, player, "market", T0 + MINUTE / 2);
       expect(refund).toEqual({ gold: 500, wood: 5 });
       expect(building(castle, "market")).toMatchObject({ level: 0, construction: null });
       const after = await getBalances(db.pool, player);
@@ -182,12 +183,12 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
     it("pays the new rate from the moment the town hall is finished", async () => {
       const player = await castleOwner("Мер");
       await startBuilding(db.pool, player, "town-hall", T0);
-      // 2 h at 500 a day, then 10 h at 1000 a day.
+      // A minute at 500 a day while the neighbours build, then almost 12 h at 1000 a day.
       const view = await getCastleBuildings(db.pool, player, T0 + 12 * HOUR);
       expect(view.income.perDay).toEqual({ gold: 1000 });
-      expect(view.income.stored.gold).toBeCloseTo((2 * 500 + 10 * 1000) / 24, 6);
+      expect(view.income.stored.gold).toBeCloseTo((500 / 60 + (12 - 1 / 60) * 1000) / 24, 6);
       const { collected } = await collectCastleIncome(db.pool, player, T0 + 12 * HOUR);
-      expect(collected).toEqual({ gold: 458 });
+      expect(collected).toEqual({ gold: 499 });
     }, 60_000);
 
     it("recruits permanent cards from the dwellings, as many as have grown", async () => {

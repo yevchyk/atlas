@@ -14,7 +14,7 @@ import type {
   NightReplay,
   NightView,
 } from "@atlas/battle/field";
-import type { Army, ArmyView, FieldMap, LatLng, NoteView, PlayerNation, WildView } from "@atlas/shared";
+import type { Army, ArmyView, FieldMap, LatLng, NoteView, PlayerNation, WalletChanges, WildView } from "@atlas/shared";
 import { api } from "../../api";
 import type { OwnFighter } from "../data";
 
@@ -43,6 +43,7 @@ export const server = {
   battle: async (id: string, since: number) => (await api<Battle>(`/field/battles/${id}?since=${since}`)).battle,
   stage: (id: string) => api<FieldStageReply>(`/field/battles/${id}/stage`),
   street: async () => (await api<{ map: FieldMap }>("/field/first")).map,
+  lesson: async () => (await post<{ loot: WalletChanges }>("/field/first")).loot,
   lair: async (id: string) => (await api<{ lair: LairPreview }>(`/field/lairs/${encodeURIComponent(id)}`)).lair,
   attackLair: async (id: string, attack: LairAttack) =>
     (await post<Battle>(`/field/lairs/${encodeURIComponent(id)}`, attack)).battle,

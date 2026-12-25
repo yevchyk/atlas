@@ -17,7 +17,8 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
 const read = (file: string) => JSON.parse(readFileSync(resolve(repoRoot, file), "utf8"));
 const all: Building[] = (read("content/buildings.json") as unknown[]).map((b) => buildingSchema.parse(b));
 const rules = castleRulesSchema.parse(read("content/castle/rules.json"));
-const construction = rules.construction;
+/** Without the neighbours, who help only a young castle. */
+const { helpers, ...construction } = rules.construction;
 
 describe("content/castle/rules.json starting buildings", () => {
   it("names existing common buildings at levels they have", () => {
@@ -26,6 +27,21 @@ describe("content/castle/rules.json starting buildings", () => {
       expect(building?.faction).toBeUndefined();
       expect(level).toBeLessThanOrEqual(building?.levels.length ?? 0);
     }
+  });
+});
+
+describe("neighbours", () => {
+  const minutes = (levels: Record<string, number>) =>
+    planBuild("storage", "iron-guild", all, levels, [], { ...construction, helpers }).plan?.minutes;
+
+  it("build the first houses of a castle within a minute, and leave when it has grown", () => {
+    expect(minutes({ "town-hall": 1 })).toBe(1);
+    expect(minutes({ "town-hall": 1, market: 1, infirmary: 1 })).toBe(1);
+    expect(minutes({ "town-hall": 1, market: 1, infirmary: 1, "iron-workshop-1": 1 })).toBe(30);
+    const [status] = buildingStatuses("iron-guild", all, { "town-hall": 1 }, [], { ...construction, helpers }).filter(
+      (b) => b.id === "market",
+    );
+    expect(status?.next?.minutes).toBe(1);
   });
 });
 

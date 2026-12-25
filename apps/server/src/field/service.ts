@@ -44,6 +44,8 @@ import {
   type PlayerNation,
   seedFromString,
   squadsWorth,
+  stakedLoot,
+  stakeOf,
   takeFromArmy,
   type WalletChanges,
 } from "@atlas/shared";
@@ -77,6 +79,8 @@ export interface FieldBattleRow extends StageRow {
   target: string | null;
   /** Who leads the player's side: `captain` or a hero card. */
   leader: string | null;
+  /** What was staked on a ready battle. */
+  stake: string | null;
   side: FieldSide;
   army: "own" | "scenario";
   sent: Army;
@@ -352,7 +356,10 @@ const addUp = (a: WalletChanges, b: WalletChanges): WalletChanges => {
 async function prizeOf(client: PoolClient, row: FieldBattleRow): Promise<{ loot: WalletChanges; xp: number }> {
   const { campaign } = loadFieldContent();
   const { format } = row.state;
-  if (row.kind !== "lair") return { loot: campaign.rewards[format] ?? {}, xp: campaign.leaders.xp[format] };
+  if (row.kind !== "lair") {
+    const loot = stakedLoot(campaign.rewards[format] ?? {}, stakeOf(campaign, row.stake));
+    return { loot, xp: campaign.leaders.xp[format] };
+  }
   const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
   const level = rows[0]?.level ?? 1;
   return { loot: lairLoot({ id: row.target ?? "", level }, campaign.lair), xp: lairLevel(campaign.lair, level).xp };
@@ -521,6 +528,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     if (beast) row.result.joined = beast;
     back = addToArmy(back, row.result.joined);
 
+    if (row.kind === "scenario" && stakeOf(campaign, row.stake).loot > 100) row.result.stake = row.stake ?? "";
     if (row.kind === "lair" && row.target) await clearObject(client, row.target, row.player_id);
     const beasts = await wildKinds(client);
     const first = firsts.filter((troop) => beasts.has(troop));

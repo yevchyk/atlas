@@ -29,6 +29,7 @@ import {
   nextBattle,
   type PlayerNation,
   type SquadBand,
+  stakeOf,
   type Terrain,
   takeFromArmy,
   troopWorth,
@@ -130,6 +131,8 @@ interface Launch {
   seed: number;
   /** The player's own fighters; null for a try-out with the army of the scenario. */
   own: { squads: SentSquads; leader: string | undefined } | null;
+  /** What the player has staked on a ready battle. */
+  stake?: string | null;
   /** Something that must happen together with the start, under its locks: a siege is paid for, its defenders called. */
   prepare?: (client: PoolClient, battleId: string) => Promise<Prepared>;
 }
@@ -191,8 +194,8 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
     const { battle } = startScenario(plan.map, scenario, context, id, plan.seed);
     const { rows } = await client.query<FieldBattleRow>(
       `INSERT INTO field_battles (id, player_id, kind, target, scenario, plan, place_id, side, army, sent, leader, state,
-         owner_id, owner_sent)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
+         owner_id, owner_sent, stake)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
       [
         id,
         playerId,
@@ -208,6 +211,7 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
         JSON.stringify(battle),
         prepared?.owner.id ?? null,
         prepared ? JSON.stringify(prepared.owner.sent) : null,
+        plan.stake ?? null,
       ],
     );
     return rows[0] as FieldBattleRow;
@@ -222,12 +226,14 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
   const base = scenarioOf({ scenario: start.scenario, plan: null });
   const context = await contextOf(pool);
   const seed = newSeed();
+  const stake = stakeOf(campaign, start.stake);
   let scenario: FieldScenario = { ...base, format: start.format ?? base.format };
   if (start.army === "own") {
     const foe = otherSide(scenario.player);
     const spread = createRng(seed).int(-campaign.foeSpread, campaign.foeSpread);
     const { foeShare } = nextBattle(campaign, await battlesFought(pool, playerId));
-    const worth = (worthOf(start.squads, context.troops) * base.foeShare * foeShare * (100 + spread)) / 1_000_000;
+    const usual = (worthOf(start.squads, context.troops) * base.foeShare * foeShare * (100 + spread)) / 1_000_000;
+    const worth = (usual * stake.foe) / 100;
     scenario = {
       ...scenario,
       [foe]: { ...scenario[foe], squads: enemyOfWorth(scenario[foe].squads, context.troops, worth) },
@@ -242,6 +248,7 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
     placeId: null,
     seed,
     own: start.army === "own" ? { squads: start.squads, leader: start.leader } : null,
+    stake: start.army === "own" ? stake.id : null,
   });
 }
 

@@ -134,11 +134,30 @@ describe.skipIf(!hasTestDatabase)("the night horde", () => {
     expect(body.plan.held).toBe(0);
   });
 
+  it("rehearses the night: walls that cannot hold are told so in the evening", async () => {
+    const owner = await lord({ gold: 5_000 });
+    setDevClockOffset(dawn - Date.now());
+    const plan = async () => (await owner.call<{ plan: NightPlan }>("GET", "/field/night/plan")).body.plan;
+    const calm = await plan();
+    expect(calm.odds.tries).toBe(rules.rehearsals);
+    expect(calm.odds.held).toBeLessThanOrEqual(calm.odds.tries);
+    await db.pool.query(
+      `INSERT INTO castle_nights (castle_id, night, horde, wave, held, result, seed)
+       SELECT id, $2, 'wolves', 22, 23, '{}', 1 FROM castles WHERE owner_id = $1
+       ON CONFLICT (castle_id, night) DO UPDATE SET wave = 22, held = 23`,
+      [owner.id, lastNight(dawn, rules).date],
+    );
+    expect(await plan()).toMatchObject({ odds: { held: 0, tries: rules.rehearsals } });
+    // The same walls and the same horde: the same word.
+    expect((await plan()).odds.held).toBe(0);
+  });
+
   it("tells in the evening who comes, and the same horde comes at night", async () => {
     const owner = await lord();
     setDevClockOffset(dawn - Date.now());
     const { body } = await owner.call<{ plan: NightPlan }>("GET", "/field/night/plan");
     expect(body.plan.horde.squads.length).toBeGreaterThan(1);
+    expect(body.plan.horde.way.length).toBeGreaterThan(5);
     expect(body.plan.held).toBe(1);
     expect(Date.parse(body.plan.strikesAt)).toBeGreaterThan(dawn);
     setDevClockOffset(dawn + DAY - Date.now());

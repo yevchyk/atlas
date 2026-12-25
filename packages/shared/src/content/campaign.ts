@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WalletChanges } from "../economy/wallet";
 import type { TroopDwelling, TroopWilds } from "./dwellings";
 import { battleFormatIds, leaderSkills, type SpellId, type Troop, troopClassIds, troopTraitIds } from "./field";
 import { modelRecipeSchema, nationSchema } from "./models";
@@ -46,6 +47,24 @@ export const campaignSchema = z
     rewards: z.object(
       Object.fromEntries(battleFormatIds.map((id) => [id, amounts])) as Record<BattleFormat, typeof amounts>,
     ),
+    /**
+     * What a player may stake on a ready battle, the calm one first: how strong the enemy is and how much the
+     * victory pays, both in percent of the usual.
+     */
+    stakes: z
+      .array(
+        z
+          .object({
+            id: idSchema,
+            name: z.string().min(1).max(24),
+            foe: z.number().int().min(100).max(300),
+            loot: z.number().int().min(100).max(1000),
+          })
+          .strict(),
+      )
+      .min(1),
+    /** The captain's gift to whoever has won the first battle; given once. */
+    lesson: amounts,
     /** Practice battles (scenarios with the own army) that pay in one day; further ones only teach. */
     paidDrillsPerDay: z.number().int().min(0),
     leaders: z
@@ -171,6 +190,16 @@ export const campaignSchema = z
   .strict();
 type BattleFormat = (typeof battleFormatIds)[number];
 export type Campaign = z.infer<typeof campaignSchema>;
+export type Stake = Campaign["stakes"][number];
+
+/** The stake a player has named, or the calm one. */
+export const stakeOf = ({ stakes }: Pick<Campaign, "stakes">, id?: string | null): Stake =>
+  stakes.find((s) => s.id === id) ?? (stakes[0] as Stake);
+
+/** What a victory pays at a stake. */
+export function stakedLoot(loot: Readonly<WalletChanges>, stake: Pick<Stake, "loot">): WalletChanges {
+  return Object.fromEntries(Object.entries(loot).map(([id, n]) => [id, Math.round(((n ?? 0) * stake.loot) / 100)]));
+}
 
 /** The spells a leader knows at this level, and the next one with the level that teaches it. */
 export function spellsKnown(

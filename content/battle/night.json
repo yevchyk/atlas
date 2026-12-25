@@ -1,11 +1,12 @@
 {
-  "note": "The night horde: while the owner sleeps it comes to their castle, and in the morning they see whether the walls held. Everybody meets the same horde on one night; its strength grows with every night held in a row (`worth`) and falls back after a defeat. Nobody dies and nothing is carried away: what the horde breaks stays broken. Set `enabled` to false and the nights are quiet.",
+  "note": "The night horde: while the owner sleeps it comes to their castle, and in the morning they see whether the walls held. Everybody meets the same horde on one night; its strength grows with every night held in a row (`worth`) and falls back after a defeat. Nobody dies and nothing is carried away: what the horde breaks stays broken. The watch rehearses the coming night `rehearsals` times and tells how it may go. Set `enabled` to false and the nights are quiet.",
   "enabled": true,
   "timeZone": "Europe/Kyiv",
   "strikesAt": 3,
   "tellsAt": 8,
   "awakeDays": 3,
   "format": "quick",
+  "rehearsals": 5,
   "worth": { "first": 350, "step": 80, "most": 2600 },
   "keepShare": 50,
   "loot": { "gold": 100, "wood": 1, "ore": 1 },
@@ -16,6 +17,7 @@
     {
       "id": "wolves",
       "name": "Вовча ніч",
+      "way": "оббігають стіну з краю",
       "about": "Швидкі й голодні. Оббігають стіну там, де вона кінчається.",
       "advice": "Замкни паркан без щілин.",
       "doctrine": "aggressive",
@@ -24,6 +26,7 @@
     {
       "id": "witches",
       "name": "Відьмин шабаш",
+      "way": "летять, паркан не спинить",
       "about": "Летять понад стінами просто в двір.",
       "advice": "Паркан не допоможе. Став вежі та стрільців.",
       "doctrine": "aggressive",
@@ -32,6 +35,7 @@
     {
       "id": "breakers",
       "name": "Важка хода",
+      "way": "ламають мури",
       "about": "Повільні, зате ламають усе, що стоїть.",
       "advice": "Гармати, рови й друга лінія паркану виграють час.",
       "doctrine": "aggressive",
@@ -40,6 +44,7 @@
     {
       "id": "flood",
       "name": "Чортів потоп",
+      "way": "сунуть юрбою",
       "about": "Їх забагато, щоб рахувати. Дух у них слабкий.",
       "advice": "Пастки й рови ламають перший натиск.",
       "doctrine": "aggressive",

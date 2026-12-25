@@ -7,6 +7,7 @@ import { chooseNation, getArmy } from "../army/service";
 import { createSession, SESSION_COOKIE } from "../auth/sessions";
 import { loadConfig } from "../config";
 import type { Pool } from "../db/pool";
+import { getBalances } from "../economy/wallet";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { goldBesideLevels } from "../test/gold";
 import { loadFieldContent } from "./content";
@@ -179,6 +180,45 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     expect(wins).toBeGreaterThan(0);
     expect(cards).toBeLessThanOrEqual(wins);
   }, 20_000);
+
+  it("meets whoever stakes more with a stronger enemy, and pays them more", async () => {
+    const { id } = await player();
+    const { campaign } = loadFieldContent();
+    const [calm, , grim] = campaign.stakes;
+    const foes = (row: FieldBattleRow) =>
+      row.state.squads.filter((s) => s.side !== row.side).reduce((hp, s) => hp + s.maxHp, 0);
+    const meet = async (stake?: string) => {
+      const row = await callToField(db.pool, id, { ...own, ...(stake ? { stake } : {}) });
+      const met = await rowOf(row.id);
+      await db.pool.query("DELETE FROM field_battles WHERE id = $1", [row.id]);
+      await db.pool.query("UPDATE army_players SET army = $2, captain_battle = NULL WHERE player_id = $1", [
+        id,
+        JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 }),
+      ]);
+      return met;
+    };
+    const [usual, hard, unknown] = [await meet(), await meet(grim?.id), await meet("no-such-stake")];
+    expect([usual.stake, hard.stake, unknown.stake]).toEqual([calm?.id, grim?.id, calm?.id]);
+    // The strength of an enemy differs by ten percent from battle to battle, and beasts have more life than men.
+    expect(foes(hard)).toBeGreaterThan(foes(usual));
+
+    const row = await callToField(db.pool, id, { ...own, stake: grim?.id ?? "" });
+    const now = Date.now();
+    await beginFieldBattle(db.pool, id, row.id, { doctrine: "aggressive", places: [] }, now);
+    // The enemy is on their last legs: a victory for certain.
+    await db.pool.query(
+      `UPDATE field_battles SET state = jsonb_set(state, '{squads}', (
+         SELECT jsonb_agg(CASE WHEN s->>'side' <> side THEN s || '{"hp": 1}' ELSE s END)
+         FROM jsonb_array_elements(state->'squads') s)) WHERE id = $1`,
+      [row.id],
+    );
+    const gold = await goldBesideLevels(db.pool, id);
+    const done = await refreshFieldBattle(db.pool, row.id, now + 250 * MINUTE);
+    expect(done.winner).toBe(done.side);
+    const paid = ((campaign.rewards.medium.gold ?? 0) * (grim?.loot ?? 0)) / 100;
+    expect(done.result).toMatchObject({ stake: grim?.id, loot: { gold: paid } });
+    expect((await goldBesideLevels(db.pool, id)) - gold).toBe(paid);
+  });
 
   it("does not pay for practice beyond the limit of the day", async () => {
     const { id } = await player();
@@ -362,6 +402,14 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
   });
 
   describe("over HTTP", () => {
+    it("gives the captain's gift for the first battle once", async () => {
+      const { id, call } = await player(null);
+      const { lesson } = loadFieldContent().campaign;
+      expect((await call("POST", "/field/first")).json()).toEqual({ loot: lesson });
+      expect((await call("POST", "/field/first")).json()).toEqual({ loot: {} });
+      expect((await getBalances(db.pool, id)).gold).toBe(lesson.gold);
+    });
+
     it("hides the future and the enemy's plans", async () => {
       const { call } = await player();
       const started = await call("POST", "/field/battles", own);

@@ -148,6 +148,7 @@
 
 /* Sides of a page, and everything that is chosen out of a few. */
 .fb .fb-segment > *,
+.fb .fb-stakes button,
 .fb .fb-pill,
 .fb .fg-tabs button,
 .fb .fg-chips button,
@@ -161,6 +162,7 @@
   color: var(--dim);
 }
 .fb .fb-segment > .on,
+.fb .fb-stakes button.on,
 .fb .fb-pill.on,
 .fb .fg-tabs button.on,
 .fb .fg-chips button.on,

@@ -28,6 +28,7 @@ export const walletReasons = [
   "craft",
   "step",
   "night",
+  "lesson",
   "find",
   "level",
 ] as const;

@@ -28,6 +28,7 @@ const plan = (): NightPlan => ({
   strikesAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
   horde: {
     name: "Вовча ніч",
+    way: "оббігають стіну з краю",
     about: "Швидкі й голодні. Оббігають стіну там, де вона кінчається.",
     advice: "Замкни паркан без щілин.",
     doctrine: "aggressive",
@@ -40,6 +41,7 @@ const plan = (): NightPlan => ({
   format: "quick",
   worth: 590,
   own: 383,
+  odds: { held: 3, tries: 5 },
   held: 3,
   loot: { gold: 145, wood: 1, ore: 1 },
   staysIn: 3,

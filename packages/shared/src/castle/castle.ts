@@ -78,6 +78,11 @@ export const castleRulesSchema = z
       parallel: z.number().int().min(1).max(10),
       /** Share of the cost given back when a construction is cancelled. */
       cancelRefundShare: z.number().min(0).max(1),
+      /** A young castle grows fast: while all its levels together are fewer than this, nothing takes over `minutes`. */
+      helpers: z
+        .object({ levels: z.number().int().min(1), minutes: z.number().int().min(1) })
+        .strict()
+        .optional(),
       /** Whether starting a construction needs the player near the castle. */
       requiresPresence: z.boolean(),
       presenceMaxCellSteps: z.number().int().min(0),

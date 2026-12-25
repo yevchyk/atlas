@@ -10,6 +10,7 @@ import type { Roster } from "../data";
 import { Faces } from "../Faces";
 import { Scale } from "../Scale";
 import { server } from "./api";
+import { watchSays } from "./watch";
 import "../battle3d.css";
 import "../result.css";
 import "./night.css";
@@ -26,15 +27,20 @@ export function until(at: string, now = Date.now()): string {
   return `о ${clock(at)}, за ${left}`;
 }
 
-/** Who comes tonight, in one line over the plan of the walls. */
+/** Who comes tonight and how it may go, in one line over the plan of the walls. */
 export function TonightSign({ plan }: { plan: NightPlan }) {
+  const { tone, short } = watchSays(plan.odds);
   return (
     <a className="ui-panel nt-sign" href="#/battles/night">
       <span>
         <small>Цієї ночі</small>
         <b>{plan.horde.name}</b>
+        <small>{plan.horde.way}</small>
       </span>
-      <Balance plan={plan} />
+      <span className={`nt-watch ${tone}`}>
+        <small>Дозорець</small>
+        <b>{short}</b>
+      </span>
     </a>
   );
 }
@@ -172,6 +178,7 @@ export function LastNight({ last, known, busy, said, onWatch, onTake }: Doings &
 
 export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { plan: NightPlan; last: Last | null }) {
   const { horde, held, loot, staysIn } = plan;
+  const watch = watchSays(plan.odds);
   return (
     <>
       <img className="ui-scene" src={sceneOf("siege") ?? ""} alt="" />
@@ -183,6 +190,7 @@ export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { p
           </header>
           <Faces squads={horde.squads.map((s) => ({ ...s, count: s.count ?? 1 }))} known={known} side="foe" />
           <Balance plan={plan} />
+          <p className={`nt-say ${watch.tone}`}>{watch.say}</p>
           <p>
             {horde.about} <b>{horde.advice}</b>
           </p>

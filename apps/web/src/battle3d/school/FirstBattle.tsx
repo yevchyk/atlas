@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { firstBattle, loadMap, type Roster } from "../data";
 import { FieldBattle } from "../FieldBattle";
 import { type FieldGame, LocalFieldGame } from "../game";
+import type { Gift } from "../Result";
 import { learned } from "./learned";
 
 /** So long a player waits for their own street; then the battle starts on a ready one. */
@@ -16,6 +17,8 @@ export function FirstBattle(p: {
   street?: () => Promise<FieldMap>;
   /** Where the way goes on. */
   next: string;
+  /** What the captain gives for the victory; the same function every time. */
+  onGift?: () => Promise<Gift>;
   onLeave: () => void;
 }) {
   const { known, street } = p;
@@ -57,6 +60,7 @@ export function FirstBattle(p: {
       roster={known}
       school
       next={p.next}
+      {...(p.onGift ? { onGift: p.onGift } : {})}
       onLeave={() => {
         // Whoever turned back half way is asked again.
         if (running.game.view.phase === "over") learned.set();

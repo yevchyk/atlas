@@ -168,15 +168,12 @@ export function Assault(p: {
               )}
             </div>
           )}
+          <p className="fb-hint">
+            {p.hint && `${p.hint} `}
+            {comesBack(army.next)}
+          </p>
           <footer>
-            {said || target.problem ? (
-              <p role="alert">{said ?? target.problem}</p>
-            ) : (
-              <p className="fb-hint">
-                {p.hint && `${p.hint} `}
-                {comesBack(army.next)}
-              </p>
-            )}
+            {(said || target.problem) && <p role="alert">{said ?? target.problem}</p>}
             <button
               type="button"
               className="fb-main wide"

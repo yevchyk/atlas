@@ -19,6 +19,8 @@ export const nightRulesSchema = z
     /** Castles of players who were not seen for so many days are left alone. */
     awakeDays: z.number().int().min(1),
     format: z.enum(battleFormatIds),
+    /** So many nights the watch plays ahead to say how the next one may go. */
+    rehearsals: z.number().int().min(1).max(9),
     /** Strength of the horde: on the first night, for every night held in a row, and never more than `most`. */
     worth: z.object({ first: z.number().int(), step: z.number().int().min(0), most: z.number().int() }).strict(),
     /** After a defeat so much of the row of nights is kept: the next horde is weaker, but not a beginner's one. */
@@ -36,6 +38,8 @@ export const nightRulesSchema = z
           .object({
             id: idSchema,
             name: z.string().min(1),
+            /** How they come, in a few words. */
+            way: z.string().min(1).max(32),
             about: z.string().min(1),
             advice: z.string().min(1),
             doctrine: z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]),

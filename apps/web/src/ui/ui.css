@@ -295,6 +295,10 @@
 .ui-sheet-art.face {
   height: min(40dvh, 330px);
 }
+/* A long sheet needs its height for what is chosen there. */
+.ui-sheet-box:has(.fb-stakes) .ui-sheet-art {
+  height: min(24dvh, 200px);
+}
 .ui-sheet-art.face > img {
   object-position: 50% 4%;
 }

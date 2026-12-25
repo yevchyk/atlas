@@ -26,6 +26,8 @@ export interface FieldStart {
   squads: SentSquads;
   /** `captain` or a hero card; the most experienced free leader when nobody is named. */
   leader?: string;
+  /** With my own fighters: how strong an enemy I ask for, by id of a stake of the campaign. */
+  stake?: string;
 }
 export type OwnSquads = Array<{ troop: string; count: number }>;
 /** With `band` it is a squad with a name; those in `count` it does not have yet are recruits from home. */
@@ -112,11 +114,13 @@ export interface NightView {
 /** GET /field/night/plan: who comes tonight. */
 export interface NightPlan {
   strikesAt: string;
-  horde: { name: string; about: string; advice: string; doctrine: StrategyId; squads: OwnSquads };
+  horde: { name: string; way: string; about: string; advice: string; doctrine: StrategyId; squads: OwnSquads };
   format: BattleFormatId;
   worth: number;
   /** The garrison that is at home now, with the townsfolk. */
   own: number;
+  /** The watch has rehearsed this night at the walls as they stand: how often they held. */
+  odds: { held: number; tries: number };
   /** Nights held in a row before this one. */
   held: number;
   loot: Partial<Record<ResourceId, number>>;
@@ -185,6 +189,8 @@ export interface FieldResult {
   firsts?: string[];
   /** What a small army against a lair has earned on top; it is in the loot too. */
   bold?: Partial<Record<ResourceId, number>>;
+  /** A stake of the campaign that has paid more than usual. */
+  stake?: string;
   /** A practice battle beyond the paid ones of the day: it only teaches. */
   unpaid?: boolean;
   /** A hidden building whose card was found. */

@@ -1,11 +1,11 @@
 import { type FieldResult, type FieldSide, type FieldView, fightersOf } from "@atlas/battle/field";
-import { type PlayerNation, playerNationSchema, type ResourceId, resourceIds } from "@atlas/shared";
+import { type PlayerNation, playerNationSchema, type ResourceId, resourceIds, stakeOf } from "@atlas/shared";
 import { type ReactNode, useEffect, useState } from "react";
 import { sound } from "../sound/player";
 import { sceneOf, signOf } from "../ui/art";
 import { ResourceIcon } from "../ui/Resource";
 import { Details } from "./Details";
-import { dwellings, type Roster, rules } from "./data";
+import { dwellings, type Roster, rules, stakes } from "./data";
 import { Icon } from "./icons";
 import { NamedMoment } from "./NamedMoment";
 import { time } from "./time";
@@ -20,6 +20,11 @@ export interface Way {
   go: () => void;
 }
 
+export interface Gift {
+  loot: FieldResult["loot"];
+  say: string;
+}
+
 /** What a battle was: a painting, one plate with what was won and what it cost, and the way on. No scrolling. */
 export function Result(p: {
   view: FieldView;
@@ -27,6 +32,8 @@ export function Result(p: {
   roster: Roster;
   tickSeconds: number;
   spoils: FieldResult | null;
+  /** What somebody gives for a battle that pays nothing by itself. */
+  gift?: Gift | null;
   /** The garrison has fought by itself. */
   watching: boolean;
   /** The one thing to do now. */
@@ -40,8 +47,9 @@ export function Result(p: {
   const draw = view.winner === "draw";
   const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
   const bays = baysOf(p);
-  const feats = spoils ? featsOf(spoils, roster) : [];
-  const rich = won && spoils !== null && Object.values(spoils.loot).some((n) => (n ?? 0) > 0);
+  const gift = p.gift && sum(p.gift.loot) > 0 ? p.gift : null;
+  const feats = spoils ? featsOf(spoils, roster) : gift ? [{ say: gift.say, good: true }] : [];
+  const rich = won && sum(spoils?.loot ?? gift?.loot ?? {}) > 0;
   useEffect(() => {
     if (!rich) return;
     const t = setTimeout(() => sound.play("coins"), 500);
@@ -132,6 +140,7 @@ function baysOf(p: {
   roster: Roster;
   tickSeconds: number;
   spoils: FieldResult | null;
+  gift?: Gift | null;
 }): Bay[] {
   const { view, side, roster, spoils } = p;
   const goods = (of: Partial<Record<ResourceId, number>>, way: "+" | "−"): Bay[] =>
@@ -153,7 +162,10 @@ function baysOf(p: {
   const foes: Bay = { art: sign("skull"), count: fell(false), sign: "", about: "ворогів" };
   const long: Bay = { art: sign("time"), count: 0, text: time(view.tick * p.tickSeconds), sign: "", about: "бій" };
   // Nothing was at stake: how many have fallen on both sides, and how long it took.
-  if (!spoils) return [foes, { art: sign("loss"), count: fell(true), sign: "−", about: "своїх", tone: "bad" }, long];
+  if (!spoils) {
+    const cost: Bay = { art: sign("loss"), count: fell(true), sign: "−", about: "своїх", tone: "bad" };
+    return p.gift && sum(p.gift.loot) > 0 ? [...goods(p.gift.loot, "+"), foes] : [foes, cost, long];
+  }
   const joined = Object.entries(spoils.joined).sort((a, b) => b[1] - a[1]);
   const [friend] = joined;
   const face = friend && roster.portraits[friend[0]];
@@ -186,6 +198,7 @@ function featsOf(spoils: FieldResult, roster: Roster): Array<{ say: string; good
     ...(card ? [`Відкрито: ${dwellings.find((d) => d.id === card)?.name ?? card}`] : []),
     ...(leader?.grown ? [`${leader.name}: рівень ${leader.grown.level}`] : []),
     ...(bold > 0 ? ["Надбавка за сміливість"] : []),
+    ...(spoils.stake ? [`${stakeOf({ stakes }, spoils.stake).name} здолані: здобич більша`] : []),
   ];
   const other = [
     ...(leader?.out ? [`${leader.name}: рани, 6 годин спокою`] : []),

@@ -31,7 +31,7 @@ import type { Way } from "./marks";
 import { Now } from "./Now";
 import { Opening } from "./Opening";
 import { Orders } from "./Orders";
-import { Result, type Way as WayOn } from "./Result";
+import { type Gift, Result, type Way as WayOn } from "./Result";
 import { SquadCard } from "./SquadCard";
 import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
 import { Teacher } from "./school/Teacher";
@@ -83,6 +83,8 @@ interface Props {
   onward?: (won: boolean) => WayOn;
   /** The way to the map, where a battle leads on to something else. */
   onMap?: () => void;
+  /** Asks for what a victory brings when the battle itself pays nothing. */
+  onGift?: () => Promise<Gift>;
 }
 
 export function FieldBattle(props: Props) {
@@ -126,6 +128,13 @@ export function FieldBattle(props: Props) {
     return () => clearTimeout(t);
   }, [over, counted]);
   const { side } = game;
+  const [gift, setGift] = useState<Gift | null>(null);
+  const { onGift } = props;
+  const triumph = over && view.winner === side;
+  useEffect(() => {
+    // Asked for while the winners still shout: it is on the plate when the count comes.
+    if (triumph) onGift?.().then(setGift, () => undefined);
+  }, [triumph, onGift]);
 
   /** How far the lesson has come; everything is learned from the start where there is none. */
   const [course, setCourse] = useState(school ? beginning : { at: lessons.length, since: null });
@@ -931,6 +940,7 @@ export function FieldBattle(props: Props) {
               side={side}
               tickSeconds={game.tickSeconds}
               spoils={game.result}
+              gift={gift}
               watching={game.watching}
               roster={roster}
               on={

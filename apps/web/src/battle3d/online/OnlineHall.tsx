@@ -25,6 +25,8 @@ import { RemoteFieldGame } from "./remote";
 import { seenTick, setSeenTick } from "./seen";
 import "../battle3d.css";
 
+const captainsGift = async () => ({ loot: await server.lesson(), say: "Дарунок Яреми на перший дім" });
+
 interface Running {
   map: FieldMap;
   scenario: FieldStage;
@@ -171,6 +173,7 @@ export function OnlineHall({
         known={known}
         street={server.street}
         next={homeless ? "Обрати фракцію" : "До битв"}
+        onGift={captainsGift}
         onLeave={() => {
           window.location.hash = homeless ? "#/battles/army" : "#/battles";
         }}

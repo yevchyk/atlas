@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Pool } from "../db/pool";
 import { FieldError, fieldStatusOf } from "./errors";
 import { getFort, repairFort, saveFort } from "./fort";
+import { giveLesson } from "./lesson";
 import { claimNight, getNight, planNight, replayNight } from "./night";
 import { listNotes, readNotes } from "./notes";
 import {
@@ -44,6 +45,7 @@ const startSchema = z
     format: z.enum(battleFormatIds).optional(),
     squads: sentSquads.default([]),
     leader,
+    stake: idSchema.optional(),
   })
   .strict();
 const attackSchema = z.object({ squads: sentSquads, leader }).strict();
@@ -118,7 +120,7 @@ const MOST_HURRY = 3;
 
 /**
  * POST /field/battles {scenario, army, format?, squads} — call my squads to the field.
- * GET /field/first — the streets around me, for the first battle.
+ * GET /field/first — the streets around me, for the first battle; POST the same when I have won it.
  * GET /field/lairs/:id — who sits in a lair on the map.
  * POST /field/lairs/:id {squads, leader?} — a battle on the real streets around it; I must stand near.
  * GET /field/fort — my castle's ground, walls and garrison; PUT the same with a new plan (paid for).
@@ -160,6 +162,11 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     } catch (error) {
       return sendError(reply, error);
     }
+  });
+
+  app.post("/field/first", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    return { loot: await giveLesson(pool, request.player.id) };
   });
 
   app.get("/field/lairs/:id", async (request, reply) => {

@@ -1,9 +1,19 @@
 import type { FieldBattleReply } from "@atlas/battle/field";
-import type { Army, BandView, BattleFormatId, FieldScenario, LeaderView, NextBattle } from "@atlas/shared";
+import {
+  type Army,
+  type BandView,
+  type BattleFormatId,
+  type FieldScenario,
+  type LeaderView,
+  type NextBattle,
+  stakedLoot,
+  stakeOf,
+} from "@atlas/shared";
 import { useMemo, useState } from "react";
+import { Price } from "../../ui/Resource";
 import { Sheet } from "../../ui/Sheet";
 import { troubleText } from "../../ui/trouble";
-import type { Roster } from "../data";
+import { type Roster, rewards, stakes } from "../data";
 import { facesOf, Versus } from "../FieldPicker";
 import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest } from "../squads";
@@ -13,6 +23,29 @@ import { leaderFor, OwnArmy } from "./OwnArmy";
 
 export const mapSource = "Карта: © OpenStreetMap contributors, Overture Maps Foundation (ODbL)";
 export const formatNames: Record<BattleFormatId, string> = { quick: "Швидка", medium: "Середня", long: "Довга" };
+
+/** How strong an enemy the player asks for, and what each of them pays. */
+function Stakes(p: { format: BattleFormatId; at: string; onPick: (id: string) => void }) {
+  return (
+    <div className="fb-stakes" role="radiogroup" aria-label="Наскільки сильний ворог">
+      {stakes.map((s) => (
+        // biome-ignore lint/a11y/useSemanticElements: a card with a prize on it, not a dot with a label
+        <button
+          key={s.id}
+          type="button"
+          role="radio"
+          aria-checked={s.id === p.at}
+          className={s.id === p.at ? "on" : ""}
+          onClick={() => p.onPick(s.id)}
+        >
+          <b>{s.name}</b>
+          <Price of={stakedLoot(rewards[p.format], s)} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** One field chosen on the table, and with whom to fight on it. */
 export function NewBattle(p: {
   scenario: FieldScenario;
@@ -31,12 +64,14 @@ export function NewBattle(p: {
   const [own, setOwn] = useState(nation !== null);
   const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
   const [leader, setLeader] = useState<string | null>(null);
+  const [stake, setStake] = useState(stakeOf({ stakes }).id);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const squads = useMemo(() => chosen ?? strongest(home, known.troops, bands), [chosen, home, bands, known]);
   const worth = worthOf(squads, known);
   /** The server makes the enemy about this strong; the last word is its own. */
-  const foeWorth = Math.round((worth * scenario.foeShare * p.next.foeShare) / 100_000) * 10;
+  const usual = (worth * scenario.foeShare * p.next.foeShare) / 10_000;
+  const foeWorth = Math.round((usual * stakeOf({ stakes }, stake).foe) / 1000) * 10;
   const go = async () => {
     setBusy(true);
     setSaid(null);
@@ -49,6 +84,7 @@ export function NewBattle(p: {
           format: scenario.format,
           squads: own ? squads : [],
           ...(leads ? { leader: leads.id } : {}),
+          ...(own ? { stake } : {}),
         }),
       );
     } catch (error) {
@@ -57,7 +93,9 @@ export function NewBattle(p: {
       p.onRefused();
     }
   };
-  const [mine, foe] = facesOf(scenario, known);
+  const [theirs, foe] = facesOf(scenario, known);
+  // The one who will lead, not the captain of a ready army.
+  const mine = (own && known.portraits[leaderFor(leaders, leader)?.model ?? ""]) || theirs;
   return (
     <Sheet
       title={scenario.name}
@@ -99,6 +137,7 @@ export function NewBattle(p: {
             leader={leader}
             onLeader={setLeader}
           />
+          {squads.length > 0 && <Stakes format={scenario.format} at={stake} onPick={setStake} />}
           {squads.length > 0 && (
             <p className="fb-odds">
               Ворог: сила близько <b>{foeWorth}</b>
@@ -106,10 +145,12 @@ export function NewBattle(p: {
               <em>{chances((worth * scenario.foeShare) / 100, foeWorth)}</em>
             </p>
           )}
-          <p className="fb-hint">{comesBack(p.next)} Перемога дає здобич і нових бійців.</p>
+          <p className="fb-hint">{comesBack(p.next)}</p>
         </section>
       ) : (
-        <p className="fb-hint">Військо дає сценарій. Без утрат і без здобичі.</p>
+        <p className="fb-hint">
+          Поведеш чуже військо: <b>{scenario[scenario.player].name}</b>. Без утрат і без здобичі.
+        </p>
       )}
       {said && <p role="alert">{said}</p>}
     </Sheet>

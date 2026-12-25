@@ -112,14 +112,17 @@
 .fb-bays[data-count="4"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+.fb-bays[data-count="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .fb-bays > span {
   display: grid;
   gap: 3px;
   justify-items: center;
   animation: fb-bay 0.3s backwards cubic-bezier(0.2, 1.4, 0.4, 1);
 }
-.fb-bays:not([data-count="4"]) > span:not(:nth-child(3n + 1)),
-.fb-bays[data-count="4"] > span:not(:first-child) {
+.fb-bays:not([data-count="6"]) > span:not(:first-child),
+.fb-bays[data-count="6"] > span:not(:nth-child(3n + 1)) {
   background: var(--f-post) left center / 2px 86% no-repeat;
 }
 @keyframes fb-bay {
@@ -150,6 +153,12 @@
 }
 .fb-bays[data-count="4"] b {
   font-size: 24px;
+}
+.fb-bays[data-count="5"] b {
+  font-size: 21px;
+}
+.fb-bays[data-count="5"] small {
+  font-size: 13px;
 }
 .fb-bays .bad b {
   color: #ff9980;
@@ -328,7 +337,7 @@
 /* A place on the map: its painting over the whole page, and one panel at the bottom with everything about it. */
 .fb-hall-body.fb-assault {
   display: grid;
-  grid-template-rows: minmax(33dvh, 1fr) auto;
+  grid-template-rows: minmax(24dvh, 1fr) auto;
   width: min(560px, 100%);
   padding: 0 8px max(8px, env(safe-area-inset-bottom));
 }

@@ -46,6 +46,11 @@ export const rules = fieldRulesSchema.parse(rulesJson);
 export const fortRules = fortRulesSchema.parse(fortJson);
 /** Who leads whom, and what they can do. */
 export const leaderRules = campaignSchema.shape.leaders.parse(campaignJson.leaders);
+/** What can be staked on a ready battle, and what such a battle usually pays. */
+export const { stakes, rewards } = campaignSchema.pick({ stakes: true, rewards: true }).parse({
+  stakes: campaignJson.stakes,
+  rewards: campaignJson.rewards,
+});
 /** What the first victory over each kind of beast brings on top of the loot. */
 const firstWin = campaignSchema.shape.firstWin.parse(campaignJson.firstWin);
 export const firstPay = (kinds: number): Partial<Record<ResourceId, number>> =>

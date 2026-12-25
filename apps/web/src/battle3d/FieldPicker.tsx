@@ -1,6 +1,7 @@
 import type { FieldScenario } from "@atlas/shared";
 import { useState } from "react";
 import { fieldOf } from "../ui/art";
+import { bossOf } from "./boss";
 import { type Roster, scenarios } from "./data";
 import "./battle3d.css";
 import "./picker.css";
@@ -10,7 +11,7 @@ export function facesOf(s: FieldScenario, known: Roster): [string | undefined, s
   const mine = s[s.player].squads;
   const theirs = s[s.player === "attacker" ? "defender" : "attacker"].squads;
   const url = (q: (typeof mine)[number] | undefined) => q && known.portraits[q.hero?.model ?? q.troop];
-  return [url(mine.find((q) => q.hero) ?? mine[0]), url(theirs.at(-1))];
+  return [url(mine.find((q) => q.hero) ?? mine[0]), url(bossOf(theirs, known.troops))];
 }
 
 /** Two faces across a diagonal cut. */
@@ -45,7 +46,7 @@ export function FieldPicker(p: { onPick: (id: string) => void }) {
         ))}
       </div>
       <button type="button" className="fb-main wide" aria-haspopup="dialog" onClick={() => p.onPick(at)}>
-        На поле
+        Зібрати військо
       </button>
     </div>
   );

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import objectsJson from "../../../../content/world/objects.json";
 import { Icon } from "../battle3d/icons";
 import { server } from "../battle3d/online/api";
+import { watchSays } from "../battle3d/online/watch";
 import { clock, many } from "../ui/words";
 import { nextTitle } from "./landmarks";
 
@@ -19,11 +20,11 @@ export function whenWords(at: number, now: number): string {
 
 /** What waits for the player tonight and tomorrow: a reason to open the game again. */
 export function Later({ stamps, now = Date.now() }: { stamps: number; now?: number }) {
-  const [horde, setHorde] = useState<{ name: string; at: number } | null>(null);
+  const [horde, setHorde] = useState<{ name: string; at: number; watch: string } | null>(null);
   useEffect(() => {
     // Whoever has no castle has nobody to wait for.
     server.nightPlan().then(
-      (plan) => setHorde({ name: plan.horde.name, at: Date.parse(plan.strikesAt) }),
+      (plan) => setHorde({ name: plan.horde.name, at: Date.parse(plan.strikesAt), watch: watchSays(plan.odds).short }),
       () => undefined,
     );
   }, []);
@@ -36,7 +37,7 @@ export function Later({ stamps, now = Date.now() }: { stamps: number; now?: numb
           <li>
             <Icon name="moon" />
             <a href="#/battles/night">
-              Орда «{horde.name}» буде біля замку {whenWords(horde.at, now)}
+              Орда «{horde.name}» буде біля замку {whenWords(horde.at, now)}. Дозорець каже: {horde.watch}
             </a>
           </li>
         )}

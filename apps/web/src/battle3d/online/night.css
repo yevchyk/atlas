@@ -37,6 +37,30 @@
 .nt-sign b {
   font: 700 18px / 1.1 var(--serif);
 }
+/* The word of the watch: blue when it is sure, red when it needs help. */
+.nt-watch {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+  max-width: 48%;
+  text-align: right;
+}
+.fb .nt-say {
+  color: var(--gold);
+  font: 700 18px / 1.2 var(--serif);
+}
+.fb .nt-watch b {
+  color: var(--gold);
+  text-wrap: balance;
+}
+.fb .nt-watch.good b,
+.fb .nt-say.good {
+  color: #9cc7ee;
+}
+.fb .nt-watch.bad b,
+.fb .nt-say.bad {
+  color: #f0a08a;
+}
 .fb .nt > p {
   margin: 0;
   text-align: center;

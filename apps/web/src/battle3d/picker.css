@@ -116,3 +116,36 @@
   padding: 8px 0 8px 12px;
   color: var(--gold);
 }
+
+/* How strong an enemy is asked for: three plates, each with its prize. */
+.fb-stakes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.fb .fb-stakes button {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  align-items: center;
+  justify-items: center;
+  min-height: 74px;
+  padding: 6px 4px 8px;
+  text-align: center;
+}
+.fb-stakes b {
+  font: 700 15.5px / 1.05 var(--serif);
+  text-wrap: balance;
+}
+.fb-stakes .ui-price {
+  flex-wrap: wrap;
+  gap: 0 6px;
+  justify-content: center;
+  font-size: 14px;
+}
+.fb-stakes .ui-price > span:first-child {
+  flex-basis: 100%;
+  justify-content: center;
+  font-size: 17px;
+}
