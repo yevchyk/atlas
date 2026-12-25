@@ -110,6 +110,13 @@ export function whyWon(view: FieldView, side: FieldSide, rules: Pick<FieldRules,
         : dead === foes.length
           ? "Ворог поліг до останнього загону."
           : `Ворог не витримав: розбито ${dead} ${squadsWord(dead)}, решта відступила.`;
-  const best = view.squads.filter((s) => s.side === side && s.kills > 0).sort((a, b) => b.kills - a.kills)[0];
+  const best = bestOf(view, side)[0];
   return best ? `${how} Відзнака бою: ${best.hero?.name ?? best.name}.` : how;
+}
+
+/** Those who have fought and still stand, the best of them first; when nobody stands, all who have fought. */
+export function bestOf(view: FieldView, side: FieldSide): Squad[] {
+  const fought = view.squads.filter((s) => s.side === side && s.kills > 0).sort((a, b) => b.kills - a.kills);
+  const stand = fought.filter(inLine);
+  return stand.length > 0 ? stand : fought;
 }

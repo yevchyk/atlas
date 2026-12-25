@@ -2,10 +2,26 @@ import { useEffect, useRef, useState } from "react";
 import { type Postcard, paint, size } from "./postcard";
 import { Sheet } from "./Sheet";
 
+const toldKey = "atlas.letter.told";
+/** That a card keeps the place to itself is said with the first one; later it only takes the eye from the picture. */
+function firstCard(): boolean {
+  try {
+    if (localStorage.getItem(toldKey)) return false;
+    localStorage.setItem(toldKey, "1");
+  } catch {
+    // A private window is told every time.
+  }
+  return true;
+}
+
 /** The picture as it will be sent, and one key: the phone's own way to share, or the file itself. */
 export function Letter({ card, onClose }: { card: Postcard; onClose: () => void }) {
   /** Drawn once: what happens behind the sheet meanwhile does not change it. */
   const what = useRef(card).current;
+  const [first, setFirst] = useState(false);
+  useEffect(() => {
+    if (firstCard()) setFirst(true);
+  }, []);
   const [made, setMade] = useState<{ file: File; url: string } | "failed" | null>(null);
   useEffect(() => {
     let gone = false;
@@ -57,7 +73,7 @@ export function Letter({ card, onClose }: { card: Postcard; onClose: () => void 
           alt={ready ? `${what.title}. ${what.lines.join(" ")}` : "Малюємо…"}
         />
       )}
-      <p className="ui-letter-say">Де це було, листівка не каже.</p>
+      {first && <p className="ui-letter-say">Де це було, листівка не каже.</p>}
     </Sheet>
   );
 }

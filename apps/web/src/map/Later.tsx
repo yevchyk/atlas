@@ -29,7 +29,7 @@ export function Later({ stamps, night, now = Date.now() }: { stamps: number; nig
           <li>
             <Icon name={`horde-${night.horde.id}`} size={24} />
             <a href="#/battles/night">
-              Орда «{night.horde.name}» буде біля замку {whenWords(strikes, now)}. Дозорець каже:{" "}
+              Уночі до замку прийде «{night.horde.name}». Замок б'ється сам, поки ти спиш. Дозорець каже:{" "}
               {watchSays(night.odds).short}
             </a>
           </li>

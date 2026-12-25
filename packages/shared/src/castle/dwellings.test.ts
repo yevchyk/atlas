@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { TroopDwelling } from "../content/dwellings";
-import { type DwellingState, dwellingStock, raiseDwelling, takeFromDwelling } from "./dwellings";
+import {
+  type DwellingState,
+  dwellingCost,
+  dwellingStock,
+  newDwelling,
+  raiseDwelling,
+  takeFromDwelling,
+} from "./dwellings";
 
 const hour = 3_600_000;
 const kurin: TroopDwelling = {
@@ -58,13 +65,29 @@ describe("fighters of a faction building", () => {
     expect(of(state, now + 3 * hour).ready).toBe(1);
   });
 
-  it("never lose or gain anybody when the building is raised", () => {
+  it("wait at the door of a house that has just been built, a day of them", () => {
+    const built = newDwelling(kurin, start);
+    expect(of(built, start)).toMatchObject({ ready: 8, perDay: 8 });
+    expect(of(built, start, "kharakternyk").ready).toBe(0);
+    const { taken } = takeFromDwelling(kurin, built, start);
+    expect(taken).toEqual({ kozak: 8 });
+  });
+
+  it("get their very first house for nothing, whichever it is, but not one that needs a card", () => {
+    expect(dwellingCost(kurin, 0, true)).toEqual({});
+    expect(dwellingCost(kurin, 0, false)).toEqual({ gold: 1000 });
+    expect(dwellingCost(kurin, 1, true)).toEqual({ gold: 2500 });
+    expect(dwellingCost(kurin, 2, false)).toBeNull();
+    expect(dwellingCost({ ...kurin, needsCard: true }, 0, true)).toEqual({ gold: 1000 });
+  });
+
+  it("are all kept when the building is raised, and those who could not come before are there at once", () => {
     const now = start + 10 * hour;
     const raised = raiseDwelling(kurin, fresh, now);
     expect(raised.level).toBe(2);
     expect(of(raised, now).ready).toBe(of(fresh, now).ready);
-    expect(of(raised, now, "kharakternyk").ready).toBe(0);
-    expect(of(raised, now + 12 * hour, "kharakternyk").ready).toBe(1);
+    expect(of(raised, now, "kharakternyk").ready).toBe(2);
+    expect(of(raised, now + 12 * hour, "kharakternyk").ready).toBe(3);
     expect(raiseDwelling(kurin, raised, now)).toBe(raised);
   });
 

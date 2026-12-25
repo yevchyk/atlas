@@ -202,6 +202,23 @@
 .hp-comers .later img {
   filter: grayscale(0.9) brightness(0.6);
 }
+/* Before there is a house: who would come to it. */
+.hp-row.whole > .hp-comers {
+  grid-column: 1 / -1;
+}
+.hp-comers.named button {
+  flex: 1 1 0;
+  grid-template-columns: 42px minmax(0, 1fr);
+}
+.hp-comers.named b {
+  font-size: 16px;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.hp-comers.named .later small {
+  grid-row: auto;
+  align-self: start;
+}
 @media (max-width: 374px) {
   .fb .hp-row > :is(.fb-main, .fb-quiet) {
     min-width: 116px;

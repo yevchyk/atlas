@@ -96,6 +96,10 @@
   color: var(--dim);
   font: 500 14.5px / 1.15 var(--sans);
 }
+.yl-words .yl-gift {
+  color: var(--gold);
+  font-weight: 700;
+}
 .yl-words .fb-levels {
   gap: 5px;
 }
@@ -125,7 +129,10 @@
 .yl.asked {
   padding-bottom: 170px;
 }
-.yl .hp {
+.yl-over {
+  display: contents;
+}
+.yl-over .hp {
   --menu: calc(74px + env(safe-area-inset-bottom));
   position: fixed;
   z-index: 5;

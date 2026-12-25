@@ -182,6 +182,7 @@ export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { p
           <Faces squads={horde.squads.map((s) => ({ ...s, count: s.count ?? 1 }))} known={known} side="foe" />
           <Balance plan={plan} />
           <p className={`ng-say ${watch.tone}`}>{watch.say}</p>
+          <p>Замок б'ється сам, поки ти спиш. Ніхто не загине, а вранці буде розповідь.</p>
           <p>
             {horde.about} <b>{horde.advice}</b>
           </p>
@@ -206,8 +207,7 @@ export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { p
           <p className="fb-hint">
             {staysIn === 1
               ? "Вистоїш цієї ночі, і частина орди лишиться в тебе."
-              : `Ще ${nights(staysIn)} без поразки, і частина орди лишиться в тебе.`}{" "}
-            Замок б'ється сам, поки ти спиш. Ніхто не загине.
+              : `Ще ${nights(staysIn)} без поразки, і частина орди лишиться в тебе.`}
           </p>
           <footer>
             {said && <p role="alert">{said}</p>}

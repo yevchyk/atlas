@@ -9,9 +9,11 @@ import {
   type DwellingState,
   type DwellingView,
   distanceMeters,
+  dwellingCost,
   dwellingStock,
   type LatLng,
   nearbyCells,
+  newDwelling,
   nextBattle,
   type PlayerNation,
   raiseDwelling,
@@ -90,14 +92,19 @@ const known = (d: TroopDwelling, state: DwellingState, now: number): DwellingSta
   since: Object.fromEntries(d.fighters.map((f) => [f.troop, state.since[f.troop] ?? now])),
 });
 
-function dwellingView(d: TroopDwelling, row: ArmyRow, state: DwellingState | undefined, now: number): DwellingView {
+function dwellingView(
+  d: TroopDwelling,
+  row: ArmyRow,
+  built: ReadonlyMap<string, DwellingState>,
+  now: number,
+): DwellingView {
+  const state = built.get(d.id);
   const level = state?.level ?? 0;
-  const cost = d.cost[level];
   return {
     id: d.id,
     level,
     open: !d.needsCard || row.cards.includes(d.id),
-    cost: cost ? { ...cost } : null,
+    cost: dwellingCost(d, level, built.size === 0),
     stock: dwellingStock(d, state ? known(d, state, now) : { level: 1, since: {} }, now),
   };
 }
@@ -162,7 +169,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
     canChange: built.size === 0 && untouched(row) && (await castleFree(pool, playerId)),
     army: row.army,
     away,
-    dwellings: dwellings.filter((d) => d.nation === row.nation).map((d) => dwellingView(d, row, built.get(d.id), now)),
+    dwellings: dwellings.filter((d) => d.nation === row.nation).map((d) => dwellingView(d, row, built, now)),
     leaders,
     bands,
     fallen,
@@ -262,10 +269,11 @@ export async function raiseOwnDwelling(
     if (dwelling.needsCard && !row.cards.includes(id)) {
       throw new ArmyError("needs_card", "Для цієї будівлі потрібне креслення. Його знаходять у битвах.");
     }
-    const state = (await readDwellings(client, playerId)).get(id);
+    const built = await readDwellings(client, playerId);
+    const state = built.get(id);
     const level = state?.level ?? 0;
     if (toLevel <= level) return;
-    const cost = dwelling.cost[level];
+    const cost = dwellingCost(dwelling, level, built.size === 0);
     if (!cost || toLevel !== level + 1) throw new ArmyError("max_level", "Вище вже не збудувати.");
     const debit = Object.fromEntries(
       Object.entries(cost).flatMap(([resource, n]) => (n && n > 0 ? [[resource, -n]] : [])),
@@ -284,9 +292,7 @@ export async function raiseOwnDwelling(
         throw error;
       }
     }
-    const next = state
-      ? raiseDwelling(dwelling, known(dwelling, state, now), now)
-      : { level: 1, since: Object.fromEntries(dwelling.fighters.map((f) => [f.troop, now])) };
+    const next = state ? raiseDwelling(dwelling, known(dwelling, state, now), now) : newDwelling(dwelling, now);
     await writeDwelling(client, playerId, id, next);
   });
   return getArmy(pool, playerId, now);

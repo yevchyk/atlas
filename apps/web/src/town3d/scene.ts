@@ -327,9 +327,10 @@ export class TownScene {
   /** A picture of the green with the town over it: nothing but the things, no rings of empty places. */
   snap(width: number, height: number): HTMLCanvasElement {
     // From over the wall: the things in front, the dome of the hall under the upper edge, the foot is left to words.
-    const eye = new PerspectiveCamera(66, width / height, 0.5, 2000);
+    const eye = new PerspectiveCamera(75, width / height, 0.5, 2000);
     eye.position.set(green.x, heights.low + 18, 66);
     eye.rotation.x = -0.39;
+    eye.setViewOffset(width, height, 0, 0.06 * height, width, height);
     const picture = document.createElement("canvas");
     [picture.width, picture.height] = [width, height];
     this.green.bare(true);

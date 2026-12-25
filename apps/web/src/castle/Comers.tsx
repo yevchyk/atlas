@@ -8,7 +8,7 @@ const roughly = (ms: number) => {
   return minutes < 60 ? `${minutes} хв` : `${Math.round(minutes / 60)} год`;
 };
 
-/** Who comes to a house of the nation: a face, how many wait at the door, when the next one is here. */
+/** Who comes to a house of the nation: a face, how many wait at the door, when the next one is here. Before it is built, their names. */
 export function Comers(p: {
   about: TroopDwelling;
   state: DwellingView;
@@ -16,7 +16,7 @@ export function Comers(p: {
   onFighter: (troop: string) => void;
 }) {
   return (
-    <div className="hp-comers">
+    <div className={`hp-comers ${p.state.level === 0 ? "named" : ""}`}>
       {p.state.stock.map((s) => {
         const from = (p.about.fighters.find((f) => f.troop === s.troop)?.perDay.findIndex((n) => n > 0) ?? 0) + 1;
         const name = p.known.troops[s.troop]?.name ?? s.troop;
@@ -31,8 +31,16 @@ export function Comers(p: {
             onClick={() => p.onFighter(s.troop)}
           >
             <img src={p.known.portraits[s.troop] ?? ""} alt="" />
-            {!later && <b>{s.ready}</b>}
-            <small>{later ? `з ${from} рівня` : s.next === null ? "повно" : `+1 за ${roughly(s.next)}`}</small>
+            {p.state.level === 0 ? <b>{name}</b> : !later && <b>{s.ready}</b>}
+            <small>
+              {later
+                ? `з ${from} рівня`
+                : p.state.level === 0
+                  ? `${s.perDay} на день`
+                  : s.next === null
+                    ? "повно"
+                    : `+1 за ${roughly(s.next)}`}
+            </small>
           </button>
         );
       })}

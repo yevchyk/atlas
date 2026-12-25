@@ -73,7 +73,7 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
       expect((await app.inject({ method: "GET", url: "/steps" })).statusCode).toBe(401);
     });
 
-    it("pays for the first building of every nation before that step", () => {
+    it("gives enough for one more house beside the free one, whatever the nation", () => {
       const { steps } = loadPlayerConfig();
       const before = steps.slice(
         0,

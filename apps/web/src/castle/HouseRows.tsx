@@ -4,7 +4,7 @@ import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
 import { Levels } from "../ui/Levels";
 import { Price } from "../ui/Resource";
-import { duration, many } from "../ui/words";
+import { big, duration, many } from "../ui/words";
 import { type Doings, order, take } from "./doings";
 import { workLine, workNames } from "./HousePanel";
 import { menAt, type YardHouse, yields } from "./yard";
@@ -49,7 +49,11 @@ export function HouseRows(p: {
               </span>
               <span className="yl-words">
                 <b>{h.name}</b>
-                <Levels level={h.level} most={h.most} />
+                {h.level === 0 && h.work?.gives ? (
+                  <small>{big(h.work.gives)}</small>
+                ) : (
+                  <Levels level={h.level} most={h.most} />
+                )}
                 <Line house={h} now={now} purse={purse} />
               </span>
             </button>
@@ -114,6 +118,7 @@ function Line({ house: h, now, purse }: { house: YardHouse; now: number; purse: 
   }
   // What it costs matters once it can be bought at all.
   if (h.work?.stop && h.work.stop.why !== "lack") return <small>{workLine(h.work, now)}</small>;
+  if (h.work?.gift) return <small className="yl-gift">Задарма</small>;
   if (h.work) return <Price of={h.work.cost} purse={purse} />;
-  return <small>{h.now}</small>;
+  return <small>{h.now && big(h.now)}</small>;
 }

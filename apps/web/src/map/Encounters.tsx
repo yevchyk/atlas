@@ -144,7 +144,7 @@ function saying(a: Around, p: Props): string {
   if (a.kind === "band") {
     if (!a.open || p.restUntil === null) return `${where}. Підуть з тобою`;
     if (p.enough) return "На сьогодні людей досить";
-    return `Військо відпочиває до ${clock(p.restUntil)}. Або пройди кілька кварталів`;
+    return `Наступні підуть з тобою о ${clock(p.restUntil)}. Або пройди кілька кварталів`;
   }
   if (a.beast) return `Звір дня. ${where}`;
   if (a.kind === "site") return "Збиратиме ресурси без тебе";

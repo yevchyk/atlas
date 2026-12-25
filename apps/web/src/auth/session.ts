@@ -17,8 +17,13 @@ export type SessionState =
 
 const RETRY_MS = 5_000;
 
+let name: string | null = null;
+/** The name of the one who plays, for what they sign. */
+export const myName = (): string | null => name;
+
 export function useSession() {
   const [state, setState] = useState<SessionState>({ status: "loading" });
+  name = state.status === "player" ? state.player.name : null;
 
   const refresh = useCallback(async () => {
     try {

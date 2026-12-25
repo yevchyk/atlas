@@ -12,6 +12,8 @@ export interface News {
   gains?: Partial<Balances> | undefined;
   /** There is more to look at: a touch of the strip opens it. */
   open?: () => void;
+  /** It is about what the player sees this very moment: whatever is being said waits. */
+  now?: boolean;
 }
 
 let queue: readonly News[] = [];
@@ -30,7 +32,7 @@ export function tell(news: News): void {
     if (told.has(news.id)) return;
     told.add(news.id);
   }
-  change([...queue, news]);
+  change(news.now ? [news, ...queue] : [...queue, news]);
 }
 
 /** What is being said now, and the way on to the next one. */

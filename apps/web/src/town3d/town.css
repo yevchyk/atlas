@@ -279,7 +279,7 @@
   pointer-events: none;
   animation: town-in 0.8s 1.2s both;
 }
-.fb :is(.town-news, .town-said) {
+.fb .town-said {
   position: fixed;
   z-index: 60;
   top: 88px;
@@ -292,16 +292,9 @@
   text-align: center;
   pointer-events: none;
 }
-.fb .town-news {
-  font: 800 25px / 1.1 var(--serif);
-  color: var(--gold);
-  animation: town-in 0.5s both;
-}
-.town-news small {
-  display: block;
-  margin-top: 5px;
-  color: var(--ink);
-  font: 500 16px / 1.2 var(--sans);
+/* The strip of news hangs there first. */
+.fb-hall:has(.ui-herald) .town-said {
+  top: 142px;
 }
 @keyframes town-in {
   from {
@@ -337,7 +330,6 @@
   font: 800 26px / 1.2 var(--serif);
 }
 @media (prefers-reduced-motion: reduce) {
-  .fb .town-news,
   .fb .town-hint,
   .fb .town-label .town-label-full {
     animation: none;

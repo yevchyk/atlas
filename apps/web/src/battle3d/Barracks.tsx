@@ -10,6 +10,7 @@ import {
   emptyBalances,
   type FallenBand,
   type LeaderView,
+  newDwelling,
   type PlayerNation,
   raiseDwelling,
   type TroopSources,
@@ -253,12 +254,7 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
   const raise = (id: string) => {
     const [d, built] = [find(id), state.built[id]];
     if (!d) return;
-    set(
-      id,
-      built
-        ? raiseDwelling(d, built, now)
-        : { level: 1, since: Object.fromEntries(d.fighters.map((f) => [f.troop, now])) },
-    );
+    set(id, built ? raiseDwelling(d, built, now) : newDwelling(d, now));
   };
   const take = (id: string) => {
     const [d, built] = [find(id), state.built[id]];

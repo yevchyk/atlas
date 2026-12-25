@@ -1,6 +1,8 @@
 import type { TroopDwelling } from "../content/dwellings";
 
 const day = 24 * 60 * 60 * 1000;
+/** The first ones come with the last nail: whoever has just got a place to come to waits at the door as if for a day. */
+const welcome = day;
 
 /** What a building of fighters remembers: its level and, for every fighter, since when they have been gathering. */
 export interface DwellingState {
@@ -35,6 +37,29 @@ export function dwellingStock(dwelling: TroopDwelling, state: DwellingState, now
   });
 }
 
+/**
+ * What the next level costs; null when there is none. The very first house for fighters is raised by the neighbours
+ * for nothing, whatever the gold has gone to before; one that needs a card is nobody's gift.
+ */
+export function dwellingCost(
+  dwelling: TroopDwelling,
+  level: number,
+  first: boolean,
+): TroopDwelling["cost"][number] | null {
+  const cost = dwelling.cost[level];
+  if (!cost) return null;
+  return first && level === 0 && !dwelling.needsCard ? {} : { ...cost };
+}
+
+/** A house that has just been built. */
+export function newDwelling(dwelling: TroopDwelling, now: number): DwellingState {
+  const comes = (troop: string) => rateOf(dwelling, troop, 1) > 0;
+  return {
+    level: 1,
+    since: Object.fromEntries(dwelling.fighters.map(({ troop }) => [troop, comes(troop) ? now - welcome : now])),
+  };
+}
+
 /** Takes everybody who is ready. The one who is still on the way does not start over. */
 export function takeFromDwelling(
   dwelling: TroopDwelling,
@@ -52,7 +77,7 @@ export function takeFromDwelling(
   return { state: { ...state, since }, taken };
 }
 
-/** A new level counts from now on: what has gathered at the old speed is kept as time at the new one. */
+/** A new level counts from now on: what has gathered at the old speed is kept as time at the new one. Newcomers come at once. */
 export function raiseDwelling(dwelling: TroopDwelling, state: DwellingState, now: number): DwellingState {
   const level = Math.min(state.level + 1, dwelling.fighters[0]?.perDay.length ?? 1);
   if (level === state.level) return state;
@@ -61,7 +86,7 @@ export function raiseDwelling(dwelling: TroopDwelling, state: DwellingState, now
     const old = rateOf(dwelling, troop, state.level);
     const fresh = rateOf(dwelling, troop, level);
     const passed = Math.min(Math.max(0, now - (state.since[troop] ?? now)), dwelling.holdsDays * day);
-    since[troop] = fresh === 0 ? now : now - Math.floor((passed * old) / fresh);
+    since[troop] = fresh === 0 ? now : old === 0 ? now - welcome : now - Math.floor((passed * old) / fresh);
   }
   return { level, since };
 }

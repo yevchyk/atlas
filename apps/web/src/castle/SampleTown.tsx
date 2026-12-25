@@ -9,8 +9,10 @@ import {
   type DecorView,
   type DwellingState,
   type DwellingView,
+  dwellingCost,
   dwellingStock,
   marketQuote,
+  newDwelling,
   type PlayerNation,
   type ResourceId,
   raiseDwelling,
@@ -124,6 +126,7 @@ export function SampleTown({
     return Object.values(next).some((n) => n < 0) ? null : next;
   };
 
+  const none = Object.keys(state.dwellings).length === 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the beat moves the stores on
   const { view, dwellings, receivedAt } = useMemo(() => {
     const now = game();
@@ -163,7 +166,7 @@ export function SampleTown({
         id: d.id,
         level,
         open: true,
-        cost: d.cost[level] ?? null,
+        cost: dwellingCost(d, level, none),
         stock: dwellingStock(d, built ?? { level: 1, since: {} }, now),
       };
     });
@@ -189,14 +192,12 @@ export function SampleTown({
     if (!d) return;
     const now = game();
     const old = state.dwellings[id];
-    const balances = pay(state.balances, d.cost[old?.level ?? 0] ?? {}, -1);
+    const balances = pay(state.balances, dwellingCost(d, old?.level ?? 0, none) ?? {}, -1);
     if (!balances) {
       setMessage("Не вистачає ресурсів.");
       return;
     }
-    const next = old
-      ? raiseDwelling(d, old, now)
-      : { level: 1, since: Object.fromEntries(d.fighters.map((f) => [f.troop, now])) };
+    const next = old ? raiseDwelling(d, old, now) : newDwelling(d, now);
     setState((s) => ({ ...s, balances, dwellings: { ...s.dwellings, [id]: next } }));
   };
   const take = (id: string) => {

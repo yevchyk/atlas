@@ -4,7 +4,7 @@ import { Icon } from "../battle3d/icons";
 import { useBack, useEscape } from "../ui/back";
 import { Levels } from "../ui/Levels";
 import { Lack, Price, ResourceIcon } from "../ui/Resource";
-import { duration, many } from "../ui/words";
+import { big, duration, many } from "../ui/words";
 import { menAt, type Work, type YardHouse, yields } from "./yard";
 import "./panel.css";
 
@@ -14,7 +14,6 @@ export const workNames: Record<Work["what"], string> = {
   repair: "Полагодити",
 };
 
-const big = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 const span = (minutes: number) => duration(minutes * 60_000);
 
 /** Why a work waits, or what it brings when nothing is in its way. */
@@ -25,7 +24,8 @@ export function workLine(work: Work, now: number): string | null {
   if (stop?.why === "busy") {
     return stop.until === null ? "Будівельники зайняті" : `Будівельники зайняті ще ${duration(stop.until - now)}`;
   }
-  return work.gives && big(work.gives);
+  if (!work.gives) return null;
+  return work.what === "raise" ? `Далі: ${work.gives}` : big([work.gives, work.beside].filter(Boolean).join(", "));
 }
 
 /** What the treasury says of itself under the number. */
@@ -123,6 +123,8 @@ export function HousePanel(p: {
             {men === 0 ? "Ще нікого" : "Забрати"}
           </button>
         </div>
+      ) : house.fighters ? (
+        <div className="hp-row whole">{p.comers}</div>
       ) : (
         house.now && (
           <div className="hp-row">
@@ -164,8 +166,8 @@ export function HousePanel(p: {
       ) : work ? (
         <div className="hp-row">
           <p>
-            <Price of={work.cost} purse={p.purse} />
-            <small>{workLine(work, now)}</small>
+            {work.gift ? <b>Задарма: зводить громада</b> : <Price of={work.cost} purse={p.purse} />}
+            {!work.gift && <small>{workLine(work, now)}</small>}
           </p>
           {lack.length > 0 ? (
             <button type="button" className="fb-quiet" onClick={() => setMore(true)}>

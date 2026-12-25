@@ -10,6 +10,7 @@ import {
   type TroopSources,
 } from "@atlas/shared";
 import buildingsJson from "../../../../content/buildings.json";
+import castleRules from "../../../../content/castle/rules.json";
 import type { Roster } from "../battle3d/data";
 import { plotOf } from "../town3d/plan";
 import { lacking } from "../ui/Resource";
@@ -37,8 +38,12 @@ export interface Work {
   minutes: number | null;
   /** The neighbours lend a hand with the first houses of a castle. */
   helped: boolean;
+  /** They raise the first house for fighters for nothing: the player only chooses which. */
+  gift?: boolean;
   /** What it brings, in a few words. */
   gives: string | null;
+  /** How it is without this work, when that is not seen anywhere. */
+  beside?: string | null;
   stop: Stop | null;
 }
 
@@ -80,6 +85,12 @@ export function givesAt(id: string, level: number): string | null {
   return null;
 }
 
+/** The first store is worth its price only beside what lies in the hall without it. */
+const besideAt = (id: string, level: number): string | null =>
+  level === 1 && content.get(id)?.levels[0]?.storage.gold
+    ? `без нього ${n(castleRules.income.baseStorage.gold)}`
+    : null;
+
 /** Who comes to a house of the nation at one level. */
 export function comesAt(house: TroopDwelling, level: number, nameOf: (troop: string) => string): string | null {
   const at = (l: number) => house.fighters.map((f) => ({ troop: f.troop, n: f.perDay[l - 1] ?? 0 }));
@@ -92,7 +103,7 @@ export function comesAt(house: TroopDwelling, level: number, nameOf: (troop: str
   );
   const fresh = at(level).find((f) => level > 1 && f.n > 0 && !before.has(f.troop));
   const words = `${many(sum, ["боєць", "бійці", "бійців"])} на день`;
-  return fresh ? `${words}, нові: ${nameOf(fresh.troop)}` : words;
+  return fresh ? `${words}, ще й ${nameOf(fresh.troop)}` : words;
 }
 
 /** Gold is worth a walk to the treasury after three hours of income, and always when nothing more fits in. */
@@ -142,6 +153,7 @@ export function nationHouses(p: NationYard): YardHouse[] {
           cost: d.cost,
           minutes: null,
           helped: false,
+          gift: Object.keys(d.cost).length === 0,
           gives: comesAt(about, d.level + 1, named),
           stop: d.open ? shortOf(p.purse, d.cost) : { why: "blueprint" },
         },
@@ -173,6 +185,7 @@ export function yardOf(p: NationYard & { view: CastleBuildingsView }): YardHouse
       minutes,
       helped: minutes < usual,
       gives: givesAt(b.id, level),
+      beside: besideAt(b.id, level),
       stop: needs
         ? { why: "needs", building: needs[0], name: nameOf(needs[0]), level: needs[1] }
         : b.problem === "busy"

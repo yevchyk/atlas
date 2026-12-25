@@ -541,7 +541,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       await refreshFieldBattle(db.pool, battle);
       const { notes } = (await call("GET", "/notes")).json();
       expect(notes).toHaveLength(1);
-      expect(notes[0]).toMatchObject({ kind: "battle", ref: battle, read: false, title: "Бій на Басовому Куті" });
+      expect(notes[0]).toMatchObject({ kind: "battle", ref: battle, read: false, title: "Через річку" });
       const read = await call("POST", "/notes/read", { last: notes[0].id });
       expect(read.json().notes[0].read).toBe(true);
     });

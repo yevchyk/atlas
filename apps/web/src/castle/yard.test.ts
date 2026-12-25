@@ -117,7 +117,7 @@ describe("the yard of a castle", () => {
     if (!about) throw new Error("no kurin");
     const nameOf = (t: string) => known.troops[t]?.name ?? t;
     expect(comesAt(about, 1, nameOf)).toBe("8 бійців на день");
-    expect(comesAt(about, 2, nameOf)).toContain("нові: Характерник");
+    expect(comesAt(about, 2, nameOf)).toContain("ще й Характерник");
     expect(comesAt(about, 3, nameOf)).toBe("22 бійці на день");
   });
 

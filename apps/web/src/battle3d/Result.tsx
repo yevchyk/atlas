@@ -1,4 +1,4 @@
-import { type FieldResult, type FieldSide, type FieldView, fightersOf } from "@atlas/battle/field";
+import { type FieldResult, type FieldSide, type FieldView, fightersOf, type Squad } from "@atlas/battle/field";
 import {
   type PlayerNation,
   playerNationSchema,
@@ -8,18 +8,20 @@ import {
   troopWorth,
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useState } from "react";
+import { myName } from "../auth/session";
 import { sound } from "../sound/player";
 import { sceneOf, signOf } from "../ui/art";
 import { Letter } from "../ui/Letter";
 import type { Postcard } from "../ui/postcard";
 import { ResourceIcon } from "../ui/Resource";
+import { many } from "../ui/words";
 import { Details } from "./Details";
 import { dwellings, type Roster, rules, stakes } from "./data";
 import { Icon } from "./icons";
 import { Named } from "./Named";
 import { NewBeast, remember, unmet } from "./NewBeast";
 import { time } from "./time";
-import { whyLost, whyWon } from "./why";
+import { bestOf, whyLost } from "./why";
 import { resourceNames } from "./words";
 import "./battle3d.css";
 import "./result.css";
@@ -155,18 +157,22 @@ function nationOf(view: FieldView, side: FieldSide, roster: Roster): PlayerNatio
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "volnytsia";
 }
 
-/** What friends will see: the joy of one's own, those who fought best, how the enemy went. Never the name of the place. */
-function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; tickSeconds: number }): Postcard {
-  const { view, side, roster } = p;
-  const faces = view.squads
-    .filter((s) => s.side === side)
-    .sort((a, b) => b.kills - a.kills)
-    .flatMap((s) => roster.portraits[s.troop] ?? []);
+/** What friends will see: whose joy it is, how many stood against how many, those who fought best. Never the name of the place. */
+function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; spoils: FieldResult | null }): Postcard {
+  const { view, side, roster, spoils } = p;
+  const best = bestOf(view, side);
+  const own = view.squads.filter((s) => s.side === side);
+  const foes = view.squads.filter((s) => s.side !== side);
+  const lost = spoils ? sum(spoils.lost) : fallen(own, roster);
+  const [who, star] = [myName(), best[0]];
   return {
     art: sceneOf(`victory-${nationOf(view, side, roster)}`) ?? "",
     title: "Перемога",
-    lines: whyWon(view, side, rules).split(/(?<=\.) /),
-    faces: [...new Set(faces)].slice(0, 5),
+    lines: [
+      `${who ? `${who}: ` : ""}${many(sent(own, roster), ["боєць", "бійці", "бійців"])} проти ${sent(foes, roster)}.`,
+      `${lost > 0 ? `Полягло ${lost}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
+    ],
+    faces: [...new Set(best.flatMap((s) => roster.portraits[s.troop] ?? []))].slice(0, 5),
   };
 }
 
@@ -183,6 +189,21 @@ interface Bay {
 const sum = (of: Partial<Record<string, number>>): number =>
   Object.values(of).reduce<number>((a, n) => a + (n ?? 0), 0);
 const sign = (name: string) => <img src={signOf(name) ?? ""} alt="" />;
+
+/** How many came to the field, and how many of them have fallen. */
+const sent = (squads: readonly Squad[], roster: Roster): number =>
+  squads.reduce((all, s) => {
+    const troop = roster.troops[s.troop];
+    return troop ? all + Math.round(s.maxHp / (troop.hp * 100)) : all;
+  }, 0);
+const fallen = (squads: readonly Squad[], roster: Roster): number =>
+  squads.reduce(
+    (all, s) => {
+      const troop = roster.troops[s.troop];
+      return troop && s.status !== "dead" ? all - fightersOf(s, troop) : all;
+    },
+    sent(squads, roster),
+  );
 
 /** Three things, or up to six after a rich battle: what was won, then what it cost. */
 function baysOf(p: {
@@ -205,17 +226,16 @@ function baysOf(p: {
         tone: way === "−" ? "bad" : undefined,
       }));
   const fell = (own: boolean) =>
-    view.squads.reduce((all, s) => {
-      const troop = roster.troops[s.troop];
-      if (!troop || (s.side === side) !== own) return all;
-      return all + Math.round(s.maxHp / (troop.hp * 100)) - (s.status === "dead" ? 0 : fightersOf(s, troop));
-    }, 0);
+    fallen(
+      view.squads.filter((s) => (s.side === side) === own),
+      roster,
+    );
   const foes: Bay = { art: sign("skull"), count: fell(false), sign: "", about: "ворогів" };
   const long: Bay = { art: sign("time"), count: 0, text: time(view.tick * p.tickSeconds), sign: "", about: "бій" };
   // Nothing was at stake: how many have fallen on both sides, and how long it took.
   if (!spoils) {
     const cost: Bay = { art: sign("loss"), count: fell(true), sign: "−", about: "своїх", tone: "bad" };
-    return p.gift && sum(p.gift.loot) > 0 ? [...goods(p.gift.loot, "+"), foes] : [foes, cost, long];
+    return p.gift && sum(p.gift.loot) > 0 ? [...goods(p.gift.loot, "+"), foes, cost] : [foes, cost, long];
   }
   const joined = Object.entries(spoils.joined).sort((a, b) => b[1] - a[1]);
   const [friend] = joined;

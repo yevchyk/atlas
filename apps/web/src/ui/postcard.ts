@@ -73,9 +73,10 @@ export async function paint(card: Postcard): Promise<Blob> {
   const name = words - 30;
   const top = name - px - (faces.length > 0 ? FACE + 30 : 0);
 
-  const dusk = g.createLinearGradient(0, top - 260, 0, height);
+  // It grows dark just over the words: what is painted above them stays in the light.
+  const dusk = g.createLinearGradient(0, top - 200, 0, height);
   dusk.addColorStop(0, "rgb(20 17 15 / 0)");
-  dusk.addColorStop(0.36, "rgb(20 17 15 / 0.74)");
+  dusk.addColorStop(200 / (height - top + 200), "rgb(20 17 15 / 0.66)");
   dusk.addColorStop(1, "rgb(20 17 15 / 0.96)");
   g.fillStyle = dusk;
   g.fillRect(0, 0, width, height);

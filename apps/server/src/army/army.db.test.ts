@@ -58,12 +58,30 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     expect(second.army).toEqual(loadFieldContent().campaign.starter.volnytsia);
   });
 
+  it("gives the first house for nothing and only one of them, whichever it is", async () => {
+    const { id } = await player(5000);
+    await chooseNation(db.pool, id, "volnytsia");
+    const now = Date.now();
+    const costs = async () => (await getArmy(db.pool, id, now)).dwellings.map((d) => [d.id, d.cost]);
+    expect(await costs()).toEqual([
+      ["kurin", {}],
+      ["strilets-yard", {}],
+      ["steppe-stable", {}],
+      ["mavka-grove", { gold: 2500, wood: 10, crystal: 2 }],
+    ]);
+    // Two houses asked for at the same moment: one is the gift, the other is paid for.
+    await Promise.all(["kurin", "strilets-yard"].map((house) => raiseOwnDwelling(db.pool, id, house, 1, now)));
+    expect([3800, 4000]).toContain((await getBalances(db.pool, id)).gold);
+    expect((await costs())[2]).toEqual(["steppe-stable", { gold: 1800, wood: 12, ore: 4 }]);
+  });
+
   it("builds for resources, charges a double tap once, and keeps the nation from then on", async () => {
     const { id } = await player(5000);
     await chooseNation(db.pool, id, "volnytsia");
     const now = Date.now();
-    await Promise.all([1, 2, 3].map(() => raiseOwnDwelling(db.pool, id, "kurin", 1, now)));
-    expect((await getBalances(db.pool, id)).gold).toBe(4000);
+    await raiseOwnDwelling(db.pool, id, "kurin", 1, now);
+    await Promise.all([1, 2, 3].map(() => raiseOwnDwelling(db.pool, id, "strilets-yard", 1, now)));
+    expect((await getBalances(db.pool, id)).gold).toBe(3800);
     const view = await getArmy(db.pool, id, now);
     expect(view.canChange).toBe(false);
     expect(view.dwellings.find((d) => d.id === "kurin")).toMatchObject({ level: 1, cost: { gold: 2500, wood: 25 } });
@@ -72,7 +90,6 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     await expect(raiseOwnDwelling(db.pool, id, "dog-yard", 1, now)).rejects.toMatchObject({ code: "unknown_dwelling" });
     await expect(raiseOwnDwelling(db.pool, id, "mavka-grove", 1, now)).rejects.toMatchObject({ code: "needs_card" });
     await raiseOwnDwelling(db.pool, id, "kurin", 2, now);
-    await expect(raiseOwnDwelling(db.pool, id, "strilets-yard", 1, now)).resolves.toBeDefined();
     await expect(raiseOwnDwelling(db.pool, id, "steppe-stable", 1, now)).rejects.toMatchObject({
       code: "insufficient_resources",
     });
@@ -84,11 +101,12 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     await chooseNation(db.pool, id, "volnytsia");
     const now = Date.now();
     await raiseOwnDwelling(db.pool, id, "kurin", 1, now);
+    // The first eight come with the last nail, then eight a day; two taps at the same moment share them.
+    expect((await takeFighters(db.pool, id, "kurin", now)).taken).toEqual({ kozak: 8 });
     expect((await takeFighters(db.pool, id, "kurin", now)).taken).toEqual({});
-    // Eight a day; two taps at the same moment share them.
     const both = await Promise.all([1, 2].map(() => takeFighters(db.pool, id, "kurin", now + DAY)));
     expect(both.map((r) => r.taken.kozak ?? 0).sort()).toEqual([0, 8]);
-    expect((await getArmy(db.pool, id, now + DAY)).army.kozak).toBe(88);
+    expect((await getArmy(db.pool, id, now + DAY)).army.kozak).toBe(96);
     // The building holds three days of recruits.
     expect((await takeFighters(db.pool, id, "kurin", now + 30 * DAY)).taken.kozak).toBe(24);
     await expect(takeFighters(db.pool, id, "strilets-yard", now)).rejects.toMatchObject({ code: "not_built" });
@@ -178,6 +196,7 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
       await chooseNation(db.pool, id, "volnytsia");
       const now = Date.now();
       await raiseOwnDwelling(db.pool, id, "kurin", 1, now - DAY);
+      await takeFighters(db.pool, id, "kurin", now - DAY);
 
       const made = await fighter();
       expect((await admin.call("PUT", "/admin/fighters/nichnyi", made)).statusCode).toBe(200);
@@ -214,6 +233,7 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     expect((await call("PUT", "/army/nation", { nation: "wild" })).statusCode).toBe(400);
     expect((await call("POST", "/army/dwellings/kurin/raise", { level: 1 })).json().error).toBe("no_nation");
     await call("PUT", "/army/nation", { nation: "volnytsia" });
+    expect((await call("POST", "/army/dwellings/strilets-yard/raise", { level: 1 })).statusCode).toBe(200);
     const poor = await call("POST", "/army/dwellings/kurin/raise", { level: 1 });
     expect(poor.statusCode).toBe(409);
     expect(poor.json()).toMatchObject({ error: "insufficient_resources", missing: { gold: 1000, wood: 10 } });

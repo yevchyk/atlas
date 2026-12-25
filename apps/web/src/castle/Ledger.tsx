@@ -1,5 +1,6 @@
 import type { ArmyView, Balances, CastleBuildingsView, CastleView } from "@atlas/shared";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../battle3d/icons";
 import { nations } from "../battle3d/words";
 import { type Hour, hours } from "../town3d/hour";
@@ -45,11 +46,12 @@ export function Ledger(p: LedgerProps) {
     [view, army.dwellings, from, known, balances],
   );
   const house = yard.find((h) => h.id === chosen);
+  const root = useRef<HTMLDivElement>(null);
   const still = (iso: string | null) => iso && Date.parse(iso) > now && day(iso);
   const [weak, safe] = [still(view.siege.debuffUntil), still(view.siege.shieldUntil)];
 
   return (
-    <div className={`yl ${house ? "asked" : ""}`}>
+    <div ref={root} className={`yl ${house ? "asked" : ""}`}>
       {p.message && (
         <p className="hs-said" role="status">
           {p.message}
@@ -110,21 +112,26 @@ export function Ledger(p: LedgerProps) {
         </p>
       </section>
 
-      {house && (
-        <ChosenHouse
-          key={house.id}
-          house={house}
-          view={view}
-          dwellings={army.dwellings}
-          from={from}
-          known={known}
-          balances={balances}
-          busy={busy}
-          now={now}
-          doings={p}
-          onChoose={setChosen}
-        />
-      )}
+      {/* The rows fade out where the panel begins; the panel itself must not fade with them. */}
+      {house &&
+        createPortal(
+          <div className="yl-over">
+            <ChosenHouse
+              key={house.id}
+              house={house}
+              view={view}
+              dwellings={army.dwellings}
+              from={from}
+              known={known}
+              balances={balances}
+              busy={busy}
+              now={now}
+              doings={p}
+              onChoose={setChosen}
+            />
+          </div>,
+          root.current?.closest(".fb-hall") ?? document.body,
+        )}
     </div>
   );
 }

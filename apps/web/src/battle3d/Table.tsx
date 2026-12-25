@@ -43,7 +43,7 @@ export function Fields(p: { onPick: (id: string) => void; children?: ReactNode }
               </span>
               <span>
                 <b>{s.name}</b>
-                {s.task && <small>{s.task}</small>}
+                {s.where && <small>{s.where}</small>}
               </span>
               <Icon name="next" size={15} />
             </button>

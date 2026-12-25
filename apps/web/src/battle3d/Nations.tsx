@@ -76,7 +76,7 @@ export function Nations(p: {
               <span>{giftText(gift, 1)}</span>
             </p>
           )}
-          <h3>Твоє обличчя на мапі</h3>
+          <h3>Твоє обличчя на мапі: {worn && p.known.troops[worn]?.name}</h3>
           <div className="nt-faces" role="radiogroup" aria-label="Твоє обличчя на мапі">
             {own.map((id) => (
               // biome-ignore lint/a11y/useSemanticElements: a face is chosen by its picture, not by a dot

@@ -29,3 +29,6 @@ export function duration(ms: number): string {
   if (hours < 48) return minutes % 60 === 0 ? `${hours} год` : `${hours} год ${minutes % 60} хв`;
   return `${Math.round(hours / 24)} дн`;
 }
+
+/** The first letter of a line said by itself. */
+export const big = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);

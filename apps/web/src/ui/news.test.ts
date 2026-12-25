@@ -23,6 +23,16 @@ describe("good news", () => {
     expect(now()).toBeNull();
   });
 
+  it("lets through what happens before the player's eyes, and then goes on with the rest", () => {
+    tell({ sign: null, say: "Театр" });
+    tell({ sign: null, say: "Ринок: збудовано", now: true });
+    expect(now()?.say).toBe("Ринок: збудовано");
+    next();
+    expect(now()?.say).toBe("Театр");
+    next();
+    expect(now()).toBeNull();
+  });
+
   it("counts on from page to page, and begins anew with the next strip", () => {
     tell({ sign: null, say: "Печатка" });
     tell({ sign: null, say: "Рівень 5" });

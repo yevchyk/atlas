@@ -85,7 +85,7 @@
     transparent
   );
 }
-.yd li button[aria-pressed="true"] img {
+.yd li button[aria-pressed="true"] img:first-child {
   position: relative;
   scale: 1.07;
 }

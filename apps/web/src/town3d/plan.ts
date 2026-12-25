@@ -223,9 +223,9 @@ export const styles: Record<PlayerNation, Style> = {
 
 /** The first look at the town, from the far bank over the river: where the eye is and what it looks at. */
 export const arrival: ReadonlyArray<{ eye: Spot; look: Spot }> = [
-  { eye: [-168, 40, 176], look: [-50, 16, 50] },
-  { eye: [-104, 30, 142], look: [-20, 18, 30] },
-  { eye: [-34, 34, 146], look: [0, 16, 0] },
+  { eye: [-168, 58, 176], look: [-50, 16, 50] },
+  { eye: [-104, 50, 142], look: [-20, 18, 30] },
+  { eye: [-34, 48, 146], look: [0, 16, 0] },
 ];
 /** From here the flight round the town goes down to the bridge. */
 export const descent: ReadonlyArray<{ eye: Spot; look: Spot }> = [

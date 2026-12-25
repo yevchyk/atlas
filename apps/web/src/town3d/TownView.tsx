@@ -5,6 +5,7 @@ import { TownWait } from "../castle/TownWait";
 import { sound } from "../sound/player";
 import { decorOf, signOf } from "../ui/art";
 import { Levels } from "../ui/Levels";
+import { now as heard } from "../ui/news";
 import { type Hour, hourOf } from "./hour";
 import { layPlates, type Plate } from "./plates";
 import { canDraw, type HouseState, type TagPlace, TownScene } from "./scene";
@@ -37,8 +38,9 @@ export interface TownHouse extends HouseState {
 const weak = () => Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** What lies over the picture, pixels: the purse above, the menu with the two keys below. */
+/** What lies over the picture, pixels: the purse above with the strip of news, the menu with the two keys below. */
 const purse = 62;
+const strip = 58;
 const menu = 74;
 const keys = 58;
 /** A touch on the bare ground names everything for so long. */
@@ -138,6 +140,8 @@ export function TownView(p: {
   waits?: number | undefined;
   /** Gets a way to photograph the green for a postcard. */
   camera?: RefObject<((width: number, height: number) => HTMLCanvasElement | null) | null> | undefined;
+  /** A house has just grown before the player's eyes. */
+  onBorn?: ((house: TownHouse) => void) | undefined;
   /** This device cannot draw the town. */
   onFail?: (() => void) | undefined;
   /** The town stands before the player's eyes, the flight over it is done. */
@@ -159,7 +163,8 @@ export function TownView(p: {
   const [flying, setFlying] = useState(false);
   /** Every building wears its name for a moment. */
   const [names, setNames] = useState(false);
-  const [news, setNews] = useState<{ title: string; line: string | null } | null>(null);
+  /** The house that has just grown: the eye rests on it for a while. */
+  const [news, setNews] = useState<{ of: string } | null>(null);
   /** A thing of the green speaks: its place and its words. */
   const [said, setSaid] = useState<{ place: number; name: string; line: string; at: number } | null>(null);
   const bubble = useRef<HTMLDivElement>(null);
@@ -251,7 +256,9 @@ export function TownView(p: {
       const h = live.current.houses.find((x) => x.id === id);
       if (!h) return;
       sound.play("horn", { volume: 0.4 });
-      setNews({ title: h.level > 1 ? `${h.name}: рівень ${h.level}` : `${h.name}: збудовано`, line: h.gives ?? null });
+      setNames(false);
+      setNews({ of: id });
+      live.current.onBorn?.(h);
     };
     s.onTable = () => live.current.onTable?.();
     s.prepare(before, live.current.things, live.current.presents ?? [], (x) => !gone && setShare(x))
@@ -413,13 +420,14 @@ export function TownView(p: {
     const s = scene.current;
     const low = high - (chosen && s ? s.camera.covered + purse : menu + keys) - 4;
     const right = wide - (chosen && s ? s.camera.aside : 0);
+    const roof = purse + (heard() ? strip : 0);
     const plates: Plate[] = [];
     const beyond = new Map<string, "left" | "right">();
     for (const t of list) {
       const size = sizes.current.get(t.id);
       const mark = houses.find((x) => x.id === t.id)?.mark ?? null;
       // The panel says all about the chosen one.
-      if (!size || !t.ahead || t.id === chosen || t.y <= purse || t.y >= low || !(names || mark)) continue;
+      if (!size || !t.ahead || t.id === chosen || t.y <= roof || t.y >= low || !(names || mark)) continue;
       const edge = t.x < 8 ? "left" : t.x > right - 8 ? "right" : null;
       if (edge) {
         // Beyond the edge only what is worth turning to is pointed at.
@@ -440,7 +448,7 @@ export function TownView(p: {
         sign: !names,
       });
     }
-    const spots = layPlates(plates, { right, top: purse, low });
+    const spots = layPlates(plates, { right, top: roof, low });
     for (const t of list) {
       const el = labels.current.get(t.id);
       const size = sizes.current.get(t.id);
@@ -504,12 +512,6 @@ export function TownView(p: {
             <span>{said.line}</span>
           </p>
         </div>
-      )}
-      {news && (
-        <p className="town-news ui-panel" role="status">
-          {news.title}
-          {news.line && <small>{news.line}</small>}
-        </p>
       )}
       {share === null && !p.chosen && !arranging && (p.onWalls || p.onDecor || p.onList) && (
         <div className="town-keys">

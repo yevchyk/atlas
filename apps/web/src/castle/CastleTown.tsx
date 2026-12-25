@@ -1,14 +1,15 @@
 import type { DecorView, PlayerNation } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../battle3d/icons";
+import { buildingOf } from "../battle3d/portraits";
 import { nations } from "../battle3d/words";
 import type { Hour } from "../town3d/hour";
 import { type Mark, type TownHouse, TownView } from "../town3d/TownView";
-import { decorOf } from "../ui/art";
+import { decorOf, signOf } from "../ui/art";
 import { Letter } from "../ui/Letter";
 import { tell } from "../ui/news";
 import { size as letterSize, type Postcard } from "../ui/postcard";
-import { duration } from "../ui/words";
+import { big, duration } from "../ui/words";
 import { ChosenHouse, type Household } from "./ChosenHouse";
 import { Decor, firstPlace } from "./Decor";
 import { type Doings, take } from "./doings";
@@ -81,8 +82,9 @@ export function CastleTown(p: CastleTownProps) {
   );
   const best = useMemo(() => {
     const list = advised(yard, view.market.values);
-    // The first house for fighters is what the first gold is for: nothing else is named beside it.
-    return new Set(list.slice(0, guarded(yard) ? named : 1));
+    // The first house for fighters is a gift, and the player says which: only these are named.
+    const gifts = list.filter((id) => yard.some((h) => h.id === id && h.work?.gift));
+    return new Set(gifts.length > 0 ? gifts : list.slice(0, guarded(yard) ? named : 1));
   }, [yard, view.market.values]);
   const houses = useMemo(
     () =>
@@ -173,6 +175,14 @@ export function CastleTown(p: CastleTownProps) {
       onList={p.onList}
       onFail={p.onFail}
       onReady={() => setStands(true)}
+      onBorn={(h) =>
+        tell({
+          now: true,
+          sign: <img src={buildingOf(h.id) ?? signOf("house") ?? ""} alt="" />,
+          say: h.level > 1 ? `${h.name}: рівень ${h.level}` : `${h.name}: збудовано`,
+          about: h.gives ? big(h.gives) : undefined,
+        })
+      }
       toward={guarded(yard) ? null : [...best][0]}
       hour={p.hour}
       flight={p.flight}

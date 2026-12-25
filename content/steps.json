@@ -1,5 +1,5 @@
 {
-  "note": "First steps: what a new player does first, in this order. The server sees by itself that a step is done (`check`), the player takes the reward once. The first two together with the gift for the first battle pay for the first house of fighters of any nation.",
+  "note": "First steps: what a new player does first, in this order. The server sees by itself that a step is done (`check`), the player takes the reward once. The first house for fighters is a gift of the neighbours; the first two rewards together with the gift for the first battle pay for one more house.",
   "steps": [
     {
       "id": "nation",
@@ -23,7 +23,7 @@
       "id": "dwelling",
       "check": "dwelling",
       "name": "Збудуй дім для бійців",
-      "about": "Перша будівля твоєї фракції щодня дає людей. Загони перестануть танути.",
+      "about": "Першу громада зводить задарма, тобі лише обрати, яку. Відтоді люди приходять щодня.",
       "go": "castle",
       "reward": { "gold": 300 },
       "xp": 40
