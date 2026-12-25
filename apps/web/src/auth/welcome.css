@@ -70,6 +70,10 @@
   color: var(--dim);
   font: 700 16px / 1.2 var(--serif);
 }
+.fb .wl-form p:not(.fb-trouble) {
+  color: var(--dim);
+  font: 500 16px / 1.35 var(--sans);
+}
 /* A phone on its side: the castle at the left hand, the doors at the right. */
 @media (orientation: landscape) and (max-height: 560px) {
   .wl-art img {

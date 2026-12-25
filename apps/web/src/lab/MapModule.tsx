@@ -1,7 +1,7 @@
 import { HomeMap } from "../map/HomeMap";
 import { InFrame } from "./InFrame";
 
-const guest = { id: "lab", name: "Мандрівник", email: null, role: "player" } as const;
+const guest = { id: "lab", name: "Мандрівник", email: "lab@example.com", role: "player" } as const;
 
 export function MapModule() {
   return (
@@ -11,7 +11,7 @@ export function MapModule() {
         довкола і гаманець з'являються, коли ти увійшов.
       </p>
       <InFrame>
-        <HomeMap player={guest} onLeave={() => undefined} />
+        <HomeMap player={guest} onLeave={() => undefined} onPlayer={() => undefined} />
       </InFrame>
     </div>
   );

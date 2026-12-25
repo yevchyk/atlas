@@ -98,5 +98,11 @@ export function App() {
     );
   }
   if (session.state.status === "guest") return <Welcome onEnter={session.setState} />;
-  return <HomeMap player={session.state.player} onLeave={() => session.setState({ status: "guest" })} />;
+  return (
+    <HomeMap
+      player={session.state.player}
+      onLeave={() => session.setState({ status: "guest" })}
+      onPlayer={(player) => session.setState({ status: "player", player })}
+    />
+  );
 }

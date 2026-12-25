@@ -10,15 +10,17 @@ import {
   deleteSession,
   findSessionPlayer,
   type Player,
+  renewSession,
   SESSION_COOKIE,
   SESSION_TTL_DAYS,
 } from "./sessions";
 
-const registerSchema = z.object({
+const guestSchema = z.object({ name: z.string().trim().min(1).max(40) });
+const keepSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   password: z.string().min(8).max(200),
-  name: z.string().trim().min(1).max(40),
 });
+const registerSchema = keepSchema.merge(guestSchema);
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -46,7 +48,14 @@ const tooMany = (reply: FastifyReply, seconds: number) =>
     .header("retry-after", seconds)
     .send({ error: "too_many", message: `Забагато спроб. Зачекай ${Math.ceil(seconds / 60)} хв.` });
 
-/** Accounts for the alpha: email + password, session in an httpOnly cookie. */
+const isTaken = (error: unknown): boolean => (error as { code?: string }).code === "23505";
+const taken = (reply: FastifyReply) =>
+  reply.code(409).send({ error: "email_taken", message: "Цей email уже зареєстровано." });
+
+/**
+ * Accounts: a name is enough to play, an email with a password brings the game back on another phone. The session
+ * lives in an httpOnly cookie.
+ */
 export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: Pool): void {
   const setSessionCookie = (reply: FastifyReply, token: string) => {
     reply.setCookie(SESSION_COOKIE, token, {
@@ -62,6 +71,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
   const joins = new RateLimit(20, 60 * MINUTE);
   const tries = new RateLimit(60, 10 * MINUTE);
   const guesses = new RateLimit(8, 10 * MINUTE);
+  const keeps = new RateLimit(10, 10 * MINUTE);
 
   app.decorateRequest("player", null);
   app.addHook("preHandler", async (request: FastifyRequest) => {
@@ -86,9 +96,47 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
       setSessionCookie(reply, await createSession(pool, player.id));
       return reply.code(201).send({ player });
     } catch (error) {
-      if ((error as { code?: string }).code === "23505") {
-        return reply.code(409).send({ error: "email_taken", message: "Цей email уже зареєстровано." });
-      }
+      if (isTaken(error)) return taken(reply);
+      throw error;
+    }
+  });
+
+  /** A game without an email: it lives as long as the session of this phone, until `/auth/keep`. */
+  app.post("/auth/guest", async (request, reply) => {
+    const parsed = guestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", message: registerTrouble(parsed.error) });
+    }
+    const wait = joins.hit(request.ip);
+    if (wait !== null) return tooMany(reply, wait);
+    const { rows } = await pool.query<Player>(
+      "INSERT INTO players (name) VALUES ($1) RETURNING id, name, email, role",
+      [parsed.data.name],
+    );
+    const player = rows[0] as Player;
+    setSessionCookie(reply, await createSession(pool, player.id));
+    return reply.code(201).send({ player });
+  });
+
+  /** Gives the game of a guest an email and a password. Nothing of the game changes. */
+  app.post("/auth/keep", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = keepSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", message: registerTrouble(parsed.error) });
+    }
+    const wait = keeps.hit(request.player.id);
+    if (wait !== null) return tooMany(reply, wait);
+    try {
+      const { rows } = await pool.query<Player>(
+        `UPDATE players SET email = $2, password_hash = $3 WHERE id = $1 AND email IS NULL
+         RETURNING id, name, email, role`,
+        [request.player.id, parsed.data.email, await hashPassword(parsed.data.password)],
+      );
+      if (!rows[0]) return reply.code(409).send({ error: "already_kept", message: "Гру вже збережено." });
+      return { player: rows[0] };
+    } catch (error) {
+      if (isTaken(error)) return taken(reply);
       throw error;
     }
   });
@@ -121,6 +169,9 @@ export function registerAuthRoutes(app: FastifyInstance, config: Config, pool: P
 
   app.get("/me", async (request, reply) => {
     if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    // The game has been opened: whoever plays stays signed in.
+    const token = request.cookies[SESSION_COOKIE];
+    if (token && (await renewSession(pool, token))) setSessionCookie(reply, token);
     return { player: request.player };
   });
 

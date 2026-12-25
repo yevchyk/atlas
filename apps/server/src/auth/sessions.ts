@@ -37,6 +37,19 @@ export async function findSessionPlayer(pool: Pool, token: string, now = new Dat
   return rows[0] ?? null;
 }
 
+/**
+ * A session with less than half of its life ahead gets a full one, so whoever plays is never signed out: a player
+ * without an email would have no way back. Says whether the cookie has to be sent again.
+ */
+export async function renewSession(pool: Pool, token: string, now = new Date()): Promise<boolean> {
+  const life = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
+  const { rowCount } = await pool.query(
+    "UPDATE sessions SET expires_at = $2 WHERE id = $1 AND expires_at > $3 AND expires_at < $4",
+    [hashToken(token), new Date(now.getTime() + life), now, new Date(now.getTime() + life / 2)],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
 export async function deleteSession(pool: Pool, token: string): Promise<void> {
   await pool.query("DELETE FROM sessions WHERE id = $1", [hashToken(token)]);
 }

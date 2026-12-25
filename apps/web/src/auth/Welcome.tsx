@@ -7,16 +7,16 @@ import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./welcome.css";
 
-/** The first screen: who we are and the way in. */
+/** The first screen: who we are and the way in. A name is enough to play; the email comes when there is what to keep. */
 export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void }) {
   /** The door is a painting with two ways in; the form comes up when one is chosen. */
-  const [mode, setMode] = useState<"login" | "register" | null>(null);
+  const [mode, setMode] = useState<"login" | "guest" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const joining = mode === "register";
+  const joining = mode === "guest";
 
   const enter = async (path: string, body?: unknown) => {
     setError("");
@@ -31,10 +31,10 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void enter(`/auth/${mode}`, joining ? { email, password, name } : { email, password });
+    void enter(`/auth/${mode}`, joining ? { name } : { email, password });
   };
 
-  const open = (to: "login" | "register") => () => {
+  const open = (to: "login" | "guest") => () => {
     setError("");
     setMode(to);
   };
@@ -47,7 +47,7 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
       <div className="wl-in">
         <h1 className="ui-cast">Атлас</h1>
         <p>На вулицях твого міста завелися чорти, відьми й велетні. Виходь, збирай військо й тримай свій замок.</p>
-        <button type="button" className="fb-main" onClick={open("register")}>
+        <button type="button" className="fb-main" onClick={open("guest")}>
           Почати гру
         </button>
         <button type="button" className="fb-quiet" onClick={open("login")}>
@@ -67,48 +67,53 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
       </div>
       {mode && (
         <Sheet
-          title={joining ? "Новий гравець" : "З поверненням"}
+          title={joining ? "Як тебе кликати?" : "З поверненням"}
           actions={
             <button type="submit" form="wl-form" className="fb-main wide" disabled={busy}>
-              {joining ? "Створити гравця" : "Увійти"}
+              {joining ? "У гру" : "Увійти"}
             </button>
           }
           onClose={() => setMode(null)}
         >
           <form id="wl-form" className="wl-form" onSubmit={submit}>
-            {joining && (
-              <label>
-                Ім'я в грі
-                <input
-                  value={name}
-                  autoComplete="nickname"
-                  onChange={(event) => setName(event.target.value)}
-                  required
-                  maxLength={40}
-                />
-              </label>
+            {joining ? (
+              <>
+                <label>
+                  Ім'я в грі
+                  <input
+                    value={name}
+                    autoComplete="nickname"
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                    maxLength={40}
+                  />
+                </label>
+                <p>Його бачитимуть сусіди на мапі. Пошта й пароль зараз не потрібні.</p>
+              </>
+            ) : (
+              <>
+                <label>
+                  Пошта
+                  <input
+                    type="email"
+                    value={email}
+                    autoComplete="email"
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Пароль
+                  <input
+                    type="password"
+                    value={password}
+                    autoComplete="current-password"
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                  />
+                </label>
+              </>
             )}
-            <label>
-              Пошта
-              <input
-                type="email"
-                value={email}
-                autoComplete="email"
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Пароль
-              <input
-                type="password"
-                value={password}
-                autoComplete={joining ? "new-password" : "current-password"}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                minLength={joining ? 8 : 1}
-              />
-            </label>
             {error && (
               <p className="fb-trouble" role="alert">
                 {error}

@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../api";
 import type { Player } from "../auth/session";
+import { Icon } from "../battle3d/icons";
 import { useWild } from "../battle3d/online/useWild";
 import { portraitOf } from "../battle3d/portraits";
 import { learned } from "../battle3d/school/learned";
@@ -35,6 +36,7 @@ import { GameMap } from "./GameMap";
 import { Homeward } from "./Homeward";
 import { HordeSign, useTonight, worried } from "./Horde";
 import { Joined } from "./Joined";
+import { KeepOffer } from "./KeepOffer";
 import { LevelUp } from "./LevelUp";
 import type { Landmark, Stamp } from "./landmarks";
 import { Morning, useMorning } from "./Morning";
@@ -73,7 +75,16 @@ const firstBattle = (
 );
 
 /** The game itself: the city on the whole screen, what is around under the thumb. */
-export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => void }) {
+export function HomeMap({
+  player,
+  onLeave,
+  onPlayer,
+}: {
+  player: Player;
+  onLeave: () => void;
+  /** The player has got an email. */
+  onPlayer: (player: Player) => void;
+}) {
   usePageStill();
   const [position, setPosition] = useState<PlayerPosition | null>(getPosition());
   const [status, setStatus] = useState<GpsStatus>(getGpsStatus());
@@ -120,7 +131,17 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
     sound.shake(40);
   }, []);
   const sights = useLandmarks(map, position, ready, onStamp);
-  const tonight = useTonight(steps.view?.steps.some((s) => s.id === "castle" && s.done) ?? false);
+  const housed = steps.view?.steps.some((s) => s.id === "castle" && s.done) ?? false;
+  const tonight = useTonight(housed);
+  const onKept = (kept: Player) => {
+    setPage(null);
+    onPlayer(kept);
+    tell({
+      sign: <Icon name="tick" size={30} />,
+      say: "Гру збережено",
+      about: "Ця пошта й пароль відчинять її на будь-якому телефоні.",
+    });
+  };
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -298,7 +319,10 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
           onClose={() => setPage((now) => (now === "diary" ? null : now))}
         />
       )}
-      {page === "settings" && <Settings player={player} onLeave={onLeave} onClose={() => setPage(null)} />}
+      {page === "settings" && (
+        <Settings player={player} onLeave={onLeave} onKept={onKept} onClose={() => setPage(null)} />
+      )}
+      <KeepOffer player={player} castle={housed} onKept={onKept} />
       {spots.trove ? (
         <Treasure trove={spots.trove} onClose={spots.closeTrove} />
       ) : wild.joined ? (

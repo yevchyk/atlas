@@ -64,7 +64,7 @@ describe("route guards in production", () => {
   });
 
   it("asks a guest to log in on every route that changes a player's game", async () => {
-    const open = ["/auth/register", "/auth/login", "/auth/logout", "/location"];
+    const open = ["/auth/register", "/auth/guest", "/auth/login", "/auth/logout", "/location"];
     const answers: Record<string, number> = {};
     const expected: Record<string, number> = {};
     for (const { method, url } of routes) {

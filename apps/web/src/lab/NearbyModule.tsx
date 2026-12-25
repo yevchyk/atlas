@@ -37,7 +37,7 @@ export function NearbyModule() {
       )}
       {player && (
         <InFrame>
-          <HomeMap player={player} onLeave={() => void session.refresh()} />
+          <HomeMap player={player} onLeave={() => void session.refresh()} onPlayer={() => void session.refresh()} />
         </InFrame>
       )}
     </div>
