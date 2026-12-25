@@ -47,7 +47,7 @@
   scroll-margin-block: 20px 215px;
 }
 .yl-rows li.chosen {
-  background: linear-gradient(90deg, transparent, rgb(234 193 127 / 20%) 12%, rgb(234 193 127 / 12%) 80%, transparent);
+  background: linear-gradient(90deg, transparent, #493b2d 6%, #493b2d 94%, transparent);
 }
 .yl-rows li:not(.chosen) + li:not(.chosen) {
   background: linear-gradient(90deg, transparent, #5d5143 10%, #5d5143 90%, transparent) top / 100% 1px no-repeat;
@@ -130,6 +130,14 @@
   position: fixed;
   z-index: 5;
   max-height: calc(100dvh - 230px);
+}
+/* The rows end where the panel of the chosen house begins. */
+@media (max-aspect-ratio: 1 / 1) {
+  .fb-hall-body:has(> .yl.asked) {
+    --end: linear-gradient(transparent, #000 14px, #000 calc(100% - 138px), transparent calc(100% - 112px));
+    -webkit-mask: var(--end);
+    mask: var(--end);
+  }
 }
 .fb-hall:has(.yl.asked) > .yl-keys {
   display: none;

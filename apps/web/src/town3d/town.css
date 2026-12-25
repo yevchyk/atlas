@@ -30,6 +30,24 @@
   inset: 0;
   overflow: hidden;
 }
+/* Whoever is asked about stands in the light, the rest of the town steps back. */
+.town-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 74% 38% at 50% 41%, transparent 58%, rgb(12 10 8 / 52%) 150%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+.town.asked .town-scene::after {
+  opacity: 1;
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .town-scene::after {
+    background: radial-gradient(ellipse 36% 58% at 34% 48%, transparent 58%, rgb(12 10 8 / 52%) 150%);
+  }
+}
 .town-scene canvas {
   cursor: grab;
 }
@@ -82,12 +100,13 @@
   height: 28px;
   object-fit: contain;
 }
-/* Honey: this is what one can do here. */
+/* What can be built is wood, a shade quieter than what lies ready to be taken and than the keys. */
 .town-label.is-build .town-label-full {
-  padding: 1px 13px 4px 8px;
+  padding: 1px 12px 4px 8px;
   border-image: var(--f-button) 70 48 74 fill / 15px 10px 16px stretch;
-  color: #211d19;
-  font-size: 17px;
+  color: #1b1713;
+  font-size: 16px;
+  filter: saturate(0.66) brightness(0.93) drop-shadow(0 3px 3px rgb(0 0 0 / 45%));
 }
 .town-label.is-build .town-label-full:not(:has(b)) {
   padding: 2px 9px 4px;

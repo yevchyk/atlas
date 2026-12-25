@@ -29,13 +29,13 @@ export function Recruits(p: {
           const leader = leaderRules.cards[offer.creature];
           const gift = giftBy(leader?.gift);
           return (
-            <li key={offer.creature} className="ui-slot">
+            <li key={offer.creature}>
               <Ring url={leader && portraitOf(leader.model)} side="own" />
               <div>
                 <b>{offer.name}</b>
                 {gift && <small>{giftText(gift, 1)}</small>}
-                <Price of={offer.cost} />
               </div>
+              <Price of={offer.cost} />
               <button
                 type="button"
                 className="fb-main"

@@ -29,7 +29,7 @@ export function until(at: string, now = Date.now()): string {
 }
 
 const Balance = ({ plan }: { plan: NightPlan }) => (
-  <span className="nt-odds">
+  <span className="ng-odds">
     <span>
       <b>{plan.worth}</b>
       <small>орда</small>
@@ -102,20 +102,20 @@ export function LastNight({ last, known, busy, said, onWatch, onTake }: Doings &
     <>
       <img className="ui-scene" src={sceneOf(won ? `victory-${last.nation}` : "defeat") ?? ""} alt="" />
       <div className="fb-hall-body fb-assault">
-        <section className="ui-panel nt">
+        <section className="ui-panel ng">
           <header>
             <h1>{won ? "Замок вистояв!" : "Орда прорвалась"}</h1>
             <p className="fb-odds">
               {last.horde}, сила <b>{last.worth}</b>
             </p>
           </header>
-          <div className="nt-left">
+          <div className="ng-left">
             <small>залога {last.own}%</small>
             <Scale own={last.own} foe={last.foe} />
             <small>орда {last.foe}%</small>
           </div>
           {won ? (
-            <dl className="nt-facts">
+            <dl className="ng-facts">
               <dt>Тримаєшся</dt>
               <dd>
                 {nights(held)} {held > 1 && "поспіль"}
@@ -135,14 +135,14 @@ export function LastNight({ last, known, busy, said, onWatch, onTake }: Doings &
             </p>
           )}
           {some(joined) && (
-            <div className="nt-joined">
+            <div className="ng-joined">
               <h2>Лишились у тебе</h2>
               <Faces squads={faces(joined)} known={known} side="own" />
             </div>
           )}
           <footer>
             {said && <p role="alert">{said}</p>}
-            <div className="nt-buttons">
+            <div className="ng-buttons">
               {last.replay && (
                 <button type="button" className="fb-quiet" disabled={busy} onClick={onWatch}>
                   Подивитись
@@ -166,19 +166,19 @@ export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { p
     <>
       <img className="ui-scene" src={sceneOf("siege") ?? ""} alt="" />
       <div className="fb-hall-body fb-assault">
-        <section className="ui-panel nt">
-          <header className="nt-who">
+        <section className="ui-panel ng">
+          <header className="ng-who">
             <Icon name={`horde-${horde.id}`} size={66} />
             <h1>{horde.name}</h1>
             <p className="fb-odds">прийде {until(plan.strikesAt)}</p>
           </header>
           <Faces squads={horde.squads.map((s) => ({ ...s, count: s.count ?? 1 }))} known={known} side="foe" />
           <Balance plan={plan} />
-          <p className={`nt-say ${watch.tone}`}>{watch.say}</p>
+          <p className={`ng-say ${watch.tone}`}>{watch.say}</p>
           <p>
             {horde.about} <b>{horde.advice}</b>
           </p>
-          <dl className="nt-facts">
+          <dl className="ng-facts">
             <dt>Вистоїш</dt>
             <dd>
               <Price of={loot} />
@@ -204,7 +204,7 @@ export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { p
           </p>
           <footer>
             {said && <p role="alert">{said}</p>}
-            <div className="nt-buttons">
+            <div className="ng-buttons">
               {last?.replay && (
                 <button type="button" className="fb-quiet" disabled={busy} onClick={onWatch}>
                   Минула ніч

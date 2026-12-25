@@ -71,7 +71,7 @@ export function SquadCard(p: {
       <span className="fb-card-foot">
         <b>{lost ? "—" : count}</b>
         <span className="fb-card-bars">
-          <i className="hp" style={{ width: `${(100 * squad.hp) / squad.maxHp}%` }} />
+          <i style={{ width: `${(100 * squad.hp) / squad.maxHp}%` }} />
           <i className="morale" style={{ width: `${squad.morale / 100}%` }} />
         </span>
       </span>

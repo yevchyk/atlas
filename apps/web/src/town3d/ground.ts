@@ -131,9 +131,9 @@ float distant = smoothstep(130.0, 330.0, length(vViewPosition));
 vec3 grass = texture2D(uGrass, spot * 0.19).rgb;
 grass = mix(grass, texture2D(uGrass, spot.yx * 0.055 + 0.37).rgb, 0.5);
 vec3 dry = mix(texture2D(uDry, spot * 0.17).rgb, texture2D(uDry, spot.yx * 0.051).rgb, 0.45);
-dry = mix(vec3(lum(dry)), dry, 0.8) * vec3(0.88, 0.88, 0.74);
+dry = mix(vec3(lum(dry)), dry, 0.8) * vec3(0.72, 0.75, 0.6);
 float thirst = smoothstep(0.34, 0.84, wide.r + (lum(dry) - 0.4) * 0.5) * 0.7;
-vec3 land = mix(grass * vec3(1.35, 1.42, 1.05), dry, thirst);
+vec3 land = mix(grass * vec3(1.02, 1.14, 0.86), dry, thirst);
 land *= 0.82 + 0.36 * wide.g;
 
 vec3 dirt = texture2D(uDirt, spot * 0.16).rgb;
@@ -154,7 +154,7 @@ vec3 turnTo = pow(abs(way), vec3(3.0));
 float bend = turnTo.x / (turnTo.x + turnTo.z + 1e-4);
 vec2 rockUv = vec2(mix(vPlace.x, vPlace.z, step(0.5, bend)), vPlace.y);
 vec3 rock = texture2D(uRock, rockUv * 0.11).rgb * 0.62 + texture2D(uRock, rockUv * vec2(0.031, 0.05) + 0.3).rgb * 0.42;
-rock *= vec3(1.02, 0.98, 0.9) * (0.75 + 0.5 * wide.g);
+rock *= vec3(0.76, 0.75, 0.71) * (0.75 + 0.5 * wide.g);
 float cliff = smoothstep(0.16, 0.34, steep + (fine.r - 0.5) * 0.22 + (lum(rock) - 0.5) * 0.12) * (1.0 - bare * 0.7) * (1.0 - paved);
 // Moss and grass hang over every ledge.
 land = mix(land, mix(rock, land * 0.8, smoothstep(0.62, 0.8, fine.g + way.y * 0.25) * 0.6), cliff);
