@@ -407,6 +407,9 @@ export function castleScenario(
   };
 }
 
+/** Battles of the night go by this name: they are fought under the moon. */
+export const nightId = "night";
+
 /** The night horde at the walls. The owner sleeps, so both sides are led by their doctrine. */
 export function nightScenario(
   hold: Stronghold,
@@ -416,7 +419,7 @@ export function nightScenario(
 ): FieldScenario {
   return castleScenario(
     hold,
-    { id: "night", name: horde.name, about: "Орда прийшла вночі. Замок тримається сам.", format, player: "defender" },
+    { id: nightId, name: horde.name, about: "Орда прийшла вночі. Замок тримається сам.", format, player: "defender" },
     horde,
     rules,
   );

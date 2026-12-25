@@ -140,6 +140,8 @@ export interface NightPlan {
   };
   format: BattleFormatId;
   worth: number;
+  /** Steps of strength of this horde: the phone counts from here how many nights the walls hold. */
+  wave: number;
   /** The garrison that is at home now, with the townsfolk. */
   own: number;
   /** The watch has rehearsed this night at the walls as they stand: how often they held. */

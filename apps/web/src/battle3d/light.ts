@@ -28,7 +28,7 @@ export const mood = {
 } as const;
 
 /** The sky over the field: it meets the haze at the edge of the world, and glows where the sun stands. */
-export function skyDome(radius: number): Mesh {
+function skyDome(radius: number): Mesh {
   const material = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
@@ -155,4 +155,36 @@ export function daylight(
 export function haze(scene: Scene, near: number, far: number): void {
   scene.background = new Color(mood.haze);
   scene.fog = new Fog(mood.haze, near, far);
+}
+
+/** Half the side of the square that gets shadows, metres, and how finely they are drawn. */
+export interface Reach {
+  reach: number;
+  shadowPixels: number;
+}
+
+/** What hangs over a field: light, haze and clouds. */
+export interface FieldSky {
+  sun: DirectionalLight;
+  /** The dome goes with the eye. */
+  follow(eye: Vector3, seconds: number): void;
+  dispose(): void;
+}
+
+/** The sky of a day on the field. */
+export function daySky(renderer: WebGLRenderer, scene: Scene, reach: Reach): FieldSky {
+  renderer.toneMappingExposure = 1.2;
+  haze(scene, 170, 430);
+  const light = daylight(renderer, scene, { ...reach, still: true });
+  const dome = skyDome(800);
+  scene.add(dome);
+  return {
+    sun: light.sun,
+    follow: (eye) => dome.position.copy(eye),
+    dispose() {
+      dome.geometry.dispose();
+      (dome.material as ShaderMaterial).dispose();
+      light.dispose();
+    },
+  };
 }

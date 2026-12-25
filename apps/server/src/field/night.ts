@@ -14,7 +14,7 @@ import {
 import {
   type Army,
   addToArmy,
-  enemyOfWorth,
+  crowdOf,
   type FieldMap,
   type FieldScenario,
   hordeOf,
@@ -29,7 +29,6 @@ import {
   seedFromString,
   troopWorth,
   type WalletChanges,
-  waveWorth,
   whoStays,
 } from "@atlas/shared";
 import { bandsAtHome, honourNight } from "../army/bands";
@@ -107,14 +106,8 @@ async function scenarioFor(
     ...(await strongholdOf(pool, hold, { ...hold.fort, garrison: squads })),
     bands: await bandsAtHome(pool, castle.owner_id),
   };
-  const horde = hordeOf(night, rules);
-  const crowd = horde.troops.map((troop) => ({ troop }));
-  const attacker = {
-    name: horde.name,
-    doctrine: horde.doctrine,
-    squads: enemyOfWorth(crowd, context.troops, waveWorth(wave, rules)),
-  };
-  return { hold, horde, scenario: nightScenario(stronghold, attacker, rules.format, fort) };
+  const crowd = crowdOf(night, wave, rules, context.troops);
+  return { hold, horde: hordeOf(night, rules), scenario: nightScenario(stronghold, crowd, rules.format, fort) };
 }
 
 /** Plays a night to its end, letting others at the server in between. */
@@ -329,6 +322,7 @@ export async function planNight(
     },
     format: rules.format,
     worth: Math.round(worthOf(squads, context)),
+    wave,
     own: Math.round(worthOf(scenario.defender.squads, context)),
     odds: { held, tries },
     held: last?.held ?? 0,

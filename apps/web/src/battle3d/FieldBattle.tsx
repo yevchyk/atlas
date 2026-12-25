@@ -7,6 +7,7 @@ import {
   type FieldView,
   fightersOf,
   giftOf,
+  nightId,
   otherSide,
   type Squad,
   zealOf,
@@ -93,6 +94,7 @@ interface Props {
 
 export function FieldBattle(props: Props) {
   const { map, scenario, roster, game, onLeave, onAgain, school = false } = props;
+  const night = scenario.id === nightId;
   const { rules, troops } = roster.context;
   usePageStill();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -366,6 +368,7 @@ export function FieldBattle(props: Props) {
         skins: roster.skins,
         side,
         plain: weak(),
+        night,
       });
     } catch {
       setFailed(true);
@@ -474,7 +477,7 @@ export function FieldBattle(props: Props) {
       scene.current = null;
       tags.current = null;
     };
-  }, [game, map, roster, troops, side, play, school]);
+  }, [game, map, roster, troops, side, play, school, night]);
 
   // What the engine tells after every tick.
   useEffect(() => {

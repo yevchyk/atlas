@@ -10,6 +10,7 @@ import {
   fortRulesSchema,
   type ModelRecipe,
   modelRecipeSchema,
+  nightRulesSchema,
   type ResourceId,
   type Troop,
   type TroopDwelling,
@@ -26,6 +27,7 @@ import dwellingsJson from "../../../../content/battle/dwellings.json";
 import rulesJson from "../../../../content/battle/field.json";
 import firstJson from "../../../../content/battle/first.json";
 import fortJson from "../../../../content/battle/fort.json";
+import nightJson from "../../../../content/battle/night.json";
 import troopsJson from "../../../../content/battle/troops.json";
 import veteransJson from "../../../../content/battle/veterans.json";
 import wildsJson from "../../../../content/battle/wilds.json";
@@ -44,6 +46,7 @@ const scenarioFiles = import.meta.glob("../../../../content/battle/scenarios/*.j
 const mapFiles = import.meta.glob("../../../../content/battle/fields/*.json", { import: "default" });
 export const rules = fieldRulesSchema.parse(rulesJson);
 export const fortRules = fortRulesSchema.parse(fortJson);
+export const nightRules = nightRulesSchema.parse(nightJson);
 /** Who leads whom, and what they can do. */
 export const leaderRules = campaignSchema.shape.leaders.parse(campaignJson.leaders);
 /** What can be staked on a ready battle, and what such a battle usually pays. */

@@ -84,6 +84,22 @@ export function* playAlone(
 /** The nights a watchman plays in his head. None of them is the one that comes: that one has a seed of its own. */
 export const rehearsalSeed = (i: number): number => seedFromString(`rehearsal:${i}`);
 
+/** How often the castle holds, tried so many times; the watchman may give up after so many `losses`. Step by step. */
+export function* rehearse(
+  map: FieldMap,
+  night: FieldScenario,
+  context: FieldContext,
+  tries: number,
+  losses = tries,
+): Generator<undefined, number, undefined> {
+  let held = 0;
+  for (let i = 0; i < tries && i - held < losses; i++) {
+    const battle = yield* playAlone(map, night, context, "night", rehearsalSeed(i));
+    if (battle.winner !== "attacker") held += 1;
+  }
+  return held;
+}
+
 /** Things worth waking a player up for. */
 const important = (e: FieldEvent, own: ReadonlySet<string>) =>
   e.type === "over" ||

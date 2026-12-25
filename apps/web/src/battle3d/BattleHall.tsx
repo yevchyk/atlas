@@ -7,7 +7,7 @@ import { DemoCastle } from "./castle/DemoCastle";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios } from "./data";
 import { FieldBattle } from "./FieldBattle";
 import { Forge } from "./forge/Forge";
-import { LocalFieldGame } from "./game";
+import { type LocalFieldGame, playedHere } from "./game";
 import { HallHead, type Page } from "./HallHead";
 import { Mini } from "./Mini";
 import { mapSource } from "./online/NewBattle";
@@ -37,7 +37,7 @@ const run = (map: FieldMap, scenario: FieldScenario, known: Roster): Running => 
   map,
   scenario,
   roster: known,
-  game: new LocalFieldGame(map, scenario, known.context, Math.floor(Math.random() * 1e9)),
+  game: playedHere(map, scenario, known.context),
 });
 
 /** A fighter fresh from the forge stands in the first line of the first battle, against the usual enemy. */

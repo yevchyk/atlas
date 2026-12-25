@@ -213,14 +213,17 @@ export interface Sky {
   dispose(): void;
 }
 
-/** Light, haze and clouds of one hour. `reach` is half of the square that gets shadows, metres. */
+/**
+ * Light, haze and clouds of one hour. `reach` is half of the square that gets shadows, metres; `from` puts the sun
+ * or the moon elsewhere than usual.
+ */
 export function createSky(
   renderer: WebGLRenderer,
   scene: Scene,
   hour: Hour,
-  { reach, shadowPixels }: { reach: number; shadowPixels: number },
+  { reach, shadowPixels, from }: { reach: number; shadowPixels: number; from?: HourLook["from"] },
 ): Sky {
-  const look = hourLooks[hour];
+  const look = from ? { ...hourLooks[hour], from } : hourLooks[hour];
   const night = hour === "night";
   const { mesh, time } = dome(look, 900, night);
   const lights = night ? stars(880) : null;

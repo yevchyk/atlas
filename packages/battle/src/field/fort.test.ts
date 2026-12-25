@@ -16,6 +16,7 @@ import {
   fortProblem,
   fortWorth,
   militiaOf,
+  nightScenario,
   pieceKey,
   pieceOnField,
   pieceProblem,
@@ -27,7 +28,7 @@ import {
 import { type FieldGrid, prepareField } from "./grid";
 import { distance } from "./math";
 import { scenarioMap, startScenario } from "./scenario";
-import { playAlone, playField } from "./watch";
+import { playAlone, playField, rehearse } from "./watch";
 
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(`../../../../content/battle/${path}`, import.meta.url), "utf8"));
@@ -256,5 +257,38 @@ describe("a drill at one's own walls", () => {
     const work = battle.structures.reduce((sum, t) => sum + (t.work ?? 0), 0);
     expect(work).toBeGreaterThan(0);
     expect(battle.structures.every((t) => Number.isInteger(t.work ?? 0) && (t.work ?? 0) >= 0)).toBe(true);
+  });
+
+  it("is rehearsed by the watchman, who gives up early when asked to be sure", () => {
+    const map = fieldMapSchema.parse(read("fields/basiv-kut.json"));
+    const troops = Object.fromEntries(troopListSchema.parse(read("troops.json")).map((t) => [t.id, t]));
+    const context = { rules: fieldRulesSchema.parse(read("field.json")), troops };
+    const { castle, zones } = stand(map);
+    const night = (count: number) =>
+      nightScenario(
+        {
+          mapId: map.id,
+          owner: "Проба",
+          nation: "volnytsia",
+          castle,
+          zones,
+          pieces: [],
+          garrison: [],
+          militia: militiaOf("volnytsia", 1, rules, troops),
+          doctrine: "defensive",
+        },
+        { name: "Орда", doctrine: "aggressive", squads: [{ troop: "vepr", count }] },
+        "quick",
+        rules,
+      );
+    const run = (work: Generator<undefined, number, undefined>) => {
+      let [step, steps] = [work.next(), 1];
+      while (!step.done) [step, steps] = [work.next(), steps + 1];
+      return { held: step.value, steps };
+    };
+    expect(run(rehearse(map, night(1), context, 3)).held).toBe(3);
+    const [patient, sure] = [run(rehearse(map, night(60), context, 3)), run(rehearse(map, night(60), context, 3, 1))];
+    expect([patient.held, sure.held]).toEqual([0, 0]);
+    expect(sure.steps).toBeLessThan(patient.steps);
   });
 });

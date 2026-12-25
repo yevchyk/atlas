@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { troopWorth } from "../army/army";
 import { troopListSchema } from "./field";
 import {
+  crowdOf,
   hordeOf,
   lastNight,
   type NightRow,
@@ -9,6 +11,7 @@ import {
   nextWave,
   nightLoot,
   nightRulesSchema,
+  nightsLater,
   waveWorth,
   whoStays,
 } from "./night";
@@ -35,6 +38,22 @@ describe("the night horde", () => {
     const days = rules.hordes.map((_, i) => ({ date: `2026-12-${20 + i}` }));
     expect(new Set(days.map((d) => hordeOf(d, rules).id)).size).toBe(rules.hordes.length);
     for (const horde of rules.hordes) for (const id of horde.troops) expect(troops[id], id).toBeDefined();
+  });
+
+  it("can be known for the nights ahead: other hordes, each stronger than the one before", () => {
+    const tonight = nextNight(at("2026-12-30T20:00:00Z"), rules);
+    const ahead = [0, 1, 2, 3].map((n) => nightsLater(tonight, n, rules));
+    expect(ahead.map((n) => n.date)).toEqual(["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]);
+    const crowds = ahead.map((night, n) => crowdOf(night, n, rules, troops));
+    expect(new Set(crowds.map((c) => c.name)).size).toBe(4);
+    for (const [n, { squads }] of crowds.entries()) {
+      const worth = squads.reduce((sum, s) => {
+        const troop = troops[s.troop];
+        return troop ? sum + troopWorth(troop, s.count) : sum;
+      }, 0);
+      expect(worth / waveWorth(n, rules)).toBeGreaterThan(0.75);
+      expect(worth / waveWorth(n, rules)).toBeLessThan(1.25);
+    }
   });
 
   it("grows with every held night and forgives a defeat", () => {

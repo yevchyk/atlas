@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { enemyOfWorth } from "../army/army";
 import { battleFormatIds, type Troop } from "./field";
 import { idSchema, type ResourceId, resourceIdSchema } from "./schemas";
 
@@ -101,7 +102,11 @@ export function lastNight(now: number, rules: NightRules): Night {
   return today.strikesAt <= now ? today : nightOn(dayOf(today) - 1, rules);
 }
 
-export const nextNight = (now: number, rules: NightRules): Night => nightOn(dayOf(lastNight(now, rules)) + 1, rules);
+/** The night so many nights after this one. */
+export const nightsLater = (night: Pick<Night, "date">, nights: number, rules: NightRules): Night =>
+  nightOn(dayOf(night) + nights, rules);
+
+export const nextNight = (now: number, rules: NightRules): Night => nightsLater(lastNight(now, rules), 1, rules);
 
 export const hordeOf = (night: Pick<Night, "date">, rules: NightRules): Horde =>
   rules.hordes[dayOf(night) % rules.hordes.length] as Horde;
@@ -122,6 +127,13 @@ export function nextWave(last: NightRow | null, rules: NightRules): number {
 
 export const waveWorth = (wave: number, rules: NightRules): number =>
   Math.min(rules.worth.most, rules.worth.first + rules.worth.step * wave);
+
+/** The horde of a night as one side of a battle: who comes, how many of them, and how they fight. */
+export function crowdOf(night: Pick<Night, "date">, wave: number, rules: NightRules, troops: Record<string, Troop>) {
+  const { name, doctrine, troops: kinds } = hordeOf(night, rules);
+  const squads = kinds.map((troop) => ({ troop }));
+  return { name, doctrine, squads: enemyOfWorth(squads, troops, waveWorth(wave, rules)) };
+}
 
 /** What a held night brings. */
 export function nightLoot(wave: number, rules: NightRules): Partial<Record<ResourceId, number>> {

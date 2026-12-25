@@ -153,21 +153,59 @@
   align-items: center;
 }
 .fc-watch p {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  display: grid;
+  grid-template: "word word" auto "who moons" auto / auto 1fr;
+  gap: 4px 9px;
+  align-items: center;
   margin: 0;
   padding-left: 8px;
 }
 .fc-watch small {
+  grid-area: who;
   color: var(--dim);
   font-size: 15px;
+  line-height: 1;
 }
 .fc-watch p b {
+  grid-area: word;
+  justify-self: start;
   color: var(--gold);
   font: 700 20px / 1.1 var(--serif);
   white-space: nowrap;
   transition: color 0.2s;
+}
+/* The walls hold longer than before the last stroke. */
+.fc-watch p b.more {
+  animation: fc-more 0.45s;
+}
+@keyframes fc-more {
+  35% {
+    transform: scale(1.1);
+    color: #fff3dc;
+  }
+}
+/* A moon for every night the watchman is sure of. */
+.fc-moons {
+  grid-area: moons;
+  display: flex;
+  gap: 5px;
+}
+.fc-moons i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow: inset 4px -1.5px 0 0 rgb(209 197 178 / 24%);
+  transform: rotate(-18deg);
+}
+.fc-moons i.lit {
+  box-shadow: inset 4px -1.5px 0 0 #eac17f;
+  animation: fc-moon 0.28s backwards;
+}
+@keyframes fc-moon {
+  from {
+    transform: rotate(-18deg) scale(1.7);
+    opacity: 0;
+  }
 }
 .fc-watch p.good b {
   color: #9cc7ee;

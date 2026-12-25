@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { watchSays } from "./watch";
+import { holdsFor, watchSays } from "./watch";
 
 describe("watchSays", () => {
   const tones = [0, 1, 2, 3, 4, 5].map((held) => watchSays({ held, tries: 5 }).tone);
@@ -10,5 +10,15 @@ describe("watchSays", () => {
 
   it("does not break when nothing was rehearsed", () => {
     expect(watchSays({ held: 0, tries: 0 }).tone).toBe("bad");
+  });
+
+  it("counts the nights in words", () => {
+    expect([1, 2, 5, 7, 9].map((n) => holdsFor(n, 7))).toEqual([
+      "вистоїмо цю ніч",
+      "вистоїмо 2 ночі",
+      "вистоїмо 5 ночей",
+      "вистоїмо тиждень",
+      "вистоїмо тиждень",
+    ]);
   });
 });

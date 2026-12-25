@@ -8,15 +8,16 @@ import {
   solid,
 } from "@atlas/battle/field";
 import type { FieldMap, ModelRecipe, Troop } from "@atlas/shared";
-import { ACESFilmicToneMapping, Color, type Material, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
 import { Armies, type Body } from "./armies";
 import { FieldCamera, type TapInfo } from "./camera";
 import { Footing } from "./footing";
 import { Fort } from "./fort";
 import { edgeOf } from "./frame";
 import { createGround, type Ground } from "./ground";
-import { type Daylight, daylight, haze, skyDome } from "./light";
+import { daySky, type FieldSky } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
+import { NightFires, nightSky, nightWindows } from "./night";
 import { BattleNoise } from "./noise";
 import { Puffs } from "./puffs";
 import { createScatter, type Scatter } from "./scatter";
@@ -39,6 +40,8 @@ export interface ViewOptions {
   side: FieldSide;
   /** Draw plainer: phones and weak graphics. */
   plain: boolean;
+  /** Under the moon, by the light of fires. */
+  night?: boolean;
 }
 
 export const sideColors = { own: "#7fb6ff", foe: "#ff6f5a", chosen: "#ffd98a" } as const;
@@ -81,12 +84,12 @@ export class FieldScene {
   readonly armies: Armies;
   private renderer: WebGLRenderer;
   private scene = new Scene();
-  private light: Daylight;
+  private sky: FieldSky;
+  private fires: NightFires | null = null;
   private ground: Ground | null = null;
   private town: Town | null = null;
   private trees: Trees | null = null;
   private scatter: Scatter | null = null;
-  private sky = skyDome(800);
   private fort = new Fort();
   private puffs: Puffs;
   private shots: Shots;
@@ -124,25 +127,20 @@ export class FieldScene {
     const gl = renderer.getContext();
     seeThrough.samples.value = gl.getParameter(gl.SAMPLES) as number;
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
-    haze(this.scene, 170, 430);
-    this.light = daylight(renderer, this.scene, {
-      reach: this.half * 1.08,
-      shadowPixels: o.plain ? 2048 : 4096,
-      still: true,
-    });
+    const reach = { reach: this.half * 1.08, shadowPixels: o.plain ? 2048 : 4096 };
+    this.sky = (o.night ? nightSky : daySky)(renderer, this.scene, reach);
     // How much of the field is under roofs: a dense city is looked at from higher up.
     const roofs = o.map.buildings.reduce((sum, b) => sum + areaOf(b.outline), 0) / o.map.size ** 2;
     this.camera = new FieldCamera(o.canvas, this.half, undefined, Math.min(0.52, roofs * 2));
     this.puffs = new Puffs(o.plain ? 260 : 520);
+    if (o.night) this.fires = new NightFires(o.map, this.puffs, this.scene);
     this.shots = new Shots(o.plain ? 260 : 420, this.puffs);
     this.weather = new Weather(this.half, o.grid, this.puffs, () => this.traces);
     this.armies = new Armies({ ...o, puffs: this.puffs, shots: this.shots });
     this.noise = new BattleNoise(this.armies, this.camera, o.side, this.half);
     this.scene.add(
-      this.sky,
       this.armies.group,
       this.puffs.mesh,
       this.shots.mesh,
@@ -174,7 +172,7 @@ export class FieldScene {
     this.scene.add(this.ground.mesh);
     onStep(0.2, "city");
     await breath();
-    this.town = await createTown(map, plain);
+    this.town = await createTown(map, { plain, ...(this.o.night ? { windows: nightWindows } : {}) });
     this.scene.add(this.town.group);
     const wet = (x: number, z: number) =>
       grid.ground[cellAt(grid, { x: (x + this.half) * 100, y: (z + this.half) * 100 })] === ground.water;
@@ -209,7 +207,9 @@ export class FieldScene {
     await breath();
     await this.armies.prepare(battle, (done, all) => onStep(0.45 + (0.5 * done) / all, "army"));
     await this.noise.prepare();
-    this.light.sun.shadow.needsUpdate = true;
+    this.sky.sun.shadow.needsUpdate = true;
+    this.fires?.sync(battle.structures);
+    this.fires?.dress(this.scene);
     onStep(0.97, "army");
     await this.renderer.compileAsync(this.scene, this.camera.camera);
     onStep(1, "army");
@@ -230,7 +230,10 @@ export class FieldScene {
     this.battle = battle;
     this.armies.sync(battle, seconds, events);
     this.noise.sync(battle, seconds, events);
-    if (this.fort.sync(battle)) this.light.sun.shadow.needsUpdate = true;
+    if (this.fort.sync(battle)) {
+      this.sky.sun.shadow.needsUpdate = true;
+      this.fires?.sync(battle.structures);
+    }
     this.tread(battle);
   }
 
@@ -429,6 +432,7 @@ export class FieldScene {
       for (let i = 0; i < steps; i++) this.armies.update(time / steps, this.clock);
       this.shots.update(time);
       this.weather.update(this.battle?.zones ?? [], time);
+      this.fires?.update(time);
       this.puffs.update(time, this.camera.camera.matrixWorldInverse);
       this.traces?.update(time);
     }
@@ -436,7 +440,7 @@ export class FieldScene {
     this.ground?.setTime(this.clock);
     this.trees?.setTime(this.clock);
     this.scatter?.setTime(this.clock);
-    this.sky.position.copy(this.camera.camera.position);
+    this.sky.follow(this.camera.camera.position, this.clock);
     this.marks();
     this.lookThrough(dt);
     this.armies.draw(this.camera.camera, this.height * this.sharpness);
@@ -534,8 +538,7 @@ export class FieldScene {
     this.trees?.dispose();
     this.scatter?.dispose();
     this.traces?.dispose();
-    this.sky.geometry.dispose();
-    (this.sky.material as Material).dispose();
+    this.fires?.dispose();
     this.ground?.dispose();
     this.puffs.dispose();
     this.shots.dispose();
@@ -543,7 +546,7 @@ export class FieldScene {
     this.ways.dispose();
     this.zoneFrame.dispose();
     for (const f of this.frames) f.dispose();
-    this.light.dispose();
+    this.sky.dispose();
     this.renderer.dispose();
   }
 }

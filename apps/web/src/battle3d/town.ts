@@ -1101,8 +1101,8 @@ const materials: ReadonlyArray<[PartOf<Stock>, SurfaceName | null, number]> = [
   ["metal", null, 1],
 ];
 
-/** Turns faces into meshes. Used by the city and by the castle. */
-export async function finish(stock: Stock): Promise<Town> {
+/** Turns faces into meshes. Used by the city and by the castle. `windows` is how brightly the lit ones shine. */
+export async function finish(stock: Stock, windows = 0.85): Promise<Town> {
   const group = new Group();
   const made: Material[] = [];
   const pictures: Texture[] = [];
@@ -1128,7 +1128,7 @@ export async function finish(stock: Stock): Promise<Town> {
       material.map = face;
       material.emissiveMap = light;
       material.emissive = new Color("#ffb868");
-      material.emissiveIntensity = 0.85;
+      material.emissiveIntensity = windows;
       material.roughness = 0.35;
       material.polygonOffset = true;
       material.polygonOffsetFactor = -1;
@@ -1159,14 +1159,17 @@ export async function finish(stock: Stock): Promise<Town> {
 }
 
 /** The houses and bridges of a field: real places and sizes, fairy-tale looks. */
-export function createTown(map: FieldMap, plain = false): Promise<Town> {
+export function createTown(
+  map: FieldMap,
+  { plain = false, windows }: { plain?: boolean; windows?: number } = {},
+): Promise<Town> {
   const stock = new Stock(plain);
   map.buildings.forEach((b, i) => {
     build(stock, b, map.size, 1000 + i * 17);
   });
   stock.common();
   for (const b of map.bridges) bridge(stock, b.line, b.width, map.size);
-  return finish(stock);
+  return finish(stock, windows);
 }
 
 export { type Box, band, chimney, cornersOf, dome, dormer, inset, ridgeRoof, Stock, turret, type WallStyle, walls };

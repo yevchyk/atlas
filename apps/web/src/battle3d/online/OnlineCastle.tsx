@@ -18,7 +18,7 @@ export function OnlineCastle({
   onDrill,
 }: {
   known: Roster;
-  onDrill: (fort: FortView, trial: FieldScenario, tonight: boolean) => void;
+  onDrill: (fort: FortView, trial: FieldScenario) => void;
 }) {
   const [fort, setFort] = useState<FortView | null>(null);
   const [home, setHome] = useState<Army>({});
@@ -85,7 +85,7 @@ export function OnlineCastle({
       purse={purse}
       onSave={(plan) => change(() => server.saveFort(plan))}
       onRepair={() => change(server.repairFort)}
-      onDrill={(plan) => onDrill(fort, trialOf(fort, plan, { known, home, night }), night !== null)}
+      onDrill={(plan) => onDrill(fort, trialOf(fort, plan, { known, home, night }))}
       onBack={() => {
         window.location.hash = hrefOf.castle;
       }}

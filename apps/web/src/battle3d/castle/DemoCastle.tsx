@@ -3,13 +3,14 @@ import {
   type FortPlan,
   type FortView,
   militiaOf,
+  type NightPlan,
   prepareField,
   readyFort,
   scenarioMap,
 } from "@atlas/battle/field";
-import type { Army, FieldMap, FieldScenario } from "@atlas/shared";
-import { useEffect, useState } from "react";
-import { loadMap, type Roster, fortRules as rules } from "../data";
+import { type Army, crowdOf, type FieldMap, type FieldScenario, hordeOf, nextNight } from "@atlas/shared";
+import { useEffect, useMemo, useState } from "react";
+import { loadMap, nightRules, type Roster, fortRules as rules } from "../data";
 import { FortEditor } from "./FortEditor";
 import { trialOf } from "./trial";
 
@@ -18,6 +19,24 @@ const townHall = 3;
 const nation = "volnytsia";
 /** Somebody to put on the walls: the demo has no army of its own. */
 const home: Army = { kozak: 80, strilets: 72, vershnyk: 20, kharakternyk: 12, mavka: 12 };
+
+/** Tonight's horde as it would come to a castle that has held a few nights already. */
+function demoNight({ troops }: Roster, wave = 14): NightPlan {
+  const night = nextNight(Date.now(), nightRules);
+  const { squads } = crowdOf(night, wave, nightRules, troops);
+  return {
+    strikesAt: new Date(night.strikesAt).toISOString(),
+    horde: { ...hordeOf(night, nightRules), squads: squads.map(({ troop, count = 1 }) => ({ troop, count })) },
+    format: nightRules.format,
+    worth: 0,
+    wave,
+    own: 0,
+    odds: { held: 0, tries: nightRules.rehearsals },
+    held: wave,
+    loot: {},
+    staysIn: 1,
+  };
+}
 
 function loadPlan(): FortPlan {
   const blank: FortPlan = { pieces: [], garrison: [{ troop: "kozak", count: 40 }], doctrine: "defensive" };
@@ -38,6 +57,7 @@ export function DemoCastle({
 }) {
   const [fort, setFort] = useState<FortView | null>(null);
   const [failed, setFailed] = useState(false);
+  const night = useMemo(() => demoNight(known), [known]);
   useEffect(() => {
     loadMap("basiv-kut")
       .then((map) => {
@@ -84,11 +104,12 @@ export function DemoCastle({
       busy={false}
       said={null}
       money={false}
+      night={night}
       onSave={save}
       onRepair={() => undefined}
       onDrill={(plan) => {
         save(plan);
-        onDrill(fort.map, trialOf(fort, plan, { known, home, night: null }));
+        onDrill(fort.map, trialOf(fort, plan, { known, home, night }));
       }}
     />
   );

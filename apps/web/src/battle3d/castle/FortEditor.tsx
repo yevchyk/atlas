@@ -7,8 +7,7 @@ import {
   type ResourceId,
   type StructureKind,
 } from "@atlas/shared";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { sound } from "../../sound/player";
+import { useEffect, useMemo, useState } from "react";
 import { lacking, Price } from "../../ui/Resource";
 import { clock } from "../../ui/words";
 import { type Roster, fortRules as rules } from "../data";
@@ -19,7 +18,8 @@ import { drawingOf, keepDrawing } from "./draft";
 import { type Side, sideOf } from "./draw";
 import { Garrison } from "./Garrison";
 import { affordable, gapsOf, groundOf, sameFort, type Tool, whyNot } from "./plan";
-import { trialOf } from "./trial";
+import { laterNights, trialOf } from "./trial";
+import { Watch } from "./Watch";
 import { useWatchman } from "./watchman";
 import "../battle3d.css";
 import "./castle.css";
@@ -43,6 +43,8 @@ const from: Record<Side, string> = {
 const TIP_MS = 4_500;
 /** So many steps back are remembered. */
 const STEPS = 30;
+/** So far ahead the watchman looks, nights. */
+const WEEK = 7;
 
 /** What goes out of the purse (`sign` −1) or comes back into it. */
 const part = (bill: Partial<Record<ResourceId, number>>, sign: 1 | -1): Partial<Record<ResourceId, number>> =>
@@ -126,24 +128,21 @@ export function FortEditor(p: {
     [walled, standing, ground, fort],
   );
   const left = (kind: StructureKind) => limits[kind] - standing.filter((x) => x.kind === kind).length;
-  const odds = useWatchman({
+  const around = { known, home, night };
+  const standingPlan = { ...plan, pieces: standing };
+  const watch = useWatchman({
     map: fort.map,
-    scenario: trialOf(fort, { ...plan, pieces: standing }, { known, home, night }),
+    tonight: trialOf(fort, standingPlan, around),
+    later: laterNights(fort, standingPlan, around, WEEK - 1),
     context: known.context,
     tries: night?.odds.tries ?? 5,
-    known: dirty ? null : (night?.odds ?? null),
+    // Nobody has tried the walls of a demo yet.
+    known: dirty || !p.money ? null : (night?.odds ?? null),
   });
-  const verdict = odds && watchSays(odds);
-  // The walls have become good enough under the finger: a small feast.
-  const last = useRef<string | null>(null);
-  useEffect(() => {
-    if (!verdict) return;
-    if (verdict.tone === "good" && last.current !== null && last.current !== "good") {
-      sound.play("order");
-      sound.shake([20, 40, 30]);
-    }
-    last.current = verdict.tone;
-  }, [verdict]);
+  const said = watch.last?.word;
+  const sure = said && (night ? said.nights >= WEEK : watchSays(said.odds).tone === "good");
+  // Nobody is warned of a gap they have nothing to close with, nor while the walls do their work.
+  const holes = left("fence") > 0 && !sure ? gaps : [];
 
   const able = p.money && p.purse ? affordable(fort.pieces, fort.ready, p.purse, rules) : fort.ready;
   const buildReady = () => {
@@ -169,8 +168,7 @@ export function FortEditor(p: {
         fort={fort}
         ground={ground}
         pieces={standing}
-        // Nobody is warned of a gap they have nothing to close with, as long as the walls do their work.
-        gaps={left("fence") > 0 || verdict?.tone !== "good" ? gaps : []}
+        gaps={holes}
         tool={tool}
         locked={locked}
         onStroke={remember}
@@ -215,12 +213,14 @@ export function FortEditor(p: {
               {word}
             </p>
           ) : (
-            tip &&
-            !helps && (
+            !helps &&
+            (tip ? (
               <p className="fc-word tip">
                 <b>{about.name}.</b> {about.about}
               </p>
-            )
+            ) : (
+              holes.length > 0 && <p className="fc-word tip">Де знак оклику, там паркан не зімкнувся.</p>
+            ))
           )}
           {broken > 0 && !fort.besieged && (
             <p className="ui-plate fc-mend">
@@ -240,10 +240,7 @@ export function FortEditor(p: {
       </Board>
       <div className="fc-desk">
         <div className="fc-watch">
-          <p role="status" className={verdict?.tone ?? "thinks"}>
-            <small>Дозорець:</small>
-            <b>{verdict?.short ?? "рахує…"}</b>
-          </p>
+          <Watch {...watch} week={night ? WEEK : 0} />
           <button type="button" className="fb-quiet" onClick={() => setPeople(true)}>
             Залога <b>{fighters}</b>
           </button>

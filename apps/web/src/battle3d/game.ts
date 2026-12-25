@@ -10,6 +10,7 @@ import {
   type FieldView,
   formatOf,
   giveOrder,
+  nightId,
   type OrderProblem,
   orderCost,
   otherSide,
@@ -199,4 +200,10 @@ export class LocalFieldGame implements FieldGame {
 export class WatchedFieldGame extends LocalFieldGame {
   override readonly watching = true;
   override auto = true;
+}
+
+/** A battle for practice, played on this device from a chance of its own. At night the castle fights alone. */
+export function playedHere(map: FieldMap, scenario: FieldScenario, context: FieldContext): LocalFieldGame {
+  const Game = scenario.id === nightId ? WatchedFieldGame : LocalFieldGame;
+  return new Game(map, scenario, context, Math.floor(Math.random() * 1e9));
 }

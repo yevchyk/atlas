@@ -10,7 +10,7 @@ import { tryOutScenario } from "../BattleHall";
 import { loadMap, type OwnFighter, type Roster, roster, scenarios, sources } from "../data";
 import { FieldBattle } from "../FieldBattle";
 import { Forge, type ForgeStore } from "../forge/Forge";
-import { type FieldGame, LocalFieldGame, WatchedFieldGame } from "../game";
+import { type FieldGame, playedHere, WatchedFieldGame } from "../game";
 import { HallHead, type Page } from "../HallHead";
 import { FirstBattle } from "../school/FirstBattle";
 import { server } from "./api";
@@ -153,7 +153,7 @@ export function OnlineHall({
       [fighter],
       (forged ?? []).map((f) => f.fighter),
     );
-    const game = new LocalFieldGame(map, scenario, all.context, Math.floor(Math.random() * 1e9));
+    const game = playedHere(map, scenario, all.context);
     setRunning({ map, scenario, roster: all, game });
   };
 
@@ -245,10 +245,8 @@ export function OnlineHall({
       {forged && page === "castle" && (
         <OnlineCastle
           known={known}
-          onDrill={({ map }, scenario, tonight) => {
-            const Game = tonight ? WatchedFieldGame : LocalFieldGame;
-            const game = new Game(map, scenario, known.context, Math.floor(Math.random() * 1e9));
-            setRunning({ map, scenario, roster: known, game });
+          onDrill={({ map }, scenario) => {
+            setRunning({ map, scenario, roster: known, game: playedHere(map, scenario, known.context) });
           }}
         />
       )}
