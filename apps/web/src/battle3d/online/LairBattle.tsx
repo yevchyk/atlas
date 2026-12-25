@@ -1,13 +1,12 @@
 import type { FieldBattleReply } from "@atlas/battle/field";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { tellWhere } from "../../location/report";
 import { sceneOf } from "../../ui/art";
 import { kindsOf } from "../Bestiary";
 import { firstPay, type Roster, wilds } from "../data";
-import { LivingPicture } from "../living/LivingPicture";
-import { largePortraitOf } from "../portraits";
 import { Assault, type Target } from "./Assault";
 import { server } from "./api";
+import { Host } from "./Host";
 
 const beasts = new Set(kindsOf(wilds).map((k) => k.troop));
 
@@ -16,22 +15,6 @@ function kinds(squads: ReadonlyArray<{ troop: string; count: number }>) {
   const all = new Map<string, number>();
   for (const { troop, count } of squads) all.set(troop, (all.get(troop) ?? 0) + count);
   return [...all].map(([troop, count]) => ({ troop, count }));
-}
-
-/** The one whose lair it is, over the whole page, as alive as on its card. */
-function Host({ id, known }: { id: string; known: Roster }) {
-  const [large, setLarge] = useState<string | null>(null);
-  useEffect(() => {
-    let gone = false;
-    largePortraitOf(id)
-      .then((url) => !gone && setLarge(url))
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-    };
-  }, [id]);
-  const url = large ?? known.portraits[id];
-  return url ? <LivingPicture id={id} url={url} still={!large} /> : <Den />;
 }
 
 /** The mouth of a lair while nobody is seen yet: somebody looks out of it, and goes back into the dark. */
@@ -53,7 +36,7 @@ export function LairBattle(p: { id: string; known: Roster; onStarted: (reply: Fi
     return {
       ...lair,
       foes,
-      art: <Host key={face} id={face} known={known} />,
+      art: <Host key={face} id={face} known={known} place={<Den />} />,
       ...(news > 0 ? { more: { text: "за нових звірів", loot: firstPay(news) } } : {}),
     };
   }, [id, known]);

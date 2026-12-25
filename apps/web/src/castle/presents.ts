@@ -7,7 +7,15 @@ export const presentOf = (id: string) => presentRules.presents.find((p) => p.id 
 
 /** What the table shows: the latest few. */
 export const onTable = (guests: readonly Guest[]): string[] =>
-  guests.slice(0, presentRules.shown).map((g) => g.present);
+  guests.flatMap((g) => g.present ?? []).slice(0, presentRules.shown);
+
+/** What a guest has come with: a present, or an army that has met a copy of mine. */
+export const broughtBy = ({ present, stood }: Guest): string =>
+  present !== null
+    ? (presentOf(present)?.name ?? "Гостинець")
+    : stood
+      ? "Герць: твої вистояли"
+      : "Герць: твоїх подолано";
 
 const key = "atlas.guests.told";
 /** Those who came after this device was told about guests the last time, the latest first. */

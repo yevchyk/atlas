@@ -7,6 +7,7 @@ import {
   type FieldView,
   fightersOf,
   giftOf,
+  isSiege,
   nightId,
   otherSide,
   type Squad,
@@ -103,6 +104,8 @@ interface Props {
 export function FieldBattle(props: Props) {
   const { map, scenario, roster, game, onLeave, onAgain, school = false } = props;
   const { castle } = scenario;
+  /** The castle is what they fight for; beside one that only stands there it is a battle like any other. */
+  const siege = isSiege(scenario);
   const night = scenario.id === nightId;
   const { rules, troops } = roster.context;
   usePageStill();
@@ -505,10 +508,11 @@ export function FieldBattle(props: Props) {
         await new Promise((r) => requestAnimationFrame(r));
         if (gone) return;
         setProgress(null);
-        // The first look at a battle goes from the enemy to the own line.
-        const theirs = middleOf([game.grid.map.zones[otherSide(side)]], half);
+        // The first look at a battle goes from the enemy to the own line; in a friendly one from the neighbour's hall.
+        const hall = castle?.aside && castle;
+        const theirs = middleOf([hall || game.grid.map.zones[otherSide(side)]], half);
         const flies = first.phase === "deploy" && theirs && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (flies) made.camera.fly({ x: theirs.x, z: theirs.y, far: 40, turn: turn + 0.7 }, 3.4);
+        if (flies) made.camera.fly({ x: theirs.x, z: theirs.y, far: hall ? 60 : 40, turn: turn + 0.7 }, 3.4);
         // Nobody has to choose a doctrine and places in the first battle of their life.
         // Nobody is there to say when: a lesson and a night begin by themselves.
         if (school || (game.watching && !game.online))
@@ -715,7 +719,7 @@ export function FieldBattle(props: Props) {
 
   /** The battle goes on and it is the player who leads. */
   const leads = view.phase === "fight" && !game.watching && !auto;
-  const council = useCouncil(view, side, roster.context, leads && !school && !castle);
+  const council = useCouncil(view, side, roster.context, leads && !school && !siege);
   live.current.asked = council.say !== null;
   live.current.walks =
     leads &&
@@ -725,7 +729,7 @@ export function FieldBattle(props: Props) {
     !aim &&
     !view.squads.some((s) => s.fighting || s.shooting);
   // How the squads behave until they are told is chosen once; a storm of walls has its own ways.
-  const lines = view.phase === "deploy" && progress === null && !school && !game.watching && !castle;
+  const lines = view.phase === "deploy" && progress === null && !school && !game.watching && !siege;
   useEffect(() => {
     const usual = strategyIds.find((id) => id === habit.get());
     if (!lines || !usual || usual === game.view.sides[side].doctrine) return;

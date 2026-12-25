@@ -1,0 +1,10 @@
+{
+  "note": "«Герць»: a friendly battle with a copy of a neighbour's army beside their town hall. Nobody falls for good, nobody is away from home for it. The hosts come in `even` percent of the strength of the guest. Both sides line up `edge` centimetres from the edge of the field, closer to each other than usual. The prize is paid as for a practice battle: the first few of a day. Whoever is within `near` metres of the castle, and sees it on the map, fights on the streets around it; anybody else on the ready field `field`, because a link to a yard must not tell where it stands.",
+  "format": "quick",
+  "even": 100,
+  "edge": 7500,
+  "near": 3000,
+  "field": "basiv-kut",
+  "win": { "gold": 80 },
+  "xp": 25
+}

@@ -15,6 +15,7 @@ import { HallHead, type Page } from "../HallHead";
 import { FirstBattle } from "../school/FirstBattle";
 import { server } from "./api";
 import { CastleSiege } from "./CastleSiege";
+import { DuelPage } from "./DuelPage";
 import { LairBattle } from "./LairBattle";
 import { NightPage } from "./Night";
 import { OnlineArmy } from "./OnlineArmy";
@@ -33,6 +34,8 @@ interface Running {
   game: FieldGame;
   /** It began at a place on the map, so the way out leads there. */
   outside?: boolean;
+  /** A friendly one: afterwards the way leads to the yard of the other player. */
+  friendly?: boolean;
 }
 
 type Stored = Awaited<ReturnType<typeof server.fighters>>;
@@ -55,6 +58,7 @@ export function OnlineHall({
   open,
   lair,
   castle,
+  duel,
   first = false,
   night = false,
   page = "battles",
@@ -67,6 +71,8 @@ export function OnlineHall({
   lair?: string;
   /** Somebody's castle they are about to besiege. */
   castle?: string;
+  /** Somebody's castle they are about to meet friends at. */
+  duel?: string;
   /** The first battle, with the captain at the player's side. */
   first?: boolean;
   /** The player's own castle at night. */
@@ -110,7 +116,11 @@ export function OnlineHall({
       game.onSeen = (tick) => setSeenTick(reply.id, game.phase === "over" ? null : tick);
       // The address becomes that of the battle: a page that is loaded again comes back to it.
       window.history.replaceState(null, "", `#/battles/${reply.id}`);
-      setRunning({ map, scenario: stage, roster: known, game, outside: reply.kind !== "scenario" && reply.mine });
+      const friendly = reply.kind === "duel";
+      setRunning({
+        ...{ map, scenario: stage, roster: known, game, friendly },
+        outside: reply.kind !== "scenario" && reply.mine,
+      });
     },
     [known],
   );
@@ -181,7 +191,7 @@ export function OnlineHall({
   }
 
   if (running) {
-    const { outside, ...battle } = running;
+    const { outside, friendly, ...battle } = running;
     const leave = (to: string | null) => {
       setRunning(null);
       if (to) window.location.hash = to;
@@ -202,11 +212,13 @@ export function OnlineHall({
       <FieldBattle
         key={battle.game.id}
         {...battle}
-        next={inner || besieged ? "До замку" : outside ? "На мапу" : "До битв"}
+        next={friendly ? "У двір" : inner || besieged ? "До замку" : outside ? "На мапу" : "До битв"}
         {...(battle.game.online && !inner && !outside && at >= 0
           ? { onward, onMap: () => leave(hrefOf.map) }
           : undefined)}
         onLeave={() => {
+          const yard = battle.game.result?.duel?.castle;
+          if (yard) return leave(`${hrefOf.castle}/guest/${yard}`);
           if (besieged && battle.game.phase === "over") return leave(hrefOf.castle);
           leave(outside ? hrefOf.map : battle.game.online ? hrefOf.battles : null);
         }}
@@ -215,7 +227,7 @@ export function OnlineHall({
   }
 
   /** A place of its own: the way out leads back, not to the menu. */
-  const place = Boolean(lair || castle || night);
+  const place = Boolean(lair || castle || duel || night);
   return (
     <div className="fb fb-hall">
       <HallHead
@@ -235,13 +247,14 @@ export function OnlineHall({
         onLeave={
           place
             ? () => {
-                window.location.hash = night ? "#/battles/fort" : hrefOf.map;
+                window.location.hash = night ? "#/battles/fort" : duel ? `${hrefOf.castle}/guest/${duel}` : hrefOf.map;
               }
             : undefined
         }
       />
       {trouble && <Alarm text={trouble} onRetry={load} />}
       {forged && page === "battles" && castle && <CastleSiege id={castle} known={known} onStarted={enter} />}
+      {forged && page === "battles" && duel && <DuelPage id={duel} known={known} onStarted={enter} />}
       {forged && page === "castle" && (
         <OnlineCastle
           known={known}

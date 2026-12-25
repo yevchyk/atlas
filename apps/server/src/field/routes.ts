@@ -3,6 +3,7 @@ import { battleFormatIds, fortPieceSchema, idSchema, spellIds } from "@atlas/sha
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Pool } from "../db/pool";
+import { previewDuel, startDuel } from "./duel";
 import { FieldError, fieldStatusOf } from "./errors";
 import { getFort, repairFort, saveFort } from "./fort";
 import { giveLesson } from "./lesson";
@@ -129,6 +130,8 @@ const MOST_HURRY = 3;
  * GET /field/night/plan — who comes tonight; GET /field/night/replay — the last night to watch again.
  * GET /field/castles/:id — somebody's castle as a scout sees it, and the price of a siege.
  * POST /field/castles/:id {squads, leader?} — besiege it on its real streets; I must stand near.
+ * GET /field/castles/:id/duel — who would come out of it for a friendly battle, and our score.
+ * POST /field/castles/:id/duel {squads, leader?} — that battle: a copy of their army, nobody falls for good.
  * GET /field/battles/:id/stage — the ground of a battle that is not in the game's content.
  * POST /field/battles/:id/begin {doctrine, places} — they take their places and the clock starts.
  * GET /field/battles — mine: those that go on, then the latest finished.
@@ -285,6 +288,31 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     try {
       await settleSieges(pool, { id: id.data.id });
       const row = await besiegeCastle(pool, tiles, request.player.id, id.data.id, body.data, { log });
+      return reply.code(201).send({ battle: replyOf(row) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/castles/:id/duel", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    try {
+      return { duel: await previewDuel(pool, request.player.id, id.data.id) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.post("/field/castles/:id/duel", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const id = params.safeParse(request.params);
+    if (!id.success) return reply.code(404).send(missing);
+    const body = attackSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send(invalid("Битву не почати: перевір загони."));
+    try {
+      const row = await startDuel(pool, tiles, request.player.id, id.data.id, body.data, { log });
       return reply.code(201).send({ battle: replyOf(row) });
     } catch (error) {
       return sendError(reply, error);

@@ -16,7 +16,7 @@ import { type Doings, take } from "./doings";
 import { GuestList } from "./GuestList";
 import { workNames } from "./HousePanel";
 import { useNow } from "./now";
-import { newGuests, onTable, presentOf, rememberGuests, whoCame } from "./presents";
+import { broughtBy, newGuests, onTable, rememberGuests, whoCame } from "./presents";
 import { fresh, remember, thingOf, wordsOf } from "./shelf";
 import { advised, affordable, guarded, menAt, type YardHouse, yardOf } from "./yard";
 
@@ -140,11 +140,19 @@ export function CastleTown(p: CastleTownProps) {
     const came = newGuests(guests);
     if (!came[0]) return;
     rememberGuests(guests);
+    const presents = came.some((g) => g.present !== null);
     tell({
       id: `guests:${came[0].at}`,
-      sign: <Icon name="gift" size={38} />,
+      sign: <Icon name={presents ? "gift" : "swords"} size={38} />,
       say: `Гості: ${whoCame(came)}`,
-      about: came.length === 1 ? `${presentOf(came[0].present)?.name} на твоєму столі` : "На твоєму столі свіже",
+      about:
+        came.length > 1
+          ? presents
+            ? "На твоєму столі свіже"
+            : "Викликали твоїх на герць"
+          : presents
+            ? `${broughtBy(came[0])} на твоєму столі`
+            : broughtBy(came[0]),
       open: () => setAtTable(true),
     });
   }, [guests, owner, stands]);

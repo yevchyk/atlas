@@ -3,10 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sources } from "../battle3d/data";
 import { presents } from "../town3d/presents";
 import { canDraw } from "../town3d/scene";
-import { newGuests, onTable, presentRules, rememberGuests, whoCame } from "./presents";
+import { broughtBy, newGuests, onTable, presentRules, rememberGuests, whoCame } from "./presents";
 import { housesOf } from "./Visit";
 
-const guest = (name: string, at: string, present = "loaf"): Guest => ({ name, at, present, castle: null });
+const guest = (name: string, at: string, present: string | null = "loaf"): Guest => ({
+  ...{ name, at, present, castle: null },
+  stood: present === null ? true : null,
+});
 
 describe("guests in a yard", () => {
   const memory = new Map<string, string>();
@@ -23,6 +26,13 @@ describe("guests in a yard", () => {
   it("the table holds the latest few", () => {
     const many = Array.from({ length: 9 }, (_, i) => guest(`Г${i}`, `2026-12-25T10:0${i}:00Z`, i ? "apples" : "loaf"));
     expect(onTable(many)).toEqual(["loaf", ...Array(presentRules.shown - 1).fill("apples")]);
+  });
+
+  it("whoever has come with an army leaves nothing on the table", () => {
+    const [fought, brought] = [guest("Ярина", "2026-12-25T12:00:00Z", null), guest("Павло", "2026-12-25T10:00:00Z")];
+    expect(onTable([fought, brought])).toEqual(["loaf"]);
+    expect([fought, brought].map(broughtBy)).toEqual(["Герць: твої вистояли", "Коровай"]);
+    expect(broughtBy({ ...fought, stood: false })).toBe("Герць: твоїх подолано");
   });
 
   it("the owner is told about every guest once", () => {

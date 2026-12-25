@@ -1,5 +1,6 @@
 import type {
   CastlePreview,
+  DuelPreview,
   FieldBattleReply,
   FieldBattleSummary,
   FieldBegin,
@@ -49,6 +50,8 @@ export const server = {
     (await post<Battle>(`/field/lairs/${encodeURIComponent(id)}`, attack)).battle,
   castle: async (id: string) => (await api<{ castle: CastlePreview }>(`/field/castles/${id}`)).castle,
   besiege: async (id: string, attack: LairAttack) => (await post<Battle>(`/field/castles/${id}`, attack)).battle,
+  duel: async (id: string) => (await api<{ duel: DuelPreview }>(`/field/castles/${id}/duel`)).duel,
+  challenge: async (id: string, attack: LairAttack) => (await post<Battle>(`/field/castles/${id}/duel`, attack)).battle,
   fort: async () => (await api<{ fort: FortView }>("/field/fort")).fort,
   saveFort: async (plan: FortPlan) =>
     (await api<{ fort: FortView }>("/field/fort", { method: "PUT", body: plan })).fort,

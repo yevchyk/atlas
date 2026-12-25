@@ -1,8 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { castleGround } from "@atlas/battle/field";
 import {
   type Campaign,
   campaignSchema,
+  type DuelRules,
+  duelRulesSchema,
   type FieldMap,
   type FieldRules,
   type FieldScenario,
@@ -37,6 +40,7 @@ export interface FieldContent extends TroopSources {
   veterans: VeteranRules;
   fort: FortRules;
   night: NightRules;
+  duel: DuelRules;
   scenarios: Map<string, FieldScenario>;
   /** The lesson every player starts with; played on the phone. */
   first: FieldScenario;
@@ -56,6 +60,7 @@ export function loadFieldContent(): FieldContent {
   const campaign = campaignSchema.parse(read("campaign.json"));
   const fort = fortRulesSchema.parse(read("fort.json"));
   const night = nightRulesSchema.parse(read("night.json"));
+  const duel = duelRulesSchema.parse(read("duel.json"));
   for (const { id, troops: crowd } of night.hordes) {
     for (const troop of crowd) if (!troops[troop]) throw new Error(`night.json: ${id}: no troop "${troop}"`);
   }
@@ -99,6 +104,10 @@ export function loadFieldContent(): FieldContent {
   for (const id of Object.values(campaign.lair.spareFields)) {
     if (!maps.has(id)) throw new Error(`campaign.json: no field "${id}"`);
   }
+  const far = maps.get(duel.field);
+  if (!far || !castleGround(far, { x: far.size / 2, y: far.size / 2 }, fort)) {
+    throw new Error(`duel.json: no field "${duel.field}" with room for a castle`);
+  }
   cached = {
     rules,
     troops,
@@ -108,6 +117,7 @@ export function loadFieldContent(): FieldContent {
     veterans,
     fort,
     night,
+    duel,
     scenarios,
     first,
     maps,

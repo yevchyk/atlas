@@ -49,6 +49,7 @@ export function VisitPage({ id }: { id: string }) {
           busy={busy}
           message={message}
           onPresent={leave}
+          onDuel={() => go(`#/battles/duel/${id}`)}
           onSiege={yard.siege ? () => go(`#/battles/castle/${id}`) : undefined}
           onBack={() => go(hrefOf.map)}
         />

@@ -164,13 +164,15 @@ function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; spoils: F
   const own = view.squads.filter((s) => s.side === side);
   const foes = view.squads.filter((s) => s.side !== side);
   const lost = spoils ? sum(spoils.lost) : fallen(own, roster);
-  const [who, star] = [myName(), best[0]];
+  const [who, star, duel] = [myName(), best[0], spoils?.duel];
   return {
     art: sceneOf(`victory-${nationOf(view, side, roster)}`) ?? "",
-    title: "Перемога",
+    title: duel ? "Герць за нами" : "Перемога",
     lines: [
       `${who ? `${who}: ` : ""}${many(sent(own, roster), ["боєць", "бійці", "бійців"])} проти ${sent(foes, roster)}.`,
-      `${lost > 0 ? `Полягло ${lost}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
+      duel
+        ? `Рахунок: ${who ?? "ми"} ${duel.own}, ${duel.rival} ${duel.foe}.`
+        : `${lost > 0 ? `Полягло ${lost}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
     ],
     faces: [...new Set(best.flatMap((s) => roster.portraits[s.troop] ?? []))].slice(0, 5),
   };
@@ -230,7 +232,11 @@ function baysOf(p: {
       view.squads.filter((s) => (s.side === side) === own),
       roster,
     );
-  const foes: Bay = { art: sign("skull"), count: fell(false), sign: "", about: "ворогів" };
+  // Friends get up again: no skull stands over them.
+  const foes: Bay = {
+    ...{ count: fell(false), sign: "" },
+    ...(spoils?.duel ? { art: sign("nav-battles"), about: "подолано" } : { art: sign("skull"), about: "ворогів" }),
+  };
   const long: Bay = { art: sign("time"), count: 0, text: time(view.tick * p.tickSeconds), sign: "", about: "бій" };
   // Nothing was at stake: how many have fallen on both sides, and how long it took.
   if (!spoils) {
@@ -268,10 +274,11 @@ interface Feat {
 
 /** What is remembered from this battle, a line each. */
 function featsOf(spoils: FieldResult, roster: Roster): Feat[] {
-  const { leader, firsts, card, stake } = spoils;
+  const { leader, firsts, card, stake, duel } = spoils;
   const bold = sum(spoils.bold ?? {});
   const star = (say: string): Feat => ({ say, sign: "star" });
   const good = [
+    ...(duel ? [{ say: `Герці: ти ${duel.own}, ${duel.rival} ${duel.foe}`, sign: "flag" }] : []),
     ...(firsts?.length
       ? [star(`Уперше здолано: ${firsts.map((id) => roster.troops[id]?.name ?? id).join(", ")}`)]
       : []),

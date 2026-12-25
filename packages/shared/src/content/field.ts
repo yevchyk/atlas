@@ -415,6 +415,8 @@ export const fieldScenarioSchema = z
         /** Whose it is and how grand their town hall: the keep looks like the one in their yard. */
         nation: playerNationSchema.optional(),
         hall: whole.min(1).max(20).optional(),
+        /** The battle only goes on beside it: nobody takes it, and no rules of a siege hold. */
+        aside: z.literal(true).optional(),
       })
       .strict()
       .optional(),

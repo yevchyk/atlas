@@ -73,7 +73,7 @@ export async function contextOf(db: Pool | PoolClient): Promise<FieldContext> {
 }
 
 /** How many of whom leave home for these squads. */
-function headCount(squads: OwnSquads, troops: FieldContext["troops"]): Army {
+export function headCount(squads: OwnSquads, troops: FieldContext["troops"]): Army {
   const { squadsMin } = loadFieldContent().campaign;
   if (squads.length < squadsMin) {
     throw new FieldError("too_few_squads", `Потрібно щонайменше ${squadsMin} загони.`);
@@ -88,7 +88,7 @@ function headCount(squads: OwnSquads, troops: FieldContext["troops"]): Army {
   return sent;
 }
 
-const worthOf = (squads: OwnSquads, troops: FieldContext["troops"]): number =>
+export const worthOf = (squads: OwnSquads, troops: FieldContext["troops"]): number =>
   squads.reduce((sum, s) => {
     const troop = troops[s.troop];
     return troop ? sum + troopWorth(troop, s.count) : sum;
@@ -123,7 +123,7 @@ function withOwnArmy(
   };
 }
 
-interface Launch {
+export interface Launch {
   kind: FieldBattleRow["kind"];
   /** What is attacked: the id of a lair or a castle. */
   target: string | null;
@@ -140,6 +140,13 @@ interface Launch {
   /** Something that must happen together with the start, under its locks: a siege is paid for, its defenders called. */
   prepare?: (client: PoolClient, battleId: string) => Promise<Prepared>;
 }
+/** The army is the player's own, so it goes under the flag of their nation, and nobody else on the field does. */
+function underFlag(scenario: FieldScenario, name: string): FieldScenario {
+  const foe = otherSide(scenario.player);
+  const flagged = { ...scenario, [scenario.player]: { ...scenario[scenario.player], name } };
+  return flagged[foe].name === name ? { ...flagged, [foe]: { ...flagged[foe], name: "Чужа дружина" } } : flagged;
+}
+
 interface Prepared {
   scenario: FieldScenario;
   owner: { id: string; sent: Army };
@@ -149,7 +156,12 @@ interface Prepared {
  * Calls the squads to the field. The battle itself starts with `beginFieldBattle`. Own fighters leave home at
  * once, so nobody fights in two battles; those who live come back when it ends.
  */
-async function launch(pool: Pool, playerId: string, context: FieldContext, plan: Launch): Promise<FieldBattleRow> {
+export async function launch(
+  pool: Pool,
+  playerId: string,
+  context: FieldContext,
+  plan: Launch,
+): Promise<FieldBattleRow> {
   const { campaign } = loadFieldContent();
   const sent = plan.own ? headCount(plan.own.squads, context.troops) : {};
   return withTransaction(pool, async (client) => {
@@ -189,11 +201,7 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
         throw new FieldError("leader_busy", "Цей герой зараз не може вести битву.");
       }
       scenario = withOwnArmy(scenario, plan.own.squads, named.bands, leader, context.troops, plan.made);
-      // The army is the player's own, so it goes under their flag, and nobody else on the field does.
-      const name = nationNames[own.nation];
-      const foe = scenario.player === "attacker" ? "defender" : "attacker";
-      scenario = { ...scenario, [scenario.player]: { ...scenario[scenario.player], name } };
-      if (scenario[foe].name === name) scenario = { ...scenario, [foe]: { ...scenario[foe], name: "Чужа дружина" } };
+      if (plan.kind !== "duel") scenario = underFlag(scenario, nationNames[own.nation]);
     }
     const { battle } = startScenario(plan.map, scenario, context, id, plan.seed);
     const { rows } = await client.query<FieldBattleRow>(
@@ -222,7 +230,7 @@ async function launch(pool: Pool, playerId: string, context: FieldContext, plan:
   });
 }
 
-const newSeed = () => randomInt(1, 2_147_483_647);
+export const newSeed = () => randomInt(1, 2_147_483_647);
 
 /** A ready scenario of the content. With the player's own fighters the enemy is about as strong as they are. */
 export async function startFieldBattle(pool: Pool, playerId: string, start: FieldStart): Promise<FieldBattleRow> {

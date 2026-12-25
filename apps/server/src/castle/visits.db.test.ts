@@ -60,6 +60,7 @@ describe.skipIf(!hasTestDatabase)("guests in somebody's yard (needs TEST_DATABAS
       presents: [],
       greeted: false,
       siege: false,
+      score: { own: 0, foe: 0 },
     });
     expect(await getYard(db.pool, owner, castle, noon)).toMatchObject({ mine: true, siege: false });
   });
@@ -82,8 +83,8 @@ describe.skipIf(!hasTestDatabase)("guests in somebody's yard (needs TEST_DATABAS
 
     const { guests } = await getDecor(db.pool, owner, noon + 3 * hour);
     expect(guests).toEqual([
-      { name: "Ярина", present: "pumpkin", at: new Date(noon + 2 * hour).toISOString(), castle: home },
-      { name: "Павло", present: "loaf", at: new Date(noon).toISOString(), castle: null },
+      { name: "Ярина", present: "pumpkin", at: new Date(noon + 2 * hour).toISOString(), castle: home, stood: null },
+      { name: "Павло", present: "loaf", at: new Date(noon).toISOString(), castle: null, stood: null },
     ]);
     // Tomorrow the same guest may come again; the old present is gone by then.
     const morning = noon + 25 * hour;

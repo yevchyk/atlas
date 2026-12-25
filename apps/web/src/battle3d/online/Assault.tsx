@@ -42,7 +42,8 @@ type Loot = FieldResult["loot"];
 export interface Target {
   name: string;
   level?: number;
-  worth: number;
+  /** Their strength, or how it follows ours where both sides come out evenly. */
+  worth: number | ((own: number) => number);
   /** Whose strength it is, on the beam. */
   foeName?: string;
   format: BattleFormatId;
@@ -52,7 +53,7 @@ export interface Target {
   /** The place with those who hold it, once they are known. */
   art?: ReactNode;
   /** Who waits there, as far as it can be seen: every kind once. */
-  foes?: ReadonlyArray<{ troop: string; count: number }>;
+  foes?: ReadonlyArray<{ troop: string; count?: number }>;
   /** What a victory pays, and what comes on top of it. */
   loot?: Loot;
   more?: { text: string; loot: Loot };
@@ -60,6 +61,8 @@ export interface Target {
   bold?: { worth: number; loot: Loot };
   /** What else there is to know before going in. */
   about?: ReactNode;
+  /** What a defeat costs, where it is not the usual. */
+  cost?: string;
 }
 
 const sum = (a: Loot, b: Loot): Loot => {
@@ -143,10 +146,14 @@ export function Assault(p: {
                 <li key={s.troop}>
                   <button type="button" onClick={() => setCard(s.troop)}>
                     <Ring url={known.portraits[s.troop]} side="foe" />
-                    <b>
-                      <span className="ui-unseen">{known.troops[s.troop]?.name} </span>
-                      {s.count}
-                    </b>
+                    {s.count === undefined ? (
+                      <span className="ui-unseen">{known.troops[s.troop]?.name}</span>
+                    ) : (
+                      <b>
+                        <span className="ui-unseen">{known.troops[s.troop]?.name} </span>
+                        {s.count}
+                      </b>
+                    )}
                   </button>
                 </li>
               ))}
@@ -163,7 +170,11 @@ export function Assault(p: {
           {hint && <p>{hint}</p>}
         </header>
         <section className="ui-panel">
-          <Weigh own={worth} foe={target.worth} foeName={target.foeName ?? "Вороги"} />
+          <Weigh
+            own={worth}
+            foe={typeof target.worth === "function" ? target.worth(worth) : target.worth}
+            foeName={target.foeName ?? "Вороги"}
+          />
           {target.about}
           {loot && (
             <div className="as-loot">
@@ -210,7 +221,7 @@ export function Assault(p: {
               />
             </>
           )}
-          <p className="fb-hint">{comesBack(army.next)}</p>
+          <p className="fb-hint">{target.cost ?? comesBack(army.next)}</p>
         </section>
       </div>
       <footer className="cp-keys as-keys">

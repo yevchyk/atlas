@@ -265,6 +265,15 @@ async function nameSquad(
   return { band, traits: band.traits };
 }
 
+/** Bands come home from a friendly battle just as they went; recruits who filled them up go their own way. */
+export async function releaseBands(client: PoolClient, playerId: string, battleId: string): Promise<Army> {
+  const { rows } = await client.query<Pick<BandRow, "troop" | "fighters">>(
+    "UPDATE army_bands SET battle_id = NULL WHERE player_id = $1 AND battle_id = $2 RETURNING troop, fighters",
+    [playerId, battleId],
+  );
+  return rows.reduce<Army>((all, { troop, fighters }) => addToArmy(all, { [troop]: fighters }), {});
+}
+
 /** The band breaks up: its fighters go back to the nameless ones. The player's army must be locked. */
 export async function breakUp(client: PoolClient, playerId: string, id: string): Promise<Army> {
   const { rows } = await client.query<BandRow>(

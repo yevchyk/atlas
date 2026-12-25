@@ -237,7 +237,8 @@ function Going(p: { battle: FieldBattleSummary; known: Roster; onGiveUp: () => v
   const [sure, setSure] = useState(false);
   const total = rules.formats[b.format]?.maxTicks ?? 240;
   const field = scenarios.find((s) => s.id === b.scenario);
-  const face = b.kind === "siege" ? sceneOf("siege") : field ? facesOf(field, known)[1] : known.portraits.wolf;
+  const place = b.kind === "siege" ? sceneOf("siege") : b.kind === "duel" ? sceneOf("castle") : null;
+  const face = place ?? (field ? facesOf(field, known)[1] : known.portraits.wolf);
   return (
     <article>
       <Head over={goes(b)} name={b.name} />

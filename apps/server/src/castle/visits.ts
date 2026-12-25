@@ -12,6 +12,7 @@ import { playerLevel } from "../cards/service";
 import { gameNow } from "../clock";
 import type { Pool, PoolClient } from "../db/pool";
 import { loadFieldContent } from "../field/content";
+import { duelScore } from "../field/score";
 import { loadCastleRules } from "./config";
 import { commonAt } from "./decor";
 import { CastleError } from "./errors";
@@ -32,15 +33,26 @@ function dayOf(now: number): string {
   return new Intl.DateTimeFormat("sv", { timeZone: loadFieldContent().night.timeZone }).format(now);
 }
 
-/** Whose presents stand on the table now, the latest first. */
+/**
+ * Who has come by lately, the latest first: those who have left a present on the table, and those who have fought a
+ * friendly battle, once each however often they fought.
+ */
 export async function guestsOf(db: Pool | PoolClient, castleId: string, now: number): Promise<Guest[]> {
-  const { rows } = await db.query<{ name: string; present: string; created_at: Date; castle: string | null }>(
-    `SELECT p.name, v.present, v.created_at, home.id AS castle
-     FROM castle_visits v JOIN players p ON p.id = v.guest_id LEFT JOIN castles home ON home.owner_id = v.guest_id
-     WHERE v.castle_id = $1 AND v.created_at > $2 ORDER BY v.created_at DESC LIMIT $3`,
+  const { rows } = await db.query<Omit<Guest, "at"> & { came: Date }>(
+    `SELECT p.name, g.present, g.stood, g.came, home.id AS castle
+     FROM (
+       SELECT guest_id, present, NULL::boolean AS stood, created_at AS came
+       FROM castle_visits WHERE castle_id = $1::uuid AND created_at > $2
+       UNION ALL
+       (SELECT DISTINCT ON (player_id) player_id, NULL, winner <> side, finished_at
+        FROM field_battles
+        WHERE kind = 'duel' AND status = 'finished' AND target = $1::uuid::text AND finished_at > $2
+        ORDER BY player_id, finished_at DESC)
+     ) g JOIN players p ON p.id = g.guest_id LEFT JOIN castles home ON home.owner_id = g.guest_id
+     ORDER BY g.came DESC LIMIT $3`,
     [castleId, new Date(now - loadPresentRules().hours * 3_600_000), mostGuests],
   );
-  return rows.map(({ created_at, ...guest }) => ({ ...guest, at: created_at.toISOString() }));
+  return rows.map(({ came, ...guest }) => ({ ...guest, at: came.toISOString() }));
 }
 
 interface YardRow {
@@ -88,9 +100,10 @@ export async function getYard(
     mine: castle.owner_id === guestId,
     levels: Object.fromEntries(built.map(({ id, level }) => [id, level])),
     places: await commonAt(db, { id: castle.id, owner: castle.owner_id, decor: castle.decor }, now),
-    presents: guests.slice(0, loadPresentRules().shown).map((g) => g.present),
+    presents: guests.flatMap((g) => g.present ?? []).slice(0, loadPresentRules().shown),
     greeted: mine.length > 0,
     siege: castle.owner_id !== guestId && (await playerLevel(db, guestId)) >= loadCastleRules().siege.minPlayerLevel,
+    score: await duelScore(db, guestId, castle.owner_id),
   };
 }
 

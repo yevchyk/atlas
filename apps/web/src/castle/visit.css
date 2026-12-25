@@ -25,13 +25,28 @@
   bottom: calc(var(--menu, 0px) + 10px);
   left: 0;
   display: grid;
-  grid-auto-flow: column;
-  grid-template-columns: minmax(0, 270px);
-  grid-auto-columns: auto;
+  grid-template-columns: minmax(0, 300px);
   justify-content: center;
-  align-items: center;
   gap: 8px;
   padding: 0 10px;
+}
+/* What can be done here with an army, in one row. */
+.vs-keys > span {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.vs-score {
+  color: var(--gold);
+  font: 700 17px / 1 var(--serif);
+  white-space: nowrap;
+}
+@media (min-width: 700px) {
+  .vs-keys {
+    grid-template-columns: minmax(0, 300px) auto;
+    align-items: center;
+  }
 }
 .town:is(.flying, .loading) .vs-keys {
   opacity: 0;

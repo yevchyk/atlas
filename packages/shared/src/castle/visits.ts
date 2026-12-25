@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PlayerNation } from "../content/models";
 import type { Common } from "./decor";
+import type { DuelScore } from "./duels";
 
 /** content/castle/presents.json: what a guest can leave on the table of somebody's yard, once a day. */
 export const presentRulesSchema = z.object({
@@ -12,11 +13,13 @@ export const presentRulesSchema = z.object({
 });
 export type PresentRules = z.infer<typeof presentRulesSchema>;
 
-/** Somebody who came by and left a present. */
+/** Somebody who came by: with a present for the table, or with an army for a friendly battle. */
 export interface Guest {
   name: string;
-  present: string;
   at: string;
+  present: string | null;
+  /** Whether the copy of the owner's army has stood; null when the guest has not come to fight. */
+  stood: boolean | null;
   /** The guest's own castle, to come by in return. */
   castle: string | null;
 }
@@ -37,4 +40,6 @@ export interface YardView {
   greeted: boolean;
   /** I have grown up to sieges: this castle can be besieged too. */
   siege: boolean;
+  /** Our friendly battles, in my yard and in this one. */
+  score: DuelScore;
 }

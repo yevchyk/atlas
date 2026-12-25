@@ -44,6 +44,10 @@ export function visited(scenario: FieldScenario, nation: string): FieldScenario 
   return { ...scenario, about: scenario.ground ?? scenario.about, [player]: { ...lent, name: nation }, [foe]: against };
 }
 
+/** Whether somebody's walls or keep are fought for; a castle that only stands beside the field is no siege. */
+export const isSiege = ({ castle, structures = [] }: Partial<Pick<FieldScenario, "castle" | "structures">>): boolean =>
+  (castle !== undefined && !castle.aside) || structures.length > 0;
+
 /** What a player may know about a scenario before the battle: names and the ground, not the enemy's plans. */
 export type FieldStage = Pick<FieldScenario, "id" | "name" | "about" | "player" | "castle" | "zones"> &
   Record<FieldSide, { name: string }>;
@@ -86,7 +90,7 @@ export function startScenario(
       format: scenario.format,
       attacker: { doctrine: scenario.attacker.doctrine, squads: squads(scenario.attacker.squads) },
       defender: { doctrine: scenario.defender.doctrine, squads: squads(scenario.defender.squads) },
-      siege: scenario.castle !== undefined || scenario.structures.length > 0,
+      siege: isSiege(scenario),
       structures: scenario.structures.map(({ kind, side, a, b }) => (b ? { kind, side, a, b } : { kind, side, a })),
     },
     grid,

@@ -9,6 +9,7 @@ export * from "./army/wilds";
 export * from "./castle/buildings";
 export * from "./castle/castle";
 export * from "./castle/decor";
+export * from "./castle/duels";
 export * from "./castle/dwellings";
 export * from "./castle/income";
 export * from "./castle/market";

@@ -3,6 +3,7 @@ export * from "./field/ambush";
 export * from "./field/api";
 export * from "./field/commander";
 export * from "./field/deeds";
+export * from "./field/duel";
 export * from "./field/engine";
 export * from "./field/film";
 export * from "./field/fort";

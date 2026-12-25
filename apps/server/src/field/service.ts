@@ -50,10 +50,10 @@ import {
   takeFromArmy,
   type WalletChanges,
 } from "@atlas/shared";
-import { settleBands } from "../army/bands";
+import { releaseBands, settleBands } from "../army/bands";
 import { gameSources } from "../army/forge";
 import { releaseLeader } from "../army/leaders";
-import { type ArmyRow, battlesFought, lockArmy, saveArmy } from "../army/service";
+import { type ArmyRow, battlesFought, countDrill, drillsPaid, lockArmy, saveArmy } from "../army/service";
 import { applySiegeLoss } from "../castle/buildings";
 import { rescuedAt } from "../castle/healing";
 import { gameNow } from "../clock";
@@ -65,6 +65,7 @@ import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
 import { breakFort } from "./fort";
 import { carryNote, type NoteText, noteOf, saveNote } from "./notes";
+import { duelScore } from "./score";
 import { gridOf, mapOf, type StageRow, scenarioOf } from "./stage";
 import { contextOf, lockArmies, nationNames } from "./start";
 
@@ -75,8 +76,8 @@ interface LoggedEvent {
 
 export interface FieldBattleRow extends StageRow {
   player_id: string;
-  kind: "scenario" | "lair" | "siege";
-  /** The lair or the castle that is attacked. */
+  kind: "scenario" | "lair" | "siege" | "duel";
+  /** The lair or the castle that is attacked, or the castle beside which friends meet. */
   target: string | null;
   /** Who leads the player's side: `captain` or a hero card. */
   leader: string | null;
@@ -85,7 +86,7 @@ export interface FieldBattleRow extends StageRow {
   side: FieldSide;
   army: "own" | "scenario";
   sent: Army;
-  /** The owner of a besieged castle, their fighters in it, and what the siege has cost them. */
+  /** The owner of that castle, their fighters in it (none in a friendly battle), and what it has been for them. */
   owner_id: string | null;
   owner_sent: Army | null;
   owner_result: FieldResult | null;
@@ -237,7 +238,7 @@ async function withBattle(
     }
     if (row.state.phase === "over") {
       await finish(client, row, context);
-      const news = row.owner_id !== null && ownerNote(row);
+      const news = row.owner_id !== null && (await ownerNote(client, row));
       if (row.owner_id !== null && news) {
         notes.push({ to: row.owner_id, note: news });
         await saveNote(client, row.owner_id, row.id, news);
@@ -379,22 +380,14 @@ async function tamed(client: PoolClient, row: FieldBattleRow, player: ArmyRow): 
   return { [beast.troop]: beast.joins };
 }
 
-const DAY = 24 * 3_600_000;
-
 /**
- * A practice battle can be fought at home as often as the player likes, so only the first few of a day pay.
- * Everything that is found outside always does. The army of the player must be locked.
+ * A practice battle can be fought at home as often as the player likes, a friendly one too, so only the first few
+ * of a day pay. Everything that is found outside always does. The army of the player must be locked.
  */
 async function paysToday(client: PoolClient, row: FieldBattleRow, player: ArmyRow, now: number): Promise<boolean> {
-  if (row.kind !== "scenario") return true;
-  const today = Math.floor(now / DAY);
-  const count = player.drill_day === today ? player.drill_count : 0;
-  if (count >= loadFieldContent().campaign.paidDrillsPerDay) return false;
-  await client.query("UPDATE army_players SET drill_day = $2, drill_count = $3 WHERE player_id = $1", [
-    row.player_id,
-    today,
-    count + 1,
-  ]);
+  if (row.kind !== "scenario" && row.kind !== "duel") return true;
+  if (drillsPaid(player, now) >= loadFieldContent().campaign.paidDrillsPerDay) return false;
+  await countDrill(client, player, now);
   return true;
 }
 
@@ -404,11 +397,11 @@ function lessonOf(row: FieldBattleRow, paid: boolean, full: number): number {
   return row.winner === row.side && paid ? full : Math.round((full * xpLost) / 100);
 }
 
-/** The leader goes home wiser; a leader whose squad was routed is out for a while. */
+/** The leader goes home wiser; a leader whose squad was routed is out for a while, but never after a friendly battle. */
 async function dismissLeader(client: PoolClient, row: FieldBattleRow, result: FieldResult, xp: number): Promise<void> {
   if (!row.leader) return;
   const led = row.state.squads.find((s) => s.side === row.side && s.hero?.id === row.leader);
-  const lesson = { routed: led?.status !== "line", xp };
+  const lesson = { routed: row.kind !== "duel" && led?.status !== "line", xp };
   const grown = await releaseLeader(client, row.player_id, row.leader, lesson);
   result.leader = {
     name: led?.hero?.name ?? "Герой",
@@ -441,7 +434,68 @@ async function endSiege(client: PoolClient, row: FieldBattleRow, context: FieldC
   return loss?.plunder ?? {};
 }
 
-function ownerNote(row: FieldBattleRow): NoteText | null {
+/**
+ * A friendly battle is over: everybody gets up and goes home as they came. A victory pays a little, and both players
+ * hear the score.
+ */
+async function endDuel(client: PoolClient, row: FieldBattleRow, now: number): Promise<void> {
+  const { duel: rules } = loadFieldContent();
+  const player = await lockArmy(client, row.player_id);
+  const won = row.winner === row.side;
+  const paid = !won || (await paysToday(client, row, player, now));
+  const xp = lessonOf(row, paid, rules.xp);
+  const loot = won && paid ? rules.win : {};
+  const result: FieldResult = { home: row.sent, lost: {}, joined: {}, loot, card: null };
+  if (!paid) result.unpaid = true;
+  await dismissLeader(client, row, result, xp);
+  await addPlayerXp(client, row.player_id, xp);
+  const inBands = await releaseBands(client, row.player_id, row.id);
+  await saveArmy(client, row.player_id, addToArmy(player.army, takeFromArmy(row.sent, inBands) ?? {}));
+  if (Object.values(loot).some((n) => n > 0)) {
+    await changeWalletInTransaction(client, row.player_id, loot, {
+      reason: "battle_loot",
+      ref: `field:${row.id}`,
+      idempotencyKey: `field:${row.id}`,
+    });
+  }
+  row.result = result;
+  if (row.owner_id === null) return;
+  const { rows } = await client.query<{ id: string; name: string; castle: string | null }>(
+    "SELECT p.id, p.name, c.id AS castle FROM players p LEFT JOIN castles c ON c.owner_id = p.id WHERE p.id = ANY($1::uuid[])",
+    [[row.player_id, row.owner_id]],
+  );
+  const about = (id: string) => {
+    const other = rows.find((r) => r.id === id);
+    return { rival: other?.name ?? "", castle: other?.castle ?? null };
+  };
+  // This battle is not written down as finished yet.
+  const before = await duelScore(client, row.player_id, row.owner_id);
+  const own = before.own + (won ? 1 : 0);
+  const foe = before.foe + (row.winner === otherSide(row.side) ? 1 : 0);
+  result.duel = { ...about(row.owner_id), own, foe };
+  row.owner_result = {
+    ...{ home: {}, lost: {}, joined: {}, loot: {}, card: null },
+    duel: { ...about(row.player_id), own: foe, foe: own },
+  };
+}
+
+/** Told once a day about each guest: whoever comes ten times in a row does not ring ten times. */
+async function duelNote(client: PoolClient, row: FieldBattleRow): Promise<NoteText | null> {
+  const duel = row.owner_result?.duel;
+  if (!duel) return null;
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM field_battles WHERE kind = 'duel' AND status = 'finished' AND player_id = $1 AND owner_id = $2
+       AND id <> $3 AND finished_at > now() - interval '1 day' LIMIT 1`,
+    [row.player_id, row.owner_id, row.id],
+  );
+  if (rowCount) return null;
+  const how =
+    row.winner === row.side ? "Твоїх подолано." : row.winner === "draw" ? "Розійшлися внічию." : "Твої вистояли!";
+  return { title: `Герць: ${duel.rival}`, text: `${how} Рахунок ${duel.own} : ${duel.foe}.` };
+}
+
+async function ownerNote(client: PoolClient, row: FieldBattleRow): Promise<NoteText | null> {
+  if (row.kind === "duel") return duelNote(client, row);
   if (row.kind !== "siege") return null;
   const broken = row.owner_result?.broken ?? 0;
   const mend = broken > 0 ? ` Полагодь укріплення: зламано ${broken}.` : "";
@@ -485,6 +539,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   row.winner = row.state.winner;
   row.result = { home: {}, lost: {}, joined: {}, loot: {}, card: null };
   if (row.army !== "own") return;
+  if (row.kind === "duel") return endDuel(client, row, now);
   const { campaign } = loadFieldContent();
   const mine = row.state.squads.filter((s) => s.side === row.side);
   const { returnShare } = nextBattle(
@@ -675,6 +730,9 @@ export async function leaveFieldBattle(
   });
 }
 
+/** Whose battle it is: the one who leads it, or the owner of a castle under siege. A guest's friendly battle waits for nobody. */
+const theirs = "(player_id = $1 OR (owner_id = $1 AND kind = 'siege'))";
+
 /** Battles that still go on, then the latest finished ones. Missed ticks are played first. */
 export async function listFieldBattles(
   pool: Pool,
@@ -683,15 +741,15 @@ export async function listFieldBattles(
   finished = 8,
 ): Promise<FieldBattleRow[]> {
   const active = await pool.query<{ id: string }>(
-    "SELECT id FROM field_battles WHERE (player_id = $1 OR owner_id = $1) AND status = 'active'",
+    `SELECT id FROM field_battles WHERE ${theirs} AND status = 'active'`,
     [playerId],
   );
   // A line in the list is not the battle itself: whatever has just come to an end is still news.
   for (const { id } of active.rows) await refreshFieldBattle(pool, id, now);
   const { rows } = await pool.query<FieldBattleRow>(
-    `(SELECT * FROM field_battles WHERE (player_id = $1 OR owner_id = $1) AND status = 'active')
+    `(SELECT * FROM field_battles WHERE ${theirs} AND status = 'active')
      UNION ALL
-     (SELECT * FROM field_battles WHERE (player_id = $1 OR owner_id = $1) AND status = 'finished' ORDER BY finished_at DESC LIMIT $2)`,
+     (SELECT * FROM field_battles WHERE ${theirs} AND status = 'finished' ORDER BY finished_at DESC LIMIT $2)`,
     [playerId, finished],
   );
   return rows.sort(
@@ -727,7 +785,9 @@ export function summaryOf(row: FieldBattleRow, viewer = row.player_id): FieldBat
     kind: row.kind,
     mine,
     scenario: row.scenario,
-    name: mine ? scenarioOf(row).name : `Оборона: ${scenarioOf(row).attacker.name}`,
+    name: mine
+      ? scenarioOf(row).name
+      : `${row.kind === "duel" ? "Герць" : "Оборона"}: ${scenarioOf(row).attacker.name}`,
     side,
     army: row.army,
     format: state.format,

@@ -1,6 +1,7 @@
 import type {
   Army,
   BattleFormatId,
+  DuelScore,
   FieldMap,
   FieldScenario,
   FortPiece,
@@ -173,6 +174,20 @@ export interface CastlePreview {
   problem: string | null;
 }
 
+/** GET /field/castles/:id/duel: who would come out of somebody's castle for a friendly battle. */
+export interface DuelPreview {
+  id: string;
+  owner: string;
+  /** Kinds of their fighters, each once, in the order they come out. */
+  foes: string[];
+  format: BattleFormatId;
+  /** Their strength, percent of that of the guest. */
+  even: number;
+  /** For a victory; empty when practice pays nothing more today. */
+  loot: Partial<Record<ResourceId, number>>;
+  score: DuelScore;
+}
+
 /** GET /field/battles/:id/stage: the ground of a battle that is not a scenario of the game's content. */
 export interface FieldStageReply {
   map: FieldMap;
@@ -225,6 +240,8 @@ export interface FieldResult {
   /** What the leader has learned, and whether they are out for a while. */
   leader?: { name: string; xp: number; out: boolean; grown?: LeaderGrowth };
   bands?: BandNews[];
+  /** A friendly battle: who the other one is, their castle, and how often each of the two has won by now. */
+  duel?: DuelScore & { rival: string; castle: string | null };
   /** For the owner of a castle that was taken: what was carried away, and how many pieces of the fort lie broken. */
   taken?: Partial<Record<ResourceId, number>>;
   broken?: number;
@@ -232,9 +249,9 @@ export interface FieldResult {
 
 export interface FieldBattleSummary {
   id: string;
-  /** A scenario of the content, a lair on the map, or somebody's castle. */
-  kind: "scenario" | "lair" | "siege";
-  /** False for the owner of a besieged castle: they watch, the garrison fights by their doctrine. */
+  /** A scenario of the content, a lair on the map, somebody's castle, or a friendly battle beside it. */
+  kind: "scenario" | "lair" | "siege" | "duel";
+  /** False for the owner of a castle that is besieged or has a guest at arms: they watch, others fight for them. */
   mine: boolean;
   scenario: string;
   name: string;

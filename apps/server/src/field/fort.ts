@@ -70,7 +70,7 @@ export async function findCastle(
 }
 
 /** The field around a castle's public point, never around its owner's address. A castle that moves gets a new one. */
-async function castlePlace(
+export async function castlePlace(
   pool: Pool,
   tiles: TileSource,
   castle: CastleRow,

@@ -45,6 +45,8 @@ export interface VisitProps {
   busy?: boolean | undefined;
   message?: string | null | undefined;
   onPresent: (present: string) => void;
+  /** Calls their army out to a friendly battle. */
+  onDuel?: (() => void) | undefined;
   /** Without it nobody speaks of a siege. */
   onSiege?: (() => void) | undefined;
   onBack: () => void;
@@ -126,11 +128,26 @@ export function Visit(p: VisitProps) {
                   Лишити гостинець
                 </button>
               )}
-              {p.onSiege && (
-                <button type="button" className="fb-quiet" onClick={p.onSiege}>
-                  <Icon name="nav-battles" size={26} />
-                  Облога
-                </button>
+              {(p.onDuel || p.onSiege) && (
+                <span>
+                  {p.onDuel && (
+                    <button type="button" className={yard.greeted ? "fb-main" : "fb-quiet"} onClick={p.onDuel}>
+                      <Icon name="swords" size={26} />
+                      Герць
+                      {yard.score.own + yard.score.foe > 0 && (
+                        <span className="vs-score">
+                          {yard.score.own} : {yard.score.foe}
+                        </span>
+                      )}
+                    </button>
+                  )}
+                  {p.onSiege && (
+                    <button type="button" className="fb-quiet" onClick={p.onSiege}>
+                      <Icon name="gate" size={26} />
+                      Облога
+                    </button>
+                  )}
+                </span>
               )}
             </div>
           )
