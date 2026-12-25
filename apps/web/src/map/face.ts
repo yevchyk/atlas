@@ -5,7 +5,7 @@ import { portraitOf } from "../battle3d/portraits";
 
 /** Faces a player can wear from the first day, by the nation they fight for; the first one is worn until another is chosen. */
 export const faces: Record<PlayerNation, readonly string[]> = {
-  volnytsia: ["kozak", "strilchynia", "kharakternyk", "strilets", "vershnyk", "vidma", "mavka"],
+  volnytsia: ["kozak", "strilchynia", "vershnyk", "vidma", "mavka", "kharakternyk", "strilets"],
   kniazivstvo: ["polianytsia", "druzhynnyk", "luchnytsia", "vytiaz", "voievodynia"],
   zona: ["stalker", "shukachka", "pes", "vepr"],
 };

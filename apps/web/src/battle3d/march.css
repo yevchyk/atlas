@@ -37,7 +37,7 @@
   border-image: var(--f-meter) 30 34 fill / 8px 9px stretch;
 }
 .wg-beam.told {
-  height: 27px;
+  height: 29px;
   padding: 5px 7px;
   border-image-width: 11px 12px;
 }
@@ -48,8 +48,8 @@
   min-width: 0;
   border: 0 solid transparent;
   border-image: var(--f-own-fill) 14 12 fill / 3px stretch;
-  color: #fff8ea;
-  font: 700 14px / 1 var(--serif);
+  color: #fff3dc;
+  font: 700 15px / 1 var(--serif);
   text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
   transition: flex-grow 0.22s;
 }

@@ -127,11 +127,11 @@
   grid-template-rows: auto minmax(0, 1fr);
   align-items: end;
   box-sizing: border-box;
-  height: calc(46dvh + 6px);
+  height: calc(41dvh + 6px);
   scroll-snap-align: center;
 }
 .bt-deck .bare {
-  height: calc(46dvh - 60px);
+  height: calc(41dvh - 60px);
 }
 .bt-head {
   display: grid;
@@ -241,7 +241,7 @@
   gap: 13px;
   align-items: center;
   width: 100%;
-  min-height: 60px;
+  min-height: 56px;
   color: var(--ink);
   text-align: left;
 }

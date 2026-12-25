@@ -1,77 +1,99 @@
-import { type PlayerNation, spellIds, spellsKnown, type TroopSources } from "@atlas/shared";
-import { useState } from "react";
+import { type Gift, giftText, type PlayerNation } from "@atlas/shared";
+import { useRef, useState } from "react";
 import { faces, wearFace } from "../map/face";
+import { sceneOf } from "../ui/art";
+import { Ring } from "../ui/Ring";
+import { Tabs } from "../ui/Tabs";
 import { leaderRules, type Roster } from "./data";
-import { Skills } from "./online/Skills";
+import { Icon } from "./icons";
+import { giftBy } from "./online/Skills";
 import { portraitOf } from "./portraits";
 import { nations } from "./words";
 import "./battle3d.css";
 import "./nations.css";
 
-const about: Record<PlayerNation, { face: string; join: string; say: string }> = {
-  volnytsia: {
-    face: "kharakternyk",
-    join: "За Вольницю",
-    say: "Козаки, степова кіннота, відьми й мавки. Швидкі й уперті, чари на їхньому боці.",
-  },
-  kniazivstvo: {
-    face: "voievodynia",
-    join: "За Князівство",
-    say: "Дружина зі списами, лучниці й важкі витязі. Стоять стіною і б'ють раз.",
-  },
-  zona: {
-    face: "stalker",
-    join: "За Зону",
-    say: "Сталкери й звірі Пустки. Стріляють здалеку, а зграя доганяє.",
-  },
+const about: Record<PlayerNation, { join: string; say: string }> = {
+  volnytsia: { join: "За Вольницю", say: "Б'ють з наскоку й чаклують." },
+  kniazivstvo: { join: "За Князівство", say: "Тримають стрій і б'ють списами." },
+  zona: { join: "За Зону", say: "Стріляють здалеку, добивають зграєю." },
 };
+const all = Object.keys(about) as PlayerNation[];
+const names = Object.fromEntries(all.map((id) => [id, nations[id]])) as Record<PlayerNation, string>;
+/** A finger must go this far across the painting to turn to the next side, pixels. */
+const SWIPE = 48;
+/** So many faces stand in one row; the rest wait in the diary. */
+const ROW = 5;
 
-/** Who leads the first battles of a nation, with what they can do at once. */
-function captainOf(nation: PlayerNation) {
-  const captain = leaderRules.captains[nation];
-  if (!captain) return null;
-  const { spells, next } = spellsKnown(captain.spells ?? spellIds, 1, leaderRules.spellsByLevel);
-  return { name: captain.name, skills: { gift: captain.gift ?? null, spells, nextSpell: next } };
-}
+/** What a gift is about, as a sign. */
+const signOfGift = (g: Gift): string =>
+  g.spell ?? ({ tougher: "defense", faster: "speed", mending: "life" } as Record<string, string>)[g.kind] ?? "power";
 
-/** The first choice of a player: whose fighters will come to them. */
+/** The first choice of a player: whose fighters will come to them, and whose face they wear on the map. */
 export function Nations(p: {
   known: Roster;
-  from: TroopSources;
   busy?: boolean | undefined;
   /** The nation of a player who thinks of another one. */
   now?: PlayerNation | null;
   onPick: (nation: PlayerNation) => void;
 }) {
   const [pick, setPick] = useState<PlayerNation>(p.now ?? "volnytsia");
-  const captain = captainOf(pick);
-  const [chosen, setChosen] = useState(false);
   const [face, setFace] = useState<string | null>(null);
-  const own = faces[pick].filter((id) => portraitOf(id));
+  const from = useRef<number | null>(null);
+  const captain = leaderRules.captains[pick];
+  const gift = giftBy(captain?.gift);
+  const own = faces[pick].filter((id) => portraitOf(id)).slice(0, ROW);
   const worn = face && own.includes(face) ? face : own[0];
-  if (chosen) {
-    return (
-      <section className="nt nt-who">
-        <h2>А ти хто?</h2>
-        <p>Таким тебе видно на твоїй мапі, сили обличчя не додає. Здолаєш звіра, і зможеш узяти його вигляд.</p>
-        {worn && <img src={portraitOf(worn) ?? ""} alt="" />}
-        <div className="nt-faces" role="radiogroup" aria-label="Твоє обличчя">
-          {own.map((id) => (
-            // biome-ignore lint/a11y/useSemanticElements: a face is chosen by its picture, not by a dot
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={id === worn}
-              aria-label={p.known.troops[id]?.name}
-              className={id === worn ? "on" : undefined}
-              onClick={() => setFace(id)}
-            >
-              <img src={portraitOf(id) ?? ""} alt="" />
-            </button>
-          ))}
+  const turn = (by: number) => setPick(all[(all.indexOf(pick) + by + all.length) % all.length] as PlayerNation);
+  return (
+    <>
+      <Tabs label="За кого ти" tabs={names} at={pick} onGo={setPick} />
+      <div className="ui-scene nt-art">
+        {all.map((nation) => (
+          <img key={nation} src={sceneOf(`nation-${nation}`) ?? ""} alt="" className={nation === pick ? "on" : ""} />
+        ))}
+      </div>
+      <div
+        className="fb-hall-body nt"
+        onPointerDown={(e) => {
+          from.current = e.clientX;
+        }}
+        onPointerUp={(e) => {
+          const went = from.current === null ? 0 : e.clientX - from.current;
+          from.current = null;
+          if (Math.abs(went) > SWIPE) turn(went < 0 ? 1 : -1);
+        }}
+      >
+        <div key={pick} className="nt-name">
+          <h2>{names[pick]}</h2>
+          {captain && <p className="nt-lead">Веде {captain.name}</p>}
+          <p>{about[pick].say}</p>
         </div>
-        <div className="nt-go">
+        <div className="ui-panel nt-panel">
+          {gift && (
+            <p key={pick} className="nt-gift">
+              <Icon name={signOfGift(gift)} size={40} />
+              <b>{gift.name}</b>
+              <span>{giftText(gift, 1)}</span>
+            </p>
+          )}
+          <h3>Твоє обличчя на мапі</h3>
+          <div className="nt-faces" role="radiogroup" aria-label="Твоє обличчя на мапі">
+            {own.map((id) => (
+              // biome-ignore lint/a11y/useSemanticElements: a face is chosen by its picture, not by a dot
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={id === worn}
+                aria-label={p.known.troops[id]?.name}
+                className={id === worn ? "on" : undefined}
+                onClick={() => setFace(id)}
+              >
+                <Ring url={portraitOf(id)} side={id === worn ? "own" : "place"} />
+              </button>
+            ))}
+          </div>
+          <p className="nt-say">Сили обличчя не додає. Передумати можна, доки нічого не збудовано.</p>
           <button
             type="button"
             className="fb-main"
@@ -81,70 +103,10 @@ export function Nations(p: {
               p.onPick(pick);
             }}
           >
-            Це я
-          </button>
-          <button type="button" className="fb-quiet" onClick={() => setChosen(false)}>
-            Інша фракція
+            {pick === p.now ? "Лишитися" : about[pick].join}
           </button>
         </div>
-      </section>
-    );
-  }
-  return (
-    <section className="nt">
-      <p>Чиї бійці прийдуть до тебе? Передумати можна, доки нічого не збудовано.</p>
-      <div className="nt-list" role="radiogroup" aria-label="За кого ти">
-        {(Object.keys(about) as PlayerNation[]).map((nation) => {
-          const troops = p.from.dwellings
-            .filter((d) => d.nation === nation)
-            .flatMap((d) => d.fighters.map((f) => f.troop))
-            .filter((id, i, all) => all.indexOf(id) === i && id !== about[nation].face);
-          return (
-            // biome-ignore lint/a11y/useSemanticElements: a nation is chosen by its face, not by a dot
-            <button
-              key={nation}
-              type="button"
-              role="radio"
-              aria-checked={nation === pick}
-              className={`ui-framed ${nation === pick ? "on" : ""}`}
-              onClick={() => setPick(nation)}
-            >
-              <img src={portraitOf(about[nation].face) ?? ""} alt="" />
-              <span>
-                <b>{nations[nation]}</b>
-                <small>{about[nation].say}</small>
-                <span className="nt-troops">
-                  {troops.slice(0, 5).map((id) => {
-                    const url = p.known.portraits[id];
-                    return url && <img key={id} src={url} alt={p.known.troops[id]?.name ?? ""} />;
-                  })}
-                </span>
-              </span>
-            </button>
-          );
-        })}
       </div>
-      {captain && (
-        <div className="nt-lead">
-          <p>
-            Веде <b>{captain.name}</b>
-          </p>
-          <Skills of={captain.skills} level={1} />
-        </div>
-      )}
-      <div className="nt-go">
-        <button
-          type="button"
-          className="fb-main"
-          disabled={p.busy}
-          onClick={() => {
-            if (pick === p.now) p.onPick(pick);
-            else setChosen(true);
-          }}
-        >
-          {pick === p.now ? "Лишитися" : about[pick].join}
-        </button>
-      </div>
-    </section>
+    </>
   );
 }

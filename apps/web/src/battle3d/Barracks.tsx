@@ -114,18 +114,15 @@ export function BarracksView(p: BarracksProps) {
   const [choosing, setChoosing] = useState(false);
   if (p.nation === null || choosing) {
     return (
-      <div className="fb-hall-body">
-        <Nations
-          known={known}
-          from={from}
-          busy={p.busy}
-          now={p.nation}
-          onPick={(nation) => {
-            setChoosing(false);
-            if (nation !== p.nation) p.onNation(nation);
-          }}
-        />
-      </div>
+      <Nations
+        known={known}
+        busy={p.busy}
+        now={p.nation}
+        onPick={(nation) => {
+          setChoosing(false);
+          if (nation !== p.nation) p.onNation(nation);
+        }}
+      />
     );
   }
   /** Fighters who have come to the buildings and wait to be taken. */

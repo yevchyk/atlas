@@ -299,7 +299,7 @@
 }
 /* A long sheet needs its height for what is chosen there. */
 .ui-sheet-box:has(.fb-stakes) .ui-sheet-art {
-  height: min(24dvh, 200px);
+  height: min(17dvh, 144px);
 }
 .ui-sheet-art.face > img {
   object-position: 50% 4%;

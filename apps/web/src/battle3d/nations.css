@@ -1,128 +1,193 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: a card, then the small things on it */
-/* Whose side: three faces, one of them comes forward. */
-.nt {
+/* Whose side: a captain on the whole page, their gift, the face of the player and one key. */
+.nt-art {
   display: grid;
-  gap: 12px;
-  max-width: 560px;
-  margin: 0 auto;
 }
-.nt > p {
-  color: #e9dfcd;
-  font-size: 16px;
+.nt-art > img {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+.nt-art > img.on {
+  opacity: 1;
+}
+/* The words lie on the clothes, which are dark: the painting melts into them. */
+.fb-hall:has(.nt)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 34% 0 0;
+  background: linear-gradient(transparent, rgb(16 14 12 / 88%) 42%);
+  pointer-events: none;
+}
+.fb-hall-body.nt {
+  display: grid;
+  align-content: end;
+  gap: 10px;
+  padding: 0 4px 6px;
+  -webkit-mask: none;
+  mask: none;
+  touch-action: pan-y;
+}
+.nt-name {
+  padding: 0 14px;
   text-shadow:
     0 1px 3px #000,
-    0 0 10px #000;
-  text-align: center;
-  text-wrap: balance;
+    0 0 14px #000;
+  animation: nt-come 0.22s ease-out;
 }
-.nt-list {
+.nt-name h2 {
+  margin: 0;
+  color: #fff3dc;
+  font: 800 36px / 1.05 var(--serif);
+}
+.nt-name p {
+  margin: 2px 0 0;
+  color: #fff3dc;
+  font-size: 17px;
+}
+.nt-name .nt-lead {
+  color: #eac17f;
+  font: 700 19px / 1.2 var(--serif);
+}
+.nt-panel {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+  width: min(100%, 480px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 12px 12px 12px;
 }
-.fb .nt-list > button {
+.nt-gift {
   display: grid;
-  grid-template-columns: 38% minmax(0, 1fr);
-  height: 138px;
-  padding: 6px;
-  text-align: left;
-}
-.nt-list > button > img {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: cover;
-  object-position: 50% 10%;
-  filter: saturate(0.5) brightness(0.7);
-  transition: filter 0.25s;
-}
-.nt-list > button.on > img {
-  filter: none;
-}
-.nt-list > button > span {
-  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
   align-content: center;
-  gap: 7px;
-  padding: 4px 12px;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 62px;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #5c4a30;
+  animation: nt-come 0.22s ease-out;
 }
-.nt-list > button.on > span {
-  background: linear-gradient(100deg, rgb(234 193 127 / 20%), transparent);
+.nt-gift > :first-child {
+  grid-row: 1 / 3;
+  justify-self: center;
 }
-.nt-list b {
-  font: 800 24px / 1 var(--serif);
+.nt-gift > b {
+  align-self: end;
+  color: #eac17f;
+  font: 700 18px / 1.1 var(--serif);
 }
-.nt-list small {
-  color: var(--dim);
-  font-size: 14px;
+.nt-gift > span {
+  align-self: start;
+  color: #fff3dc;
+  font-size: 15px;
   line-height: 1.2;
 }
-.nt-troops {
-  display: flex;
-  gap: 5px;
-}
-.nt-troops img {
-  width: 30px;
-  height: 36px;
-  object-fit: cover;
-  object-position: 50% 14%;
-  outline: 1px solid #6e5c3e;
-}
-/* Always under the thumb; what goes under it fades away instead of showing through. */
-.nt-go {
-  position: sticky;
-  z-index: 1;
-  bottom: -24px;
-  display: grid;
-  margin: 0 -16px -24px;
-  padding: 22px 16px 14px;
-  background: linear-gradient(transparent, rgb(14 12 10 / 92%) 30%);
-}
-/* The captain of the chosen side and what they can do. */
-.nt-lead {
-  display: grid;
-  gap: 6px;
-  padding: 10px 14px 12px;
-  border-radius: 3px;
-  background: rgb(14 12 10 / 70%);
-}
-.nt-lead > p {
-  color: var(--ink);
-  font-size: 16px;
-}
-.nt-who {
-  justify-items: center;
+.nt-panel h3 {
+  margin: 0;
+  color: #fff3dc;
+  font: 700 18px / 1.15 var(--serif);
   text-align: center;
-}
-.nt-who > img {
-  width: min(62vw, 260px);
-  aspect-ratio: 4 / 5;
-  border: 2px solid #8a7248;
-  border-radius: 4px;
-  object-fit: cover;
-  object-position: 50% 10%;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 60%);
-}
-.nt-who .nt-faces {
-  justify-content: center;
 }
 .nt-faces {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  padding-bottom: 9px;
 }
 .fb .nt-faces button {
-  width: 58px;
-  height: 58px;
-  overflow: hidden;
-  border: 2px solid #6e5c3e;
-  border-radius: 50%;
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-.fb .nt-faces button.on {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px var(--gold);
+.nt-faces .ui-ring {
+  width: min(64px, 17vw);
 }
-.nt-faces img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 14%;
+/* The chosen one is the pin that will stand on the map. */
+.nt-faces button::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(100% - 4px);
+  left: 50%;
+  translate: -50% 0;
+  border: 11px solid transparent;
+  border-top: 14px solid #6aa9bd;
+  border-bottom: 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.nt-faces button.on::after {
+  opacity: 1;
+}
+.nt-say {
+  margin: 0;
+  color: #d1c5b2;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+.fb .nt-panel > .fb-main {
+  min-height: 58px;
+  margin-top: 2px;
+}
+@keyframes nt-come {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+/* A low phone: one line less, and the captain keeps the upper half. The camp says the same about changing one's mind. */
+@media (max-height: 700px) {
+  .nt-say {
+    display: none;
+  }
+  .nt-name h2 {
+    font-size: 30px;
+  }
+  .nt-gift {
+    min-height: 0;
+  }
+  .nt-faces .ui-ring {
+    width: min(54px, 15vw);
+  }
+}
+/* A wide screen: the captain at the left hand, the choice at the right. */
+@media (min-aspect-ratio: 1 / 1) {
+  .fb-hall:has(.nt) .nt-art {
+    width: 62%;
+    -webkit-mask: linear-gradient(90deg, #000 74%, transparent);
+    mask: linear-gradient(90deg, #000 74%, transparent);
+  }
+  .fb-hall:has(.nt)::before {
+    background: none;
+  }
+  .fb-hall-body.nt {
+    width: min(480px, 47vw);
+    margin: 0 max(3vw, env(safe-area-inset-right)) 0 auto;
+    align-content: safe center;
+  }
+}
+/* A phone lying on its side: the name, the gift, the faces and the key, all without scrolling. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .nt-name p,
+  .nt-panel h3 {
+    display: none;
+  }
+  .nt-faces .ui-ring {
+    width: 50px;
+  }
+  .fb .nt-panel > .fb-main {
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-name,
+  .nt-gift {
+    animation: none;
+  }
 }

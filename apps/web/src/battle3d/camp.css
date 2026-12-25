@@ -143,8 +143,8 @@
 }
 /* More of them than the page is wide: the edge melts, and says so. */
 .cp-fire ul:has(li:nth-child(4)) {
-  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
-  mask: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 9px), transparent);
+  mask: linear-gradient(90deg, #000 calc(100% - 9px), transparent);
 }
 .cp-fire li + li {
   background: var(--f-post) left calc(100% - 11px) / 3px 90px no-repeat;
@@ -152,7 +152,7 @@
 .fb .cp-squad {
   position: relative;
   display: grid;
-  grid-template: 164px 22px 17px 19px 26px / minmax(0, 1fr);
+  grid-template: 180px 22px 17px 19px 26px / minmax(0, 1fr);
   align-items: center;
   justify-items: center;
   box-sizing: border-box;
@@ -227,7 +227,7 @@
   position: relative;
   display: block;
   width: 100%;
-  height: 78px;
+  height: 82px;
   color: var(--ink);
 }
 .cp-one > img:not(.ui-sign) {
