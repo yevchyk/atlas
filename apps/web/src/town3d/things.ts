@@ -375,20 +375,26 @@ function bunchuk(style: Style): Thing {
       .dye(i % 2 ? "#a89d8b" : "#8f8779")
       .box(Math.sin(a) * 0.36, -0.08, Math.cos(a) * 0.36, 0.36, 0.3, 0.32, a, 0.75);
   }
+  const rng = createRng(47);
   const tail = (turn: number, color: string, long: number): Limb => {
     const t = new Stuff();
     const [dx, dz] = [Math.sin(turn), Math.cos(turn)];
-    const way = (h: number) => 0.13 + Math.sin(h * 2.1) * 0.22 + h * 0.035;
-    const rings = [0, 0.12, 0.3, 0.6, 1, 1.5, 2, long].map((h, k) => {
-      const r = [0.035, 0.09, 0.12, 0.17, 0.2, 0.18, 0.12, 0.015][k] as number;
-      const out = way(h);
-      return Array.from({ length: 9 }, (_, i): Vec => {
-        const a = -(i / 9) * TAU;
-        const rough = r * (1 + (i % 2) * 0.22);
-        return [dx * out + Math.sin(a) * rough, -h, dz * out + Math.cos(a) * rough];
-      });
-    });
-    t.cloth.dye(color).loft(rings, false, [1.2, 1.1, 1, 0.92, 1, 0.86, 0.74, 0.6]);
+    const way = (h: number) => 0.13 + Math.sin(h * 1.6) * 0.2 + h * 0.05;
+    // Locks of hair: together at the ring, apart in the middle, thin at the end.
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * TAU;
+      const [spread, reach, wave] = [0.6 + rng.next() * 0.7, long * (0.72 + rng.next() * 0.28), rng.next() * TAU];
+      const at = (k: number): Vec => {
+        const h = (k / 6) * reach;
+        const wide = (0.055 + Math.sin(Math.min(1, k / 4.6) * Math.PI * 0.62) * 0.13) * spread;
+        const curl = Math.sin(h * 3 + wave) * 0.035 * (k / 6);
+        const out = way(h);
+        return [dx * out + Math.sin(a) * wide + curl, -h, dz * out + Math.cos(a) * wide - curl];
+      };
+      const thick = [0.05, 0.062, 0.066, 0.06, 0.05, 0.034, 0.006];
+      t.cloth.dye(color, 0.8 + rng.next() * 0.5);
+      for (let k = 0; k < 6; k++) t.cloth.rod(at(k), at(k + 1), thick[k] as number, thick[k + 1] as number, 4);
+    }
     t.metal.dye("#c9993f").turned(dx * way(0.1), -0.2, dz * way(0.1), [
       [0.1, 0],
       [0.13, 0.08],
@@ -578,7 +584,7 @@ function baba(): Thing {
   g.plaster.dye(rock, 1.1).box(0, 2.6, 0.325, 0.085, 0.21, 0.09, 0, 0.6);
   g.plaster.dye(rock, 0.95).rod([-0.17, 2.835, 0.3], [0.17, 2.835, 0.3], 0.036, 0.036, 6);
   for (const k of [-1, 1]) {
-    ball(g.plaster.dye("#4d473e"), k * 0.125, 2.735, 0.29, 0.046, 8);
+    ball(g.plaster.dye("#626a70"), k * 0.125, 2.735, 0.285, 0.046, 8);
     // Braids and arms that meet at the cup.
     g.plaster
       .dye(rock, 0.84)
@@ -588,7 +594,7 @@ function baba(): Thing {
       .rod([k * 0.63, 1.63, 0.2], [k * 0.15, 1.52, 0.51], 0.115, 0.09, 9);
     ball(g.plaster, k * 0.63, 1.63, 0.2, 0.118);
   }
-  g.plaster.dye("#4d473e").box(0, 2.505, 0.325, 0.15, 0.026, 0.02);
+  g.plaster.dye("#626a70").box(0, 2.505, 0.325, 0.15, 0.026, 0.02);
   g.plaster.dye(rock, 1.1).turned(
     0,
     1.42,

@@ -343,7 +343,8 @@
     animation: none;
   }
 }
-/* While the things of the green are being placed, nothing hangs over them. */
-.town.arranging .town-labels {
+/* While the things of the green are being placed, or one of them speaks, nothing hangs over them. */
+.town.arranging .town-labels,
+.town:has(> .yd-said) .town-labels {
   visibility: hidden;
 }
