@@ -99,6 +99,37 @@ body {
 .game-map-wrap {
   position: relative;
 }
+/* Until the streets have come the city lies in a mist, open only around the player. A quick map shows none of it. */
+.map-mist {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: start center;
+  padding-top: 24vh;
+  background: radial-gradient(circle at 50% 44%, rgb(30 28 24 / 0%) 12%, rgb(30 28 24 / 78%) 62%);
+  color: #fff3dc;
+  font:
+    700 18px / 1.2 "Bitter",
+    Georgia,
+    serif;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
+  pointer-events: none;
+  animation: map-mist 400ms 500ms backwards;
+  transition:
+    opacity 700ms,
+    visibility 0s 700ms;
+}
+.map-mist[data-laid] {
+  visibility: hidden;
+  opacity: 0;
+  animation: none;
+}
+@keyframes map-mist {
+  from {
+    opacity: 0;
+  }
+}
 
 .map-recenter {
   position: absolute;

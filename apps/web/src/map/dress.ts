@@ -138,12 +138,17 @@ export function dressed(): StyleSpecification {
         minzoom: 15,
         layout: {
           "text-field": name,
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 11,
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11.5, 17, 15],
+          "text-letter-spacing": 0.03,
+          "text-max-angle": 70,
+          "text-padding": 0,
           "symbol-placement": "line",
-          "symbol-spacing": 420,
+          "symbol-spacing": 220,
+          // Along the street, but upright: a name lying on the ground is half as high.
+          "text-pitch-alignment": "viewport",
         },
-        paint: { "text-color": t.word, "text-halo-color": t.edge, "text-halo-width": 1.3, "text-opacity": 0.86 },
+        paint: { "text-color": t.word, "text-halo-color": t.edge, "text-halo-width": 1.7 },
       },
       {
         id: "place-label",

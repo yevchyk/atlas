@@ -38,6 +38,8 @@ export interface FieldContent extends TroopSources {
   fort: FortRules;
   night: NightRules;
   scenarios: Map<string, FieldScenario>;
+  /** The lesson every player starts with; played on the phone. */
+  first: FieldScenario;
   maps: Map<string, FieldMap>;
 }
 
@@ -64,6 +66,7 @@ export function loadFieldContent(): FieldContent {
       return [s.id, s] as const;
     }),
   );
+  const first = fieldScenarioSchema.parse(read("first.json"));
   const maps = new Map(
     names("fields").map((f) => {
       const m = fieldMapSchema.parse(read(`fields/${f}`));
@@ -106,6 +109,7 @@ export function loadFieldContent(): FieldContent {
     fort,
     night,
     scenarios,
+    first,
     maps,
   };
   return cached;

@@ -410,6 +410,23 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       expect((await getBalances(db.pool, id)).gold).toBe(lesson.gold);
     });
 
+    it("begins the bestiary with the beasts of the first battle, met and not yet beaten", async () => {
+      const foes = loadFieldContent().first.defender.squads.map((s) => s.troop);
+      const [early, late] = [await player(), await player(null)];
+      expect((await getArmy(db.pool, early.id)).bestiary).toEqual({});
+      for (const { call } of [early, late]) await call("POST", "/field/first");
+      // The nation may be chosen before the first battle or after it.
+      await chooseNation(db.pool, late.id, "zona");
+      for (const { id } of [early, late]) {
+        const { bestiary } = await getArmy(db.pool, id);
+        expect(Object.keys(bestiary).sort()).toEqual([...foes].sort());
+        for (const note of Object.values(bestiary)) {
+          expect(note.felled).toBeGreaterThan(0);
+          expect(note.won).toBe(0);
+        }
+      }
+    });
+
     it("hides the future and the enemy's plans", async () => {
       const { call } = await player();
       const started = await call("POST", "/field/battles", own);

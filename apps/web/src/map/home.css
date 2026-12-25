@@ -8,6 +8,10 @@
   border: 0;
   border-radius: 0;
 }
+.fb .map-mist {
+  padding-top: max(148px, calc(env(safe-area-inset-top) + 140px));
+  font: 800 19px / 1.2 var(--serif);
+}
 .gh .maplibregl-ctrl-top-right {
   top: max(116px, calc(env(safe-area-inset-top) + 108px));
 }
@@ -192,6 +196,58 @@
   .gh-top {
     width: min(100%, 560px);
   }
+}
+
+/* The way home: the own castle in a round frame at the edge of the map, with a horn towards where it lies. */
+.fb .gh-home {
+  position: absolute;
+  z-index: 1;
+  top: -29px;
+  left: -29px;
+  width: 58px;
+  height: 58px;
+  background: var(--f-round) center / 100% 100% no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms;
+}
+.fb .gh-home[data-away] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.gh-home::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: -13px;
+  rotate: var(--way, 0rad);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 16'%3E%3Cpath d='M13 1.5 24 14.5Q13 10 2 14.5Z' fill='%23eac17f' stroke='%23211d19' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center 0 / 26px 16px no-repeat;
+  pointer-events: none;
+}
+.gh-home img {
+  position: absolute;
+  inset: 7px;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+.gh-home b {
+  position: absolute;
+  top: calc(100% - 9px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 7px 3px;
+  border-radius: 5px;
+  background: rgb(26 24 21 / 88%);
+  color: var(--ink);
+  font: 700 12px / 1.1 var(--sans);
+  white-space: nowrap;
+}
+.gh-home[data-low] b {
+  top: auto;
+  bottom: calc(100% - 9px);
 }
 
 /* The diary lies at the edge of the map, over the plate: who one is, and what one has found. */

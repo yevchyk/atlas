@@ -50,6 +50,8 @@ export function GameMap(p: GameMapProps) {
   const ground = useRef<Marker | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [following, setFollowing] = useState(follow);
+  /** Whether the streets have come: until then things would float over an empty field. */
+  const [laid, setLaid] = useState(false);
   const { lat: centerLat, lng: centerLng } = center;
   const touched = useRef(p.onPlayer);
   touched.current = p.onPlayer;
@@ -81,6 +83,12 @@ export function GameMap(p: GameMapProps) {
           );
         }
       });
+      // The game's own marks are sources too: only the streets count.
+      instance.on("sourcedata", (event) => {
+        if (event.sourceId === "openmaptiles" && event.tile && event.isSourceLoaded) setLaid(true);
+      });
+      // Without streets the game goes on, and says so elsewhere.
+      instance.on("error", (event) => "sourceId" in event && setLaid(true));
       // Only drags by the player pause following; programmatic camera moves have no originalEvent.
       instance.on("dragstart", (event) => {
         if (event.originalEvent) setFollowing(false);
@@ -171,6 +179,9 @@ export function GameMap(p: GameMapProps) {
   return (
     <div className="game-map-wrap">
       <div ref={container} className="game-map" style={{ height }} />
+      <p className="map-mist" data-laid={laid || undefined}>
+        Розгортаємо мапу міста…
+      </p>
       {follow && !following && player && (
         <button type="button" className="map-recenter" onClick={() => setFollowing(true)}>
           До мене

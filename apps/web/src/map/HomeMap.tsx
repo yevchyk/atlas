@@ -32,6 +32,7 @@ import { Encounters } from "./Encounters";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
+import { Homeward } from "./Homeward";
 import { HordeSign, useTonight, worried } from "./Horde";
 import { Joined } from "./Joined";
 import { LevelUp } from "./LevelUp";
@@ -165,6 +166,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
     [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened],
   );
 
+  const home = useMemo(() => list.find((a) => a.kind === "castle" && a.mine) ?? null, [list]);
   const { setGoal } = sights;
   const look = useRef<(key: string) => void>(() => undefined);
   look.current = (key) => {
@@ -305,6 +307,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         <NewStamp {...seal} onClose={() => setSeal(null)} />
       ) : null}
       <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
+      <Homeward map={map} home={home} onGo={() => home && show(home)} />
       <div className="gh-bottom" ref={low}>
         <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={toDiary}>
           <img src={signOf("book") ?? ""} alt="" />

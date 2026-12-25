@@ -134,6 +134,7 @@ export function StepList(p: { view: StepsView; busy: boolean; said: string | nul
           </li>
         ))}
       </ol>
+      <p>Далі місто живе щодня: новий звір уранці, облоги чужих замків, нічні орди під твоїми мурами.</p>
     </section>
   );
 }

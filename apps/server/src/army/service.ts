@@ -32,6 +32,7 @@ import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction, InsufficientResourcesError } from "../economy/wallet";
 import { loadFieldContent } from "../field/content";
+import { noteFirstFoes } from "../field/lesson";
 import { getPlayerCell } from "../location/store";
 import { placeInCell } from "../world/forbidden";
 import { getCellTerrain } from "../world/terrain";
@@ -215,7 +216,8 @@ export async function chooseNation(pool: Pool, playerId: string, nation: PlayerN
       "INSERT INTO army_players (player_id, nation, army) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
       [playerId, nation, starter],
     );
-    if (made.rowCount === 1) return;
+    // Whoever fought the first battle before there was an army has met its beasts all the same.
+    if (made.rowCount === 1) return noteFirstFoes(client, playerId);
     const row = await lockArmy(client, playerId);
     if (row.nation === nation) return;
     if ((await readDwellings(client, playerId)).size > 0 || !(await castleFree(client, playerId))) {

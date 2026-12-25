@@ -68,6 +68,11 @@
   color: var(--dim);
   text-wrap: pretty;
 }
+.st-list > p:last-child {
+  margin: 8px 0 0;
+  color: var(--dim);
+  text-wrap: pretty;
+}
 .st-list li.ready b {
   color: var(--gold);
 }

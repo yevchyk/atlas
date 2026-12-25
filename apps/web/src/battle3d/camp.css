@@ -168,9 +168,10 @@
   margin-inline: -7px;
 }
 .cp-squad > b {
-  max-width: 100%;
+  max-width: calc(100% + 10px);
+  margin-inline: -5px;
   overflow: hidden;
-  font: 700 17px / 1.15 var(--serif);
+  font: 700 clamp(14px, 4.15vw, 17px) / 1.15 var(--serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
