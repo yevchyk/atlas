@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { dressed } from "./dress";
 import { imagesOnDemand } from "./images";
 import { REACH } from "./reach";
+import { cover, recall, remember } from "./sight";
 
 // MapLibre 6 guesses its worker URL from its own module URL, which breaks once Vite bundles it.
 // Point it at the worker file that Vite copies into the build.
@@ -71,16 +72,22 @@ export function GameMap(p: GameMapProps) {
   useEffect(() => {
     if (!container.current) return;
     try {
+      const before = recall(center, pitch);
       const instance = new MapLibreMap({
         container: container.current,
         style: dressed(),
-        pitch,
+        pitch: before?.pitch ?? pitch,
+        bearing: before?.bearing ?? 0,
         maxPitch: 60,
         canvasContextAttributes: { antialias: true },
         center: [center.lng, center.lat],
-        zoom,
+        zoom: before?.zoom ?? zoom,
         attributionControl: { compact: false, customAttribution: osmAttribution },
       });
+      if (before) {
+        cover(instance, before);
+        setLaid(true);
+      }
       imagesOnDemand(instance);
       instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
       // Not "load": that one waits for the tiles, and without them the game around the player would never appear.
@@ -112,6 +119,7 @@ export function GameMap(p: GameMapProps) {
         m.current?.remove();
         m.current = null;
       }
+      if (map.current) remember(map.current);
       map.current?.remove();
       map.current = null;
     };

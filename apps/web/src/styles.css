@@ -99,6 +99,15 @@ body {
 .game-map-wrap {
   position: relative;
 }
+/* The map as it was left: on the way back it lies over the streets that are still coming. */
+.map-last {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.45s;
+}
 /* Until the streets have come the city lies in a mist, open only around the player. A quick map shows none of it. */
 .map-mist {
   position: absolute;
