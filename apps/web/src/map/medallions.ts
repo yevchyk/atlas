@@ -47,6 +47,15 @@ export function setWay(map: MapLibreMap, from: LatLng | null, to: LatLng | null)
   );
 }
 
+/** Moves the map only when the place is not in sight already. */
+export function reveal(map: MapLibreMap, from: LatLng, to: LatLng): void {
+  const { x, y } = map.project([to.lng, to.lat]);
+  const { clientWidth, clientHeight } = map.getContainer();
+  const { top = 0, bottom = 0 } = map.getPadding();
+  const seen = x > 34 && x < clientWidth - 34 && y > top + 44 && y < clientHeight - bottom;
+  if (!seen) showBoth(map, from, to);
+}
+
 /** Both ends of the way on the free part of the screen. */
 export function showBoth(map: MapLibreMap, a: LatLng, b: LatLng): void {
   const [west, east] = [Math.min(a.lng, b.lng), Math.max(a.lng, b.lng)];
@@ -82,7 +91,8 @@ export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): 
   });
 }
 
-export function setMedallions(map: MapLibreMap, list: readonly Around[]): void {
+/** `picked`: the one a player looks at stands out. */
+export function setMedallions(map: MapLibreMap, list: readonly Around[], picked: string | null): void {
   (map.getSource(SOURCE) as GeoJSONSource | undefined)?.setData({
     type: "FeatureCollection",
     features: list.map((a, i) => ({
@@ -90,8 +100,8 @@ export function setMedallions(map: MapLibreMap, list: readonly Around[]): void {
       properties: {
         key: a.key,
         icon: markName(markOfAround(a)),
-        size: sizeOf(a),
-        order: a.kind === "place" ? -1000 - i : -i,
+        size: sizeOf(a) * (a.key === picked ? 1.24 : 1),
+        order: a.key === picked ? 1 : a.kind === "place" ? -1000 - i : -i,
       },
       geometry: { type: "Point", coordinates: [a.at.lng, a.at.lat] },
     })),

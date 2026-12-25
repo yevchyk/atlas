@@ -97,8 +97,8 @@ export const verbs: Record<Exclude<Around["kind"], "place">, string> = {
  */
 const rank = (a: Around): number => (a.kind === "site" ? 1 : a.open ? 3 : a.beast ? 2 : 0);
 
-/** So many cards are enough for a walk; the map shows the rest. */
-const SHOWN = 12;
+/** So many plates are enough for a walk; the map shows the rest. */
+const SHOWN = 8;
 
 /**
  * The cards under the map: only what the player can do something with. Mills and mines, the own castle (it has a

@@ -1,13 +1,16 @@
-import { type FindsView, type FoundCounts, onShelf } from "@atlas/shared";
-import { useEffect, useState } from "react";
+import type { NightPlan } from "@atlas/battle/field";
+import { type FindsView, type FoundCounts, onShelf, type PlayerProgress } from "@atlas/shared";
+import { type ReactNode, useEffect, useState } from "react";
 import { api } from "../api";
 import { Icon } from "../battle3d/icons";
+import { portraitOf } from "../battle3d/portraits";
 import { dayOf, getWalked, type Walked } from "../location/walked";
 import { Price } from "../ui/Resource";
 import { Sheet } from "../ui/Sheet";
 import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
 import { FindSign } from "./FindSign";
+import type { Face } from "./face";
 import { findRules } from "./finds";
 import { Later } from "./Later";
 import { type Landmark, type Stamp, titleOf } from "./landmarks";
@@ -16,10 +19,25 @@ import "./diary.css";
 
 const DAY = 86_400_000;
 
-/** The walker's diary: how far they have gone and what they have found. */
-export function Diary({ city, onClose }: { city?: City | undefined; onClose: () => void }) {
+const share = ({ xp, from, next }: PlayerProgress) => (next === null ? 100 : ((xp - from) / (next - from)) * 100);
+
+/** The walker's diary: who they are, how far they have gone and what they have found. */
+export function Diary(p: {
+  name: string;
+  face: Face;
+  /** Null while the server has not told yet. */
+  progress: PlayerProgress | null;
+  city: City;
+  night: NightPlan | null;
+  /** The first steps, while there are any. */
+  steps: ReactNode;
+  onSettings: () => void;
+  onClose: () => void;
+}) {
+  const { city, face, progress } = p;
   const [found, setFound] = useState<FoundCounts | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  const [faces, setFaces] = useState(false);
   useEffect(() => {
     api<FindsView>("/finds").then(
       (view) => setFound(view.found),
@@ -27,9 +45,41 @@ export function Diary({ city, onClose }: { city?: City | undefined; onClose: () 
     );
   }, []);
   return (
-    <Sheet title="Щоденник мандрівника" onClose={onClose}>
-      {city && <CityPage city={city} />}
-      <Later stamps={city?.stamps.length ?? 0} />
+    <Sheet
+      title={p.name}
+      face
+      art={
+        face.url && (
+          <>
+            <img src={face.url} alt="" />
+            {face.among.length > 1 && (
+              <button type="button" className="dy-change" aria-expanded={faces} onClick={() => setFaces(!faces)}>
+                {faces ? "Лишити це" : "Інше обличчя"}
+              </button>
+            )}
+          </>
+        )
+      }
+      aside={
+        <button type="button" className="fb-round" aria-label="Налаштування" onClick={p.onSettings}>
+          <Icon name="menu" />
+        </button>
+      }
+      onClose={p.onClose}
+    >
+      {progress && (
+        <p className="gh-level">
+          <b>Рівень {progress.level}</b>
+          <small>{progress.next === null ? "найвищий" : `${progress.xp} з ${progress.next} досвіду`}</small>
+          <span className="fb-bar">
+            <i style={{ width: `${share(progress)}%` }} />
+          </span>
+        </p>
+      )}
+      {faces && <Faces face={face} />}
+      {p.steps}
+      <CityPage city={city} />
+      <Later stamps={city.stamps.length} night={p.night} />
       <DiaryPages walked={getWalked()} found={found} />
       <a className="ui-row dy-beasts" href="#/battles/army/beasts">
         <Icon name="monster" />
@@ -37,6 +87,30 @@ export function Diary({ city, onClose }: { city?: City | undefined; onClose: () 
       </a>
       {said && <p role="alert">{said}</p>}
     </Sheet>
+  );
+}
+
+/** Whose face the player wears on the map. */
+function Faces({ face }: { face: Face }) {
+  return (
+    <>
+      <div className="gh-faces" role="radiogroup" aria-label="Обличчя">
+        {face.among.map((id) => (
+          // biome-ignore lint/a11y/useSemanticElements: a face is chosen by its picture, not by a dot
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={id === face.id}
+            className={id === face.id ? "on" : undefined}
+            onClick={() => face.wear(id)}
+          >
+            <img src={portraitOf(id) ?? ""} alt="" loading="lazy" />
+          </button>
+        ))}
+      </div>
+      <p className="fb-hint">Здолаєш нового звіра, і його подоба теж стане твоєю.</p>
+    </>
   );
 }
 

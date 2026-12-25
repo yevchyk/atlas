@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../api";
 import type { Player } from "../auth/session";
 import { useWild } from "../battle3d/online/useWild";
-import { FirstCard } from "../battle3d/school/FirstCard";
+import { portraitOf } from "../battle3d/portraits";
+import { learned } from "../battle3d/school/learned";
 import { useWallet } from "../economy/wallet";
 import { getGpsStatus, restartGps, subscribeGpsStatus } from "../location/gps";
 import type { GpsStatus } from "../location/gps-status";
@@ -22,20 +23,25 @@ import { signOf } from "../ui/art";
 import { GameNav, hrefOf } from "../ui/GameNav";
 import { Price, Wallet } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
-import { AroundStrip } from "./AroundStrip";
+import { WhenCalm } from "../ui/WhenCalm";
 import { type Around, around, cardsOf, goalOf } from "./around";
 import { Diary } from "./Diary";
+import { Encounters } from "./Encounters";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { GameMap } from "./GameMap";
+import { HordeSign, useTonight, worried } from "./Horde";
 import { Joined } from "./Joined";
 import { LevelUp } from "./LevelUp";
+import type { Landmark } from "./landmarks";
 import { Morning, useMorning } from "./Morning";
-import { addMedallions, setMedallions, setWay, showBoth } from "./medallions";
+import { addMedallions, reveal, setMedallions, setWay, showBoth } from "./medallions";
 import { NewStamp } from "./NewStamp";
-import { PlayerMenu } from "./PlayerMenu";
+import { Plate } from "./Plate";
+import { Settings } from "./Settings";
+import { SightPlate } from "./SightPlate";
 import { Spot } from "./Spot";
-import { Steps, useSteps } from "./Steps";
+import { StepList, Steps, useSteps } from "./Steps";
 import { Treasure } from "./Treasure";
 import { useLandmarks } from "./useLandmarks";
 import { useSpots } from "./useSpots";
@@ -46,6 +52,21 @@ import "./home.css";
 /** So long a line about what has just happened stays over the map. */
 const READ_MS = 7_000;
 const kyiv: LatLng = { lat: 50.4501, lng: 30.5234 };
+/** What the plates over and under the map take of the screen: the player stands in the middle of the rest. */
+const margins = () => (innerHeight < 520 ? { top: 56, bottom: 100 } : { top: 112, bottom: 190 });
+
+/** The way into the first battle: Yarema waits on the player's own street. */
+const firstBattle = (
+  <Plate
+    art={<img src={portraitOf("kharakternyk") ?? ""} alt="" />}
+    title="Перший бій"
+    sub="Три хвилини на твоїй вулиці"
+  >
+    <a className="fb-main" href="#/battles/first">
+      Почати
+    </a>
+  </Plate>
+);
 
 /** The game itself: the city on the whole screen, what is around under the thumb. */
 export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => void }) {
@@ -72,10 +93,14 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
   const morning = useMorning();
   const balances = useWallet();
   const face = useFace();
-  const [diary, setDiary] = useState(false);
+  const [page, setPage] = useState<"diary" | "settings" | null>(null);
+  const [fought] = useState(learned.get);
   // The city opens after the first battle: before it there is one thing to do.
   const ready = steps.view !== null && (steps.view.progress.level > 1 || steps.view.steps.some((s) => s.claimed));
+  // Somebody who has grown elsewhere needs no lesson on a new phone.
+  const beginner = !fought && steps.view?.progress.level === 1;
   const sights = useLandmarks(map, position, ready);
+  const tonight = useTonight(steps.view?.steps.some((s) => s.id === "castle" && s.done) ?? false);
 
   useEffect(() => subscribePosition(setPosition), []);
   useEffect(() => subscribeGpsStatus(setStatus), []);
@@ -121,16 +146,24 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
     [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened],
   );
 
+  const { setGoal } = sights;
+  const look = useRef<(key: string) => void>(() => undefined);
+  look.current = (key) => {
+    setPicked(key);
+    setSheet(null);
+    setGoal(null);
+    const item = list.find((a) => a.key === key);
+    if (item && map && position) reveal(map, position, item.at);
+  };
   const onReady = useCallback((instance: MapLibreMap) => {
-    addMedallions(instance, (key) => {
-      setPicked(key);
-      setSheet(/^(place|chest|outpost):/.test(key) ? key : null);
-    });
+    addMedallions(instance, (key) => look.current(key));
     // Streets come from another server than the game: without them everything else still works.
     instance.on("error", (event) => "sourceId" in event && setStreets(false));
     instance.on("data", (event) => "tile" in event && setStreets(true));
-    // The player stands above the cards, not behind them.
-    instance.setPadding({ top: 70, bottom: 230, left: 0, right: 0 });
+    // The player stands above the plates, not behind them.
+    const room = () => instance.setPadding({ ...margins(), left: 0, right: 0 });
+    room();
+    instance.on("resize", room);
     if (import.meta.env.DEV) Object.assign(window, { atlasMap: instance });
     setMap(instance);
   }, []);
@@ -140,8 +173,9 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
       setMedallions(
         map,
         list.filter((a) => a.kind !== "site"),
+        picked,
       );
-  }, [map, list]);
+  }, [map, list, picked]);
 
   // The way to what is chosen, straight as the crow flies: streets are the walker's own business.
   const aim = sights.goal ?? list.find((a) => a.key === picked && !a.open);
@@ -180,20 +214,36 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
     else if (item.kind === "outpost" && item.spot) act(spots.collect(item.spot.id));
     else setSheet(item.key);
   };
+  const show = (item: Around) => {
+    setPicked(item.key);
+    if (map && position) showBoth(map, position, item.at);
+  };
   const toGoal = (goal: Around) => {
     setPicked(goal.key);
     if (goal.open && goal.href) window.location.hash = goal.href;
     else if (goal.open && goal.band) void wild.call(goal.band);
     else if (goal.open && goal.spot) atSpot(goal);
-    else if (map && position) showBoth(map, position, goal.at);
+    else show(goal);
+  };
+  const toSight = (place: Landmark) => {
+    setPage(null);
+    setSheet(null);
+    setPicked(null);
+    setGoal(place);
+    if (map && position) showBoth(map, position, place.at);
   };
   const lost = mode !== "simulator" && !position && status.kind !== "active";
+  const lead = [
+    ...(morning ? [{ key: "morning", plate: <Morning last={morning} /> }] : []),
+    ...(beginner ? [{ key: "first", plate: firstBattle }] : []),
+  ];
   return (
     <main className="fb gh" ref={screen}>
       <GameMap
         center={position ?? kyiv}
         player={position}
         face={face.url}
+        onPlayer={() => setPage("diary")}
         follow
         height="100%"
         zoom={15.6}
@@ -201,43 +251,46 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         onReady={onReady}
       />
       <header className="gh-top">
-        <PlayerMenu
-          player={player}
+        <Wallet balances={balances} />
+        <div className="gh-row">
+          <Fronts battles={fronts} />
+          {tonight && worried(tonight) && <HordeSign plan={tonight} />}
+        </div>
+      </header>
+      {page === "diary" && (
+        <Diary
+          name={player.name}
           face={face}
           progress={steps.view?.progress ?? null}
-          onDiary={() => setDiary(true)}
-          onLeave={onLeave}
-        />
-        <Wallet balances={balances} />
-        <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={() => setDiary(true)}>
-          <img src={signOf("book") ?? ""} alt="" />
-        </button>
-      </header>
-      {diary && (
-        <Diary
-          city={{
-            stamps: sights.stamps,
-            next: sights.next,
-            onGo: (place) => {
-              setDiary(false);
-              sights.setGoal(place);
-              if (map && position) showBoth(map, position, place.at);
-            },
-          }}
-          onClose={() => setDiary(false)}
+          night={tonight}
+          city={{ stamps: sights.stamps, next: sights.next, onGo: toSight }}
+          steps={
+            steps.view && (
+              <StepList view={steps.view} busy={steps.busy} said={steps.said} onClaim={(id) => void steps.claim(id)} />
+            )
+          }
+          onSettings={() => setPage("settings")}
+          onClose={() => setPage((now) => (now === "diary" ? null : now))}
         />
       )}
-      <Fronts battles={fronts} />
+      {page === "settings" && <Settings player={player} onLeave={onLeave} onClose={() => setPage(null)} />}
       {spots.trove ? (
         <Treasure trove={spots.trove} onClose={spots.closeTrove} />
       ) : wild.joined ? (
         <Joined {...wild.joined} onClose={wild.greet} />
       ) : sights.fresh ? (
-        <NewStamp key={sights.fresh.id} place={sights.fresh} stamps={sights.stamps} onClose={sights.close} />
+        <WhenCalm key={sights.fresh.id}>
+          <NewStamp place={sights.fresh} stamps={sights.stamps} onClose={sights.close} />
+        </WhenCalm>
       ) : (
-        <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
+        <WhenCalm>
+          <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
+        </WhenCalm>
       )}
       <div className="gh-bottom" ref={low}>
+        <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={() => setPage("diary")}>
+          <img src={signOf("book") ?? ""} alt="" />
+        </button>
         {refused && (
           <p className="gh-say" role="alert">
             {refused} Якщо GPS «стрибнув», зачекай, наступна точка пройде.
@@ -255,27 +308,22 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             </span>
           </button>
         )}
+        {steps.said && <p className="gh-say">{steps.said}</p>}
         {!streets && <p className="gh-say">Вулиці не вантажаться. Перевір інтернет, решта гри працює.</p>}
-        {!opened && morning && <Morning last={morning} />}
-        {!lost && !opened && !morning && (
-          <FirstCard
-            home
-            onStart={() => {
-              window.location.hash = "#/battles/first";
-            }}
-          />
-        )}
-        {!lost && !opened && !morning && (
+        {!lost && !opened && (
           <Steps
             view={steps.view}
+            beginner={beginner}
             busy={steps.busy}
-            said={steps.said}
             onClaim={(id) => void steps.claim(id)}
             goalOf={(step) => goalOf(step, list)}
             onGoal={toGoal}
+            onAll={() => setPage("diary")}
           />
         )}
-        {opened && position && (
+        {lost ? (
+          <LocationNotice status={status} onRetry={restartGps} />
+        ) : opened && position ? (
           <Spot
             key={opened.key}
             item={opened}
@@ -289,24 +337,35 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
             onOpen={(id) => act(spots.open(id))}
             onClose={() => setSheet(null)}
           />
-        )}
-        {lost ? (
-          <LocationNotice status={status} onRetry={restartGps} />
+        ) : sights.goal ? (
+          <div className="gh-one">
+            <SightPlate
+              place={sights.goal}
+              own={sights.stamps.some((s) => s.id === sights.goal?.id)}
+              here={position}
+              onClose={() => setGoal(null)}
+            />
+          </div>
         ) : (
-          <AroundStrip
+          <Encounters
+            lead={lead}
             list={cardsOf(list, steps.view?.progress.level ?? 1, picked)}
             picked={picked}
             busy={wild.busy || spots.busy}
             restUntil={wild.restUntil}
             enough={wild.view?.enough ?? false}
             asked={reports > 0}
+            onLook={(item) => {
+              setPicked(item?.key ?? null);
+              if (item && map && position) reveal(map, position, item.at);
+            }}
+            onShow={show}
+            onAbout={(item) => {
+              setPicked(item.key);
+              setSheet(item.key);
+            }}
             onSpot={atSpot}
             onCall={(band) => void wild.call(band)}
-            onPick={(item) => {
-              setPicked(item.key);
-              setSheet(item.spot ? item.key : null);
-              map?.easeTo({ center: [item.at.lng, item.at.lat], duration: 600 });
-            }}
           />
         )}
         <GameNav

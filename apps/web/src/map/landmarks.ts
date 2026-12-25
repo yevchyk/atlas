@@ -1,5 +1,5 @@
 import { distanceMeters, type LatLng } from "@atlas/shared";
-import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import type { GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
 import rules from "../../../../content/world/landmarks.json";
 import { dayOf } from "../location/walked";
 
@@ -53,6 +53,7 @@ export function readLandmarks(map: MapLibreMap): Landmark[] {
   return source ? landmarksOf(map.querySourceFeatures(source, { sourceLayer: "poi" }) as unknown as Poi[]) : [];
 }
 
+const LAYER = "landmarks";
 const key = "atlas.stamps";
 
 export function getStamps(): Stamp[] {
@@ -62,6 +63,19 @@ export function getStamps(): Stamp[] {
   } catch {
     return [];
   }
+}
+
+/** Tells which sight was touched, unless something of the game stands over it. */
+export function onLandmark(map: MapLibreMap, touch: (id: string) => void): () => void {
+  const click = (event: MapLayerMouseEvent) => {
+    const over = map.getLayer("around") ? map.queryRenderedFeatures(event.point, { layers: ["around"] }) : [];
+    const id = event.features?.[0]?.properties.id as string | undefined;
+    if (id && over.length === 0) touch(id);
+  };
+  map.on("click", LAYER, click);
+  return () => {
+    map.off("click", LAYER, click);
+  };
 }
 
 /** The sight a player has come to, when there is no stamp of it yet. */
@@ -111,16 +125,20 @@ export function lineOf(place: Pick<Landmark, "id" | "kind">, stamps: readonly St
   return lines[n % Math.max(1, lines.length)] ?? "";
 }
 
-const LAYER = "landmarks";
-
-/** Seals over the real sights: grey ones wait, red ones are already in the diary. */
-export function setLandmarks(map: MapLibreMap, list: readonly Landmark[], stamps: readonly Stamp[]): void {
+/** Seals over the real sights: plain ones wait, red ones are already in the diary. `named` says what it is. */
+export function setLandmarks(
+  map: MapLibreMap,
+  list: readonly Landmark[],
+  stamps: readonly Stamp[],
+  named: string | null,
+): void {
   const have = new Set(stamps.map((s) => s.id));
+  const iconOf = (l: Landmark) => `seal|${l.kind}|${have.has(l.id) ? "own" : ""}${l.id === named ? "|name" : ""}`;
   const data = {
     type: "FeatureCollection" as const,
     features: list.map((l) => ({
       type: "Feature" as const,
-      properties: { icon: `seal|${l.kind}|${have.has(l.id) ? "own" : ""}`, name: l.name },
+      properties: { id: l.id, icon: iconOf(l), order: l.id === named ? 1 : 0 },
       geometry: { type: "Point" as const, coordinates: [l.at.lng, l.at.lat] },
     })),
   };
@@ -137,9 +155,10 @@ export function setLandmarks(map: MapLibreMap, list: readonly Landmark[], stamps
       source: LAYER,
       layout: {
         "icon-image": ["get", "icon"],
+        "symbol-sort-key": ["get", "order"],
         "icon-allow-overlap": true,
         "icon-anchor": "bottom",
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.36, 15.6, 0.78, 18, 1.1],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.36, 15, 0.72, 15.6, 0.8, 18, 1.1],
       },
     },
     map.getLayer("around") ? "around" : undefined,

@@ -9,7 +9,7 @@
   border-radius: 0;
 }
 .gh .maplibregl-ctrl-top-right {
-  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  top: max(116px, calc(env(safe-area-inset-top) + 108px));
 }
 .gh .maplibregl-ctrl-group {
   display: grid;
@@ -43,7 +43,7 @@
 .gh .maplibregl-ctrl-attrib a {
   color: inherit;
 }
-/* The player: their face on a pin, a quiet light on the ground around it. */
+/* The player: their face on a pin of river blue, and as much ground around it as they reach. */
 .gh .player-marker {
   z-index: 2;
   width: 46px;
@@ -55,29 +55,30 @@
   background: #1a1816 var(--face, none) 50% 6% / 118% no-repeat;
   box-shadow:
     inset 0 0 0 2px #1a1612,
-    0 0 0 3px #c79a52,
+    0 0 0 4px #6aa9bd,
     0 0 0 5px #1a1612,
     0 6px 14px rgb(0 0 0 / 55%);
+  cursor: pointer;
 }
 .gh .player-marker::after {
   content: "";
   position: absolute;
   z-index: -1;
-  top: calc(100% + 1px);
+  top: calc(100% + 2px);
   left: 50%;
   translate: -50% 0;
   border: 8px solid transparent;
-  border-top: 11px solid #c79a52;
+  border-top: 11px solid #6aa9bd;
   border-bottom: 0;
   filter: drop-shadow(0 2px 1px rgb(0 0 0 / 60%));
 }
 .gh .player-ground {
-  width: 190px;
-  height: 190px;
+  width: var(--reach, 190px);
+  height: var(--reach, 190px);
   border-radius: 50%;
-  border: 2px solid rgb(255 238 200 / 62%);
-  background: radial-gradient(rgb(255 226 160 / 34%), rgb(255 226 160 / 6%) 66%, rgb(255 226 160 / 20%));
-  box-shadow: 0 0 18px rgb(255 214 140 / 36%);
+  box-sizing: border-box;
+  border: 1.5px solid rgb(255 233 190 / 72%);
+  background: rgb(255 226 160 / 13%);
   pointer-events: none;
 }
 .gh .player-ground::after {
@@ -85,23 +86,29 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 2px solid rgb(255 238 200 / 60%);
-  animation: gh-here 3.4s ease-out infinite;
+  border: 1.5px solid rgb(255 233 190 / 60%);
+  animation: gh-here 4.2s ease-out infinite;
 }
 @keyframes gh-here {
   from {
     transform: scale(0.2);
-    opacity: 0.8;
+    opacity: 0.7;
   }
+  70%,
   to {
     transform: scale(1);
     opacity: 0;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .gh .player-ground::after {
+    animation: none;
+  }
+}
 .gh .map-recenter {
   left: auto;
   right: 12px;
-  bottom: calc(var(--gh-low, 0px) + 26px);
+  bottom: calc(var(--gh-low, 0px) + 92px);
   min-height: 48px;
   padding: 0 18px 2px;
   border: 0 solid transparent;
@@ -112,56 +119,96 @@
   font: 700 17px / 1 var(--serif);
 }
 
+/* Over the map: what one has, the battle that goes on, and who comes at night. */
 .gh-top {
   position: absolute;
   z-index: 2;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
   padding: max(8px, env(safe-area-inset-top)) 8px 0;
   pointer-events: none;
 }
-.gh-top > * {
+.gh-top > .ui-wallet,
+.gh-plate {
   pointer-events: auto;
 }
-/* The bar goes in under the portrait, as if it hung on it. */
-.gh-top .ui-wallet {
-  margin-left: -12px;
-  padding-left: 20px;
+.gh-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.gh-fronts,
+.gh-fronts li {
+  display: contents;
+  list-style: none;
+}
+.gh-plate {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 2px 8px;
+  align-content: center;
+  align-items: center;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 3px 11px 4px 8px;
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 60 fill / 15px stretch;
+  color: var(--ink);
+  text-decoration: none;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));
+}
+.gh-plate > img {
+  grid-row: 1 / -1;
+  justify-self: center;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.gh-plate b {
+  overflow: hidden;
+  font: 700 clamp(15px, 4.3vw, 17px) / 1.05 var(--serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-plate small {
+  overflow: hidden;
+  font: 500 14px / 1.1 var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-plate small.good {
+  color: #a8cf96;
+}
+.gh-plate small.even {
+  color: var(--gold);
+}
+.gh-plate small.bad {
+  color: #ff9980;
 }
 @media (min-width: 640px) {
   .gh-top {
     width: min(100%, 560px);
   }
 }
-.fb .gh-me {
-  position: relative;
-  z-index: 1;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-}
-/* The diary hangs under the portrait: what is found is one touch away. */
+
+/* The diary lies at the edge of the map, over the plate: who one is, and what one has found. */
 .fb .gh-book {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% + 22px);
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  margin: 4px 0 0;
+  width: 60px;
+  height: 60px;
 }
 .gh-book img {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
   filter: drop-shadow(0 3px 4px rgb(0 0 0 / 60%));
-}
-.gh-me img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: 50% 6%;
 }
 .gh-menu {
   display: grid;
@@ -216,39 +263,6 @@
   text-shadow: 0 2px 3px rgb(60 6 2 / 90%);
 }
 
-.gh-fronts {
-  position: absolute;
-  top: max(66px, calc(env(safe-area-inset-top) + 58px));
-  left: 12px;
-  display: grid;
-  gap: 6px;
-  list-style: none;
-}
-.gh-fronts a {
-  display: grid;
-  gap: 1px 10px;
-  grid-template-columns: auto auto;
-  justify-content: space-between;
-  width: 208px;
-  box-sizing: border-box;
-  padding: 8px 11px 9px;
-  color: inherit;
-  text-decoration: none;
-}
-.gh-fronts b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gh-fronts small {
-  color: var(--gold);
-  white-space: nowrap;
-}
-.gh-fronts .fb-scale {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-}
-
 .gh-bottom {
   position: absolute;
   /* Over the portrait that marks the player on the map. */
@@ -266,101 +280,14 @@
   padding: 13px 20px;
   text-align: center;
 }
-.gh-around {
-  display: flex;
-  gap: 8px;
-  padding: 4px 12px 12px;
-  overflow-x: auto;
-  list-style: none;
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-  scroll-padding: 0 12px;
-  overscroll-behavior-x: contain;
-}
-.gh-around::-webkit-scrollbar {
-  display: none;
-}
-.gh-around li {
-  position: relative;
-  flex: none;
-  display: grid;
-  width: min(232px, 62vw);
-  height: 104px;
-  scroll-snap-align: start;
-}
-.gh-around li.on {
-  filter: brightness(1.18) drop-shadow(0 0 7px rgb(234 193 127 / 60%));
-}
-.fb .gh-card {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  text-align: center;
-}
-.gh-card img,
-.gh-sign {
-  width: 80px;
-  height: 88px;
-  margin: 8px 0 8px 8px;
-  object-fit: cover;
-  object-position: 50% 10%;
-}
-/* A little model stands whole on the board; a portrait fills its window. */
-.gh-card img.whole {
-  object-fit: contain;
-  object-position: center;
-}
-.gh-around li:not(.open) .gh-card img {
-  filter: saturate(0.6) brightness(0.86);
-}
-/* The beast of the day is never faded: it is far, and it is the reason to go. */
-.gh-around li.beast .gh-card img {
-  filter: none;
-}
-.gh-around li.beast {
-  filter: drop-shadow(0 0 9px rgb(214 84 48 / 75%));
-}
-.gh-around li.beast .gh-card small {
-  color: var(--gold);
-  font-size: 14.5px;
-  line-height: 1.15;
-}
-.gh-card i {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-}
-.gh-card .gh-title {
-  display: grid;
-  align-content: center;
-  gap: 6px;
-  padding: 4px 8px;
-}
-.gh-around li.open:has(.fb-main) .gh-card .gh-title {
-  align-content: start;
-  padding-top: 8px;
-}
-.gh-card b {
-  font: 700 18px / 1.02 var(--serif);
-  text-wrap: balance;
-}
-.gh-card small {
-  padding-top: 6px;
-  border-top: 1px solid rgb(214 196 160 / 26%);
-  color: var(--dim);
-  font: 700 17px / 1 var(--serif);
-}
-.gh-around li[data-kind="band"] .gh-card small {
-  font-size: 14.5px;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.fb .gh-around .fb-main {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  left: 92px;
-  text-align: center;
-  text-decoration: none;
+/* A plate that stands alone. */
+.gh-one {
+  justify-self: center;
+  width: min(430px, 100%);
+  box-sizing: border-box;
+  margin-bottom: 5px;
+  padding: 0 8px;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
 }
 
 .gh .notice {
@@ -387,4 +314,40 @@
 }
 .gh .notice a {
   color: var(--gold);
+}
+
+/* A phone on its side: one row over the map, and the plate beside the menu under it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .gh-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    width: 100%;
+  }
+  .gh-bottom {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .gh-bottom > * {
+    grid-column: 1;
+  }
+  .gh-bottom > .ui-nav {
+    grid-row: 1 / span 9;
+    grid-column: 2;
+    width: auto;
+    margin-inline: 0 4px;
+    justify-self: stretch;
+  }
+  .gh-bottom > :is(.en, .gh-one) {
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .gh .maplibregl-ctrl-bottom-right {
+    bottom: 60px;
+  }
+  .fb .gh-book {
+    bottom: 82px;
+  }
+}
+/* While a place is open, it has the lower half of the screen to itself. */
+.gh-bottom:has(.sp) .gh-book {
+  display: none;
 }

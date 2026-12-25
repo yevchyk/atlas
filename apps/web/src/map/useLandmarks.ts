@@ -1,7 +1,7 @@
 import { distanceMeters, type LatLng } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useState } from "react";
-import { getStamps, type Landmark, reached, readLandmarks, setLandmarks, stamp } from "./landmarks";
+import { getStamps, type Landmark, onLandmark, reached, readLandmarks, setLandmarks, stamp } from "./landmarks";
 
 /** Sights around the player, the stamps they have, and the sight they have just come to. */
 export function useLandmarks(map: MapLibreMap | null, here: LatLng | null, ready: boolean) {
@@ -28,8 +28,8 @@ export function useLandmarks(map: MapLibreMap | null, here: LatLng | null, ready
   }, [map]);
 
   useEffect(() => {
-    if (map) setLandmarks(map, list, stamps);
-  }, [map, list, stamps]);
+    if (map) return onLandmark(map, (id) => setGoal(list.find((l) => l.id === id) ?? null));
+  }, [map, list]);
 
   // One at a time: the next one waits until this page is turned.
   useEffect(() => {
@@ -51,6 +51,12 @@ export function useLandmarks(map: MapLibreMap | null, here: LatLng | null, ready
       .sort((a, b) => a.metres - b.metres);
     return away[0] ?? null;
   }, [here, list, stamps]);
+
+  // The closest one says what it is; the rest are found out by a touch.
+  const named = goal?.id ?? next?.place.id ?? null;
+  useEffect(() => {
+    if (map) setLandmarks(map, list, stamps, named);
+  }, [map, list, stamps, named]);
 
   return { list, stamps, fresh, next, goal, setGoal, close: () => setFresh(null) };
 }

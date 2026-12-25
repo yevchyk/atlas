@@ -1,8 +1,11 @@
 import type { StepPlace, StepsView, StepView } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { Icon } from "../battle3d/icons";
 import { refreshWallet } from "../economy/wallet";
 import { sound } from "../sound/player";
+import { signOf } from "../ui/art";
+import { Moment } from "../ui/Moment";
 import { Price } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
@@ -49,87 +52,88 @@ export function nextStep(steps: readonly StepView[]): StepView | null {
   return steps.find((s) => s.done && !s.claimed) ?? steps.find((s) => !s.done) ?? null;
 }
 
-/** One line over the map that says what to do next; a touch opens the whole list. Gone when everything is done. */
+/** One line over the plate that says what to do next; a touch does it or shows the way. Gone when all is done. */
 export function Steps(p: {
   view: StepsView | null;
+  /** The first battle comes before any errand: only what is already earned is offered. */
+  beginner: boolean;
   busy: boolean;
-  said: string | null;
   onClaim: (id: string) => void;
   /** Where the step is done, if that is a place on the map around the player. */
   goalOf: (step: string) => Around | null;
-  /** Shows the goal, or acts at once when the player stands beside it. */
   onGoal: (goal: Around) => void;
+  /** All the steps, with every word about them. */
+  onAll: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const steps = p.view?.steps ?? [];
   const next = nextStep(steps);
   if (!next) return steps.length > 0 ? <Finale goal={p.goalOf("beast")} onGoal={p.onGoal} /> : null;
-  const ready = next.done && !next.claimed;
+  if (p.beginner && !next.done) return null;
+  const words = (
+    <>
+      <small>
+        {steps.filter((s) => s.claimed).length + 1} з {steps.length}
+      </small>
+      <b>{next.name}</b>
+    </>
+  );
+  if (next.done) {
+    return (
+      <button type="button" className="st ready" disabled={p.busy} onClick={() => p.onClaim(next.id)}>
+        <Icon name="check" size={20} />
+        <b>{next.name}</b>
+        <Price of={next.reward} />
+      </button>
+    );
+  }
   const href = hrefs[next.go];
-  const goal = ready || href ? null : p.goalOf(next.id);
+  if (href) {
+    return (
+      <a className="st" href={href}>
+        {words}
+        <em>Іти</em>
+      </a>
+    );
+  }
+  const goal = p.goalOf(next.id);
   return (
-    <section className={`fb-panel st ${open ? "open" : ""}`} aria-label="Перші кроки">
-      <div className="st-next">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <small>
-            {ready ? "Зроблено" : "Далі"} · {steps.filter((s) => s.claimed).length} з {steps.length}
-          </small>
-          <b>{next.name}</b>
-          {!open && goal && (
-            <em>
-              {goal.title}: {goal.open ? "просто тут, на картці внизу" : `${far(goal.metres)} звідси`}
-            </em>
-          )}
-          {!open && !goal && <span>{ready ? <Price of={next.reward} /> : next.about}</span>}
-        </button>
-        {ready ? (
-          <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onClaim(next.id)}>
-            Забрати
-          </button>
-        ) : (
-          href && (
-            <a className="fb-main" href={href}>
-              Іти
-            </a>
-          )
-        )}
-        {goal && !(goal.open && goal.kind !== "place") && (
-          <button
-            type="button"
-            className="fb-main"
-            onClick={() => {
-              setOpen(false);
-              p.onGoal(goal);
-            }}
-          >
-            Показати
-          </button>
-        )}
-      </div>
+    <button type="button" className="st" onClick={() => (goal ? p.onGoal(goal) : p.onAll())}>
+      {words}
+      <em>{!goal ? "Як?" : goal.open ? "Поруч" : far(goal.metres)}</em>
+    </button>
+  );
+}
+
+/** The first steps that are left, for the diary: the next one with every word about it, the rest by name. */
+export function StepList(p: { view: StepsView; busy: boolean; said: string | null; onClaim: (id: string) => void }) {
+  const { steps } = p.view;
+  const left = steps.filter((s) => !s.claimed);
+  if (left.length === 0) return null;
+  const next = left.find((s) => !s.done);
+  return (
+    <section className="st-list" aria-label="Перші кроки">
+      <h3>
+        Перші кроки{" "}
+        <small>
+          {steps.length - left.length} з {steps.length}
+        </small>
+      </h3>
       {p.said && <p role="alert">{p.said}</p>}
-      {open && (
-        <ol>
-          {steps.map((s) => (
-            <li key={s.id} className={s.claimed ? "past" : s.done ? "ready" : ""}>
-              <b>
-                {s.name}
-                {s.claimed && <small> зроблено</small>}
-              </b>
-              {!s.claimed && (
-                <>
-                  <span>{s.about}</span>
-                  <Price of={s.reward} />
-                </>
-              )}
-              {s.done && !s.claimed && s.id !== next.id && (
-                <button type="button" className="fb-quiet" disabled={p.busy} onClick={() => p.onClaim(s.id)}>
-                  Забрати нагороду
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
+      <ol>
+        {left.map((s) => (
+          <li key={s.id} className={s.done ? "ready" : undefined}>
+            <b>{s.name}</b>
+            {s.done ? (
+              <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onClaim(s.id)}>
+                <Price of={s.reward} />
+              </button>
+            ) : (
+              <Price of={s.reward} />
+            )}
+            {s === next && <span>{s.about}</span>}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -143,40 +147,30 @@ const finaleSeen = (): boolean => {
   }
 };
 
-/** The first steps do not end in silence: a word of praise, and where to go tomorrow. Shown until it is put away. */
+/** The first steps do not end in silence: a word of praise, and where to go tomorrow. Shown once. */
 function Finale({ goal, onGoal }: { goal: Around | null; onGoal: (goal: Around) => void }) {
   const [gone, setGone] = useState(finaleSeen);
   if (gone) return null;
-  const close = () => {
-    try {
-      localStorage.setItem(finaleKey, "1");
-    } catch {
-      // A private window says it once more.
-    }
-    setGone(true);
-  };
   return (
-    <section className="fb-panel st st-finale" aria-label="Перші кроки пройдено">
-      <div className="st-next">
-        <div>
-          <small>Перші кроки позаду</small>
-          <b>Тепер місто твоє</b>
-          <span>
-            {goal ? `Звір дня: ${goal.title}, ${far(goal.metres)}. ` : "Щодня в районі новий звір дня. "}
-            Здолаєш уперше, і він піде з тобою.
-          </span>
-        </div>
-        <button
-          type="button"
-          className="fb-main"
-          onClick={() => {
-            close();
-            if (goal) onGoal(goal);
-          }}
-        >
-          {goal ? "Показати" : "Гаразд"}
-        </button>
-      </div>
-    </section>
+    <Moment
+      over="Перші кроки позаду"
+      title="Тепер місто твоє"
+      art={<img src={signOf("nav-map") ?? ""} alt="" />}
+      button={goal ? "Де звір дня?" : "Гаразд"}
+      onClose={() => {
+        try {
+          localStorage.setItem(finaleKey, "1");
+        } catch {
+          // A private window says it once more.
+        }
+        setGone(true);
+        if (goal) onGoal(goal);
+      }}
+    >
+      <p>
+        {goal ? `Звір дня: ${goal.title}, ${far(goal.metres)}. ` : "Щодня в районі новий звір дня. "}
+        Здолаєш уперше, і він піде з тобою.
+      </p>
+    </Moment>
   );
 }

@@ -4,6 +4,7 @@ import { signOf } from "../ui/art";
 
 /** Line icons of the battle screen, 24×24, one stroke width. */
 const paths: Record<string, ReactNode> = {
+  check: <path d="M4 12.5l5.2 5.5L20 6.5" />,
   undo: (
     <>
       <path d="M9 5L4 10l5 5" />

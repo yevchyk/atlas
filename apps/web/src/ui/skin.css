@@ -53,8 +53,6 @@
 .fb-first,
 .fb-teacher,
 .fb .fb-missed,
-.gh-around li,
-.gh-fronts a,
 .gh .notice,
 .fb .gh-say,
 .hs-gold,
@@ -303,10 +301,26 @@
   border: 0 solid transparent;
   border-image: var(--f-meter-fill) 14 12 fill / 3px stretch;
 }
+/* What is left of both armies: each shrinks towards the middle. */
+.fb-bar.own i {
+  margin-left: auto;
+  border-image-source: var(--f-own-fill);
+}
+.fb-bar.foe i {
+  border-image-source: var(--f-foe-fill);
+}
+.fb-scale {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.fb-scale .fb-bar {
+  width: auto;
+  height: 15px;
+}
 .ui-seal,
 .ui-tabs i,
-.ui-nav i,
-.gh-card i {
+.ui-nav i {
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -317,16 +331,6 @@
   font: 800 15px / 1 var(--serif);
   font-style: normal;
   font-size-adjust: none;
-}
-.fb .gh-me {
-  background: #171512;
-}
-.gh-me::after {
-  content: "";
-  position: absolute;
-  inset: -7px;
-  background: var(--f-ring) center / 100% 100% no-repeat;
-  pointer-events: none;
 }
 .ui-rule {
   height: 8px;

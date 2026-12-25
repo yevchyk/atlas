@@ -2,6 +2,7 @@ import type { FieldBattleSummary } from "@atlas/battle/field";
 import { useEffect, useState } from "react";
 import { server } from "../battle3d/online/api";
 import { Scale } from "../battle3d/Scale";
+import { signOf } from "../ui/art";
 
 const EVERY = 30_000;
 
@@ -21,6 +22,13 @@ export function useFronts(): FieldBattleSummary[] {
   return battles;
 }
 
+/** What a battle waits for, in two words. */
+function stateOf({ paused, nextTickAt, mine }: FieldBattleSummary): string {
+  if (paused) return "Бій на паузі";
+  if (nextTickAt === null) return mine ? "Бій чекає" : "Облога!";
+  return mine ? "Бій триває" : "Замок б'ється";
+}
+
 /** Battles on top of the map: one touch from a walk to the field. */
 export function Fronts({ battles }: { battles: readonly FieldBattleSummary[] }) {
   if (battles.length === 0) return null;
@@ -28,19 +36,9 @@ export function Fronts({ battles }: { battles: readonly FieldBattleSummary[] }) 
     <ul className="gh-fronts" aria-label="Твої битви">
       {battles.map((b) => (
         <li key={b.id}>
-          <a href={`#/battles/${b.id}`}>
-            <b>{b.name}</b>
-            <small>
-              {b.paused
-                ? "на паузі"
-                : b.nextTickAt === null
-                  ? b.mine
-                    ? "розстав загони"
-                    : "ворог шикується"
-                  : b.mine
-                    ? `наказів ${b.points}`
-                    : "залога б'ється"}
-            </small>
+          <a className="gh-plate" href={`#/battles/${b.id}`} aria-label={`${b.name}: ${stateOf(b)}`}>
+            <img src={signOf("nav-battles") ?? ""} alt="" />
+            <b>{stateOf(b)}</b>
             <Scale own={b.own} foe={b.foe} />
           </a>
         </li>

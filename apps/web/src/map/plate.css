@@ -1,0 +1,176 @@
+/* The plate over the menu: one thing at a time, one key. */
+.fb .pl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 84px;
+  box-sizing: border-box;
+  padding: 9px 13px 9px 11px;
+  border: 0 solid transparent;
+  border-image: var(--f-panel) 60 fill / 17px stretch;
+}
+.fb .pl-about {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  min-height: 64px;
+  text-align: left;
+}
+.pl-art {
+  position: relative;
+  display: grid;
+  grid-template: 64px / 64px;
+  place-items: center;
+}
+.pl-art > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+/* A little model stands whole on the board; a portrait fills its window. */
+.pl-art > img.whole {
+  object-fit: contain;
+  object-position: center;
+}
+.pl-art > .gh-sign {
+  width: 64px;
+  height: 64px;
+}
+.pl-art > svg {
+  width: 44px;
+}
+.pl-art > i {
+  position: absolute;
+  bottom: -5px;
+  left: -6px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  background: var(--f-badge) center / 100% 100% no-repeat;
+  color: var(--ink);
+  font: 800 14px / 1 var(--serif);
+  font-size-adjust: none;
+}
+.pl-words {
+  display: grid;
+  gap: 4px;
+}
+.pl-words b {
+  font: 700 20px / 1.02 var(--serif);
+  text-wrap: balance;
+}
+.pl-words small {
+  color: var(--dim);
+  font: 500 15px / 1.15 var(--sans);
+  text-wrap: balance;
+}
+.fb .pl > :is(.fb-main, .fb-quiet) {
+  min-width: 126px;
+  min-height: 54px;
+  padding-inline: 15px;
+}
+@media (max-width: 374px) {
+  .fb .pl > :is(.fb-main, .fb-quiet) {
+    min-width: 108px;
+    padding-inline: 11px;
+    font-size: 17px;
+  }
+  .pl-words b {
+    font-size: 18px;
+  }
+}
+
+/* What is around, a plate for each: a thumb turns them like pages. */
+.en {
+  position: relative;
+  width: 100%;
+  margin-bottom: 5px;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 45%));
+}
+.en-row {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+.en-row::-webkit-scrollbar {
+  display: none;
+}
+.en-row > li {
+  flex: 0 0 100%;
+  display: grid;
+  box-sizing: border-box;
+  padding: 0 8px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+/* Honey: it can be done right here. */
+.en-dots {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.en-dots li {
+  width: 6px;
+  height: 6px;
+  rotate: 45deg;
+  background: #6d6255;
+  box-shadow: 0 0 0 1px #171411;
+}
+.en-dots li.open {
+  background: #b98a45;
+}
+.en-dots li.on {
+  scale: 1.35;
+  background: #ffe2a8;
+}
+.fb .en-turn {
+  display: none;
+}
+@media (min-width: 640px) {
+  .en {
+    width: 430px;
+    justify-self: center;
+  }
+}
+/* A mouse has nothing to turn pages with. */
+@media (hover: hover) and (pointer: fine) {
+  .fb .en-turn {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    translate: 0 -50%;
+  }
+  .fb .en-turn:disabled {
+    visibility: hidden;
+  }
+  .en-turn.prev {
+    left: -30px;
+  }
+  .en-turn.next {
+    right: -30px;
+    transform: scaleX(-1);
+  }
+}

@@ -24,6 +24,10 @@ export interface GameMapProps {
   player?: LatLng | null;
   /** The player's portrait in the marker. */
   face?: string | null;
+  /** How far the player reaches, metres: the light on the ground is so wide. */
+  reach?: number;
+  /** A touch on the player. */
+  onPlayer?: () => void;
   /**
    * Keep the camera on the player as they move. Dragging the map pauses following;
    * the «До мене» button resumes it.
@@ -33,8 +37,12 @@ export interface GameMapProps {
   pitch?: number;
 }
 
+const EQUATOR = 40_075_016.686;
+/** How much ground one pixel of the map shows: its tiles are 512 pixels wide. */
+const metresPerPixel = (lat: number, zoom: number) => (EQUATOR * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+
 export function GameMap(p: GameMapProps) {
-  const { center, zoom = 15, onReady, height = 480, player, face = null, follow = false, pitch = 0 } = p;
+  const { center, zoom = 15, onReady, height = 480, player, face = null, follow = false, pitch = 0, reach = 100 } = p;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
@@ -43,6 +51,8 @@ export function GameMap(p: GameMapProps) {
   const [failed, setFailed] = useState<string | null>(null);
   const [following, setFollowing] = useState(follow);
   const { lat: centerLat, lng: centerLng } = center;
+  const touched = useRef(p.onPlayer);
+  touched.current = p.onPlayer;
 
   // Create the map once; later center changes are handled by the effect below.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the map must be created exactly once
@@ -114,9 +124,14 @@ export function GameMap(p: GameMapProps) {
       ground.current = new Marker({ element: light, pitchAlignment: "map", rotationAlignment: "map" })
         .setLngLat([player.lng, player.lat])
         .addTo(instance);
-      const dot = document.createElement("div");
+      const dot = document.createElement("button");
+      dot.type = "button";
       dot.className = "player-marker";
       dot.title = "Ти тут";
+      dot.addEventListener("click", (event) => {
+        event.stopPropagation();
+        touched.current?.();
+      });
       marker.current = new Marker({ element: dot, anchor: "bottom" })
         .setLngLat([player.lng, player.lat])
         .addTo(instance);
@@ -128,6 +143,22 @@ export function GameMap(p: GameMapProps) {
     dot.classList.toggle("faced", face !== null);
     dot.style.setProperty("--face", face ? `url("${face}")` : "none");
   }, [player, face]);
+
+  // As wide on the ground as the player reaches, at any height of the eye.
+  const here = player !== null && player !== undefined;
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !here) return;
+    const size = () => {
+      const across = (2 * reach) / metresPerPixel(instance.getCenter().lat, instance.getZoom());
+      ground.current?.getElement().style.setProperty("--reach", `${Math.round(across)}px`);
+    };
+    size();
+    instance.on("zoom", size);
+    return () => {
+      instance.off("zoom", size);
+    };
+  }, [here, reach]);
 
   if (failed) {
     return (

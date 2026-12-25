@@ -82,21 +82,11 @@
 .gh-sign svg {
   width: 54px;
 }
-.gh-around li:not(.open) .gh-sign {
-  filter: saturate(0.6) brightness(0.8);
-}
 /* A phone on its side is low: the open place takes the room of the strip under it. */
 @media (orientation: landscape) and (max-height: 520px) {
   .fb .sp {
     max-height: calc(100dvh - 72px);
     margin-bottom: 8px;
-  }
-  .gh-bottom:has(.sp) .gh-around {
-    display: none;
-  }
-  .gh .maplibregl-ctrl-bottom-right {
-    top: 0;
-    bottom: auto;
   }
 }
 /* Whom an outpost collects from. */

@@ -49,22 +49,9 @@
   color: var(--gold);
   font: 700 14px / 1 var(--serif);
 }
-.fb-score .fb-bar,
-.fb-scale .fb-bar {
+.fb-score .fb-bar {
   width: auto;
   height: 15px;
-}
-.fb-bar.own i {
-  margin-left: auto;
-  border-image-source: var(--f-own-fill);
-}
-.fb-bar.foe i {
-  border-image-source: var(--f-foe-fill);
-}
-.fb-scale {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
 }
 /* What is needed only while the battle stands still hangs under the button that stops it. */
 .fb-tools {

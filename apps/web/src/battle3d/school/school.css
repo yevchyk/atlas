@@ -205,36 +205,3 @@
 .fb-hall-body > .fb-first {
   margin-bottom: 22px;
 }
-/* On the map it takes one line: the street under it matters more. */
-.gh-bottom .fb-first {
-  grid-template-columns: 76px minmax(0, 1fr);
-  width: min(480px, calc(100% - 24px));
-  margin: 0 12px 10px;
-}
-.gh-bottom .fb-first > img {
-  height: 0;
-  min-height: calc(100% - 16px);
-}
-.gh-bottom .fb-first > div {
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-content: center;
-  min-height: 76px;
-  box-sizing: border-box;
-  padding: 10px 44px 10px 14px;
-}
-.gh-bottom .fb-first h2 {
-  font-size: 18px;
-}
-.gh-bottom .fb-first p {
-  font-size: 13.5px;
-}
-.gh-bottom .fb-first p span {
-  display: none;
-}
-.gh-bottom .fb-first .fb-main {
-  grid-area: 1 / 2 / span 2 / auto;
-  align-self: center;
-  margin: 0;
-  padding-inline: 16px;
-}

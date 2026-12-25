@@ -8,7 +8,7 @@ export const RATIO = 2;
 type Maker = (rest: string) => Promise<ImageData | null>;
 const makers: Record<string, Maker> = { land: paintLand, mark: markOf, seal: sealOf };
 
-/** Pictures of the map are painted when the map first asks for them: "land|grass", "mark|place|sawmill|2", "seal|theatre|own". */
+/** Pictures of the map are painted when the map first asks for them: "land|grass", "mark|place|sawmill|2", "seal|theatre|own|name". */
 export function imagesOnDemand(map: MapLibreMap): void {
   map.setMissingStyleImageResolver(async (id) => {
     const cut = id.indexOf("|");

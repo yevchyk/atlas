@@ -6,7 +6,7 @@ import type { Around } from "../map/around";
 import { DiaryPages } from "../map/Diary";
 import { placeName } from "../map/places";
 import { Spot } from "../map/Spot";
-import { Steps } from "../map/Steps";
+import { StepList, Steps } from "../map/Steps";
 import { Treasure, type Trove } from "../map/Treasure";
 
 const here = { lat: 49.8419, lng: 24.0316 };
@@ -115,6 +115,7 @@ export function BetaModule() {
     done: i < 3,
     claimed: claimed.has(s.id),
   }));
+  const claim = (id: string) => setClaimed(new Set(claimed).add(id));
   const view: StepsView = { steps, progress: { level: 2, xp: 130, from: 100, next: 300 } };
   return (
     <>
@@ -132,13 +133,15 @@ export function BetaModule() {
       <div className="fb lab-parts">
         {trove && <Treasure trove={trove} onClose={() => setTrove(null)} />}
         <DiaryPages walked={walked} found={found} />
+        <StepList view={view} busy={false} said={null} onClaim={claim} />
         <Steps
           view={view}
+          beginner={false}
           busy={false}
-          said={null}
-          onClaim={(id) => setClaimed(new Set(claimed).add(id))}
+          onClaim={claim}
           goalOf={() => null}
-          onGoal={() => undefined}
+          onGoal={none}
+          onAll={none}
         />
         {items.map((a) => (
           <Spot

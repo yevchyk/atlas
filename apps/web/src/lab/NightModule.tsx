@@ -72,8 +72,11 @@ export function NightModule() {
         <div className="fb fb-hall">
           {view === "map" ? (
             <div className="gh-bottom">
-              <Morning last={fallen} />
-              <Morning last={held} />
+              {[fallen, held].map((last) => (
+                <div key={last.horde} className="gh-one">
+                  <Morning last={last} />
+                </div>
+              ))}
             </div>
           ) : view === "tonight" ? (
             <Tonight plan={tonight} last={{ ...held, seen: true }} {...doings} />
