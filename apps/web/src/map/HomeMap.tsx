@@ -18,6 +18,7 @@ import {
   subscribeMode,
   subscribePosition,
 } from "../location/store";
+import { signOf } from "../ui/art";
 import { GameNav, hrefOf } from "../ui/GameNav";
 import { Price, Wallet } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
@@ -31,7 +32,7 @@ import { Joined } from "./Joined";
 import { LevelUp } from "./LevelUp";
 import { Morning, useMorning } from "./Morning";
 import { addMedallions, setMedallions, setWay, showBoth } from "./medallions";
-import { BookSign, NewStamp } from "./NewStamp";
+import { NewStamp } from "./NewStamp";
 import { PlayerMenu } from "./PlayerMenu";
 import { Spot } from "./Spot";
 import { Steps, useSteps } from "./Steps";
@@ -209,7 +210,7 @@ export function HomeMap({ player, onLeave }: { player: Player; onLeave: () => vo
         />
         <Wallet balances={balances} />
         <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={() => setDiary(true)}>
-          <BookSign />
+          <img src={signOf("book") ?? ""} alt="" />
         </button>
       </header>
       {diary && (

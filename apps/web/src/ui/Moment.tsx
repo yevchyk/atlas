@@ -21,16 +21,17 @@ export function Moment(p: {
   }, []);
   return (
     <dialog ref={box} className="mm" aria-label={p.title} onClose={p.onClose}>
-      <div className="mm-rays" aria-hidden="true" />
-      <div className="mm-art">{p.art}</div>
-      <div className="mm-words">
-        {p.over && <small>{p.over}</small>}
-        <h2>{p.title}</h2>
-        {p.children}
+      <div className="mm-page">
+        <div className="mm-art">{p.art}</div>
+        <div className="mm-words">
+          {p.over && <small>{p.over}</small>}
+          <h2>{p.title}</h2>
+          {p.children}
+        </div>
+        <button type="button" className="fb-main" onClick={() => box.current?.close()}>
+          {p.button ?? "Гаразд"}
+        </button>
       </div>
-      <button type="button" className="fb-main" onClick={() => box.current?.close()}>
-        {p.button ?? "Гаразд"}
-      </button>
     </dialog>
   );
 }

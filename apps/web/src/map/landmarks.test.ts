@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rules from "../../../../content/world/landmarks.json";
+import { waxOf } from "../ui/art";
 import { landmarksOf, lineOf, reached, titleOf } from "./landmarks";
-import { sealPaths } from "./SealSign";
 
 const poi = (name: string, cls: string, subclass: string, lng = 26.25, lat = 50.62) => ({
   properties: { name, class: cls, subclass },
@@ -39,9 +39,9 @@ describe("sights of the city", () => {
     expect(lineOf(theatre, [before])).not.toBe(lineOf(theatre, []));
   });
 
-  it("have a drawing and words for every kind, and names for those who walk a lot", () => {
+  it("have a seal and words for every kind, and names for those who walk a lot", () => {
     for (const k of rules.kinds) {
-      expect(sealPaths[k.id], k.id).toBeTruthy();
+      for (const own of [true, false]) expect(waxOf(k.id, own), k.id).toBeTruthy();
       expect(k.lines.length).toBeGreaterThan(1);
     }
     expect(titleOf(0)).toEqual({ name: null, next: 1 });

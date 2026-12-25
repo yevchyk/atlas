@@ -25,6 +25,7 @@ import { Scars, Stripes, traitOf } from "./band";
 import type { TapInfo } from "./camera";
 import { type Chance, chanceOf } from "./chance";
 import { type Roster, veterans } from "./data";
+import { actOf } from "./director";
 import type { FieldGame, LogLine } from "./game";
 import { Icon } from "./icons";
 import { MiniMap } from "./MiniMap";
@@ -244,30 +245,19 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
   const handlers = useRef({ touchSquad, touchGround });
   handlers.current = { touchSquad, touchGround };
 
-  /** The camera goes where the fight is, unless the player is leading it. */
+  /** The act the eye is with. */
+  const act = useRef<string | null>(null);
+  /** The camera goes where the fight is, unless the player has moved it `idle` seconds ago or less. */
   const followFight = useCallback(
     (now: FieldView, idle: number) => {
-      const camera = scene.current?.camera;
-      if (!camera || camera.idle <= idle || Date.now() < watched.current) return;
-      const line = now.squads.filter((s) => s.side === side && s.status === "line");
-      const fight = line.filter((s) => s.fighting);
-      const near = fight.length > 0 ? fight : line;
-      const heart = middleOf(near, 0);
-      if (!heart) return;
-      const foes = now.squads.filter((s) => s.side !== side && s.status === "line");
-      const gap = (a: Squad, b: Squad) => Math.hypot(a.x - b.x, a.y - b.y);
-      // Squads around a block have their middle inside a house: the eye goes to the squad closest to it. While
-      // nobody fights yet it goes to whoever will meet the enemy first.
-      const away = (s: Squad) =>
-        fight.length > 0 || foes.length === 0
-          ? Math.hypot(s.x / 100 - heart.x, s.y / 100 - heart.y)
-          : Math.min(...foes.map((f) => gap(s, f)));
-      const best = near.reduce((a, b) => (away(b) < away(a) ? b : a));
-      // The enemy it stands against is in the picture too, when they are close.
-      const foe = foes.reduce<Squad | null>((a, b) => (a && gap(best, a) <= gap(best, b) ? a : b), null);
-      const lean = foe && gap(best, foe) < 9000 ? 0.5 : 0;
-      const [x, y] = foe ? [best.x + (foe.x - best.x) * lean, best.y + (foe.y - best.y) * lean] : [best.x, best.y];
-      camera.look(x / 100 - map.size / 200, y / 100 - map.size / 200);
+      const made = scene.current;
+      if (!made || made.camera.idle <= idle || Date.now() < watched.current) return;
+      const next = actOf(now, side, new Set(live.current.chosen), act.current);
+      if (!next) return;
+      act.current = next.key;
+      // Where the men are drawn, not where the engine has them: in a fight the front rows step forward.
+      const half = map.size / 200;
+      made.camera.follow(next.squads.map((s) => ({ x: s.x / 100 - half, z: s.y / 100 - half })));
     },
     [side, map],
   );
@@ -437,9 +427,9 @@ export function FieldBattle({ map, scenario, roster, game, onLeave, onAgain, sch
       setView(now);
       setMissed(game.missed);
       setAuto(game.auto);
-      // The commander leads, the player only watches.
-      if (game.auto) followFight(now, 6);
-      else if (live.current.teaching) followFight(now, 3);
+      // Whoever leads looks where they want; the eye goes back to the fight once they have left it alone.
+      if (now.phase === "fight" && !live.current.paused && !live.current.aim)
+        followFight(now, game.auto ? 2.5 : live.current.teaching ? 3 : 5);
       const fresh = events.flatMap((e) => {
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
         return n ? [{ ...n, key: Math.random() }] : [];

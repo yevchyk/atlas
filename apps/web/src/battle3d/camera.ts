@@ -1,7 +1,11 @@
 import { MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { frameOf, type Spot } from "./frame";
+import { frameAll, frameOf, type Lens, type Spot } from "./frame";
 
 const floor = new Plane(new Vector3(0, 1, 0), 0);
+
+/** Going along with a fight: metres above it at most, and for how long one step of the eye glides. */
+const FOLLOW_MOST = 96;
+const FOLLOW_S = 2.5;
 
 export interface TapInfo {
   /** Pixels from the corner of the screen. */
@@ -119,15 +123,27 @@ export class FieldCamera {
   frame(own: Spot, foe: Spot | null, most?: number): void {
     const { w, h } = this.size;
     // The board with orders opens at the same moment: the place for it is kept free.
-    const under = h > w ? Math.max(this.covered, h * 0.4) + this.roof : this.roof;
-    const lens = {
+    const eye = frameOf(own, foe, this.lens(h > w ? Math.max(this.covered, h * 0.4) + this.roof : this.roof), most);
+    this.look(eye.x, eye.z, eye.far);
+  }
+
+  /** Goes along with a fight: slowly, and only as much higher or lower as it takes to see all of these squads. */
+  follow(spots: readonly Spot[], most = FOLLOW_MOST): void {
+    const eye = frameAll(spots, this.lens(this.covered + this.roof), most);
+    const far = Math.abs(eye.far / this.goal.far - 1) > 0.15 ? eye.far : this.goal.far;
+    this.look(eye.x, eye.z, far);
+    this.flight = Math.max(this.flight, FOLLOW_S);
+  }
+
+  /** `under` is how many pixels of the height the panels take. */
+  private lens(under: number): Lens {
+    const { w, h } = this.size;
+    return {
       turn: this.goal.turn,
       tall: MathUtils.degToRad(this.camera.fov),
       aspect: w / Math.max(1, h),
       free: Math.max(0.3, 1 - under / Math.max(1, h)),
     };
-    const eye = frameOf(own, foe, lens, most);
-    this.look(eye.x, eye.z, eye.far);
   }
 
   /** From one place to another as in a film: the eye glides, the player may take over at any moment. */

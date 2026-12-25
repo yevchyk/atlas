@@ -5,6 +5,7 @@
  */
 :root {
   --f-panel: url("./art/frames/panel.webp");
+  --f-panel-light: url("./art/frames/panel-light.webp");
   --f-sheet: url("./art/frames/sheet.webp");
   --f-bar-top: url("./art/frames/bar-top.webp");
   --f-bar-nav: url("./art/frames/bar-nav.webp");

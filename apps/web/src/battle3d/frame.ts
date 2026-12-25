@@ -16,7 +16,7 @@ export interface Lens {
   free: number;
 }
 
-const margin = { near: 60, alone: 74, apart: 92, along: 26, across: 26 };
+const margin = { near: 60, alone: 74, apart: 92, along: 26, across: 26, close: 52, fight: 18 };
 
 /**
  * Where the eye goes to see a squad together with whom it has to fear: close enough to tell faces of friends from
@@ -42,6 +42,25 @@ export function frameOf(own: Spot, foe: Spot | null, lens: Lens, most = 180): Sp
     across > 0 ? Math.max(0, wide * far - margin.across) / across : 1,
   );
   return { x: own.x + (dx * fits) / 2, z: own.z + (dz * fits) / 2, far };
+}
+
+/**
+ * Where the eye goes to see a fight: everybody given, from no higher than `most`. The first two are the ones who
+ * matter; when not all fit, only they are shown.
+ */
+export function frameAll(spots: readonly Spot[], lens: Lens, most: number): Spot & { far: number } {
+  const [own, foe] = spots;
+  if (!own) return { x: 0, z: 0, far: margin.alone };
+  const [sin, cos] = [Math.sin(lens.turn), Math.cos(lens.turn)];
+  const across = spots.map((p) => p.x * cos - p.z * sin);
+  const along = spots.map((p) => p.x * sin + p.z * cos);
+  const [l, r, t, b] = [Math.min(...across), Math.max(...across), Math.min(...along), Math.max(...along)];
+  const high = 2 * Math.tan(lens.tall / 2) * lens.free * 1.12;
+  const wide = 2 * Math.tan(lens.tall / 2) * lens.aspect;
+  const wanted = Math.max((b - t + margin.along) / high, (r - l + margin.fight) / wide);
+  if (wanted > most) return frameOf(own, foe ?? null, lens, most);
+  const [mx, mz] = [(l + r) / 2, (t + b) / 2];
+  return { x: mx * cos + mz * sin, z: mz * cos - mx * sin, far: Math.max(margin.close, wanted) };
 }
 
 /** Where a sign stands that shows the way to something out of sight: at the edge of the free part of the screen. */

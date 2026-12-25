@@ -92,7 +92,10 @@ export function BarracksView(p: BarracksProps) {
   /** The card on the whole screen and those it lies among. */
   const [open, setOpen] = useState<{ id: string; among: readonly string[] } | null>(null);
   const look = (among: readonly string[]) => (id: string) => setOpen({ id, among });
-  const [page, setPage] = useState<Page>(p.tab && p.tab in pages ? (p.tab as Page) : "squads");
+  const wanted: Page = p.tab && p.tab in pages ? (p.tab as Page) : "squads";
+  const [page, setPage] = useState<Page>(wanted);
+  // A link to another page of the army works from the army too.
+  useEffect(() => setPage(wanted), [wanted]);
   /** Fighters who have come to the buildings and wait to be taken. */
   const waiting = p.dwellings.reduce((sum, d) => sum + readyIn(d), 0);
   /** The building whose doors are open. */
