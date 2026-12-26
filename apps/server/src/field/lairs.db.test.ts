@@ -262,6 +262,11 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
         ...(leader ? { leader } : {}),
       });
 
+    // The first battles forgive: whoever has just lost may try again at once, and not alone.
+    for (let i = 0; i < loadFieldContent().campaign.novice.battles; i++) {
+      const { battle } = (await attack(CAPTAIN)).body;
+      expect((await end(id, battle.id, "defender")).result?.leader).toMatchObject({ out: false });
+    }
     const first = (await attack(CAPTAIN)).body.battle;
     const lost = await end(id, first.id, "defender");
     expect(lost.result?.leader).toMatchObject({ out: true, xp: 10 });

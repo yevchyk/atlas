@@ -85,7 +85,7 @@ export function ChosenHouse(
           {market ? (
             <Market market={view.market} balances={p.balances} busy={busy} onTrade={doings.onTrade} />
           ) : (
-            <Recruits offers={view.recruits} busy={busy} onRecruit={doings.onRecruit} />
+            <Recruits offers={view.recruits} purse={p.balances} busy={busy} onRecruit={doings.onRecruit} />
           )}
         </Sheet>
       )}

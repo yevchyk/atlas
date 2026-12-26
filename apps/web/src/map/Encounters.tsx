@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "../battle3d/icons";
+import { wish } from "../battle3d/online/wish";
 import { anyPortraitOf, buildingOf } from "../battle3d/portraits";
 import { placeOf } from "../ui/art";
+import { hrefOf } from "../ui/GameNav";
 import { Price } from "../ui/Resource";
 import { clock, far } from "../ui/words";
 import { type Around, verbs } from "./around";
@@ -23,6 +25,8 @@ interface Props {
   restWalk: number;
   /** Enough have been called today. */
   enough: boolean;
+  /** The player is nobody's captain yet: people go only with somebody they know. */
+  undecided: boolean;
   /** The server already knows where the player is. */
   asked: boolean;
   /** A thumb has turned to this plate, or to one that is not on the map. */
@@ -139,11 +143,18 @@ export function Encounters(p: Props) {
   );
 }
 
+/** To the page where a side is chosen; it leads back to the map. */
+export function toChoice(): void {
+  wish.back = hrefOf.map;
+  window.location.hash = hrefOf.army;
+}
+
 /** What is said under the name: how far it is and what comes of it. */
 function saying(a: Around, p: Props): string {
-  const where = way(a.metres);
+  const where = way(a.metres, a.over);
   if (a.kind === "band") {
     if (!a.open) return `${where}, і підуть з тобою`;
+    if (p.undecided) return "Питають, за кого ти";
     if (p.restUntil === null) return "Підуть з тобою";
     if (p.enough) return "На сьогодні людей досить";
     return `Наступні підуть з тобою о ${clock(p.restUntil)}. Або пройди ${far(p.restWalk)}`;
@@ -205,9 +216,9 @@ function Encounter(p: Props & { item: Around }) {
           type="button"
           className="fb-main"
           disabled={busy}
-          onClick={() => (a.band ? p.onCall(a.band) : p.onSpot(a))}
+          onClick={() => (!a.band ? p.onSpot(a) : p.undecided ? toChoice() : p.onCall(a.band))}
         >
-          {a.handful ? <Price of={a.handful} sign="+" /> : verbs[a.kind]}
+          {a.handful ? <Price of={a.handful} sign="+" /> : a.band && p.undecided ? "Обрати" : verbs[a.kind]}
         </button>
       )}
     </Plate>

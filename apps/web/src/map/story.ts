@@ -50,6 +50,7 @@ const signs: Partial<Record<string, RegExp>> = {
   theatre: /театр|філармон|опер/i,
   museum: /музе|галере/i,
   castle: /замок|замк|фортец|палац|форт|твердин/i,
+  ruins: /руїн|решт|веж|мур|замок|замк|фортец|палац|форт|садиб|церкв|монастир/i,
 };
 
 /** A story of so many letters is long enough. */

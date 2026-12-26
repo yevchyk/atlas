@@ -5,12 +5,14 @@ import {
   type OutpostSite,
   type OutpostView,
   type PublicCastleView,
+  type ResourceId,
   type WalletChanges,
   type WildView,
 } from "@atlas/shared";
 import { compass } from "./edge";
 import { placeName } from "./places";
 import { inCircle } from "./reach";
+import { acrossWater, type Water } from "./water";
 
 /**
  * Something around the player worth walking to: fighters who wait, a lair, a castle, a chest, an own outpost, the spot
@@ -24,6 +26,8 @@ export interface Around {
   picture: { card: string } | { building: string } | { place: string };
   at: LatLng;
   metres: number;
+  /** A river lies on the way: it is on the other bank. */
+  over?: boolean;
   /** The way to it by the compass: radians by the clock from the north. */
   toward: number;
   /** How many fighters wait, or how strong the lair is. */
@@ -55,18 +59,36 @@ export interface Spotted {
 }
 const nothing: Spotted = { outposts: [], site: null, opened: new Set(), emptied: new Set() };
 
+/** A river makes a way longer: there is a bridge somewhere, and nobody knows how far. Metres. */
+const ROUND = 1_000;
+/** What comes first of the same kind. */
+const byWay = (a: Around, b: Around): number => a.metres + (a.over ? ROUND : 0) - (b.metres + (b.over ? ROUND : 0));
+
 const stepKinds: Record<string, Around["kind"]> = { lair: "lair", outpost: "site", chest: "chest", wild: "band" };
 
 /** What a step of the first steps is about, when it is done on the map: the closest one. */
 export function goalOf(step: string, list: readonly Around[]): Around | null {
   if (step === "beast") return list.find((a) => a.beast) ?? null;
   const kind = stepKinds[step];
-  const closest = (kind: Around["kind"] | undefined) =>
-    list.filter((a) => a.kind === kind).sort((a, b) => a.metres - b.metres);
+  const closest = (kind: Around["kind"] | undefined) => list.filter((a) => a.kind === kind).sort(byWay);
   const all = closest(kind);
   // The first lair should be one that can be beaten; an outpost is worth something next to what gives resources.
   if (kind === "lair") return all.find((a) => a.mark === "I") ?? all[0] ?? null;
   return all[0] ?? (kind === "site" ? closest("place")[0] : null) ?? null;
+}
+
+/**
+ * Where to look for what a house lacks: the closest mill or mine that still has a handful of it, then a chest, then a
+ * lair, whose loot has a little of everything.
+ */
+export function sourceOf(wanted: readonly ResourceId[], list: readonly Around[]): Around | null {
+  const near = [...list].sort(byWay);
+  return (
+    near.find((a) => a.kind === "place" && wanted.some((id) => (a.handful?.[id] ?? 0) > 0)) ??
+    near.find((a) => a.kind === "chest") ??
+    near.find((a) => a.kind === "lair" && !a.beast) ??
+    null
+  );
 }
 
 /** What the button on a card says when the player is close enough. */
@@ -140,6 +162,7 @@ export function around(
   objects: readonly NearbyObjectView[],
   castles: readonly PublicCastleView[],
   { outposts, site, opened, emptied }: Spotted = nothing,
+  waters: readonly Water[] = [],
 ): Around[] {
   type Found = Omit<Around, "toward">;
   const bands = (wild?.bands ?? []).map<Found>((b) => ({
@@ -245,6 +268,11 @@ export function around(
         ]
       : [];
   return [...bands, ...lairs, ...keeps, ...things, ...posts, ...free]
-    .map((a) => ({ ...a, toward: compass(position, a.at) }))
-    .sort((a, b) => rank(b) - rank(a) || a.metres - b.metres);
+    .map((a) => ({
+      ...a,
+      toward: compass(position, a.at),
+      // Whatever the circle covers can be taken over the water too.
+      over: !inCircle(a.metres) && acrossWater(position, a.at, waters),
+    }))
+    .sort((a, b) => rank(b) - rank(a) || byWay(a, b));
 }

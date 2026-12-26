@@ -185,7 +185,7 @@ export function HousePanel(p: {
         <div className="hp-row">
           <p>
             {work.gift ? <b>Задарма: зводить громада</b> : <Price of={work.cost} purse={p.purse} />}
-            {!work.gift && <small>{workLine(work, now)}</small>}
+            <small>{work.gift ? "Але тільки одну, далі за золото" : workLine(work, now)}</small>
           </p>
           {lack.length > 0 ? (
             <button type="button" className="fb-quiet" onClick={() => setMore(true)}>

@@ -15,6 +15,18 @@ export function leaderFor(leaders: readonly LeaderView[], wanted: string | null)
   return free.find((l) => l.id === wanted) ?? free.sort((a, b) => b.level - a.level)[0] ?? null;
 }
 
+/** Said where the odds are weighed: without a hero a battle is another one, and when there will be a hero again. */
+export function NoLeader({ leaders }: { leaders: readonly LeaderView[] }) {
+  const back = leaders
+    .flatMap((l) => (l.battleId === null && l.outUntil ? [l.outUntil] : []))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  return (
+    <p className="mr-alone" role="note">
+      <b>Без героя:</b> жодних чарів і менше наказів.{back && ` Герой оговтається о ${clock(back)}.`}
+    </p>
+  );
+}
+
 /** The player's squads for a battle and the hero who leads them. */
 export function OwnArmy(p: {
   home: Army;
@@ -54,9 +66,7 @@ export function OwnArmy(p: {
           </span>
           <i aria-hidden="true" />
         </button>
-      ) : (
-        <p className="fb-hint">Вільного героя немає. Загони битимуться без нього: менше наказів і жодних чарів.</p>
-      )}
+      ) : null}
       {open && leads && (
         <div className="mr-leaders">
           <Skills of={leads} level={leads.level} />

@@ -86,13 +86,16 @@ export function useSpots(position: LatLng | null, moved: number) {
     forget: () => setNews(null),
     trove,
     closeTrove: () => setTrove(null),
-    place: () =>
-      act(async () => {
+    /** The outpost that stands now, or null when it did not work. */
+    place: async (): Promise<OutpostView | null> => {
+      let stands = null as OutpostView | null;
+      await act(async () => {
         const at = here.current;
         const { outpost } = await api<{ outpost: OutpostView }>("/outposts", {
           method: "POST",
           body: { lat: at?.lat, lng: at?.lng },
         });
+        stands = outpost;
         sound.play("horn", { rate: 1.1, volume: 0.5 });
         const away = at ? distanceMeters(at, outpost) : 0;
         // It never stands where its owner stood: others see it on the map.
@@ -100,7 +103,9 @@ export function useSpots(position: LatLng | null, moved: number) {
           text:
             away > 25 ? `Аванпост стоїть за ${far(away)} звідси, щоб ніхто не бачив твоєї дороги.` : "Аванпост стоїть.",
         };
-      }),
+      });
+      return stands;
+    },
     collect: (id: string) =>
       act(async () => {
         const { collected } = await api<CollectResult>(`/outposts/${id}/collect`, { method: "POST" });

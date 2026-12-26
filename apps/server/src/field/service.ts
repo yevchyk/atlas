@@ -397,11 +397,21 @@ function lessonOf(row: FieldBattleRow, paid: boolean, full: number): number {
   return row.winner === row.side && paid ? full : Math.round((full * xpLost) / 100);
 }
 
-/** The leader goes home wiser; a leader whose squad was routed is out for a while, but never after a friendly battle. */
-async function dismissLeader(client: PoolClient, row: FieldBattleRow, result: FieldResult, xp: number): Promise<void> {
+/**
+ * The leader goes home wiser; a leader whose squad was routed is out for a while. Not after a drill or a friendly
+ * battle, and not after one of the first battles: whoever has just lost wants to try again at once, and not alone.
+ */
+async function dismissLeader(
+  client: PoolClient,
+  row: FieldBattleRow,
+  result: FieldResult,
+  xp: number,
+  novice = false,
+): Promise<void> {
   if (!row.leader) return;
   const led = row.state.squads.find((s) => s.side === row.side && s.hero?.id === row.leader);
-  const lesson = { routed: row.kind !== "duel" && led?.status !== "line", xp };
+  const hard = !novice && (row.kind === "lair" || row.kind === "siege");
+  const lesson = { routed: hard && led?.status !== "line", xp };
   const grown = await releaseLeader(client, row.player_id, row.leader, lesson);
   result.leader = {
     name: led?.hero?.name ?? "Герой",
@@ -542,7 +552,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   if (row.kind === "duel") return endDuel(client, row, now);
   const { campaign } = loadFieldContent();
   const mine = row.state.squads.filter((s) => s.side === row.side);
-  const { returnShare } = nextBattle(
+  const { returnShare, novice } = nextBattle(
     campaign,
     await battlesFought(client, row.player_id),
     await rescuedAt(client, row.player_id, now),
@@ -557,7 +567,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   const paid = !won || (await paysToday(client, row, player, now));
   const prize = await prizeOf(client, row);
   const xp = lessonOf(row, paid, prize.xp);
-  await dismissLeader(client, row, row.result, xp);
+  await dismissLeader(client, row, row.result, xp, novice > 0);
   await addPlayerXp(client, row.player_id, xp);
   if (!paid) row.result.unpaid = true;
   const { news, inBands } = await settleBands(

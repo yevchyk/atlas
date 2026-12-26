@@ -15,6 +15,7 @@ import { useMemo, useState } from "react";
 import { Price } from "../../ui/Resource";
 import { Sheet } from "../../ui/Sheet";
 import { troubleText } from "../../ui/trouble";
+import { bossOf } from "../boss";
 import { type Roster, rewards, stakes } from "../data";
 import { Icon } from "../icons";
 import { worthOf } from "../SquadPicker";
@@ -24,7 +25,7 @@ import { Weigh } from "../Weigh";
 import { nations } from "../words";
 import { comesBack } from "./Assault";
 import { server } from "./api";
-import { leaderFor, OwnArmy } from "./OwnArmy";
+import { leaderFor, NoLeader, OwnArmy } from "./OwnArmy";
 
 export const mapSource = "Карта: © OpenStreetMap contributors, Overture Maps Foundation (ODbL)";
 export const formatNames: Record<BattleFormatId, string> = { quick: "Швидка", medium: "Середня", long: "Довга" };
@@ -106,8 +107,10 @@ export function NewBattle(p: {
   };
   const told = own && nation ? visited(scenario, nations[nation]) : scenario;
   const [theirs, foe] = facesOf(told, known);
-  // The one who will lead, not the captain of a ready army.
-  const mine = (own && known.portraits[leaderFor(leaders, leader)?.model ?? ""]) || theirs;
+  // The one who will lead, or the best of those who go; the captain of a ready army only when it is that army.
+  const leads = leaderFor(leaders, leader);
+  const best = bossOf(squads, known.troops);
+  const mine = own ? known.portraits[leads?.model ?? best?.troop ?? ""] : theirs;
   return (
     <Sheet
       title={scenario.name}
@@ -143,6 +146,7 @@ export function NewBattle(p: {
       {own ? (
         <>
           {squads.length > 0 && <Weigh own={worth} foe={foeWorth} foeName="Їхня сила близько" />}
+          {squads.length > 0 && !leads && <NoLeader leaders={leaders} />}
           {squads.length > 0 && <Stakes format={scenario.format} at={stake} onPick={setStake} />}
           <p className="fb-hint">Програш: здобичі не буде. {comesBack(p.next)}</p>
           <OwnArmy

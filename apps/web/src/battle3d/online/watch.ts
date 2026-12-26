@@ -9,12 +9,13 @@ export function watchSays({ held, tries }: NightPlan["odds"]): {
 } {
   const share = held / Math.max(1, tries);
   if (share > 0.85) return { tone: "good", short: "спи спокійно", say: "Дозорець певен: вистоїмо." };
-  if (share > 0.25) return { tone: "even", short: "або ми, або вони", say: "Дозорець не спить: або ми, або вони." };
-  return { tone: "bad", short: "самі не вистоїмо", say: "Дозорець просить людей на стіни: самі не вистоїмо." };
+  if (share > 0.25)
+    return { tone: "even", short: "сили рівні", say: "Дозорець каже: сили рівні. Ще трохи мурів, і вистоїмо." };
+  return { tone: "bad", short: "мури ще слабкі", say: "Дозорець каже: мури ще слабкі. Додай стін або людей." };
 }
 
 /** For how long the walls hold as they are, once the nights ahead have been counted. */
 export function holdsFor(count: number, week: number): string {
   if (count >= week) return "вистоїмо тиждень";
-  return count === 1 ? "вистоїмо цю ніч" : `вистоїмо ${nights(count)}`;
+  return count === 1 ? "вистоїмо цю ніч" : `вистоїмо ${nights(count)} з ${week}`;
 }

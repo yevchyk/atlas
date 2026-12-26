@@ -80,7 +80,7 @@ export function givesAt(id: string, level: number): string | null {
   if (l.income.gold) return `${n(l.income.gold)} золота на добу`;
   if (l.storage.gold) return `тримає ${n(l.storage.gold)} золота`;
   if (l.exchangeRate) return `обмін за ${Math.round(l.exchangeRate * 100)}% ціни`;
-  if (l.rescued) return `рятує ще ${l.rescued} зі ста полеглих`;
+  if (l.rescued) return `лікує ще ${l.rescued} зі 100 поранених`;
   if (l.recruits) return "новий герой: ще одна битва водночас";
   return null;
 }

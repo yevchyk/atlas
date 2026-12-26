@@ -36,6 +36,15 @@ describe("plates over the town", () => {
     for (let i = 1; i < at.length; i++) expect((at[i] ?? 0) - (at[i - 1] ?? 0)).toBeGreaterThan(34);
   });
 
+  it("steps aside from what the player has put on the green, unless there is nowhere to go", () => {
+    const swing = [{ x: 210, y: 272 }];
+    const at = (moves: boolean) => layPlates([plate("yard", { moves })], field, swing).get("yard")?.y ?? 0;
+    expect(at(false)).toBe(300);
+    expect(at(true) < 272 || at(true) - 34 > 272 + 34).toBe(true);
+    const everywhere = Array.from({ length: 30 }, (_, i) => ({ x: 200, y: 62 + i * 20 }));
+    expect(layPlates([plate("yard", { moves: true })], field, everywhere).get("yard")?.y).toBe(300);
+  });
+
   it("keeps everything between the purse and the keys and inside the picture", () => {
     const spots = layPlates([plate("left", { x: -40, y: 20 }), plate("right", { x: 460, y: 640 })], field);
     expect(spots.get("left")).toEqual({ x: 66, y: 100, mini: false });

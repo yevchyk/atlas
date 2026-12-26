@@ -40,6 +40,9 @@ describe("whyLost", () => {
 
   it("speaks of fear when squads ran, of orders when they were left, of tactics otherwise", () => {
     expect(whyLost(field([gone("А"), gone("Б"), gone("В")]), "attacker", rules)[1]).toContain("3 загони утекли");
+    expect(whyLost(field([gone("А"), gone("Б"), gone("В")]), "attacker", rules)[1]).toContain("З героєм їх можна");
+    const led = squad("Г", { status: "gone", hero: { name: "Лис" } as Squad["hero"] });
+    expect(whyLost(field([gone("А"), gone("Б"), led]), "attacker", rules)[1]).toContain("збирай героєм");
     const dead = ["А", "Б", "В"].map((id) => squad(id, { status: "dead", hp: 0 }));
     expect(whyLost(field(dead, 9), "attacker", rules)[1]).toContain("майже без наказів");
     expect(whyLost(field(dead), "attacker", rules)[1]).toContain("разом");

@@ -2,7 +2,7 @@ import { distanceMeters, type LatLng } from "@atlas/shared";
 import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
 import rules from "../../../../content/world/landmarks.json";
 import { dayOf } from "../location/walked";
-import { REACH } from "./reach";
+import { inCircle } from "./reach";
 
 /**
  * Real sights of the city: museums, theatres, monuments. They are read from the streets of the map on the phone,
@@ -34,6 +34,8 @@ const ranks = new Map(rules.kinds.map((k) => [k.id, k.rank]));
 /** How far a sight is seen: 3 for a castle, 0 for a little figure on a corner. */
 export const rankOf = (kind: string): number => ranks.get(kind) ?? 0;
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+/** The map calls a castle and the cellar of an old house the same: ruins. The name tells them apart. */
+const isStronghold = (name: string): boolean => rules.strongholds.some((word) => name.toLowerCase().includes(word));
 
 /**
  * Whoever drew the map left many poets half declined: "Тарасу Шевченко". A man's surname in -ко follows his name:
@@ -49,8 +51,9 @@ export const declined = (name: string): string =>
 export function landmarksOf(points: readonly Poi[]): Landmark[] {
   const found = new Map<string, Landmark>();
   for (const { properties: p, geometry } of points) {
-    const kind = kindOf.get(text(p.subclass)) ?? kindOf.get(text(p.class));
     const name = text(p["name:uk"]) || text(p.name);
+    const plain = kindOf.get(text(p.subclass)) ?? kindOf.get(text(p.class));
+    const kind = plain === "ruins" && isStronghold(name) ? "castle" : plain;
     if (!kind || name.length < 3 || geometry.type !== "Point") continue;
     if (rules.never.some((word) => name.includes(word))) continue;
     // Signs for tourists in English are no names of the city.
@@ -101,7 +104,7 @@ export function reached(list: readonly Landmark[], here: LatLng, stamps: readonl
   const have = new Set(stamps.map((s) => s.id));
   return list
     .map((place) => ({ place, away: distanceMeters(here, place.at) }))
-    .filter(({ place, away }) => away <= REACH && !have.has(place.id))
+    .filter(({ place, away }) => inCircle(away) && !have.has(place.id))
     .sort((a, b) => rankOf(b.place.kind) - rankOf(a.place.kind) || a.away - b.away)
     .map(({ place }) => place);
 }
@@ -152,19 +155,20 @@ const sizes = [0.74, 0.94, 1.12, 1.62];
 const boardOf = (name: string) => (name.length <= 24 ? name : `${name.slice(0, 22).replace(/[\s,.«(-]+\S*$/, "")}…`);
 
 /**
- * Seals over the real sights: plain ones wait, red ones are already in the diary. Castles carry their own names,
- * `named` says what it is, and the small stuff makes room for the rest.
+ * Seals over the real sights: plain ones wait, those in the circle (`near`) glow, red ones are already in the diary.
+ * Castles carry their own names, `named` says what it is, and the small stuff makes room for the rest.
  */
 export function setLandmarks(
   map: MapLibreMap,
   list: readonly Landmark[],
   stamps: readonly Stamp[],
   named: string | null,
+  near: ReadonlySet<string>,
 ): void {
   const have = new Set(stamps.map((s) => s.id));
   const iconOf = (l: Landmark) => {
     const words = rankOf(l.kind) > 2 ? boardOf(l.name.replaceAll("|", " ")) : l.id === named ? "name" : "";
-    return `seal|${l.kind}|${have.has(l.id) ? "own" : ""}${words && `|${words}`}`;
+    return `seal|${l.kind}|${have.has(l.id) ? "own" : near.has(l.id) ? "near" : ""}${words && `|${words}`}`;
   };
   const data = {
     type: "FeatureCollection" as const,
@@ -176,9 +180,9 @@ export function setLandmarks(
         properties: {
           id: l.id,
           icon: iconOf(l),
-          size: Math.max(sizes[rank] ?? 1, chosen ? 1 : 0),
-          order: chosen ? 9 : rank,
-          great: chosen || rank > 1,
+          size: Math.max(sizes[rank] ?? 1, chosen || near.has(l.id) ? 1 : 0),
+          order: chosen ? 9 : near.has(l.id) ? 5 + rank : rank,
+          great: chosen || near.has(l.id) || rank > 1,
         },
         geometry: { type: "Point" as const, coordinates: [l.at.lng, l.at.lat] },
       };

@@ -6,6 +6,7 @@ import type { Player } from "../auth/session";
 import { Icon } from "../battle3d/icons";
 import { circleSkill } from "../battle3d/learned";
 import { useWild } from "../battle3d/online/useWild";
+import { wish } from "../battle3d/online/wish";
 import { portraitOf } from "../battle3d/portraits";
 import { learned } from "../battle3d/school/learned";
 import { useWallet } from "../economy/wallet";
@@ -28,10 +29,9 @@ import { tell } from "../ui/news";
 import { Price } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
 import { Wallet } from "../ui/Wallet";
-import { many } from "../ui/words";
-import { type Around, around, cardsOf, goalOf, signsOf } from "./around";
+import { type Around, around, cardsOf, goalOf, signsOf, sourceOf } from "./around";
 import { Diary } from "./Diary";
-import { Encounters } from "./Encounters";
+import { Encounters, toChoice } from "./Encounters";
 import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { Gains } from "./Gains";
@@ -53,9 +53,10 @@ import { Spot } from "./Spot";
 import { StepList, Steps, useSteps } from "./Steps";
 import { useTurned } from "./Toward";
 import { Treasure } from "./Treasure";
-import { useLandmarks } from "./useLandmarks";
+import { type Pressed, useLandmarks } from "./useLandmarks";
 import { useLooking } from "./useLooking";
 import { useSpots } from "./useSpots";
+import { useWaters } from "./useWaters";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./home.css";
@@ -123,28 +124,19 @@ export function HomeMap({
   const [seal, setSeal] = useState<{ place: Landmark; stamps: readonly Stamp[]; day?: string } | null>(null);
   /** Seals that came since the diary was open. */
   const [unread, setUnread] = useState(0);
-  const onStamp = useCallback((places: readonly Landmark[], stamps: readonly Stamp[], touched: boolean) => {
-    const [place, ...rest] = places;
-    if (!place) return;
+  const onStamp = useCallback(({ place, stamps, touched, left }: Pressed) => {
     sound.play("order", { rate: 0.8, volume: 0.6 });
     sound.shake(40);
     if (touched) {
       setSeal({ place, stamps });
       return;
     }
-    setUnread((n) => n + places.length);
-    const sign = <SealSign kind={place.kind} size={42} />;
-    // A square full of sights is one piece of news, not seven.
-    if (rest.length > 0) {
-      const about = `${place.name} і ще ${many(rest.length, ["місце", "місця", "місць"])}`;
-      tell({ sign, say: "Нові печатки в щоденнику", about, open: () => setPage("diary") });
-      return;
-    }
+    setUnread((n) => n + 1);
     tell({
       id: `stamp.${place.id}`,
-      sign,
+      sign: <SealSign kind={place.kind} size={42} />,
       say: place.name,
-      about: "Нова печатка в щоденнику",
+      about: left > 0 ? `Нова печатка. Поруч сяє ще ${left}: торкни` : "Нова печатка в щоденнику",
       open: () => setSeal({ place, stamps }),
     });
   }, []);
@@ -193,17 +185,20 @@ export function HomeMap({
     return () => clearTimeout(timer);
   }, [nearby]);
 
+  const waters = useWaters(map);
   const list = useMemo(
     () =>
       position
-        ? around(position, wild.view, nearby?.objects ?? [], castles, {
-            outposts: spots.outposts,
-            site: spots.site,
-            opened: spots.opened,
-            emptied: spots.emptied,
-          })
+        ? around(
+            position,
+            wild.view,
+            nearby?.objects ?? [],
+            castles,
+            { outposts: spots.outposts, site: spots.site, opened: spots.opened, emptied: spots.emptied },
+            waters,
+          )
         : [],
-    [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened, spots.emptied],
+    [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened, spots.emptied, waters],
   );
   const poured = useMemo(() => new Set([...spots.emptied].map((id) => `place:${id}`)), [spots.emptied]);
   // A full bag: no mill has anything for the player until tomorrow, and the server knows it best.
@@ -279,14 +274,32 @@ export function HomeMap({
     else if (item.kind === "place" && item.open && item.spot) act(spots.take(item.spot.id));
     else setSheet(item.key);
   };
+  /** The outpost stands some way off: the map shows where. */
+  const settle = async () => {
+    const post = await spots.place();
+    if (!post) return;
+    setSheet(null);
+    setPicked(`outpost:${post.id}`);
+    if (map && position) showBoth(map, position, post);
+  };
+  /** The server has told, and there is no side yet. */
+  const undecided = face.nation === null && face.among.length > 0;
   const show = (item: Around) => {
     setPicked(item.key);
     if (map && position) showBoth(map, position, item.at);
   };
+  // A house has sent the player here for what it lacks: the way to the closest place that has it.
+  const found = wish.find && nearby && map && position ? sourceOf(wish.find, list) : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as soon as there is something to show
+  useEffect(() => {
+    if (!found) return;
+    wish.find = null;
+    show(found);
+  }, [found?.key]);
   const toGoal = (goal: Around) => {
     setPicked(goal.key);
     if (goal.open && goal.href) window.location.hash = goal.href;
-    else if (goal.open && goal.band) void wild.call(goal.band);
+    else if (goal.open && goal.band) undecided ? toChoice() : void wild.call(goal.band);
     else if (goal.open && goal.spot) atSpot(goal);
     else show(goal);
   };
@@ -406,7 +419,7 @@ export function HomeMap({
             outposts={spots.outposts}
             site={spots.site}
             busy={spots.busy}
-            onPlace={() => act(spots.place())}
+            onPlace={() => void settle()}
             onCollect={(id) => act(spots.collect(id))}
             onRemove={(id) => act(spots.remove(id))}
             onOpen={(id) => act(spots.open(id))}
@@ -431,6 +444,7 @@ export function HomeMap({
             restUntil={wild.restUntil}
             restWalk={wild.view?.restWalk ?? 0}
             enough={wild.view?.enough ?? false}
+            undecided={undecided}
             asked={reports > 0}
             onLook={(item) => {
               setPicked(item?.key ?? null);

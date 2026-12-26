@@ -38,7 +38,6 @@
   padding-bottom: 8px;
   color: #211d19;
 }
-
 /* Those that are left, in the diary. */
 .st-list {
   margin-bottom: 20px;
@@ -81,4 +80,15 @@
 }
 .st.ready .ui-price {
   flex-wrap: nowrap;
+}
+/* A reward of many kinds has a line of its own: the name of the step is not cut for it. */
+.fb .st.ready.rich {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+}
+.st.rich > svg {
+  grid-row: 1 / 3;
+}
+.fb .st.rich > .ui-price {
+  grid-column: 2;
 }

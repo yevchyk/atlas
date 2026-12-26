@@ -1,5 +1,6 @@
 import type { ResourceId } from "@atlas/shared";
 import { ApiError } from "../api";
+import { word } from "./words";
 
 /** Resources as they are said after a number or after «бракує». */
 export const ofGoods: Record<ResourceId, string> = {
@@ -12,11 +13,21 @@ export const ofGoods: Record<ResourceId, string> = {
   gems: "самоцвітів",
 };
 
-/** "1000 золота, 6 руди" */
+/** Those that are counted one by one. */
+const pieces: Partial<Record<ResourceId, readonly [string, string, string]>> = {
+  crystal: ["кристал", "кристали", "кристалів"],
+  gems: ["самоцвіт", "самоцвіти", "самоцвітів"],
+};
+const goodsWord = (id: ResourceId, n: number): string => {
+  const forms = pieces[id];
+  return forms ? word(n, forms) : ofGoods[id];
+};
+
+/** "1000 золота, 6 руди, 1 кристал" */
 export const amountsInWords = (amounts: Partial<Record<ResourceId, number>>): string =>
   (Object.keys(ofGoods) as ResourceId[])
     .filter((id) => (amounts[id] ?? 0) > 0)
-    .map((id) => `${(amounts[id] ?? 0).toLocaleString("uk-UA")} ${ofGoods[id]}`)
+    .map((id) => `${(amounts[id] ?? 0).toLocaleString("uk-UA")} ${goodsWord(id, amounts[id] ?? 0)}`)
     .join(", ");
 
 /** An error the game has already put into words for the player. */

@@ -194,20 +194,43 @@ function cannon(stock: Stock, at: Flat, broken: boolean): void {
   stock.metal.dye("#7d7568").box(x, 0.94, z - 1.95, 0.6, 0.6, 0.3);
 }
 
-function trap(stock: Stock, at: Flat): void {
-  for (let i = 0; i < 16; i++) {
-    const a = i * 2.4;
-    const far = Math.sqrt(i / 16) * 3;
-    stock.planks.dye("#7c654d").turned(
-      at[0] + Math.cos(a) * far,
+/** A wolf pit: a dark hole, dug earth round it, pale fresh stakes in it. From above at night bare stakes look like people. */
+function trap(stock: Stock, [x, z]: Flat): void {
+  const round = (r: number, high: number, colour: string) =>
+    stock.planks.dye(colour).turned(
+      x,
       0,
-      at[1] + Math.sin(a) * far,
+      z,
       [
-        [0.09, -0.1],
-        [0.07, 0.6],
-        [0.01, 1],
+        [r, -0.1],
+        [r, high],
+        [0.01, high],
       ],
-      5,
+      16,
+    );
+  round(3.5, 0.05, "#5d4a37");
+  round(2.9, 0.09, "#1c1612");
+  for (let i = 0; i < 20; i++) {
+    const a = i * 0.314 + (i % 3) * 0.05;
+    const far = 3.2 + (i % 2) * 0.25;
+    const clod = 0.42 + (i % 4) * 0.09;
+    stock.planks
+      .dye("#77604a", 0.85 + (i % 5) * 0.07)
+      .box(x + Math.cos(a) * far, 0.12, z + Math.sin(a) * far, clod, 0.24, clod, a);
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4;
+    const far = Math.sqrt((i + 0.4) / 13) * 2.4;
+    stock.planks.dye("#d9bd8d", 0.9 + (i % 3) * 0.08).turned(
+      x + Math.cos(a) * far,
+      0,
+      z + Math.sin(a) * far,
+      [
+        [0.17, -0.1],
+        [0.14, 0.7],
+        [0.01, 1.25],
+      ],
+      6,
     );
   }
 }

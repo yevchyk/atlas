@@ -3,7 +3,7 @@ import { type FindsView, type FoundCounts, onShelf, type PlayerProgress } from "
 import { type ReactNode, useEffect, useState } from "react";
 import { api } from "../api";
 import { Icon } from "../battle3d/icons";
-import { portraitOf } from "../battle3d/portraits";
+import { cutOf, portraitOf } from "../battle3d/portraits";
 import { dayOf, getWalked, type Walked } from "../location/walked";
 import { Price } from "../ui/Resource";
 import { Sheet } from "../ui/Sheet";
@@ -14,6 +14,7 @@ import type { Face } from "./face";
 import { findRules } from "./finds";
 import { Later } from "./Later";
 import { type Landmark, type Stamp, titleOf } from "./landmarks";
+import { way } from "./reach";
 import { SealSign } from "./SealSign";
 import "./diary.css";
 
@@ -51,7 +52,7 @@ export function Diary(p: {
       art={
         face.url && (
           <>
-            <img src={face.url} alt="" />
+            <img src={face.url} alt="" style={{ objectPosition: cutOf(face.id) }} />
             {face.among.length > 1 && (
               <button type="button" className="dy-change" aria-expanded={faces} onClick={() => setFaces(!faces)}>
                 {faces ? "Лишити це" : "Інше обличчя"}
@@ -149,7 +150,7 @@ export function CityPage({ city: { stamps, next, onGo, onSeal } }: { city: City 
           <SealSign kind={next.place.kind} own={false} size={38} />
           <span>
             {next.place.name}
-            <small>{far(next.metres)}. Підійди, і тут буде печатка</small>
+            <small>{way(next.metres)}, і тут буде печатка</small>
           </span>
         </button>
       )}

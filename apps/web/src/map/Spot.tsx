@@ -154,8 +154,9 @@ function NewOutpost({ site, busy, onPlace }: { site: OutpostSite; busy: boolean;
       </p>
       <Sources of={site.objects} />
       <p>
-        Аванпостів: {site.count} з {site.limit}. Щодня лісопилки й рудні переходять на інші місця.
+        Аванпостів: {site.count} з {site.limit}. Стане за квартал-два звідси: де стоїш ти, ніхто не взнає.
       </p>
+      <p>Щодня лісопилки й рудні переходять на інші місця.</p>
       {site.problem ? (
         <p role="status">{site.problem}</p>
       ) : (

@@ -81,7 +81,12 @@ export function Steps(p: {
   );
   if (next.done) {
     return (
-      <button type="button" className="st ready" disabled={p.busy} onClick={() => p.onClaim(next.id)}>
+      <button
+        type="button"
+        className={Object.keys(next.reward).length > 2 ? "st ready rich" : "st ready"}
+        disabled={p.busy}
+        onClick={() => p.onClaim(next.id)}
+      >
         <Icon name="check" size={20} />
         <b>{next.told}</b>
         <Price of={next.reward} />
@@ -103,7 +108,7 @@ export function Steps(p: {
       {words}
       <em>
         {goal && !inCircle(goal.metres) && <Toward by={goal.toward} />}
-        {!goal ? "Як?" : goal.kind === "site" ? "Тут" : way(goal.metres)}
+        {!goal ? "Як?" : goal.kind === "site" ? "Поруч" : way(goal.metres)}
       </em>
     </button>
   );

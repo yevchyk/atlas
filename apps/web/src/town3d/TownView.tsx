@@ -1,5 +1,6 @@
 import type { PlayerNation } from "@atlas/shared";
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Vector3 } from "three";
 import { Icon } from "../battle3d/icons";
 import { TownWait } from "../castle/TownWait";
 import { sound } from "../sound/player";
@@ -45,6 +46,8 @@ const purse = 62;
 const strip = 58;
 const menu = 74;
 const keys = 58;
+/** Whose words hang over the town: a thing of the green by its place, a person, or a house by its roof. */
+type Speaker = number | Somebody | Vector3;
 /** A touch on the bare ground names everything for so long. */
 const naming = 4500;
 
@@ -175,10 +178,9 @@ export function TownView(p: {
   const [names, setNames] = useState(false);
   /** The house that has just grown: the eye rests on it for a while. */
   const [news, setNews] = useState<{ of: string } | null>(null);
-  /** A thing of the green speaks: its place and its words. */
-  /** Words over a thing of the green (`by` is its place) or over the head of somebody who has been touched. */
-  const [said, setSaid] = useState<{ by: number | Somebody; name: string; line: string; at: number } | null>(null);
-  const speaks = useRef<number | Somebody | null>(null);
+  /** Words over a thing of the green (`by` is its place), over the head of somebody who has been touched or over a roof. */
+  const [said, setSaid] = useState<{ by: Speaker; name: string; line: string; at: number } | null>(null);
+  const speaks = useRef<Speaker | null>(null);
   speaks.current = said?.by ?? null;
   const bubble = useRef<HTMLDivElement>(null);
   const hour = p.hour ?? hourOf(new Date());
@@ -230,10 +232,13 @@ export function TownView(p: {
       s.frame(dt);
       const by = speaks.current;
       const over = by === null ? null : typeof by === "number" ? s.over(by) : s.overHead(by);
-      if (over && bubble.current) {
-        const half = bubble.current.firstElementChild?.clientWidth ?? 0;
-        const x = Math.max(half / 2 + 6, Math.min(box.clientWidth - half / 2 - 6, over.x));
-        bubble.current.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(purse + 74, over.y).toFixed(1)}px)`;
+      const paper = bubble.current?.firstElementChild;
+      if (over && bubble.current && paper) {
+        const half = paper.clientWidth / 2 + 6;
+        const x = Math.max(half, Math.min(box.clientWidth - half, over.x));
+        // The words hang under the purse and the strip of news, however tall they are.
+        const y = Math.max(purse + (heard() ? strip : 0) + paper.clientHeight + 14, over.y);
+        bubble.current.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       }
       sound.hum("wind", 0.12);
     };
@@ -268,6 +273,12 @@ export function TownView(p: {
       const words = folkSays(somebody.who, live.current.nation, s.hour === "night");
       if (!words) return;
       setSaid({ by: somebody, ...words, at: performance.now() });
+    };
+    s.onHome = (roof) => {
+      const words = folkSays("window", live.current.nation, s.hour === "night");
+      if (!words) return;
+      if (live.current.chosen) live.current.onChoose(null);
+      setSaid({ by: roof, ...words, at: performance.now() });
     };
     if (import.meta.env.DEV) Object.assign(window, { atlasTown: s });
     if (live.current.camera) live.current.camera.current = (w, h) => scene.current?.snap(w, h) ?? null;
@@ -472,7 +483,8 @@ export function TownView(p: {
         sign: !names,
       });
     }
-    const spots = layPlates(plates, { right, top: roof, low });
+    const things = live.current.things.flatMap((thing, i) => (thing && s?.over(i)) || []);
+    const spots = layPlates(plates, { right, top: roof, low }, things);
     for (const t of list) {
       const el = labels.current.get(t.id);
       const size = sizes.current.get(t.id);

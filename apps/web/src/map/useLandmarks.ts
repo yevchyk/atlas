@@ -1,6 +1,6 @@
 import { distanceMeters, type LatLng } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getStamps,
   type Landmark,
@@ -12,19 +12,35 @@ import {
   stamp,
 } from "./landmarks";
 
+/** A stamp that has just been pressed. */
+export interface Pressed {
+  place: Landmark;
+  stamps: readonly Stamp[];
+  /** By a finger; otherwise it has come by itself. */
+  touched: boolean;
+  /** So many more in the circle wait for a finger. */
+  left: number;
+}
+
+/** The marker of the player covers what is so close, metres. */
+const UNDER = 35;
+
 /**
- * Sights around the player and the stamps they have. `onStamp` hears of the sights they have just come to. Before the
- * first battle (`ready` is false) stamps do not come by themselves: a seal gives one to whoever touches it.
+ * Sights around the player and the stamps they have. Of the sights that come into the circle the greatest one gives
+ * its stamp by itself, the rest glow and wait for a touch: a square full of them is a square full of stories. Before
+ * the first battle (`ready` is false) nothing comes by itself.
  */
 export function useLandmarks(
   map: MapLibreMap | null,
   here: LatLng | null,
   ready: boolean,
-  onStamp: (places: readonly Landmark[], stamps: readonly Stamp[], touched: boolean) => void,
+  onStamp: (pressed: Pressed) => void,
 ) {
   const [list, setList] = useState<readonly Landmark[]>([]);
   const [stamps, setStamps] = useState(getStamps);
   const [goal, setGoal] = useState<Landmark | null>(null);
+  /** Those that were in the circle a moment ago. */
+  const around = useRef<ReadonlySet<string>>(new Set());
 
   // The phone knows only the streets it has loaded; whatever it once saw stays while the map is open.
   useEffect(() => {
@@ -47,15 +63,17 @@ export function useLandmarks(
     if (map) return onLandmark(map, (id) => setGoal(list.find((l) => l.id === id) ?? null));
   }, [map, list]);
 
+  const near = useMemo(() => (here ? reached(list, here, stamps) : []), [list, here, stamps]);
   useEffect(() => {
-    if (!here) return;
-    const near = reached(ready ? list : goal ? [goal] : [], here, stamps);
-    if (near.length === 0) return;
-    const more = stamp(near);
+    const wanted = near.find((l) => l.id === goal?.id);
+    const place = wanted ?? (ready ? near.find((l) => !around.current.has(l.id)) : undefined);
+    if (ready) around.current = new Set(near.map((l) => l.id));
+    if (!place) return;
+    const more = stamp([place]);
     setStamps(more);
-    if (near.some((l) => l.id === goal?.id)) setGoal(null);
-    onStamp(near, more, !ready);
-  }, [ready, here, list, stamps, goal, onStamp]);
+    if (wanted) setGoal(null);
+    onStamp({ place, stamps: more, touched: wanted !== undefined, left: near.length - 1 });
+  }, [ready, near, goal, onStamp]);
 
   /** The closest sight that is not in the diary yet. */
   const next = useMemo(() => {
@@ -68,11 +86,13 @@ export function useLandmarks(
     return away[0] ?? null;
   }, [here, list, stamps]);
 
-  // The closest one says what it is; the rest are found out by a touch.
-  const named = goal?.id ?? next?.place.id ?? null;
+  // The closest one says what it is, unless the player stands on the words; the rest are found out by a touch.
+  const named = goal?.id ?? (next && next.metres > UNDER ? next.place.id : null);
+  // The same sights in the circle after a step paint nothing anew.
+  const glowing = near.map((l) => l.id).join("\n");
   useEffect(() => {
-    if (map) setLandmarks(map, list, stamps, named);
-  }, [map, list, stamps, named]);
+    if (map) setLandmarks(map, list, stamps, named, new Set(glowing.split("\n")));
+  }, [map, list, stamps, named, glowing]);
 
   return { list, stamps, next, goal, setGoal };
 }

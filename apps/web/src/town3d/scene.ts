@@ -93,6 +93,8 @@ interface House {
 }
 
 const makers = { ...commonMakers, ...nationMakers };
+/** From so far one sees a light in a window, metres. */
+const homely = 46;
 /** A finger covers so much of the ground, metres for every metre of distance. */
 const finger = 0.02;
 /** The eye comes so near to a speck that has been called: they become as tall as this, pixels. */
@@ -128,6 +130,8 @@ export class TownScene {
   onTable: (() => void) | null = null;
   /** Somebody of the town has been touched: the figure keeps moving, so its words follow it (`overHead`). */
   onSomebody: ((somebody: Somebody) => void) | null = null;
+  /** A small house where people simply live was touched: somebody looks out of the window. */
+  onHome: ((window: Vector3) => void) | null = null;
   /** A house has just come out of the ground. */
   onBorn: ((id: string) => void) | null = null;
   private renderer: WebGLRenderer;
@@ -338,9 +342,10 @@ export class TownScene {
     return z < 1 ? { x: ((x + 1) / 2) * this.size.w, y: ((1 - y) / 2) * this.size.h } : null;
   }
 
-  /** The same over the head of somebody. */
-  overHead({ at }: Somebody): { x: number; y: number } | null {
-    const { x, y, z } = this.life.headOf(at, this.point).project(this.camera.camera);
+  /** The same over the head of somebody, or over a roof. */
+  overHead(who: Somebody | Vector3): { x: number; y: number } | null {
+    const top = who instanceof Vector3 ? this.point.copy(who) : this.life.headOf(who.at, this.point);
+    const { x, y, z } = top.project(this.camera.camera);
     return z < 1 ? { x: ((x + 1) / 2) * this.size.w, y: ((1 - y) / 2) * this.size.h } : null;
   }
 
@@ -603,11 +608,28 @@ export class TownScene {
 
   /** Nobody stands plainly under the finger: a house is meant, or somebody who is only a speck on the road. */
   private tapFar(x: number, y: number, house: string | null): void {
-    const far = house === null ? this.call(x, y, finger * 1.7, speck) : null;
+    // In the yard of a house that is already open whoever is there is meant: the house has nothing more to say.
+    const far = house === null || house === this.chosen ? this.call(x, y, finger * 1.7, speck) : null;
     if (far) {
       if (!this.arranging) this.camera.peek(far.at.x, far.at.z, (far.at.tall ?? speck) / closer);
       this.onSomebody?.(far);
-    } else if (!this.arranging) this.onPick?.(house);
+      return;
+    }
+    if (this.arranging) return;
+    const home = house === null ? this.homeAt(x, y) : null;
+    if (home) this.onHome?.(home);
+    else this.onPick?.(house);
+  }
+
+  /** The roof of the small house under a finger; the eye bends down to it. */
+  private homeAt(x: number, y: number): Vector3 | null {
+    const hit = this.rest.homes && this.camera.rayAt(x, y).intersectObject(this.rest.homes, true)[0];
+    if (!hit) return null;
+    const near = (h: { x: number; z: number }) => Math.hypot(h.x - hit.point.x, h.z - hit.point.z);
+    const [home] = [...this.homes].sort((a, b) => near(a) - near(b));
+    if (!home) return null;
+    if (this.camera.distance > homely) this.camera.peek(home.x, home.z, homely / this.camera.distance);
+    return new Vector3(home.x, this.land.heightAt(home.x, home.z) + 5.4 * home.size, home.z);
   }
 
   private call(x: number, y: number, thick: number, least: number): Somebody | null {
@@ -764,7 +786,7 @@ export class TownScene {
 
   dispose(): void {
     this.gone = true;
-    this.onTags = this.onPick = this.onBorn = this.onPlace = this.onTable = this.onSomebody = null;
+    this.onTags = this.onPick = this.onBorn = this.onPlace = this.onTable = this.onSomebody = this.onHome = null;
     this.camera.dispose();
     for (const h of this.houses.values()) {
       for (const g of [h.body, h.around]) if (g) drop(g);

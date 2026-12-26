@@ -1,5 +1,5 @@
 {
-  "note": "What the people of a town answer to a touch, in turn. `people`: by who they are (apps/web/src/town3d); a fighter without words of their own speaks as `fighter`. `night` is said only after dark. `home`: townspeople of that nation say it too. Nobody guesses who the player is: imperatives and nouns, no forms that show a man or a woman.",
+  "note": "What the people of a town answer to a touch, in turn. `people`: by who they are (apps/web/src/town3d); `window` is a small house where people simply live; a fighter without words of their own speaks as `fighter`. `night` is said only after dark. `home`: townspeople of that nation say it too. Nobody guesses who the player is: imperatives and nouns, no forms that show a man or a woman.",
   "people": {
     "woman": {
       "name": "Містянка",
@@ -22,6 +22,21 @@
         "Кіт ходить із дзвоником. Миші сміються."
       ],
       "night": ["Хто йде? А, свої. Доброї ночі.", "Собаки мовчать. Добрий знак."]
+    },
+    "window": {
+      "name": "З вікна",
+      "says": [
+        "Заходь, борщ на столі!",
+        "Хто там? А, свої!",
+        "Обережно, на порозі кіт.",
+        "Хтось знову витоптав грядку. Курко, зізнавайся.",
+        "Вікна миємо до свята. Якого, ще сперечаємось."
+      ],
+      "night": [
+        "Тихіше, малеча щойно заснула.",
+        "Лампу не гасимо: раптом хтось заблукає.",
+        "Дочитуємо казку. Завтра розкажемо, чим скінчилося."
+      ]
     },
     "trader": {
       "name": "Крамар",

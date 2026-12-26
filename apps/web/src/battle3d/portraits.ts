@@ -22,6 +22,10 @@ const pick = <T>(files: Record<string, T>, name: string): T | null =>
 /** A flock melts into a dark spot on a small card: one bird in front reads better. */
 const portraitNames: Record<string, string> = { kruky: "kruky-alt" };
 
+/** Where the eyes are on a wide cut of a card, percent of the way down: some faces fill their whole card. */
+const eyes: Record<string, number> = { mavka: 27, strilets: 34, shukachka: 18 };
+export const cutOf = (id: string): string | undefined => (eyes[id] ? `50% ${eyes[id]}%` : undefined);
+
 /** The picture of a troop on its card. */
 export const portraitOf = (id: string): string | null => pick(portraitFiles, portraitNames[id] ?? id);
 /** A fighter made in the forge has no painting of its own: on the map it wears a plain cossack's face. */

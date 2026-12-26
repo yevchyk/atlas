@@ -157,6 +157,14 @@
   font: 700 15.5px / 1.1 var(--serif);
 }
 /* Who leads them: the face and the gift; a touch tells the rest. */
+/* Nobody leads: said next to the odds, because it changes them. */
+.fb .mr-alone {
+  margin: 0;
+  color: #ffb59f;
+  font: 500 15.5px / 1.3 var(--sans);
+  text-align: center;
+  text-wrap: balance;
+}
 .fb .mr-lead {
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr) 14px;
@@ -262,6 +270,17 @@
 }
 .as-foes .ui-ring {
   width: 54px;
+}
+/* Many of them: smaller ones, and a second column before they reach the name and the time. */
+@media (min-height: 701px) and (orientation: portrait) {
+  .fb .as-foes:has(li:nth-child(5)) {
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    direction: rtl;
+  }
+  .as-foes:has(li:nth-child(5)) .ui-ring {
+    width: 44px;
+  }
 }
 /* A short page: a column of faces would stand over the name and the words. */
 @media (max-height: 700px) and (orientation: portrait) {

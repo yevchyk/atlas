@@ -31,19 +31,26 @@ const shifts = [0, 14, -14, 28, -28, 42, -42, 56, -56, 70, -70];
 const nudges = [0, -9, 9, -18, 18];
 /** Half of the width of a sign. */
 const half = 17;
+/** A thing of the green, from its top down, takes so much of the picture. */
+const thing = { half: 15, high: 34 };
 
 const within = (x: number, from: number, to: number) => Math.max(from, Math.min(to, x));
 
 /**
  * Finds room for plates that must not lie on each other. The less urgent one shrinks to its sign, and a sign
- * without room waits until one looks closer: it has no spot.
+ * without room waits until one looks closer: it has no spot. A plate that may move does not cover the `things` the
+ * player has put on the green, as long as there is another place for it.
  */
 export function layPlates(
   plates: readonly Plate[],
   field: { right: number; top: number; low: number },
+  things: readonly { x: number; y: number }[] = [],
 ): Map<string, Spot> {
   const taken: Box[] = [];
-  const free = ([l, r, up, down]: Box) => !taken.some(([a, b, c, d]) => l < b && r > a && up < d && down > c);
+  const clear = (boxes: readonly Box[], [l, r, up, down]: Box) =>
+    !boxes.some(([a, b, c, d]) => l < b && r > a && up < d && down > c);
+  const free = (box: Box) => clear(taken, box);
+  const dear = things.map(({ x, y }): Box => [x - thing.half, x + thing.half, y, y + thing.high]);
   const spots = new Map<string, Spot>();
   for (const p of [...plates].sort((a, b) => b.weight - a.weight)) {
     // A plate that has just shrunk wants more room before it opens again: nothing blinks.
@@ -51,9 +58,10 @@ export function layPlates(
     const x = Math.min(field.right - p.w / 2 - 6, Math.max(p.w / 2 + 6, p.x));
     const y = Math.max(field.top + p.h + 4, p.y);
     const plate = (at: number): Box => [x - p.w / 2 - gap, x + p.w / 2 + gap, at - p.h - gap, at + gap];
-    const at = (p.moves ? shifts : [0])
+    const room = (p.moves ? shifts : [0])
       .map((d) => y + d)
-      .find((v) => v > field.top + p.h && v < field.low && free(plate(v)));
+      .filter((v) => v > field.top + p.h && v < field.low && free(plate(v)));
+    const at = room.find((v) => clear(dear, plate(v))) ?? room[0];
     if (at !== undefined) {
       taken.push(plate(at));
       spots.set(p.id, { x, y: at, mini: false });

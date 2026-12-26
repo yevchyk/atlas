@@ -31,13 +31,22 @@ export const worried = (plan: NightPlan, now = Date.now()): boolean =>
   Date.parse(plan.strikesAt) > now &&
   (watchSays(plan.odds).tone !== "good" || Date.parse(plan.strikesAt) - now < EVENING);
 
+/**
+ * When it comes, in a word: walls fight by themselves, and nobody has to wake up for them. The very hour stands on
+ * the page of the night.
+ */
+export function comes(strikesAt: string): string {
+  const hour = new Date(strikesAt).getHours();
+  return hour >= 22 || hour < 6 ? "вночі" : `о ${clock(strikesAt)}`;
+}
+
 /** The banner of tonight's horde over the map, and what the watchman thinks of it. */
 export function HordeSign({ plan }: { plan: NightPlan }) {
   const { tone, short } = watchSays(plan.odds);
   return (
     <a className="gh-plate" href="#/battles/night">
       <Icon name={`horde-${plan.horde.id}`} size={29} />
-      <b>Орда о {clock(plan.strikesAt)}</b>
+      <b>Орда {comes(plan.strikesAt)}</b>
       <small className={tone}>{short}</small>
     </a>
   );

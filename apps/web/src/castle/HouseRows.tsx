@@ -118,7 +118,8 @@ function Line({ house: h, now, purse }: { house: YardHouse; now: number; purse: 
   }
   // What it costs matters once it can be bought at all.
   if (h.work?.stop && h.work.stop.why !== "lack") return <small>{workLine(h.work, now)}</small>;
-  if (h.work?.gift) return <small className="yl-gift">Задарма</small>;
+  // Three of them offer it, and only the first one gets it.
+  if (h.work?.gift) return <small className="yl-gift">Перша задарма</small>;
   if (h.work) return <Price of={h.work.cost} purse={purse} />;
   return <small>{h.now && big(h.now)}</small>;
 }

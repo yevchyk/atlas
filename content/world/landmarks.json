@@ -1,5 +1,6 @@
 {
-  "note": "Real sights of a city that give a stamp in the walker's diary. `classes` are classes and subclasses of points on the OpenMapTiles map: culture only, nothing of the state, the army, transport or energy. The names come from the map; `lines` are what the diary says, without a word about facts we do not know. Stamps live on the phone only. `rank` is how far a sight is seen: 3 is a castle, bigger than anything and with its own name, 0 is the small stuff that makes room for the rest. Lines for monuments stay quiet: among them are memorials to people who died. `never`: words in a name that keep a place out, whatever the map calls it.",
+  "note": "Real sights of a city that give a stamp in the walker's diary. `classes` are classes and subclasses of points on the OpenMapTiles map: culture only, nothing of the state, the army, transport or energy. The names come from the map; `lines` are what the diary says, without a word about facts we do not know. Stamps live on the phone only. `rank` is how far a sight is seen: 3 is a castle, bigger than anything and with its own name, 0 is the small stuff that makes room for the rest. What the map calls ruins is a castle only when its name has one of `strongholds` in it. Lines for monuments stay quiet: among them are memorials to people who died. `never`: words in a name that keep a place out, whatever the map calls it.",
+  "strongholds": ["замок", "фортец", "цитадел", "твердин", "кріпост"],
   "never": [
     "ОВС",
     "МВС",
@@ -91,12 +92,24 @@
       "id": "castle",
       "rank": 3,
       "name": "Замок",
-      "classes": ["castle", "fort", "ruins"],
+      "classes": ["castle", "fort"],
       "lines": [
         "Справжні мури. Твоїм є в кого повчитися.",
         "Камінь пам'ятає кожну облогу. Спитай його тихо.",
         "Велетні досі обходять це місце десятою вулицею.",
         "Ворота давно відчинені, а ввійти все одно трохи лячно."
+      ]
+    },
+    {
+      "id": "ruins",
+      "rank": 1,
+      "name": "Руїни",
+      "classes": ["ruins"],
+      "lines": [
+        "Тут були мури. Тепер тут вітер і трава.",
+        "Половину стін домалюєш подумки. Виходить краще, ніж було.",
+        "Камінь лежить там, де його лишив час.",
+        "Коти знають тут кожну щілину. Спитай, як пустять."
       ]
     },
     {

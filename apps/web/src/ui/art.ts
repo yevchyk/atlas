@@ -20,7 +20,7 @@ export const decorOf = (id: string): string | null => byName.get(`decor/${id}`) 
 export const thingOf = (id: string): string | null => byName.get(`finds/${id}`) ?? null;
 /** Pressed wax by the kind of a sight: red once it is in the diary, plain while the sight waits. */
 export const waxOf = (kind: string, own: boolean): string | null =>
-  byName.get(`seals/${kind}${own ? "" : "-wait"}`) ?? null;
+  byName.get(`seals/${kind === "ruins" ? "castle" : kind}${own ? "" : "-wait"}`) ?? null;
 /** A piece on the plan of a fort, seen from above. */
 export const boardOf = (name: string): string | null => byName.get(`board/${name}`) ?? null;
 /** The paintings behind whole pages. Named here, so that a page cannot ask for one that is not there. */

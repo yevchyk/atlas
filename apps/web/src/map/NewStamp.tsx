@@ -1,5 +1,6 @@
 import { Moment } from "../ui/Moment";
-import { type Landmark, lineOf, type Stamp, titleOf } from "./landmarks";
+import { many } from "../ui/words";
+import { type Landmark, lineOf, nextTitle, type Stamp, titleOf } from "./landmarks";
 import { SealSign } from "./SealSign";
 import { Tale } from "./Tale";
 
@@ -21,6 +22,7 @@ export function NewStamp({
 }) {
   const count = stamps.length;
   const [now, before] = [titleOf(count).name, titleOf(count - 1).name];
+  const next = nextTitle(count);
   return (
     <Moment
       over={day ? `Печатка, ${dayWords(day)}` : "Печатка в щоденник"}
@@ -30,10 +32,19 @@ export function NewStamp({
     >
       <p>{lineOf(place, stamps)}</p>
       <Tale place={place} />
-      {!day && now !== before && now && (
+      {!day && now !== before && now ? (
         <p>
           У місті тебе звуть <b>«{now}»</b>
         </p>
+      ) : (
+        !day &&
+        next && (
+          <p>
+            <small>
+              Ще {many(next.more, ["печатка", "печатки", "печаток"])}, і тебе зватимуть «{next.name}»
+            </small>
+          </p>
+        )
       )}
     </Moment>
   );

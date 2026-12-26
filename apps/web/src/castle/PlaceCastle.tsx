@@ -24,6 +24,18 @@ const SiteMap = lazy(() => import("./SiteMap").then((m) => ({ default: m.SiteMap
 /** The stone falls and the dust settles before the gate opens. */
 const STANDS_MS = 1_300;
 
+/** What the builders are busy with while the server takes the ground. */
+const labours = ["Міряємо двір…", "Копаємо під мур…", "Тешемо браму…", "Кладемо перший камінь…"];
+const LABOUR_MS = 1_100;
+function Labour() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setN((was) => Math.min(was + 1, labours.length - 1)), LABOUR_MS);
+    return () => clearInterval(t);
+  }, []);
+  return <span role="status">{labours[n]}</span>;
+}
+
 /** Places the server has offered, and where the player stood when it did. */
 interface Plan {
   from: LatLng;
@@ -226,7 +238,7 @@ export function PlaceCastle({
         </p>
         {said && <p role="alert">{said}</p>}
         <button type="button" className="fb-main" disabled={busy} onClick={place}>
-          {moving ? "Перенести сюди" : "Закласти тут"}
+          {busy ? <Labour /> : moving ? "Перенести сюди" : "Закласти тут"}
         </button>
         <small>
           {moving

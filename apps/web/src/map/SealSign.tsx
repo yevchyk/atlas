@@ -9,18 +9,18 @@ export function SealSign({ kind, own = true, size = 64 }: { kind: string; own?: 
 
 const SIDE = 116;
 /** Pixels of the wax itself: a stamp of one's own is a little larger than one that waits. */
-const wide = { own: 92, wait: 76 };
+const wide = { own: 92, near: 86, wait: 76 };
 /** The little board under a seal. */
 const BOARD = { high: 46, font: "800 30px Alegreya, Georgia, serif" };
 const nameOf = new Map(rules.kinds.map((k) => [k.id, k.name.split(" на ")[0] as string]));
 
 /**
- * The same for the map: "theatre|own", "theatre||name" with a board that says what it is, or "castle||Олеський замок"
- * with the words themselves.
+ * The same for the map: "theatre|own", "theatre|near" that can be taken now and glows, "theatre||name" with a board
+ * that says what it is, or "castle||Олеський замок" with the words themselves.
  */
 export async function sealOf(name: string): Promise<ImageData | null> {
   const [kind = "", own = "", named] = name.split("|");
-  const url = waxOf(kind, own !== "") ?? waxOf("sight", own !== "");
+  const url = waxOf(kind, own === "own") ?? waxOf("sight", own === "own");
   const canvas = document.createElement("canvas");
   const g = canvas.getContext("2d");
   if (!g || !url) return null;
@@ -33,8 +33,18 @@ export async function sealOf(name: string): Promise<ImageData | null> {
   // A change of size wipes the canvas with all its settings.
   canvas.width = Math.max(SIDE, across + 8);
   canvas.height = text ? SIDE + BOARD.high - 14 : SIDE;
-  const side = own ? wide.own : wide.wait;
+  const side = own === "own" ? wide.own : own === "near" ? wide.near : wide.wait;
   const middle = canvas.width / 2;
+  if (own === "near") {
+    g.shadowColor = "#ffcf70";
+    g.shadowBlur = 15;
+    g.beginPath();
+    g.arc(middle, SIDE / 2, side / 2 - 3, 0, 2 * Math.PI);
+    g.fillStyle = "#ffcf70";
+    // Twice: a glow has to be seen on a bright map.
+    g.fill();
+    g.fill();
+  }
   g.shadowColor = "rgb(0 0 0 / 60%)";
   g.shadowBlur = 8;
   g.shadowOffsetY = 4;

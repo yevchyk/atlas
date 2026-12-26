@@ -40,7 +40,8 @@ describe("places on the map", () => {
 
   it("one circle for everything: a chest opens in it, a mill gives a handful, the same thing further off waits", () => {
     const mill = (id: string, dLat = 0) => ({ ...thing(id, "sawmill", dLat), handful: { wood: 12 } });
-    const [edge, over] = [(REACH - 5) / 111_195, (REACH + 5) / 111_195];
+    // What stands on the line belongs to the circle too.
+    const [edge, over] = [(REACH + 5) / 111_195, (REACH + 25) / 111_195];
     const things = [mill("m"), thing("a", "chest", edge), thing("b", "chest", over), mill("n", over)];
     const list = around(here, null, things, []);
     expect(list.map((a) => [a.key, a.open])).toEqual([
@@ -51,6 +52,7 @@ describe("places on the map", () => {
     ]);
     expect(list[0]?.spot).toEqual({ id: "a", object: "chest", level: 2 });
     expect([way(REACH), way(REACH + 90)]).toEqual(["У твоєму колі", "Іти 90 м"]);
+    expect([way(REACH, true), way(REACH + 90, true)]).toEqual(["У твоєму колі", "Іти 90 м, на той берег"]);
   });
 
   it("a mill that has given its handful only tells about itself", () => {

@@ -13,7 +13,7 @@ import { worthOf } from "../SquadPicker";
 import { type OwnSquad, strongest, within } from "../squads";
 import { Weigh } from "../Weigh";
 import { server } from "./api";
-import { leaderFor, OwnArmy } from "./OwnArmy";
+import { leaderFor, NoLeader, OwnArmy } from "./OwnArmy";
 import { wish } from "./wish";
 import "../battle3d.css";
 import "../march.css";
@@ -33,10 +33,10 @@ export const lengths: Record<BattleFormatId, string> = {
 /** What a defeat costs: said before the battle, not after it. */
 export const comesBack = ({ novice, returnShare }: NextBattle): string =>
   novice > 0
-    ? `Перші битви прощають: вернеться ${returnShare} зі 100 полеглих. Таких битв лишилось ${novice}.`
+    ? `Перші битви прощають: одужає ${returnShare} зі 100 поранених. Таких битв лишилось ${novice}.`
     : returnShare === 50
-      ? "Половина полеглих вернеться пораненими, решта ні."
-      : `Вернеться ${returnShare} зі 100 полеглих.`;
+      ? "Після бою одужає половина поранених."
+      : `Після бою одужає ${returnShare} зі 100 поранених.`;
 
 type Loot = FieldResult["loot"];
 
@@ -183,6 +183,7 @@ export function Assault(p: {
         </header>
         <section className="ui-panel">
           {worth + theirs > 0 && <Weigh own={worth} foe={theirs} foeName={target.foeName ?? "Їхня сила"} />}
+          {squads.length > 0 && !leaderFor(army.leaders, leader) && <NoLeader leaders={army.leaders} />}
           {target.about}
           {loot && (
             <div className="as-loot">

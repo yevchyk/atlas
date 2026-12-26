@@ -168,13 +168,24 @@ function nationOf(view: FieldView, side: FieldSide, roster: Roster): PlayerNatio
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "volnytsia";
 }
 
+/** Whether those over there are people of one of the nations, not beasts. */
+function arePeople(view: FieldView, side: FieldSide, roster: Roster): boolean {
+  const foes = view.squads.filter((s) => s.side !== side);
+  const people = foes.filter(
+    (s) => playerNationSchema.safeParse(roster.recipes[roster.troops[s.troop]?.model ?? ""]?.nation).success,
+  );
+  return people.length * 2 > foes.length;
+}
+
 /** What friends will see: whose joy it is, how many stood against how many, those who fought best. Never the name of the place. */
 function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; spoils: FieldResult | null }): Postcard {
   const { view, side, roster, spoils } = p;
   const best = bestOf(view, side);
   const own = view.squads.filter((s) => s.side === side);
   const foes = view.squads.filter((s) => s.side !== side);
-  const lost = spoils ? sum(spoils.lost) : fallen(own, roster);
+  const down = fallen(own, roster);
+  // A postcard for friends counts those who stand, not those who fell.
+  const lost = spoils ? sum(spoils.lost) : down;
   const [who, star, duel] = [myName(), best[0], spoils?.duel];
   return {
     art: sceneOf(`victory-${nationOf(view, side, roster)}`) ?? "",
@@ -183,7 +194,7 @@ function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; spoils: F
       `${who ? `${who}: ` : ""}${many(sent(own, roster), ["боєць", "бійці", "бійців"])} проти ${sent(foes, roster)}.`,
       duel
         ? `Рахунок: ${who ?? "ми"} ${duel.own}, ${duel.rival} ${duel.foe}.`
-        : `${lost > 0 ? `Полягло ${lost}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
+        : `${lost > 0 ? `Вистояло ${sent(own, roster) - down}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
     ],
     faces: [...new Set(best.flatMap((s) => roster.portraits[s.troop] ?? []))].slice(0, 5),
   };
@@ -243,20 +254,22 @@ function baysOf(p: {
       view.squads.filter((s) => (s.side === side) === own),
       roster,
     );
-  // Friends get up again: no skull stands over them.
+  // A skull stands only over beasts: people get up again, friends all the more.
   const beaten = fell(false);
   const foes: Bay = {
     ...{ count: beaten, sign: "" },
-    ...(spoils?.duel
+    ...(spoils?.duel || arePeople(view, side, roster)
       ? { art: sign("nav-battles"), about: "подолано" }
       : { art: sign("skull"), about: word(beaten, ["ворог", "вороги", "ворогів"]) }),
   };
   const long: Bay = { art: sign("time"), count: 0, text: time(view.tick * p.tickSeconds), sign: "", about: "бій" };
-  // Nothing was at stake: how many have fallen on both sides, and how long it took.
+  // Nothing was at stake: how many were beaten, how many of the own still stand, and how long it took.
   if (!spoils) {
-    const own = fell(true);
-    const about = word(own, ["свій", "свої", "своїх"]);
-    const cost: Bay = { art: sign("loss"), count: own, sign: "−", about, tone: "bad" };
+    const all = sent(
+      view.squads.filter((s) => s.side === side),
+      roster,
+    );
+    const cost: Bay = { art: sign("loss"), count: all - fell(true), sign: "", about: "на ногах" };
     return p.gift && sum(p.gift.loot) > 0 ? [...goods(p.gift.loot, "+"), foes, cost] : [foes, cost, long];
   }
   const joined = Object.entries(spoils.joined).sort((a, b) => b[1] - a[1]);
@@ -275,7 +288,7 @@ function baysOf(p: {
     ...won.slice(0, 5),
     ...goods(spoils.taken ?? {}, "−").slice(0, 2),
     lost > 0
-      ? { art: sign("loss"), count: lost, sign: "−", about: "полягло", tone: "bad" }
+      ? { art: sign("loss"), count: lost, sign: "−", about: "втрачено", tone: "bad" }
       : { art: sign("loss"), count: 0, text: "0", sign: "", about: "усі живі" },
   ];
   // A poor battle has its count too.

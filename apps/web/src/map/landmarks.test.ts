@@ -55,6 +55,17 @@ describe("sights of the city", () => {
     expect(rankOf("museum")).toBeGreaterThan(rankOf("art"));
   });
 
+  it("are a castle by name, not every old wall", () => {
+    const list = landmarksOf([
+      poi("Високий замок", "castle", "ruins"),
+      poi("Житловий будинок XIX ст.", "castle", "ruins"),
+      poi("Рештки Вежі мулярів", "castle", "ruins"),
+      poi("Палац Потоцьких", "castle", "castle"),
+    ]);
+    expect(list.map((l) => l.kind)).toEqual(["castle", "ruins", "ruins", "castle"]);
+    expect(rankOf("ruins")).toBeLessThan(rankOf("museum"));
+  });
+
   it("decline a man's surname after his name and nobody else's", () => {
     for (const [on, ought] of [
       ["Тарасу Шевченко", "Тарасу Шевченку"],

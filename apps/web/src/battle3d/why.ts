@@ -50,10 +50,11 @@ export function whyLost(
   if (fled.length * 2 >= own.length) {
     const n = fled.length;
     const many = `${n} ${squadsWord(n)} ${ranWord(n)}, а не ${fellWord(n)}`;
-    return [
-      what,
-      `${many}: дух падає від ударів у бік і втечі сусідів. Тримай загони поруч, а тих, хто тікає, збирай героєм.`,
-    ];
+    // Only a hero gathers those who run.
+    const next = own.some((s) => s.hero)
+      ? "Тримай загони поруч, а тих, хто тікає, збирай героєм."
+      : "Тримай загони поруч. З героєм їх можна було б зібрати.";
+    return [what, `${many}: дух падає від ударів у бік і втечі сусідів. ${next}`];
   }
   if (points * 10 >= cap * 8) {
     return [what, "Загони билися майже без наказів. Веди їх: удар у бік чи в спину б'є значно дужче."];

@@ -1,6 +1,6 @@
 import type { NearbyObjectView, PublicCastleView, WildView } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
-import { around, cardsOf, goalOf } from "./around";
+import { around, cardsOf, goalOf, sourceOf } from "./around";
 
 const here = { lat: 50.62, lng: 26.25 };
 const lair = (id: string, dLat: number, level = 1): NearbyObjectView => ({
@@ -38,6 +38,29 @@ describe("what is around the player", () => {
     expect(list.map((a) => a.key)).toEqual(["band:near", "lair:b", "place:c", "band:far", "lair:a"]);
     expect(list.map((a) => a.open)).toEqual([true, true, false, false, false]);
     expect(list.at(-1)).toMatchObject({ title: "Засідка: Щуролов", mark: "III", href: "#/battles/lair/a" });
+  });
+
+  it("leads to the closest place that has what a house lacks", () => {
+    const mill = (id: string, dLat: number, handful?: object) =>
+      ({ ...lair(id, dLat), kind: "sawmill", ...(handful ? { handful } : {}) }) as NearbyObjectView;
+    const chest = { ...lair("chest", 0.001), kind: "chest" } as NearbyObjectView;
+    const list = around(
+      here,
+      null,
+      [
+        chest,
+        lair("den", 0.0005),
+        mill("empty", 0.002),
+        mill("far", 0.01, { wood: 1 }),
+        mill("near", 0.004, { wood: 1 }),
+      ],
+      [],
+    );
+    expect(sourceOf(["wood"], list)?.key).toBe("place:near");
+    // Nobody around hands out crystals: a chest may have them, and when there is none, the loot of a lair.
+    expect(sourceOf(["crystal"], list)?.key).toBe("chest:chest");
+    expect(sourceOf(["crystal"], around(here, null, [lair("den", 0.0005)], []))?.key).toBe("lair:den");
+    expect(sourceOf(["crystal"], [])).toBeNull();
   });
 
   it("knows which way to go, by the compass", () => {
