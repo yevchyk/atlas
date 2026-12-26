@@ -16,6 +16,16 @@ export const workNames: Record<Work["what"], string> = {
 
 const span = (minutes: number) => duration(minutes * 60_000);
 
+/** The castle may go to another place: from what moment on, and the way to choose where. */
+export interface Move {
+  from: number;
+  go: () => void;
+}
+
+/** After what day the castle may move again; nothing when it may now. */
+export const movesAfter = (move: Move, now: number): string | null =>
+  move.from > now ? new Date(move.from).toLocaleDateString("uk-UA", { day: "numeric", month: "long" }) : null;
+
 /** Why a work waits, or what it brings when nothing is in its way. */
 export function workLine(work: Work, now: number): string | null {
   const { stop } = work;
@@ -61,6 +71,7 @@ export function HousePanel(p: {
   /** What the castle is called; the hall is where it gets another name. */
   title?: string | undefined;
   onNaming?: (() => void) | undefined;
+  move?: Move | undefined;
   onChoose: (id: string) => void;
   onClose: () => void;
 }) {
@@ -74,6 +85,7 @@ export function HousePanel(p: {
   const lack: readonly ResourceId[] = work?.stop?.why === "lack" ? work.stop.of : [];
   const men = menAt(house);
   const hall = house.id === "town-hall" && house.level > 0;
+  const later = p.move ? movesAfter(p.move, now) : null;
 
   return (
     <section ref={root} className="hp" tabIndex={-1} aria-label={house.name}>
@@ -215,6 +227,18 @@ export function HousePanel(p: {
           </p>
           <button type="button" className="fb-quiet" onClick={p.onNaming}>
             Назвати
+          </button>
+        </div>
+      )}
+      {hall && more && p.move && (
+        <div className="hp-row">
+          <Icon name="walk" size={24} />
+          <p>
+            <b>Переїзд</b>
+            <small>{later ? `можна після ${later}` : "замок стане там, де обереш"}</small>
+          </p>
+          <button type="button" className="fb-quiet" disabled={p.busy || later !== null} onClick={p.move.go}>
+            Перенести
           </button>
         </div>
       )}

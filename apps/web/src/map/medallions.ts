@@ -82,7 +82,7 @@ export function showBoth(map: MapLibreMap, a: LatLng, b: LatLng): void {
   map.fitBounds([west, south, east, north], { padding: 56, maxZoom: 16.4, pitch: map.getPitch(), duration: 900 });
 }
 
-export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): void {
+export function addWay(map: MapLibreMap): void {
   map.addSource(WAY, { type: "geojson", data: nowhere });
   map.addLayer({
     id: WAY,
@@ -91,6 +91,10 @@ export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): 
     layout: { "line-cap": "round" },
     paint: { "line-color": "#ffd98a", "line-width": 5, "line-dasharray": [0.1, 2.2], "line-opacity": 0.95 },
   });
+}
+
+export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): void {
+  addWay(map);
   map.addSource(SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({
     id: SOURCE,

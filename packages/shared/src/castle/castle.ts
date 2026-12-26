@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { idSchema, rarityIds, resourceIdSchema } from "../content/schemas";
 import { WORLD_CELL_RESOLUTION } from "../geo/cells";
+import type { LatLng } from "../geo/geo";
 
 /** Sieges (issue C8): who may besiege, from how far, and what the siege engines cost. */
 export const siegeRulesSchema = z.object({
@@ -60,6 +61,10 @@ export const castleRulesSchema = z
     minDistanceMeters: z.number().min(0).max(10_000),
     /** A castle moves at most once in this many days. */
     relocateCooldownDays: z.number().min(0),
+    /** Whoever has not liked the first place moves without waiting. */
+    firstMoveFree: z.boolean(),
+    /** Places a player chooses from when a castle is founded or moved, a walk away from one another. */
+    sites: z.object({ offered: z.number().int().min(1).max(8), apartMeters: z.number().min(0).max(1000) }).strict(),
     /**
      * Other players see the castle at an allowed point of the coarser cell at this H3 resolution that
      * contains the owner's cell, never at the owner's address. 8 ≈ 0.7 km².
@@ -134,6 +139,11 @@ export interface CastleView {
   relocateAfter: string;
 }
 
+/** GET /castle/sites: where a castle may stand for everyone to see it, when it is founded from here. */
+export interface CastleSitesView {
+  sites: LatLng[];
+}
+
 /** Someone else's castle: only the public point, nothing about the owner's real location. */
 export interface PublicCastleView {
   id: string;
@@ -146,7 +156,11 @@ export interface PublicCastleView {
   mine: boolean;
 }
 
-/** When a castle placed at `placedAt` may move again. */
-export function relocateAfter(placedAt: number, rules: Pick<CastleRules, "relocateCooldownDays">): number {
-  return placedAt + rules.relocateCooldownDays * 86_400_000;
+/** When a castle placed at `placedAt` may move again, after it has moved so many times. */
+export function relocateAfter(
+  placedAt: number,
+  moves: number,
+  rules: Pick<CastleRules, "relocateCooldownDays" | "firstMoveFree">,
+): number {
+  return moves === 0 && rules.firstMoveFree ? placedAt : placedAt + rules.relocateCooldownDays * 86_400_000;
 }

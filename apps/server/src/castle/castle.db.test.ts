@@ -55,7 +55,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("castles (needs TEST_DA
     expect({ lat: castle.lat, lng: castle.lng }).not.toEqual(schaan);
     expect(await forbiddenZonesAt(db.pool, castle)).toEqual([]);
     expect(await getCastle(db.pool, player)).toEqual(castle);
-    expect(castle.relocateAfter).toBe(new Date(T0 + rules.relocateCooldownDays * DAY).toISOString());
+    // The first move is free.
+    expect(castle.relocateAfter).toBe(new Date(T0).toISOString());
   }, 60_000);
 
   it("needs the player there now", async () => {
@@ -84,12 +85,14 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("castles (needs TEST_DA
     for (const other of near) expect(distanceMeters(neighbour, other)).toBeGreaterThan(rules.minDistanceMeters * 0.99);
   }, 60_000);
 
-  it("moves only after the cooldown, keeping the faction", async () => {
+  it("moves once at will and then only after the cooldown, keeping the faction", async () => {
     const player = await newPlayer("Кочівник", vaduz);
     const placed = await placeCastle(db.pool, player, vaduz, "aether-forge", T0);
     await savePlayerCell(db.pool, player, triesen, "gps");
-    await expectError(relocateCastle(db.pool, player, triesen, T0 + DAY), "relocate_cooldown");
-    const later = T0 + rules.relocateCooldownDays * DAY;
+    const first = await relocateCastle(db.pool, player, triesen, T0 + DAY);
+    expect(first.relocateAfter).toBe(new Date(T0 + DAY + rules.relocateCooldownDays * DAY).toISOString());
+    await expectError(relocateCastle(db.pool, player, triesen, T0 + 2 * DAY), "relocate_cooldown");
+    const later = T0 + DAY + rules.relocateCooldownDays * DAY;
     const moved = await relocateCastle(db.pool, player, triesen, later);
     expect(moved.id).toBe(placed.id);
     expect(moved.faction).toBe("aether-forge");

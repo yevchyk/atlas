@@ -14,7 +14,7 @@ import { ChosenHouse, type Household } from "./ChosenHouse";
 import { Decor, firstPlace } from "./Decor";
 import { type Doings, take } from "./doings";
 import { GuestList } from "./GuestList";
-import { workNames } from "./HousePanel";
+import { type Move, workNames } from "./HousePanel";
 import { Naming } from "./Naming";
 import { useNow } from "./now";
 import { broughtBy, newGuests, onTable, rememberGuests, whoCame } from "./presents";
@@ -54,6 +54,7 @@ export interface CastleTownProps extends Household, Doings {
   /** What the castle is called, and what to do with another name for it. */
   title?: string;
   onName?: (name: string) => void;
+  move?: Move | undefined;
 }
 
 const nothing: ReadonlyArray<string | null> = [];

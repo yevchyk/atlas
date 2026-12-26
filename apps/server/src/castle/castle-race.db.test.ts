@@ -8,7 +8,7 @@ import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/
 import { runTogether } from "../test/run-together";
 import { getCastleBuildings } from "./buildings";
 import { loadCastleRules } from "./config";
-import { getCastle, placeCastle } from "./service";
+import { castleSites, getCastle, placeCastle, relocateCastle } from "./service";
 
 /** The error codes of the refused calls. */
 const refusals = (results: PromiseSettledResult<unknown>[]) =>
@@ -77,6 +77,35 @@ describe.skipIf(!hasTestDatabase)("castle requests in parallel (needs TEST_DATAB
       });
     }
     expect(full).toMatchObject({ code: "too_close" });
+  });
+
+  it("moves a castle once when it is asked to in two places at once", async () => {
+    const at = { lat: 50.35, lng: 30.5 };
+    const player = await newPlayer("Кочівник", at);
+    const before = await placeCastle(db.pool, player, at, "iron-guild");
+    const { sites } = await castleSites(db.pool, player, at);
+    const [a, b] = sites as [CastleView, CastleView];
+    const results = await runTogether(
+      db,
+      "castles",
+      [a, b].map((site) => () => relocateCastle(db.pool, player, at, undefined, site)),
+    );
+    expect(refusals(results)).toEqual(["relocate_cooldown"]);
+    const moved = results.flatMap((r) => (r.status === "fulfilled" ? [r.value as CastleView] : []));
+    expect(moved).toEqual([await getCastle(db.pool, player)]);
+    expect(distanceMeters(before, moved[0] as CastleView)).toBeGreaterThan(rules.sites.apartMeters * 0.99);
+  });
+
+  it("lets nobody run from a siege", async () => {
+    const at = { lat: 50.4, lng: 30.5 };
+    const owner = await newPlayer("Обложений", at);
+    const castle = await placeCastle(db.pool, owner, at, "iron-guild");
+    const attacker = await newPlayer("Облога", castle);
+    await changeWallet(db.pool, attacker, { gold: 100_000, wood: 1000, ore: 1000 }, { reason: "dev_grant" });
+    await startSiege(db.pool, attacker, castle.id);
+    const { sites } = await castleSites(db.pool, owner, at);
+    await expect(relocateCastle(db.pool, owner, at, undefined, sites[0])).rejects.toMatchObject({ code: "besieged" });
+    expect(await getCastle(db.pool, owner)).toEqual(castle);
   });
 
   it("lets one attacker in when three besiege a castle together, and only that one pays", async () => {

@@ -1,4 +1,4 @@
-import type { ArmyView, Balances, CastleBuildingsView, CastleView } from "@atlas/shared";
+import type { ArmyView, Balances, CastleBuildingsView } from "@atlas/shared";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../battle3d/icons";
@@ -6,6 +6,7 @@ import { nations } from "../battle3d/words";
 import { type Hour, hours } from "../town3d/hour";
 import { ChosenHouse } from "./ChosenHouse";
 import type { Doings } from "./doings";
+import { type Move, movesAfter } from "./HousePanel";
 import { HouseRows } from "./HouseRows";
 import { useKnown } from "./known";
 import { useNow } from "./now";
@@ -19,7 +20,7 @@ const day = (iso: string) =>
 const hourNames: Record<Hour, string> = { morning: "Ранок", day: "День", evening: "Вечір", night: "Ніч" };
 
 export interface LedgerProps extends Doings {
-  castle: CastleView;
+  move?: Move | undefined;
   army: Pick<ArmyView, "nation" | "dwellings">;
   view: CastleBuildingsView;
   /** Client time when `view` came from the server. */
@@ -47,6 +48,7 @@ export function Ledger(p: LedgerProps) {
   );
   const house = yard.find((h) => h.id === chosen);
   const root = useRef<HTMLDivElement>(null);
+  const later = p.move ? movesAfter(p.move, now) : null;
   const still = (iso: string | null) => iso && Date.parse(iso) > now && day(iso);
   const [weak, safe] = [still(view.siege.debuffUntil), still(view.siege.shieldUntil)];
 
@@ -106,9 +108,16 @@ export function Ledger(p: LedgerProps) {
           <Icon name="bird" size={24} />
           Облетіти місто
         </button>
+        {p.move && !later && (
+          <button type="button" className="fb-quiet" onClick={p.move.go}>
+            <Icon name="walk" size={24} />
+            Перенести замок
+          </button>
+        )}
         <p className="fb-hint">
-          {army.nation && `${nations[army.nation]}. `}Перенести замок можна після{" "}
-          {new Date(p.castle.relocateAfter).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}.
+          {[army.nation && nations[army.nation], later && `Перенести замок можна після ${later}`]
+            .filter(Boolean)
+            .join(". ")}
         </p>
       </section>
 

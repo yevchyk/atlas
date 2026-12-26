@@ -82,6 +82,8 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
   const [hour, setHour] = useHour();
   /** The town was opened for a flight round it. */
   const [flight, setFlight] = useState(false);
+  /** The owner looks for another place for the castle. */
+  const [moving, setMoving] = useState(false);
   const showList = (list: boolean) => {
     setAsList(list);
     try {
@@ -199,7 +201,8 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
   };
   const { castle, view, army } = data ?? {};
   const town = castle && view && army && !asList;
-  const ledger = castle && view && army && asList ? { castle, view, army } : null;
+  const ledger = castle && view && army && asList && !moving ? { view, army } : null;
+  const move = castle ? { from: Date.parse(castle.relocateAfter), go: () => setMoving(true) } : undefined;
   const opening = !data && !message && !asList;
 
   return (
@@ -207,7 +210,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
       {hired && <NewHero {...hired} kind={creatureName(hired.card.creatureId)} onClose={() => setHired(null)} />}
       <HallHead
         page="castle"
-        {...(town || opening ? { title: null } : {})}
+        {...(town || opening || moving ? { title: null } : {})}
         admin={admin}
         heading="h1"
         wallet={<Wallet balances={balances} />}
@@ -219,7 +222,18 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
         }}
       />
       {opening && gate}
-      {town ? (
+      {castle && moving ? (
+        <PlaceCastle
+          moving={castle}
+          onClose={() => setMoving(false)}
+          onPlaced={() => {
+            tell({ sign: <img src={placeOf("castle") ?? ""} alt="" />, say: "Замок на новому місці" });
+            load()
+              .catch((error: unknown) => setMessage(troubleText(error)))
+              .finally(() => setMoving(false));
+          }}
+        />
+      ) : town ? (
         <Suspense fallback={gate}>
           <CastleTown
             name={castle.id}
@@ -238,6 +252,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
             owner={owner}
             invitation={inviteTo(castle.id, window.location)}
             title={castle.name}
+            move={move}
             // The new name appears over the town by itself: no words.
             onName={(name) => void run(() => api("/castle/name", { method: "PUT", body: { name } }))}
             onWalls={toWalls}
@@ -248,14 +263,16 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
             onFail={() => setAsList(true)}
           />
         </Suspense>
-      ) : opening ? null : (
+      ) : opening ? null : data && !castle ? (
+        <PlaceCastle onPlaced={reload} />
+      ) : (
         <div className="fb-hall-body">
           {!data && (message ? <Alarm text={message} onRetry={again} /> : <p role="status">Заходимо у двір…</p>)}
-          {data && !castle && <PlaceCastle onPlaced={reload} />}
           {data && ledger && (
             <Suspense fallback={<p role="status">Заходимо у двір…</p>}>
               <Ledger
                 {...ledger}
+                move={move}
                 receivedAt={data.receivedAt}
                 balances={balances}
                 busy={busy}

@@ -32,7 +32,10 @@ describe("castle helpers", () => {
     expect(cellOf(cellCenter(cell), rules.publicResolution)).toBe(parent);
   });
 
-  it("allows a move after the cooldown", () => {
-    expect(relocateAfter(0, { relocateCooldownDays: 30 })).toBe(30 * 86_400_000);
+  it("allows the first move at once and the next ones after the cooldown", () => {
+    const month = { relocateCooldownDays: 30, firstMoveFree: true };
+    expect(relocateAfter(0, 0, month)).toBe(0);
+    expect(relocateAfter(0, 1, month)).toBe(30 * 86_400_000);
+    expect(relocateAfter(0, 0, { ...month, firstMoveFree: false })).toBe(30 * 86_400_000);
   });
 });

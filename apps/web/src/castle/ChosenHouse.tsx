@@ -6,7 +6,7 @@ import { sceneOf } from "../ui/art";
 import { Sheet } from "../ui/Sheet";
 import { Comers } from "./Comers";
 import { type Doings, order, take } from "./doings";
-import { HousePanel } from "./HousePanel";
+import { HousePanel, type Move } from "./HousePanel";
 import { Market } from "./Market";
 import { Recruits } from "./Recruits";
 import type { YardHouse } from "./yard";
@@ -35,6 +35,7 @@ export function ChosenHouse(
     /** What the castle is called, and the way to another name. */
     title?: string | undefined;
     onNaming?: (() => void) | undefined;
+    move?: Move | undefined;
   },
 ) {
   const { house, view, known, doings, busy } = p;
@@ -72,6 +73,7 @@ export function ChosenHouse(
         onChoose={p.onChoose}
         title={p.title}
         onNaming={p.onNaming}
+        move={p.move}
         onClose={() => p.onChoose(null)}
       />
       {inside && view && (

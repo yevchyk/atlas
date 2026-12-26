@@ -39,6 +39,8 @@ export interface GameMapProps {
   follow?: boolean;
   /** Degrees the eye leans to the horizon; the city stands up when it is above zero. */
   pitch?: number;
+  /** Looked at once and left: the map of the game does not begin where this one has ended. */
+  fleeting?: boolean;
 }
 
 const EQUATOR = 40_075_016.686;
@@ -72,7 +74,7 @@ export function GameMap(p: GameMapProps) {
   useEffect(() => {
     if (!container.current) return;
     try {
-      const before = recall(center, pitch);
+      const before = p.fleeting ? null : recall(center, pitch);
       const instance = new MapLibreMap({
         container: container.current,
         style: dressed(),
@@ -119,7 +121,7 @@ export function GameMap(p: GameMapProps) {
         m.current?.remove();
         m.current = null;
       }
-      if (map.current) remember(map.current);
+      if (map.current && !p.fleeting) remember(map.current);
       map.current?.remove();
       map.current = null;
     };

@@ -4,6 +4,8 @@
   "nations": { "volnytsia": "grove-wardens", "kniazivstvo": "grove-wardens", "zona": "iron-guild" },
   "minDistanceMeters": 160,
   "relocateCooldownDays": 30,
+  "firstMoveFree": true,
+  "sites": { "offered": 5, "apartMeters": 220 },
   "publicResolution": 8,
   "presence": { "maxLocationAgeMinutes": 5, "placeMaxCellSteps": 0 },
   "startingBuildings": { "town-hall": 1 },

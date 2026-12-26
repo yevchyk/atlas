@@ -1,4 +1,4 @@
-import type { CastleBuildingsView, CastleView, DwellingView } from "@atlas/shared";
+import type { CastleBuildingsView, DwellingView } from "@atlas/shared";
 import { useMemo, useState } from "react";
 import { creatureName } from "../castle/creatures";
 import { Ledger } from "../castle/Ledger";
@@ -8,18 +8,10 @@ import { InFrame } from "./InFrame";
 const HOUR = 3_600_000;
 
 /** A grove castle in the middle of things: a storage going up, a dwelling with cards to recruit, a market. */
-function fixture(now: number): { castle: CastleView; view: CastleBuildingsView } {
+function fixture(now: number): { movesFrom: number; view: CastleBuildingsView } {
   const at = (ms: number) => new Date(now + ms).toISOString();
   return {
-    castle: {
-      id: "fixture-castle",
-      name: "Вишневий Хутір",
-      faction: "grove-wardens",
-      lat: 47.1712,
-      lng: 9.5103,
-      placedAt: at(-10 * 24 * HOUR),
-      relocateAfter: at(20 * 24 * HOUR),
-    },
+    movesFrom: now - HOUR,
     view: {
       now: at(0),
       levels: { "town-hall": 2, market: 1, "grove-dwelling-1": 1 },
@@ -155,7 +147,7 @@ export function CastleScreenModule() {
           </header>
           <div className="fb-hall-body">
             <Ledger
-              castle={data.castle}
+              move={{ from: data.movesFrom, go: () => setMessage("(фікстура) Перенести замок") }}
               army={{ nation: "volnytsia", dwellings }}
               view={data.view}
               receivedAt={receivedAt}

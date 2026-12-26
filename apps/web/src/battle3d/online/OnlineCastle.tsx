@@ -60,16 +60,11 @@ export function OnlineCastle({
     setBusy(false);
   };
 
+  if (none) return <PlaceCastle onPlaced={load} />;
   if (!fort) {
     return (
       <div className="fb-hall-body">
-        {none ? (
-          <PlaceCastle onPlaced={load} />
-        ) : said ? (
-          <Alarm text={said} onRetry={load} />
-        ) : (
-          <p>Міряємо двір довкола замку…</p>
-        )}
+        {said ? <Alarm text={said} onRetry={load} /> : <p>Міряємо двір довкола замку…</p>}
       </div>
     );
   }

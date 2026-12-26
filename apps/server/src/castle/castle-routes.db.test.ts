@@ -1,4 +1,4 @@
-import { cellCenter, cellOf, parentCell } from "@atlas/shared";
+import { cellCenter, cellOf, distanceMeters, parentCell } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -36,8 +36,8 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
     await db?.drop();
   });
 
-  /** A logged-in player standing at a fresh spot (far from every other castle). */
-  const newPlayer = async (name: string) => {
+  /** A logged-in player standing at a fresh spot (far from every other castle), or where they are told to. */
+  const newPlayer = async (name: string, there?: { lat: number; lng: number }) => {
     const { rows } = await db.pool.query<{ id: string }>(
       "INSERT INTO players (name, level) VALUES ($1, 5) RETURNING id",
       [name],
@@ -45,7 +45,7 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
     const id = rows[0]?.id as string;
     await listCards(db.pool, id);
     lng += 0.05;
-    const at = { lat: 50.45, lng };
+    const at = there ?? { lat: 50.45, lng };
     await savePlayerCell(db.pool, id, at, "gps");
     const token = await createSession(db.pool, id);
     const call = (method: "GET" | "POST" | "PUT", url: string, payload?: object): Promise<LightMyRequestResponse> =>
@@ -78,6 +78,8 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
         ["POST", "/castle", { lat: "north", lng: 30.1, faction: "iron-guild" }],
         ["POST", "/castle/relocate", { lat: 50.45 }],
         ["POST", "/castle/relocate", { lat: 50.45, lng: 181 }],
+        ["POST", "/castle", { lat: 50.45, lng: 30.1, site: { lat: 50.45 } }],
+        ["GET", "/castle/sites?lat=50.45", undefined],
         ["GET", "/castles?lat=50.45", undefined],
         ["GET", "/castles?lat=50.45&lng=30.1&radius=5001", undefined],
         ["GET", "/castles?lat=50.45&lng=30.1&radius=-1", undefined],
@@ -125,6 +127,61 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
     });
   });
 
+  describe("places to choose from", () => {
+    type Point = { lat: number; lng: number };
+    const sitesOf = async (player: { at: Point; call: Awaited<ReturnType<typeof newPlayer>>["call"] }) => {
+      const response = await player.call("GET", `/castle/sites?lat=${player.at.lat}&lng=${player.at.lng}`);
+      expect(response.statusCode).toBe(200);
+      return response.json().sites as Point[];
+    };
+    const { sites: rule, minDistanceMeters, publicResolution } = loadCastleRules();
+
+    it("are a walk away from one another, the same however often one asks, and none is the player's own", async () => {
+      const player = await newPlayer("Вибагливий");
+      const sites = await sitesOf(player);
+      expect(sites.length).toBeGreaterThan(1);
+      expect(sites.length).toBeLessThanOrEqual(rule.offered);
+      for (const [i, a] of sites.entries()) {
+        expect(cellOf(a, publicResolution)).toBe(cellOf(player.at, publicResolution));
+        for (const b of sites.slice(i + 1)) expect(distanceMeters(a, b)).toBeGreaterThanOrEqual(rule.apartMeters);
+      }
+      expect(await sitesOf(player)).toEqual(sites);
+
+      // Somebody's door is not to be had by asking for it.
+      const door = await player.call("POST", "/castle", { ...player.at, faction: "iron-guild", site: player.at });
+      expect(door.statusCode).toBe(409);
+      expect(door.json()).toMatchObject({ error: "site_gone" });
+
+      const site = sites.at(-1) as Point;
+      const placed = await player.call("POST", "/castle", { ...player.at, faction: "iron-guild", site });
+      expect(placed.statusCode).toBe(201);
+      expect(distanceMeters(placed.json().castle, site)).toBeLessThan(1);
+    });
+
+    it("are not offered where somebody else has settled meanwhile", async () => {
+      const first = await newPlayer("Швидкий");
+      const [site] = (await sitesOf(first)) as [Point];
+      const second = await newPlayer("Повільний", first.at);
+      const before = await sitesOf(second);
+      await placeCastle(db.pool, first.id, first.at, "iron-guild", undefined, site);
+      for (const p of await sitesOf(second)) expect(distanceMeters(p, site)).toBeGreaterThan(minDistanceMeters * 0.99);
+      const taken = before.find((p) => distanceMeters(p, site) < minDistanceMeters * 0.99);
+      if (!taken) return;
+      const late = await second.call("POST", "/castle", { ...second.at, faction: "iron-guild", site: taken });
+      expect(late.json()).toMatchObject({ error: "site_gone" });
+    });
+
+    it("to move to are others than the one the castle stands at", async () => {
+      const player = await castleOwner("Мандрівник", { ageDays: 1 });
+      const { castle } = (await player.call("GET", "/castle")).json();
+      const sites = await sitesOf(player);
+      for (const p of sites) expect(distanceMeters(p, castle)).toBeGreaterThanOrEqual(rule.apartMeters);
+      const moved = await player.call("POST", "/castle/relocate", { ...player.at, site: sites[0] });
+      expect(moved.statusCode).toBe(200);
+      expect(distanceMeters(moved.json().castle, sites[0] as Point)).toBeLessThan(1);
+    });
+  });
+
   describe("the game's refusals reach the client with their code and details", () => {
     it("no castle yet: 404 no_castle everywhere a castle is needed", async () => {
       const { call } = await newPlayer("Без замку");
@@ -164,9 +221,16 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
       expect(again.json()).toMatchObject({ error: "castle_exists" });
     });
 
-    it("relocating too soon: 409 with the moment it becomes possible", async () => {
+    it("relocating: the first move is free, the next one is a 409 with the moment it becomes possible", async () => {
       const { at, call } = await castleOwner("Непосида", { ageDays: 1 });
+      const first = await call("POST", "/castle/relocate", at);
+      expect(first.statusCode).toBe(200);
       const { castle } = (await call("GET", "/castle")).json();
+      expect(castle).toEqual(first.json().castle);
+      expect(Date.parse(castle.relocateAfter)).toBeGreaterThan(Date.now());
+      expect((await call("GET", `/castle/sites?lat=${at.lat}&lng=${at.lng}`)).json()).toMatchObject({
+        error: "relocate_cooldown",
+      });
       const response = await call("POST", "/castle/relocate", at);
       expect(response.statusCode).toBe(409);
       expect(response.json()).toEqual({

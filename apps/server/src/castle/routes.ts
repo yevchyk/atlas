@@ -20,11 +20,12 @@ import { loadCastleRules } from "./config";
 import { countStamps, getDecor, putDecor } from "./decor";
 import { getGarrison, setGarrison } from "./garrison";
 import { nameCastle } from "./names";
-import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
+import { CastleError, castleSites, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
 import { getHost, getYard, leavePresent } from "./visits";
 
-const placeSchema = z.object({ ...pointFields, faction: z.string().min(1).optional() });
-const relocateSchema = z.object(pointFields);
+const relocateSchema = z.object({ ...pointFields, site: z.object(pointFields).optional() });
+const placeSchema = relocateSchema.extend({ faction: z.string().min(1).optional() });
+const sitesSchema = z.object(pointFields);
 const nearSchema = z.object({ ...pointFields, radius: numeric(z.number().positive().max(5000).default(2000)) });
 
 const statusOf: Record<CastleError["code"], number> = {
@@ -32,9 +33,11 @@ const statusOf: Record<CastleError["code"], number> = {
   too_far: 403,
   forbidden_zone: 409,
   too_close: 409,
+  site_gone: 409,
   castle_exists: 409,
   no_castle: 404,
   relocate_cooldown: 409,
+  besieged: 409,
   no_nation: 409,
   unknown_faction: 400,
   no_name: 400,
@@ -97,8 +100,10 @@ function sendError(reply: FastifyReply, error: unknown) {
 
 /**
  * GET /castle — my castle (null if none) and the factions a new castle can take.
- * POST /castle {lat, lng, faction?} — place it where I stand; without a faction it takes the one of my nation.
- * POST /castle/relocate {lat, lng} — move it where I stand (rarely).
+ * GET /castle/sites?lat&lng — places around where I stand to found a castle at, or to move it to.
+ * POST /castle {lat, lng, site?, faction?} — place it where I stand, at one of those; without a faction it takes the
+ *   one of my nation.
+ * POST /castle/relocate {lat, lng, site?} — move it where I stand (rarely).
  * GET /castles?lat&lng&radius — castles around, at their public points (never an owner's address).
  * GET /castles/:id/host — who sends the link to their yard: two names, for somebody who is not a player yet.
  * GET /castles/:id/yard — somebody's yard as a guest sees it: houses, the green, the table with presents.
@@ -121,6 +126,17 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     return { castle: await getCastle(pool, request.player.id), factions: loadCastleRules().factions };
   });
 
+  app.get("/castle/sites", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = sitesSchema.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
+    try {
+      return await castleSites(pool, request.player.id, parsed.data);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
   app.post("/castle", async (request, reply) => {
     if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
     const parsed = placeSchema.safeParse(request.body);
@@ -128,8 +144,8 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
       return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     }
     try {
-      const { faction, ...at } = parsed.data;
-      return reply.code(201).send({ castle: await placeCastle(pool, request.player.id, at, faction) });
+      const { faction, site, ...at } = parsed.data;
+      return reply.code(201).send({ castle: await placeCastle(pool, request.player.id, at, faction, undefined, site) });
     } catch (error) {
       return sendError(reply, error);
     }
@@ -140,7 +156,8 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     const parsed = relocateSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     try {
-      return { castle: await relocateCastle(pool, request.player.id, parsed.data) };
+      const { site, ...at } = parsed.data;
+      return { castle: await relocateCastle(pool, request.player.id, at, undefined, site) };
     } catch (error) {
       return sendError(reply, error);
     }
