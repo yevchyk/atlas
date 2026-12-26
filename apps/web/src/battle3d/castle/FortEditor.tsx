@@ -15,22 +15,22 @@ import { Icon } from "../icons";
 import { watchSays } from "../online/watch";
 import { Board } from "./Board";
 import { drawingOf, keepDrawing } from "./draft";
-import { type Side, sideOf } from "./draw";
+import { halfOf, type Side, sideOf } from "./draw";
 import { Garrison } from "./Garrison";
-import { affordable, gapsOf, groundOf, sameFort, type Tool, whyNot } from "./plan";
-import { laterNights, trialOf } from "./trial";
+import { affordable, gapsOf, groundOf, sameFort, type Tool, wayIn, whyNot } from "./plan";
+import { hordesAhead, laterNights, trialOf } from "./trial";
 import { Watch } from "./Watch";
-import { useWatchman } from "./watchman";
+import { heldOf, useWatchman } from "./watchman";
 import "../battle3d.css";
 import "./castle.css";
 
 const tools: ReadonlyArray<{ id: StructureKind; name: string; about: string }> = [
-  { id: "fence", name: "Паркан", about: "Веди пальцем довкола твердині. Будинки теж стримують ворога." },
+  { id: "fence", name: "Паркан", about: "Веди пальцем упоперек червоної стежки. Будинки теж стримують ворога." },
   { id: "gate", name: "Ворота", about: "Свої проходять, чужі мусять ламати." },
   { id: "archer-tower", name: "Вежа", about: "Стрільці б'ють на 80 метрів." },
   { id: "cannon", name: "Гармата", about: "Б'є на 120 метрів по юрбі, але рідко й не впритул." },
-  { id: "moat", name: "Рів", about: "Сповільнює тих, хто лізе крізь нього." },
-  { id: "trap", name: "Пастка", about: "Ворог бачить її лише тоді, коли вона спрацює." },
+  { id: "moat", name: "Рів", about: "Хто лізе крізь нього, грузне й лякається. Копай на червоній стежці." },
+  { id: "trap", name: "Пастка", about: "Став на червоній стежці: ворог побачить її запізно." },
 ];
 const shovel = { name: "Лопата", about: "Веди по тому, що треба прибрати." };
 const from: Record<Side, string> = {
@@ -127,6 +127,9 @@ export function FortEditor(p: {
     () => (walled ? [] : gapsOf(standing, { ground, fort, rules })),
     [walled, standing, ground, fort],
   );
+  const flies = night?.horde.squads.every(({ troop }) => known.troops[troop]?.traits.includes("flies")) ?? false;
+  const way = useMemo(() => wayIn(standing, { ground, fort, rules }, flies), [standing, ground, fort, flies]);
+  const openWay = useMemo(() => wayIn([], { ground, fort, rules }, flies), [ground, fort, flies]);
   const left = (kind: StructureKind) => limits[kind] - standing.filter((x) => x.kind === kind).length;
   const around = { known, home, night };
   const standingPlan = { ...plan, pieces: standing };
@@ -140,7 +143,7 @@ export function FortEditor(p: {
     known: dirty || !p.money ? null : (night?.odds ?? null),
   });
   const said = watch.last?.word;
-  const sure = said && (night ? said.nights >= WEEK : watchSays(said.odds).tone === "good");
+  const sure = said && (night ? heldOf(said) >= WEEK : watchSays(said.odds).tone === "good");
   // Nobody is warned of a gap they have nothing to close with, nor while the walls do their work.
   const holes = left("fence") > 0 && !sure ? gaps : [];
 
@@ -158,8 +161,13 @@ export function FortEditor(p: {
   /** Help is offered to whoever has hardly begun; after that the hand of the player is better. */
   const helps = !locked && broken === 0 && pieces.length < able.length / 2;
   const about = tools.find((t) => t.id === tool) ?? shovel;
-  const enemy = from[sideOf(fort)];
+  const enemy = from[sideOf(way, halfOf(fort, rules), rules)];
   const fighters = [...garrison, ...fort.militia].reduce((sum, s) => sum + s.count, 0);
+  /** People at home who could stand on the walls: they weigh more there than any fence. */
+  const asleep =
+    !sure &&
+    garrison.length < rules.garrison.most &&
+    Object.entries(home).some(([id, n]) => garrison.reduce((rest, s) => rest - (s.troop === id ? s.count : 0), n) > 0);
   const word = fort.besieged ? "Замок в облозі. Перебудовувати можна, коли вона скінчиться." : (p.said ?? told);
 
   return (
@@ -169,6 +177,8 @@ export function FortEditor(p: {
         ground={ground}
         pieces={standing}
         gaps={holes}
+        way={way}
+        openWay={openWay}
         tool={tool}
         locked={locked}
         onStroke={remember}
@@ -240,9 +250,10 @@ export function FortEditor(p: {
       </Board>
       <div className="fc-desk">
         <div className="fc-watch">
-          <Watch {...watch} week={night ? WEEK : 0} />
+          <Watch {...watch} hordes={night ? hordesAhead(night, WEEK) : []} />
           <button type="button" className="fb-quiet" onClick={() => setPeople(true)}>
             Залога <b>{fighters}</b>
+            {asleep && <small>свої ще сплять</small>}
           </button>
         </div>
         <div className="fc-tools" role="radiogroup" aria-label="Що ставити">
@@ -272,12 +283,6 @@ export function FortEditor(p: {
         <p className="fc-price">
           <b>{about.name}</b>
           {tool !== "erase" && p.money && <Price of={rules.cost[tool]} purse={p.purse} />}
-          {p.money && (some(cost) || some(back)) && (
-            <span>
-              <small>{some(cost) ? "разом" : "вернеться"}</small>
-              <Price of={some(cost) ? cost : back} purse={some(cost) ? p.purse : null} />
-            </span>
-          )}
         </p>
         <div className="fc-keys">
           <button
@@ -298,6 +303,8 @@ export function FortEditor(p: {
             }}
           >
             {short.length > 0 ? "Бракує" : dirty ? "Зберегти" : "Збережено"}
+            {p.money && some(cost) && <Price of={cost} purse={p.purse} />}
+            {p.money && !some(cost) && some(back) && <Price of={back} sign="+" />}
           </button>
         </div>
       </div>

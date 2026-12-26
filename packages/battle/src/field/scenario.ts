@@ -104,6 +104,7 @@ export function startScenario(
       attacker: { doctrine: scenario.attacker.doctrine, squads: squads(scenario.attacker.squads) },
       defender: { doctrine: scenario.defender.doctrine, squads: squads(scenario.defender.squads) },
       siege: isSiege(scenario),
+      ...(scenario.castle && !scenario.castle.aside ? { castle: scenario.castle } : {}),
       structures: scenario.structures.map(({ kind, side, a, b }) => (b ? { kind, side, a, b } : { kind, side, a })),
     },
     grid,

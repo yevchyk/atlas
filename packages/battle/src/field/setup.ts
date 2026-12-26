@@ -2,6 +2,7 @@ import type { BattleFormatId, FieldMap, SquadBand, StructureKind } from "@atlas/
 import { createRng } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import { type FieldGrid, nearestFree, solid } from "./grid";
+import { manWalls } from "./manning";
 import { ahead, distance, type Point } from "./math";
 import {
   type FieldBattle,
@@ -44,6 +45,8 @@ export interface FieldSetup {
   structures?: StructureSetup[];
   /** The defenders hold a castle: they wait for the enemy, and time is on their side. By default, when it has walls. */
   siege?: boolean;
+  /** The keep of that castle: its people stand before it and behind their walls. */
+  castle?: Point & { size: number };
 }
 
 export const stanceOfDoctrine = (doctrine: StrategyId): Stance =>
@@ -119,7 +122,11 @@ export function createFieldBattle(setup: FieldSetup, grid: FieldGrid, context: F
   const squads: Squad[] = [];
   for (const side of fieldSides) {
     const { doctrine, squads: list } = setup[side];
-    const places = lineUp(grid, grid.map.zones[side], list, context);
+    const { zones } = grid.map;
+    const places =
+      setup.castle && side === "defender"
+        ? manWalls(grid, setup.castle, zones, list, setup.structures ?? [], context)
+        : lineUp(grid, zones[side], list, context);
     list.forEach((s, i) => {
       const troop = troops[s.troop];
       if (!troop) throw new Error(`unknown troop "${s.troop}"`);

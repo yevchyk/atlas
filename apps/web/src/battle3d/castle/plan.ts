@@ -1,12 +1,14 @@
 import {
   type FortProblem,
   type FortView,
+  fortOnField,
   fortProblemWords,
   pieceKey,
   pieceProblem,
   prepareField,
   redrawFort,
   scenarioMap,
+  wayToKeep,
 } from "@atlas/battle/field";
 import {
   type Balances,
@@ -209,6 +211,21 @@ export function gapsOf(pieces: readonly FortPiece[], { ground, fort, rules }: Pl
     } else gaps.push({ x: end.x, y: end.y });
   }
   return gaps;
+}
+
+/**
+ * The way the enemy takes to the keep: on foot round the houses and past the walls that stand, or `over` all of
+ * them on wings. From the edge of the field to the keep, in squares of the plan.
+ */
+export function wayIn(pieces: readonly FortPiece[], { ground, fort, rules }: Place, over: boolean): GridPoint[] {
+  const { castle } = fort;
+  const from = ground.map.zones.attacker;
+  const way = over ? [] : wayToKeep(ground, from, castle, fortOnField(pieces, castle, rules));
+  const square = (n: number) => n / rules.step + rules.cells / 2;
+  return (way.length > 1 ? way : [from, castle]).map((p) => ({
+    x: square(p.x - castle.x),
+    y: square(p.y - castle.y),
+  }));
 }
 
 /** The level of the town hall that lets the first piece of a kind be put up. */

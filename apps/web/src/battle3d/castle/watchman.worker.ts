@@ -3,7 +3,7 @@ import type { FieldMap, FieldScenario } from "@atlas/shared";
 
 type Odds = NightPlan["odds"];
 
-/** What the watchman is asked: does the castle hold against this night, and for how many nights after it? */
+/** What the watchman is asked: does the castle hold against this night, and against each of the nights after it? */
 export interface Question {
   id: number;
   map: FieldMap;
@@ -18,8 +18,8 @@ export interface Question {
 export interface Answer {
   id: number;
   odds: Odds;
-  /** Nights in a row he is sure of. */
-  nights: number;
+  /** Which of the nights he is sure of, tonight first: those he has counted so far. */
+  nights: boolean[];
   done: boolean;
 }
 
@@ -49,14 +49,14 @@ self.onmessage = async ({ data }: MessageEvent<Question>) => {
   const held = known ? known.held : await patiently(id, rehearse(map, tonight, context, tries));
   if (held === null) return;
   const odds = known ?? { held, tries };
-  let nights = odds.held === odds.tries ? 1 : 0;
+  const nights = [odds.held === odds.tries];
   const say = (done: boolean) => self.postMessage({ id, odds, nights, done } satisfies Answer);
-  for (const night of nights > 0 ? later : []) {
+  // One weak night does not end the count: the next horde may be of another kind, and these walls enough for it.
+  for (const night of later) {
     say(false);
     const sure = await patiently(id, rehearse(map, night, context, SURE, 1));
     if (sure === null) return;
-    if (sure < SURE) break;
-    nights += 1;
+    nights.push(sure === SURE);
   }
   say(true);
 };

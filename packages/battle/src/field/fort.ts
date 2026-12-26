@@ -32,6 +32,7 @@ import { approach } from "./ground";
 import { clamp, distance, div, type Point } from "./math";
 import type { StructureSetup } from "./setup";
 import type { FieldSide } from "./types";
+import { stepsAlong, wayToKeep } from "./way";
 
 /** The player's own castle: where its pieces may stand, and a sensible fort for those who do not want to draw. */
 
@@ -120,6 +121,9 @@ const middleOf = (piece: FortPiece, keep: Point, rules: FortRules): Point => {
   return b ? { x: div(a.x + b.x, 2), y: div(a.y + b.y, 2) } : a;
 };
 
+/** Somebody squeezes through past the corner of a house when so many squares of a line are open ground. */
+const SLIT = 2;
+
 /** Whether one piece may stand where it is, whatever else there is. Null means yes. */
 export function pieceProblem(grid: FieldGrid, piece: FortPiece, keep: Point, rules: FortRules): FortProblem | null {
   const { kind, x, y, dir } = piece;
@@ -133,10 +137,17 @@ export function pieceProblem(grid: FieldGrid, piece: FortPiece, keep: Point, rul
   if (Math.abs(at.x - keep.x) < reach && Math.abs(at.y - keep.y) < reach) return "keep";
   if (at.x < 0 || at.y < 0 || at.x >= grid.map.size || at.y >= grid.map.size) return "outside";
   const under = grid.ground[cellAt(grid, at)];
-  if (under === ground.water) return "water";
+  if (under !== ground.water && under !== ground.building) return null;
+  if (wall) {
+    const { a, b = a } = pieceOnField(piece, keep, rules);
+    let open = 0;
+    alongLine(grid.n, [a.x, a.y, b.x, b.y], wallReach, (c) => {
+      if (!solid(grid, c)) open += 1;
+    });
+    if (open >= SLIT) return null;
+  }
   // A house is a wall already.
-  if (under === ground.building) return "house";
-  return null;
+  return under === ground.water ? "water" : "house";
 }
 
 /**
@@ -216,8 +227,9 @@ export function fortProblem(
 }
 
 /**
- * A ready fort: a wall around the keep with a gate towards the enemy, towers at its corners. What the limits
- * do not allow stays open on the far side. Lines that houses already block are left to the houses.
+ * A ready fort: a wall around the keep with a gate on the way the enemy comes, towers at its corners and traps on
+ * that way. What the limits do not allow stays open on the far side. Lines that houses already block are left to
+ * the houses.
  */
 export function readyFort(
   grid: FieldGrid,
@@ -235,42 +247,56 @@ export function readyFort(
     lines.push({ kind: "fence", x: i, y: low, dir: "h" }, { kind: "fence", x: i, y: high, dir: "h" });
     lines.push({ kind: "fence", x: low, y: i, dir: "v" }, { kind: "fence", x: high, y: i, dir: "v" });
   }
-  const far = (p: FortPiece) => distance(middleOf(p, keep, rules), attackers);
+  // Streets lead the enemy round the houses, so it seldom comes straight from where it lined up.
+  const way = stepsAlong(wayToKeep(grid, attackers, { ...keep, size: rules.keep }, []));
+  const comes = way.find((p) => distance(p, keep) <= (ring + 2) * rules.step) ?? attackers;
+  const far = (p: FortPiece) => distance(middleOf(p, keep, rules), comes);
   const nearest = (a: FortPiece, b: FortPiece) => far(a) - far(b) || a.x - b.x || a.y - b.y;
   const free = lines.filter((p) => pieceProblem(grid, p, keep, rules) === null).sort(nearest);
   // Gates where the wall is closest to the enemy, and the second one as far from the first as can be.
   const gates: FortPiece[] = [];
   const first = free[0];
-  if (first && limits.gate > 0) gates.push(first);
-  if (first && limits.gate > 1) gates.push(free.at(-1) as FortPiece);
-  const walls = free.filter((p) => !gates.includes(p)).slice(0, limits.fence);
+  if (first && limits.gate > 0) gates.push({ ...first, kind: "gate" });
+  if (first && limits.gate > 1) gates.push({ ...(free.at(-1) as FortPiece), kind: "gate" });
+  const taken = new Set(gates.map(pieceKey));
+  const walls = [...gates, ...free.filter((p) => !taken.has(pieceKey(p))).slice(0, limits.fence)];
 
   const towers: FortPiece[] = [];
-  const put = (kind: "archer-tower" | "cannon" | "trap", spots: Array<[number, number]>, most: number) => {
+  const put = (
+    kind: "archer-tower" | "cannon" | "trap",
+    spots: Array<[number, number]>,
+    most: number,
+    better: (a: FortPiece, b: FortPiece) => number = nearest,
+  ) => {
     const able = spots
       .map(([x, y]): FortPiece => ({ kind, x, y }))
       .filter((p) => pieceProblem(grid, p, keep, rules) === null)
       .filter((p) => !towers.some((t) => t.x === p.x && t.y === p.y))
-      .sort(nearest);
+      .sort(better);
     towers.push(...able.slice(0, most));
   };
   const inner: Array<[number, number]> = [];
   const outer: Array<[number, number]> = [];
-  for (let y = low - 2; y <= high + 1; y++) {
-    for (let x = low - 2; x <= high + 1; x++) {
-      if (x < 0 || y < 0) continue;
+  for (let y = 0; y < rules.cells; y++) {
+    for (let x = 0; x < rules.cells; x++) {
       const inside = x >= low && x < high && y >= low && y < high;
       const edge = x === low || x === high - 1 || y === low || y === high - 1;
       if (inside && edge) inner.push([x, y]);
-      if (x === low - 2 || x === high + 1 || y === low - 2 || y === high + 1) outer.push([x, y]);
+      if (x < low - 1 || x > high || y < low - 1 || y > high) outer.push([x, y]);
     }
   }
+  // A trap waits right under their feet, as close to the walls as it may lie.
+  const storm = stepsAlong(wayToKeep(grid, attackers, { ...keep, size: rules.keep }, fortOnField(walls, keep, rules)));
+  const offWay = (p: FortPiece) => {
+    const at = middleOf(p, keep, rules);
+    return div(Math.min(...storm.map((q) => distance(q, at))), rules.step);
+  };
   const corners = inner.filter(([x, y]) => (x === low || x === high - 1) && (y === low || y === high - 1));
   put("archer-tower", corners, limits["archer-tower"]);
   put("archer-tower", inner, limits["archer-tower"] - towers.length);
   put("cannon", inner, limits.cannon);
-  put("trap", outer, limits.trap);
-  return [...gates.map((g): FortPiece => ({ ...g, kind: "gate" })), ...walls, ...towers];
+  put("trap", outer, limits.trap, (a, b) => offWay(a) - offWay(b) || nearest(a, b));
+  return [...walls, ...towers];
 }
 
 // ---------------------------------------------------------------------------------------------------

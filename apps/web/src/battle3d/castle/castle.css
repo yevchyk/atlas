@@ -140,6 +140,7 @@
 .fb-hall > .fc-desk {
   grid-row: 5;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   width: min(100%, 560px);
   box-sizing: border-box;
@@ -154,20 +155,11 @@
 }
 .fc-watch p {
   display: grid;
-  grid-template: "word word" auto "who moons" auto / auto 1fr;
-  gap: 4px 9px;
-  align-items: center;
+  gap: 5px;
   margin: 0;
   padding-left: 8px;
 }
-.fc-watch small {
-  grid-area: who;
-  color: var(--dim);
-  font-size: 15px;
-  line-height: 1;
-}
 .fc-watch p b {
-  grid-area: word;
   justify-self: start;
   color: var(--gold);
   font: 700 20px / 1.1 var(--serif);
@@ -184,26 +176,41 @@
     color: #fff3dc;
   }
 }
-/* A moon for every night the watchman is sure of. */
-.fc-moons {
-  grid-area: moons;
+/* The week ahead: the banner of every horde, and under it whether the walls hold that night. */
+.fc-nights {
   display: flex;
   gap: 5px;
 }
-.fc-moons i {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  box-shadow: inset 4px -1.5px 0 0 rgb(209 197 178 / 24%);
-  transform: rotate(-18deg);
+.fc-nights i {
+  position: relative;
+  padding-bottom: 5px;
 }
-.fc-moons i.lit {
-  box-shadow: inset 4px -1.5px 0 0 #eac17f;
-  animation: fc-moon 0.28s backwards;
+.fc-nights img {
+  display: block;
 }
-@keyframes fc-moon {
+.fc-nights i::after {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  left: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(209 197 178 / 24%);
+  content: "";
+}
+.fc-nights .held::after {
+  background: #9cc7ee;
+}
+.fc-nights .lost::after {
+  background: #ff9980;
+}
+.fc-nights .held::after,
+.fc-nights .lost::after {
+  animation: fc-night 0.28s backwards;
+}
+@keyframes fc-night {
   from {
-    transform: rotate(-18deg) scale(1.7);
+    transform: scaleX(0.2);
     opacity: 0;
   }
 }
@@ -223,13 +230,23 @@
   }
 }
 .fb .fc-watch button {
+  display: inline-grid;
   min-height: 44px;
   padding: 0 18px;
   font-size: 17px;
+  grid-template-columns: auto auto;
+  grid-auto-flow: row;
+  gap: 1px 8px;
+  align-content: center;
+  justify-content: center;
 }
 .fc-watch button b {
-  margin-left: 4px;
   color: var(--gold);
+}
+.fc-watch button small {
+  grid-column: 1 / 3;
+  color: #ffb9a6;
+  font: 14px / 1.1 var(--sans);
 }
 .fc-tools {
   display: grid;
@@ -285,36 +302,31 @@
 .fc-price > b {
   font: 700 17px / 1 var(--serif);
 }
-.fc-price > span:last-child:not(.ui-price) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-.fc-price small {
-  color: var(--dim);
-  font-size: 14px;
-}
 .fc-keys {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .fb .fc-keys button {
-  min-height: 52px;
+  min-height: 54px;
   padding: 0 8px;
 }
-@media (max-width: 374px), (max-height: 560px) {
-  .fb .fc-price,
-  .fb .fc-price .ui-price,
-  .fc-price > span:last-child:not(.ui-price) {
-    gap: 5px;
-    font-size: 16px;
-  }
-  .fb .fc-price .ui-price img {
-    width: 21px;
-    height: 21px;
-  }
+/* What the whole drawing costs is written on the key that pays for it. */
+.fb .fc-keys .fb-main {
+  grid-auto-flow: row;
+  gap: 3px;
+  line-height: 1;
+}
+.fb .fc-keys .ui-price {
+  flex-wrap: nowrap;
+  gap: 7px;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+}
+.fb .fc-keys .ui-price img {
+  width: 20px;
+  height: 20px;
 }
 @media (max-height: 700px) {
   .fb-hall > .fc-desk {
@@ -322,7 +334,14 @@
     padding-block: 4px;
   }
   .fb .fc-keys button {
-    min-height: 46px;
+    min-height: 50px;
+  }
+  .fb .fc-keys .fb-main:has(.ui-price) {
+    gap: 1px;
+    font-size: 17px;
+  }
+  .fb .fc-price {
+    min-height: 24px;
   }
 }
 /* A phone on its side: the desk stands at the right hand. */

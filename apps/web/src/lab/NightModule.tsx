@@ -11,7 +11,7 @@ const held: Last = {
   nation: "volnytsia",
   horde: "Чортів потоп",
   hordeId: "flood",
-  advice: "Пастки й рови ламають перший натиск.",
+  advice: "Паркан упоперек стежки: юрба застрягне під вежами.",
   won: true,
   held: 3,
   best: 5,
@@ -33,7 +33,7 @@ const plan = (): NightPlan => ({
     name: "Вовча ніч",
     way: "оббігають стіну з краю",
     about: "Швидкі й голодні. Оббігають стіну там, де вона кінчається.",
-    advice: "Замкни паркан без щілин.",
+    advice: "Замкни паркан без щілин, а за ним постав вежі.",
     doctrine: "aggressive",
     squads: [
       { troop: "wolf", count: 36 },

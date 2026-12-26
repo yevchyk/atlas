@@ -25,6 +25,7 @@ import {
   otherSide,
   type Squad,
 } from "./types";
+import { groundPrice, wallPrice } from "./way";
 
 const onField = (s: Squad) => s.status === "line" || s.status === "fleeing";
 
@@ -177,17 +178,14 @@ class Snapshot {
     const goalCell = target ? cellAt(grid, target) : -1;
     const [gx, gy] = [goalCell % grid.n, div(goalCell, grid.n)];
     return (c) => {
-      const room = grid.room[c] as number;
-      if (room === 0 || this.shut(c, s.side)) return Infinity;
-      const kind = grid.ground[c] as number;
-      let price = kind === ground.street || kind === ground.bridge ? 80 : kind === ground.park ? 133 : 100;
-      if (room === 1) price += kind === ground.bridge ? 0 : 70;
-      else if (room === 2) price += kind === ground.bridge ? 0 : 20;
+      if (solid(grid, c) || this.shut(c, s.side)) return Infinity;
+      let price = groundPrice(grid, c);
       const friends = (lanes[c] as number) - (own?.has(c) ? 1 : 0);
       if (friends > 0) price += lane.price * Math.min(friends, lane.most);
-      if (moat[c]) price += 100;
+      if (moat[c]) price += wallPrice.moat;
       if (blocks[c] && this.enemyWall(c, s.side))
-        price += blocks[c] === barrier.attackerWall || blocks[c] === barrier.defenderWall ? 1100 : 700;
+        price +=
+          blocks[c] === barrier.attackerWall || blocks[c] === barrier.defenderWall ? wallPrice.fence : wallPrice.gate;
       if (danger[c]) {
         // Do not run through the enemy's hands on the way to someone else.
         const near = target ? Math.abs((c % grid.n) - gx) < 9 && Math.abs(div(c, grid.n) - gy) < 9 : false;
@@ -222,6 +220,18 @@ class Snapshot {
   /** No wall in between: those behind a fence do not run out through the gate to meet the enemy. */
   open(s: Squad, e: Squad): boolean {
     return this.troop(s).traits.includes("flies") || lineIsFree(this.grid, s, e, (c) => !this.blocks[c]);
+  }
+
+  /**
+   * Whether a squad of a castle leaves its post for an enemy: for one who comes near, and for one who fights a friend
+   * within the walls. Whoever is further out is left to the shooters: before the walls the foot would stand alone.
+   */
+  worthLeaving(s: Squad, e: Squad): boolean {
+    const { meets, helps } = this.context.rules.structures.yard;
+    const away = distance(e, s.post);
+    if (away <= meets && this.open(s, e)) return true;
+    const keep = this.grid.map.zones.defender;
+    return e.fighting !== null && away <= helps && lineIsFree(this.grid, e, keep, (c) => !this.blocks[c]);
   }
 
   forget(): void {
@@ -310,14 +320,16 @@ export function stepField(battle: FieldBattle, grid: FieldGrid, context: FieldCo
   march(battle, view, goals, hurt, events);
   const busy = new Set(battle.squads.flatMap((s) => (s.breaking ? [s.breaking] : [])));
   for (const t of battle.structures) if (busy.has(t.id)) worked(t, 1);
+  const shock = new Map<Squad, number>();
+  const shake = (s: Squad, amount: number) => shock.set(s, (shock.get(s) ?? 0) + amount);
   for (const s of battle.squads) {
     const moat = onField(s) && !view.troop(s).traits.includes("flies") ? view.enemyMoat(s) : null;
-    if (moat) worked(moat, 1);
+    if (!moat) continue;
+    worked(moat, 1);
+    shake(s, rules.morale.moat * 100);
   }
 
   // 5. Blows and shots, all counted before anyone falls.
-  const shock = new Map<Squad, number>();
-  const shake = (s: Squad, amount: number) => shock.set(s, (shock.get(s) ?? 0) + amount);
   fight(battle, view, rng, wasFighting, hurt, shake, events);
 
   // 6. Losses, spirit, flight.
@@ -537,7 +549,8 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
     }
     if (s.order.kind === "hold" || s.stance === "hold-fire") continue;
     if (goal.shoot) continue;
-    const foe = pickFoe(s, troop, enemies, chased, view);
+    const besieged = battle.siege && s.side === "defender" && s.stance === "defend";
+    const foe = pickFoe(s, troop, besieged ? enemies.filter((e) => view.worthLeaving(s, e)) : enemies, chased, view);
     if (s.stance === "attack") {
       if (!foe) continue;
       chased.set(foe.id, (chased.get(foe.id) ?? 0) + 1);
@@ -546,11 +559,23 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
       continue;
     }
     // Defenders meet whoever comes close, then go back to their post.
-    if (foe && !shoots && distance(foe, s.post) <= rules.conditions.enemyNear && view.open(s, foe)) {
+    const comes = foe && (besieged || (distance(foe, s.post) <= rules.conditions.enemyNear && view.open(s, foe)));
+    if (foe && comes && !shoots) {
       chased.set(foe.id, (chased.get(foe.id) ?? 0) + 1);
       goal.target = foe;
       goal.to = besides(s, foe, battle, view);
       continue;
+    }
+    // Shooters of a castle do not watch a corner of a house while their own people fight behind it.
+    if (shoots && besieged) {
+      const fight = enemies
+        .filter((e) => e.fighting && distance(e, s.post) <= reach && view.open(s, e))
+        .reduce<Squad | null>((a, b) => (a && distance(a, s) <= distance(b, s) ? a : b), null);
+      if (fight) {
+        goal.target = fight;
+        goal.to = fight;
+        continue;
+      }
     }
     // Under fire nobody stands and waits to be shot: they go for the shooter, or out of its reach.
     const bow = shooterAt(s, line);

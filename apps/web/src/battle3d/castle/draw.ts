@@ -14,12 +14,36 @@ export const SETTLE_MS = FALL_MS + DUST_MS;
 
 export type Side = "north" | "south" | "west" | "east";
 
-/** The side of the castle the enemy comes from. */
-export function sideOf({ map, castle }: Pick<FortView, "map" | "castle">): Side {
-  const { attacker } = map.zones;
-  const [dx, dy] = [attacker.x - castle.x, attacker.y - castle.y];
+/** The side of the yard a way leads in from: `half` the yard is so many squares wide. */
+export function sideOf(way: readonly GridPoint[], half: number, rules: FortRules): Side {
+  const middle = rules.cells / 2;
+  const far = (p: GridPoint) => Math.max(Math.abs(p.x - middle), Math.abs(p.y - middle));
+  const at = stepsOf(way).find((p) => far(p) <= half) ?? way[0] ?? { x: middle, y: 0 };
+  const [dx, dy] = [at.x - middle, at.y - middle];
   if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? "west" : "east";
   return dy < 0 ? "north" : "south";
+}
+
+/** Points along a way, a tenth of a square apart; its corners are walked round. */
+function stepsOf(way: readonly GridPoint[]): GridPoint[] {
+  let line = [...way];
+  for (let round = 0; round < 3; round++) {
+    line = line.flatMap((p, i): GridPoint[] => {
+      const next = line[i + 1];
+      if (!next) return [p];
+      const cut = (t: number) => ({ x: p.x + (next.x - p.x) * t, y: p.y + (next.y - p.y) * t });
+      return i === 0 ? [p, cut(0.75)] : [cut(0.25), cut(0.75)];
+    });
+  }
+  return line.flatMap((p, i) => {
+    const next = line[i + 1];
+    if (!next) return [p];
+    const n = Math.max(1, Math.ceil(Math.hypot(next.x - p.x, next.y - p.y) * 10));
+    return Array.from({ length: n }, (_, k) => ({
+      x: p.x + ((next.x - p.x) * k) / n,
+      y: p.y + ((next.y - p.y) * k) / n,
+    }));
+  });
 }
 
 /** What of the field the board shows. */
@@ -52,10 +76,10 @@ export function viewOf(
   fort: FortView,
   rules: FortRules,
   { width, height, top }: { width: number; height: number; top: number },
+  side: Side,
 ): View {
   const half = halfOf(fort, rules) * rules.step;
   const k = Math.min(width, height - top) / (2 * (half + RIM));
-  const side = sideOf(fort);
   const free = (height - top) / k - 2 * (half + RIM);
   const over = side === "north" ? free : side === "south" ? 0 : free / 2;
   return {
@@ -146,6 +170,10 @@ export function drawPlan(
     pieces: readonly FortPiece[];
     /** Where the enemy walks around the wall. */
     gaps: readonly GridPoint[];
+    /** How the enemy comes to the keep. */
+    way: readonly GridPoint[];
+    /** The upper edge of the board lies under other things so far down, pixels. */
+    covered: number;
     /** The finger is down: the grid shows where things can stand. */
     drawing: boolean;
     /** When a piece was put down, by its key: the new ones fall into their places. */
@@ -159,7 +187,8 @@ export function drawPlan(
   const middle = rules.cells / 2;
   const left = (fort.castle.x - view.x) * k - middle * cell;
   const top = (fort.castle.y - view.y) * k - middle * cell;
-  const enemy = sideOf(fort);
+  const half = halfOf(fort, rules);
+  const enemy = sideOf(p.way, half, rules);
 
   const stamp = (on: CanvasRenderingContext2D, s: Stamp) => {
     const image = sprites[s.sprite];
@@ -191,7 +220,13 @@ export function drawPlan(
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.imageSmoothingQuality = "high";
   c.drawImage(p.land, 0, 0, width, height);
-  arrow(c, sprites, enemy, { left, top, cell, cells: rules.cells, half: halfOf(fort, rules), width, height });
+  trail(c, sprites.arrow, p.way, {
+    left,
+    top,
+    cell,
+    keep: { x: middle, y: middle, r: (fort.castle.size / rules.step) * 0.62 },
+    box: { left: 0, top: p.covered, right: width, bottom: height },
+  });
   if (p.drawing) grid(c, { left, top, cell, cells: rules.cells });
   ditches(c, sprites, pieces, { left, top, cell });
   for (const t of pieces) {
@@ -243,28 +278,61 @@ export function drawPlan(
     for (const gap of p.gaps) warning(c, left + gap.x * cell, top + gap.y * cell, Math.max(cell * 0.3, width / 60));
 }
 
-/** Painted on the grass: they come from here. */
-function arrow(
+/** The paint of the trail is the paint of the arrow. */
+const PAINT = "#a3332a";
+
+/** Painted on the grass: an arrow where they come from, and the way they take from there to the keep. */
+function trail(
   c: CanvasRenderingContext2D,
-  sprites: Sprites,
-  enemy: Side,
-  at: { left: number; top: number; cell: number; cells: number; half: number; width: number; height: number },
+  image: Sprites["arrow"],
+  way: readonly GridPoint[],
+  at: {
+    left: number;
+    top: number;
+    cell: number;
+    keep: GridPoint & { r: number };
+    /** The part of the board that is in sight. */
+    box: { left: number; top: number; right: number; bottom: number };
+  },
 ): void {
-  const image = sprites.arrow;
-  if (!image) return;
-  const { cell, half } = at;
-  const [x, y] = [at.left + (at.cells / 2) * cell, at.top + (at.cells / 2) * cell];
-  const long = cell * 1.7;
-  // Its tip reaches into the yard, and all of it stays on the board.
-  const far = (half - 0.4) * cell + long / 2;
-  const away = enemy === "west" || enemy === "east" ? Math.min(far, at.width / 2 - long * 0.52) : far;
-  const [dx, dy] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[enemy] as [number, number];
+  const { cell, keep, box } = at;
+  const points = stepsOf(way).map((p) => ({ x: at.left + p.x * cell, y: at.top + p.y * cell }));
+  const long = cell * 1.5;
+  const wide = image ? (long * image.naturalWidth) / image.naturalHeight : long;
+  /** The arrow lies along the way and wholly in sight, as far out as there is room for it. */
+  const back = Math.round(long / (cell / 10));
+  const rim = cell * 0.12;
+  const seen = ({ x, y }: GridPoint) =>
+    x > box.left + rim && x < box.right - rim && y > box.top + rim && y < box.bottom - rim;
+  let tip = points.findIndex((p, i) => {
+    const tail = points[i - back];
+    if (!tail) return false;
+    const [dx, dy] = [p.x - tail.x, p.y - tail.y];
+    const d = Math.hypot(dx, dy) || 1;
+    const [nx, ny] = [(-dy / d) * (wide / 2), (dx / d) * (wide / 2)];
+    return [p, tail, { x: p.x - nx, y: p.y - ny }, { x: p.x + nx, y: p.y + ny }].every(seen);
+  });
+  if (tip < 0) tip = Math.min(points.length - 1, back);
+  const [head, tail] = [points[tip], points[Math.max(0, tip - back)]];
+  if (!head || !tail) return;
+
   c.save();
-  c.translate(x + dx * away, y + dy * away);
-  c.rotate((turns[enemy] * Math.PI) / 2);
   c.globalAlpha = 0.82;
-  const wide = (long * image.naturalWidth) / image.naturalHeight;
-  c.drawImage(image, -wide / 2, -long / 2, wide, long);
+  const foot = { x: at.left + keep.x * cell, y: at.top + keep.y * cell };
+  const rest = points.slice(tip + 2).filter((p) => Math.hypot(p.x - foot.x, p.y - foot.y) > keep.r * cell);
+  c.beginPath();
+  for (const p of rest) c.lineTo(p.x, p.y);
+  c.strokeStyle = PAINT;
+  c.lineWidth = cell * 0.13;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.setLineDash([cell * 0.16, cell * 0.25]);
+  c.stroke();
+  if (image) {
+    c.translate((head.x + tail.x) / 2, (head.y + tail.y) / 2);
+    c.rotate(Math.atan2(head.y - tail.y, head.x - tail.x) - Math.PI / 2);
+    c.drawImage(image, -wide / 2, -long / 2, wide, long);
+  }
   c.restore();
 }
 

@@ -259,6 +259,8 @@ export const fieldRulesSchema = z
         rear: percent,
         charge: whole,
         fear: percent,
+        /** For every tick up to the waist in somebody's moat. */
+        moat: whole,
         friendFlees: whole,
         friendReach: whole,
         /** Hundredths of a point per tick away from the fight. */
@@ -293,6 +295,8 @@ export const fieldRulesSchema = z
         siege: z.object({ usual: percent, breaker: percent }).strict(),
         /** Attackers without orders draw up `near` centimetres from the walls until this `share` of them is there. */
         storm: z.object({ near: whole, share: percent, patience: whole }).strict(),
+        /** Defenders without orders leave their walls only for those who come so near, and for friends in a fight. */
+        yard: z.object({ meets: whole, helps: whole }).strict(),
       })
       .strict(),
   })

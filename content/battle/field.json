@@ -30,7 +30,7 @@
     "base": 200,
     "street": 125,
     "park": 75,
-    "moat": 50,
+    "moat": 30,
     "fleeing": 130,
     "crowd": 60,
     "turn": 4,
@@ -67,6 +67,7 @@
     "rear": 180,
     "charge": 8,
     "fear": 60,
+    "moat": 6,
     "friendFlees": 6,
     "friendReach": 5000,
     "rest": 60,
@@ -204,13 +205,14 @@
   },
   "conditions": { "enemyNear": 5000, "moraleLow": 30 },
   "structures": {
-    "fence": { "hp": 340, "length": 1000 },
-    "gate": { "hp": 280, "length": 1000 },
+    "fence": { "hp": 600, "length": 1000 },
+    "gate": { "hp": 500, "length": 1000 },
     "archer-tower": { "hp": 1400, "range": 8000, "silent": 900, "power": 20, "every": 1 },
     "cannon": { "hp": 1400, "range": 12000, "silent": 2500, "power": 120, "radius": 1000, "every": 5 },
     "moat": { "length": 1000 },
     "trap": { "radius": 700, "power": 220 },
     "siege": { "usual": 110, "breaker": 260 },
-    "storm": { "near": 9000, "share": 85, "patience": 60 }
+    "storm": { "near": 9000, "share": 85, "patience": 60 },
+    "yard": { "meets": 2200, "helps": 4000 }
   }
 }

@@ -3,7 +3,7 @@ import { type FortPiece, isWall } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { sound } from "../../sound/player";
 import { fortRules as rules } from "../data";
-import { drawPlan, halfOf, SETTLE_MS, viewOf } from "./draw";
+import { drawPlan, halfOf, SETTLE_MS, sideOf, viewOf } from "./draw";
 import { paintLand } from "./land";
 import { useBoardPictures } from "./pictures";
 import {
@@ -20,8 +20,9 @@ import {
   without,
 } from "./plan";
 
-/** The resources of the player and the sign of the enemy lie over the upper edge, css pixels. */
+/** The resources of the player lie over the upper edge, and the sign of the enemy under them, css pixels. */
 const COVERED = 62;
+const SIGN = 52;
 /** Pieces put down together come one after another, milliseconds. */
 const ONE_BY_ONE = 45;
 
@@ -31,6 +32,9 @@ export function Board(p: {
   ground: Place["ground"];
   pieces: readonly FortPiece[];
   gaps: readonly GridPoint[];
+  /** How the enemy comes to the keep past these walls, and how it would come if there were none. */
+  way: readonly GridPoint[];
+  openWay: readonly GridPoint[];
   tool: Tool;
   locked: boolean;
   /** A stroke begins: what stands now can be brought back. */
@@ -40,12 +44,16 @@ export function Board(p: {
   /** Lies over the picture. */
   children: ReactNode;
 }) {
-  const { fort, ground, pieces, gaps, tool, locked } = p;
+  const { fort, ground, pieces, gaps, way, openWay, tool, locked } = p;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [box, setBox] = useState<{ width: number; height: number; top: number } | null>(null);
+  const [box, setBox] = useState<{ width: number; height: number; top: number; sign: number } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const pictures = useBoardPictures();
-  const view = useMemo(() => box && viewOf(fort, rules, box), [fort, box]);
+  // The land stays where it is while the walls are drawn, whichever way they turn the enemy.
+  const view = useMemo(
+    () => box && viewOf(fort, rules, box, sideOf(openWay, halfOf(fort, rules), rules)),
+    [fort, box, openWay],
+  );
   const land = useMemo(
     () =>
       view &&
@@ -73,7 +81,8 @@ export function Board(p: {
     const fit = () => {
       const k = Math.min(2, window.devicePixelRatio);
       const [width, height] = [Math.round(board.clientWidth * k), Math.round(board.clientHeight * k)];
-      if (width > 0 && height > 0) setBox({ width, height, top: Math.round(COVERED * k) });
+      if (width > 0 && height > 0)
+        setBox({ width, height, top: Math.round(COVERED * k), sign: Math.round((COVERED + SIGN) * k) });
     };
     fit();
     const watcher = new ResizeObserver(fit);
@@ -97,7 +106,7 @@ export function Board(p: {
 
   useEffect(() => {
     const c = canvas.current?.getContext("2d");
-    if (!c || !land || !view || !pictures) return;
+    if (!c || !land || !view || !box || !pictures) return;
     let frame = 0;
     const paint = () => {
       const at = performance.now();
@@ -110,6 +119,8 @@ export function Board(p: {
         rules,
         pieces,
         gaps,
+        way,
+        covered: box.sign,
         drawing,
         fresh: fresh.current,
         now: at,
@@ -118,7 +129,7 @@ export function Board(p: {
     };
     paint();
     return () => cancelAnimationFrame(frame);
-  }, [fort, pieces, gaps, drawing, land, view, pictures]);
+  }, [fort, pieces, gaps, way, drawing, land, view, box, pictures]);
 
   const pointOf = (e: React.PointerEvent<HTMLCanvasElement>): GridPoint => {
     const { left, top, width } = e.currentTarget.getBoundingClientRect();

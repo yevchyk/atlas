@@ -6,7 +6,7 @@ import {
   nightScenario,
   presentGarrison,
 } from "@atlas/battle/field";
-import { type Army, crowdOf, type FieldScenario, lastNight, nightsLater } from "@atlas/shared";
+import { type Army, crowdOf, type FieldScenario, hordeOf, lastNight, nightsLater } from "@atlas/shared";
 import { nightRules, type Roster, fortRules as rules, scenarios } from "../data";
 
 /** Those who come to try the walls when no night is near. */
@@ -39,6 +39,12 @@ export function trialOf(fort: FortView, plan: FortPlan, { known, home, night }: 
     : drillScenario(hold, fort.townHall, horde(), rules, known.troops);
 }
 
+const tonightOf = (night: NightPlan) => lastNight(Date.parse(night.strikesAt), nightRules);
+
+/** Who comes on each of so many nights, tonight first. */
+export const hordesAhead = (night: NightPlan, nights: number): string[] =>
+  Array.from({ length: nights }, (_, i) => hordeOf(nightsLater(tonightOf(night), i, nightRules), nightRules).id);
+
 /** The nights after tonight at the same walls: every horde is stronger than the one before it. */
 export function laterNights(
   fort: FortView,
@@ -48,7 +54,7 @@ export function laterNights(
 ): FieldScenario[] {
   if (!night) return [];
   const hold = holdOf(fort, plan, home);
-  const tonight = lastNight(Date.parse(night.strikesAt), nightRules);
+  const tonight = tonightOf(night);
   return Array.from({ length: nights }, (_, i) => {
     const crowd = crowdOf(nightsLater(tonight, i + 1, nightRules), night.wave + i + 1, nightRules, known.troops);
     return nightScenario(hold, crowd, night.format, rules);

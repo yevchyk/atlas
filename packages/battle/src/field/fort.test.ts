@@ -1,13 +1,4 @@
-import { readFileSync } from "node:fs";
-import {
-  type FieldMap,
-  type FortPiece,
-  type FortRules,
-  fieldMapSchema,
-  fieldRulesSchema,
-  fortRulesSchema,
-  troopListSchema,
-} from "@atlas/shared";
+import { type FieldMap, type FortPiece, fieldMapSchema } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import {
   castleGround,
@@ -25,37 +16,10 @@ import {
   repairPrice,
   walledIn,
 } from "./fort";
-import { type FieldGrid, prepareField } from "./grid";
 import { distance } from "./math";
 import { scenarioMap, startScenario } from "./scenario";
+import { box, context, half, house, plain, read, ring, rules, stand } from "./test-yard";
 import { playAlone, playField, rehearse } from "./watch";
-
-const read = (path: string) =>
-  JSON.parse(readFileSync(new URL(`../../../../content/battle/${path}`, import.meta.url), "utf8"));
-const rules: FortRules = fortRulesSchema.parse(read("fort.json"));
-const half = rules.cells / 2;
-
-/** An empty field with whatever the test puts on it. */
-const plain = (more: Partial<FieldMap> = {}): FieldMap =>
-  fieldMapSchema.parse({
-    ...read("fields/basiv-kut.json"),
-    buildings: [],
-    water: [],
-    parks: [],
-    squares: [],
-    streets: [],
-    bridges: [],
-    trees: [],
-    ...more,
-  });
-const box = (x: number, y: number, w: number, h: number) => [x, y, x + w, y, x + w, y + h, x, y + h];
-
-const stand = (map: FieldMap, at = { x: map.size / 2, y: map.size / 2 }) => {
-  const ground = castleGround(map, at, rules);
-  if (!ground) throw new Error("no ground");
-  const grid: FieldGrid = prepareField(scenarioMap(map, ground));
-  return { ...ground, grid };
-};
 
 describe("a fort around the player's castle", () => {
   it("finds a yard for the keep and leaves real houses alone", () => {
@@ -110,6 +74,22 @@ describe("a fort around the player's castle", () => {
     expect(at("fence", 2, 8)).toBe("shape");
     expect(at("trap", 2, 8, "h")).toBe("shape");
     expect(at("fence", 2, 8, "h")).toBe(null);
+  });
+
+  it("closes the slit beside the corner of a house", () => {
+    const map = plain();
+    const { castle } = stand(map);
+    const line = (n: number) => ({ x: castle.x + (n - half) * rules.step, y: castle.y - 3 * rules.step });
+    const at = (wide: number) => {
+      const { x, y } = line(half - 1);
+      const { grid } = stand(plain({ buildings: [house(x + 300, y - 400, wide, 800)] }));
+      return pieceProblem(grid, { kind: "fence", x: half - 1, y: half - 3, dir: "h" }, castle, rules);
+    };
+    // The house covers the middle of the line and leaves its beginning open.
+    expect(at(2000)).toBe(null);
+    const { x, y } = line(half - 1);
+    const { grid } = stand(plain({ buildings: [house(x - 300, y - 400, 2000, 800)] }));
+    expect(pieceProblem(grid, { kind: "fence", x: half - 1, y: half - 3, dir: "h" }, castle, rules)).toBe("house");
   });
 
   it("keeps to the limits and puts one thing in one place", () => {
@@ -170,13 +150,6 @@ describe("the bill for a fort", () => {
 });
 
 describe("a ring around the keep", () => {
-  const ring = (from: number, to: number): FortPiece[] =>
-    Array.from({ length: to - from }, (_, i) => from + i).flatMap((i) => [
-      { kind: "fence", x: i, y: from, dir: "h" } as const,
-      { kind: "fence", x: i, y: to, dir: "h" } as const,
-      { kind: "fence", x: from, y: i, dir: "v" } as const,
-      { kind: "fence", x: to, y: i, dir: "v" } as const,
-    ]);
   const closed = ring(half - 2, half + 2);
   const holds = (map: FieldMap, pieces: readonly FortPiece[]) => {
     const { castle, zones, grid } = stand(map);
@@ -204,18 +177,17 @@ describe("a ring around the keep", () => {
     const { castle } = stand(map);
     const at = (n: number, middle: number) => middle + (n - half) * rules.step;
     // A house stands across the line of the southern wall, a little wider than one piece.
-    const outline = box(at(half, castle.x) - 300, at(half + 2, castle.y) - 400, rules.step + 600, 800);
-    const house = { ...read("fields/basiv-kut.json").buildings[0], outline };
+    const wide = house(at(half, castle.x) - 300, at(half + 2, castle.y) - 400, rules.step + 600, 800);
     const open = closed.filter((p) => !(p.dir === "h" && p.y === half + 2 && p.x === half));
     expect(holds(map, open)).toBe(false);
-    expect(holds(plain({ buildings: [house] }), open)).toBe(true);
+    expect(holds(plain({ buildings: [wide] }), open)).toBe(true);
   });
 });
 
 describe("a drill at one's own walls", () => {
   it("is a battle that can be played to its end", () => {
     const map = fieldMapSchema.parse(read("fields/basiv-kut.json"));
-    const troops = Object.fromEntries(troopListSchema.parse(read("troops.json")).map((t) => [t.id, t]));
+    const { troops } = context;
     const { castle, zones, grid } = stand(map);
     const garrison = [{ troop: "kozak", count: 40 }];
     const band = { id: "b1", name: "Кожна п'ята", rank: 1, scars: 0, traits: [], drill: { power: 3 } };
@@ -238,7 +210,6 @@ describe("a drill at one's own walls", () => {
       rules,
       troops,
     );
-    const context = { rules: fieldRulesSchema.parse(read("field.json")), troops };
     const { battle, grid: ground } = startScenario(map, scenario, context, "drill", 5);
     const own = battle.squads.filter((s) => s.side === "defender");
     expect(own.filter((s) => s.temporary)).toHaveLength(own.length - garrison.length - 1);
@@ -262,8 +233,7 @@ describe("a drill at one's own walls", () => {
 
   it("is rehearsed by the watchman, who gives up early when asked to be sure", () => {
     const map = fieldMapSchema.parse(read("fields/basiv-kut.json"));
-    const troops = Object.fromEntries(troopListSchema.parse(read("troops.json")).map((t) => [t.id, t]));
-    const context = { rules: fieldRulesSchema.parse(read("field.json")), troops };
+    const { troops } = context;
     const { castle, zones } = stand(map);
     const night = (count: number) =>
       nightScenario(

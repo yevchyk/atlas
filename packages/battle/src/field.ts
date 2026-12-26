@@ -16,4 +16,5 @@ export * from "./field/scenario";
 export * from "./field/setup";
 export * from "./field/types";
 export * from "./field/watch";
+export * from "./field/way";
 export { type StrategyId, strategyIds } from "./strategies";

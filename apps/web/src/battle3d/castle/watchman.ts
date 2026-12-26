@@ -6,6 +6,8 @@ import type { Answer, Question } from "./watchman.worker";
 type Odds = NightPlan["odds"];
 /** What the watchman says of some walls; while he counts the nights it is not `done`. */
 export type Word = Omit<Answer, "id">;
+/** How many nights he is sure of. */
+export const heldOf = ({ nights }: Word): number => nights.filter(Boolean).length;
 
 /** The finger rests so long before the watchman looks at the walls, milliseconds. */
 const REST_MS = 350;
@@ -34,7 +36,7 @@ function ask(question: Omit<Question, "id">, listen: (word: Word) => void): void
 export interface Watchman {
   /** What he says of the walls as they are drawn right now; null until he has seen how tonight goes. */
   now: Word | null;
-  /** What he said when he had counted last, and whether the walls held longer than the time before. */
+  /** What he said when he had counted last, and whether the walls held more nights than the time before. */
   last: { word: Word; more: boolean } | null;
 }
 
@@ -76,7 +78,7 @@ export function useWatchman(p: {
   const now =
     word?.key === key
       ? word.word
-      : (seen.get(key) ?? (known && { odds: known, nights: known.held === known.tries ? 1 : 0, done: false }));
-  if (now?.done && now !== last?.word) setLast({ word: now, more: last !== null && now.nights > last.word.nights });
+      : (seen.get(key) ?? (known && { odds: known, nights: [known.held === known.tries], done: false }));
+  if (now?.done && now !== last?.word) setLast({ word: now, more: last !== null && heldOf(now) > heldOf(last.word) });
   return { now, last };
 }
