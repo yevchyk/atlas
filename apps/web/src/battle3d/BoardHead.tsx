@@ -13,6 +13,7 @@ const aimHints = {
   "own-squad": "Торкнись свого загону",
   hero: "Торкнись знаку ще раз",
 };
+const tooFar = "Ворог задалеко: підведи героя";
 
 /** Longer names than this are written smaller, letters. */
 const LONG = 17;
@@ -28,6 +29,8 @@ export function BoardHead(p: {
   squads: readonly Squad[];
   group: boolean;
   aim: SpellId | null;
+  /** The spell in the hand harms, and there is nobody it could reach. */
+  far: boolean;
   auto: boolean;
   /** How a hero's squad stands is shown instead of the spells. */
   tactics: boolean;
@@ -49,7 +52,7 @@ export function BoardHead(p: {
       <header className="fb-head">
         <p className="fb-who">
           <b>{rule.name}</b>
-          <small>{aimHints[rule.aim]}</small>
+          <small>{p.far ? tooFar : aimHints[rule.aim]}</small>
         </p>
         <button type="button" className="fb-drop" onClick={p.onDrop} aria-label="Відкласти чари">
           <Icon name="close" size={16} />

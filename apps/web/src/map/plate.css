@@ -115,6 +115,10 @@
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
+/* The last line of a long plate does not run under the dots. */
+.fb .en-row .pl {
+  padding-bottom: 14px;
+}
 /* Honey: it can be done right here. */
 .en-dots {
   position: absolute;

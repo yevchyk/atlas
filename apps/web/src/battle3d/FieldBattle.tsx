@@ -883,13 +883,24 @@ export function FieldBattle(props: Props) {
     },
     [game, side, fly],
   );
-  /** Nobody aims at what cannot be seen: the eye goes to the best place for a spell. */
-  const seek = (spell: SpellId) => {
-    const [best] = marksOf(view, side, roster.context, spell);
-    const [made, hero] = [scene.current, first?.id];
-    const [from, to] = [hero && made?.armies.bodies.get(hero), best && made?.armies.bodies.get(best.squad)];
-    if (made && best && from && to && !made.inSight(best.squad)) made.camera.frame(to, from);
-  };
+  // Nobody aims at what cannot be seen: the eye goes to the best place for a spell as soon as there is one, and
+  // again when all of them have walked out of sight and no finger leads the eye.
+  const harms = aim !== null && rules.spells[aim]?.aim === "place" && (rules.spells[aim]?.power ?? 0) > 0;
+  const sought = useRef<SpellId | null>(null);
+  const hero = first?.id;
+  useEffect(() => {
+    const [best] = targets;
+    const made = scene.current;
+    if (!aim || !best || !made) {
+      if (!aim) sought.current = null;
+      return;
+    }
+    const again = sought.current === aim;
+    if (again && (made.camera.idle <= TAPPED_S || targets.some((t) => made.inSight(t.squad)))) return;
+    sought.current = aim;
+    const [from, to] = [hero && made.armies.bodies.get(hero), made.armies.bodies.get(best.squad)];
+    if (from && to && !made.inSight(best.squad)) made.camera.frame(to, from);
+  }, [aim, targets, hero]);
   // The eye goes to whoever the lesson is about, and to whom they face: the words are about both. Not before the
   // spell of the last lesson has been seen.
   useEffect(() => {
@@ -1066,6 +1077,7 @@ export function FieldBattle(props: Props) {
                   squads={picked}
                   group={group}
                   aim={aim}
+                  far={harms && targets.length === 0}
                   auto={auto}
                   tactics={tactics}
                   plain={school}
@@ -1112,7 +1124,6 @@ export function FieldBattle(props: Props) {
                       // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.
                       if (aim === s && rules.spells[s]?.aim === "hero") give({ type: "cast", spell: s });
                       setAim((now) => (now === s ? null : s));
-                      if (aim !== s) seek(s);
                     }}
                     onOrder={give}
                   />

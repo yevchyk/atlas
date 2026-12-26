@@ -66,12 +66,15 @@ export function setWay(map: MapLibreMap, from: LatLng | null, to: LatLng | null)
   );
 }
 
+/** At the sides of the map stand the signs of what is beyond it: a place is shown between them, pixels. */
+const SIDE = 92;
+
 /** Moves the map only when the place is not in sight already. */
 export function reveal(map: MapLibreMap, from: LatLng, to: LatLng): void {
   const { x, y } = map.project([to.lng, to.lat]);
   const { clientWidth, clientHeight } = map.getContainer();
   const { top = 0, bottom = 0 } = map.getPadding();
-  const seen = x > 34 && x < clientWidth - 34 && y > top + 44 && y < clientHeight - bottom;
+  const seen = x > SIDE / 2 && x < clientWidth - SIDE / 2 && y > top + 44 && y < clientHeight - bottom;
   if (!seen) showBoth(map, from, to);
 }
 
@@ -79,7 +82,8 @@ export function reveal(map: MapLibreMap, from: LatLng, to: LatLng): void {
 export function showBoth(map: MapLibreMap, a: LatLng, b: LatLng): void {
   const [west, east] = [Math.min(a.lng, b.lng), Math.max(a.lng, b.lng)];
   const [south, north] = [Math.min(a.lat, b.lat), Math.max(a.lat, b.lat)];
-  map.fitBounds([west, south, east, north], { padding: 56, maxZoom: 16.4, pitch: map.getPitch(), duration: 900 });
+  const padding = { top: 56, right: SIDE, bottom: 56, left: SIDE };
+  map.fitBounds([west, south, east, north], { padding, maxZoom: 16.4, pitch: map.getPitch(), duration: 900 });
 }
 
 export function addWay(map: MapLibreMap): void {

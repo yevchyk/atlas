@@ -84,7 +84,8 @@
 /* A reward of many kinds has a line of its own: the name of the step is not cut for it. */
 .fb .st.ready.rich {
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 10px;
+  gap: 1px 10px;
+  padding-block: 9px 11px;
 }
 .st.rich > svg {
   grid-row: 1 / 3;
