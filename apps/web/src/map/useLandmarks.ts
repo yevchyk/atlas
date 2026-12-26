@@ -1,6 +1,6 @@
 import { distanceMeters, type LatLng, type PlayerNation } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lost } from "./guards";
 import {
   getStamps,
@@ -10,12 +10,14 @@ import {
   reached,
   readLandmarks,
   type Stamp,
+  sealSize,
   setLandmarks,
   stamp,
   underFinger,
-  worded,
+  wordsOn,
 } from "./landmarks";
 import { useGuards } from "./useGuards";
+import { useNames } from "./useNames";
 
 /** A stamp that has just been pressed. */
 export interface Pressed {
@@ -106,6 +108,16 @@ export function useLandmarks(
     if (map) setLandmarks(map, list, stamps, named, new Set(glowing.split("\n")), guards.codes);
   }, [map, list, stamps, named, glowing, guards.codes]);
 
-  const boards = useMemo(() => list.filter((l) => worded(l, named)).map((l) => l.at), [list, named]);
-  return { list, stamps, next, goal, setGoal, guards, boards };
+  const signs = useMemo(() => wordsOn(list, named), [list, named]);
+  const sealOf = useCallback(
+    (id: string) => {
+      const l = list.find((x) => x.id === id);
+      const shown = id === named || glowing.split("\n").includes(id);
+      return { size: l ? sealSize(l, shown) : 1, guarded: guards.codes.has(id) };
+    },
+    [list, named, glowing, guards.codes],
+  );
+  /** The words of the circle go to its upper half: names of sights lie on the lower one. */
+  const motto = useNames(map, here, signs, sealOf);
+  return { list, stamps, next, goal, setGoal, guards, motto };
 }

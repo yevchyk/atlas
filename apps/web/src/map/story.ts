@@ -114,9 +114,16 @@ const sentencesOf = (line: string): string[] => {
   return out;
 };
 
+/** Notes of the editors to one another, such as "[source?]" and numbers of footnotes, are not a part of the tale. */
+const clean = (text: string): string =>
+  text
+    .replace(/\s*\[[^[\]\n]{0,60}\]/g, "")
+    .replace(/ ([,.;:!?])/g, "$1")
+    .replace(/ {2,}/g, " ");
+
 /** What the beginning of an article tells, as much as fits on a page of the diary: what it is, then when and whose. */
 export function leadOf(extract: string, most = 360): string {
-  const lines = extract
+  const lines = clean(extract)
     .replace(/\u0301/g, "")
     // Crumbs of the kitchen: a broken template at the very beginning.
     .replace(/^(Шаблон:[^:]+: невідомі параметри: \S+?(?=Шаблон:|\s|$))+/u, "")
@@ -225,7 +232,8 @@ async function byName(place: Place, around: readonly Page[]): Promise<Page | nul
 /** The story of a sight. `null`: nobody has written about it. Throws when there is nobody to ask now. */
 export async function storyOf(place: Place & { id: string }): Promise<Story | null> {
   const known = kept().find(([id]) => id === place.id);
-  if (known) return known[1];
+  // Tales that the phone has kept from earlier days may still have the notes in them.
+  if (known) return known[1] && { ...known[1], text: clean(known[1].text) };
   const around = await pagesAt(place.at);
   const page = articleOf(place, around) ?? (await byName(place, around));
   const text = page ? await wordsOf(page) : "";

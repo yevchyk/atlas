@@ -15,6 +15,8 @@ const TOGETHER = 4200;
 const BETTER = 1.6;
 /** Of those who still walk to each other two others must be so much nearer before the eye goes over to them. */
 const NEARER = 0.65;
+/** On the march the eye rather goes with a crowd: every squad beside this one counts as so much of the way, centimetres. */
+const CROWD = 1500;
 /** One step of a fight: whoever of the last act has a new enemy so near is still the same act, centimetres. */
 const HERE = 3000;
 
@@ -59,7 +61,7 @@ function fights(own: readonly Squad[], foes: readonly Squad[]): Pair[] {
 
 /**
  * What a battle should be watched by right now: the fight with the most in it and whoever fights next to it, or,
- * while nobody fights, the two squads that will meet first. Whoever leads a squad sees that squad and its enemy,
+ * while nobody fights, the two squads that will meet first, rather a crowd than a lonely one. Whoever leads a squad sees that squad and its enemy,
  * whatever happens elsewhere. `last` is the act shown a moment ago: the eye does not jump between two fights that
  * are equally good, nor away from a fight that only goes on with other partners. Null when one of the sides has nobody
  * left on the field.
@@ -85,10 +87,11 @@ export function actOf(
   let next: Pair | null = null;
   let old: Pair | null = null;
   for (const a of own) {
+    const crowd = own.filter((s) => s !== a && gap(s, a) < TOGETHER).length * CROWD;
     for (const b of foes) {
       // Whom it was sent at or shoots at matters more than who stands closest.
       const busy = led.length > 0 && (a.shooting === b.id || (a.order.kind === "attack" && a.order.target === b.id));
-      const pair = { own: a, foe: b, weight: -gap(a, b) + (busy ? 1e6 : 0) };
+      const pair = { own: a, foe: b, weight: busy ? 1e6 : -Math.max(1, gap(a, b) - crowd) };
       if (!next || pair.weight > next.weight) next = pair;
       if (keyOf(pair) === last?.key) old = pair;
     }

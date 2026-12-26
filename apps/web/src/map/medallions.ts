@@ -4,18 +4,13 @@ import { placeOf } from "../ui/art";
 import type { Around } from "./around";
 import { RATIO } from "./images";
 import { MARK_SIDE, type Mark, markName } from "./marks";
+import { type Stops, scaleAt, sizedBy } from "./scale";
 
 /** All that is around the player, over the houses of the map. */
 const SOURCE = "around";
-const sizes = [12, 0.4, 14.5, 0.62, 15.6, 0.8, 18, 1.3] as const;
+export const SIGNS = SOURCE;
+const sizes: Stops = [12, 0.4, 14.5, 0.62, 15.6, 0.8, 18, 1.3];
 export const markSize = ["interpolate", ["linear"], ["zoom"], ...sizes] as const;
-/** The same, times the size of a thing of its own. */
-const ownSize = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  ...sizes.map((n, i) => (i % 2 === 0 ? n : ["*", n, ["get", "size"]])),
-];
 
 /** Until a den or a castle is painted, the one who lives there looks out of the ring. */
 function markOfAround(a: Around): Mark {
@@ -45,15 +40,10 @@ function sizeOf(a: Around): number {
   return a.open ? own * 1.2 : own;
 }
 
+/** The side of a sign of this size, pixels of the page. */
+export const signSide = (zoom: number, size: number): number => (MARK_SIDE / RATIO) * scaleAt(sizes, zoom) * size;
 /** How high a sign stands over its place, pixels of the page. */
-export function signHeight(zoom: number, a: Around): number {
-  let k: number = zoom < sizes[0] ? sizes[1] : (sizes[sizes.length - 1] ?? 1);
-  for (let i = 0; i + 3 < sizes.length; i += 2) {
-    const [z0, s0, z1, s1] = sizes.slice(i, i + 4) as [number, number, number, number];
-    if (zoom >= z0 && zoom < z1) k = s0 + ((s1 - s0) * (zoom - z0)) / (z1 - z0);
-  }
-  return (MARK_SIDE / RATIO) * k * sizeOf(a);
-}
+export const signHeight = (zoom: number, a: Around): number => signSide(zoom, sizeOf(a));
 
 const WAY = "around-way";
 const nowhere = { type: "FeatureCollection" as const, features: [] };
@@ -108,7 +98,7 @@ export function addMedallions(map: MapLibreMap, onPick: (key: string) => void): 
       "icon-image": ["get", "icon"],
       "icon-allow-overlap": true,
       "icon-anchor": "bottom",
-      "icon-size": ownSize as never,
+      "icon-size": sizedBy(sizes),
       "symbol-sort-key": ["get", "order"],
     },
   });

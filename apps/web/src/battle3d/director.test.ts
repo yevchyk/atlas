@@ -29,6 +29,20 @@ describe("actOf", () => {
     expect(actOf({ squads }, "defender")).toMatchObject({ key: "b1|a2" });
   });
 
+  it("goes with the crowd on the march, not with a lonely rider ahead of it", () => {
+    const squads = [
+      squad("rider", "attacker", 0, 2000),
+      squad("a1", "attacker", 6000, 0),
+      squad("a2", "attacker", 7000, 0),
+      squad("a3", "attacker", 8000, 0),
+      squad("b1", "defender", 3000, 9000),
+    ];
+    expect(actOf({ squads }, "attacker")?.squads[0]?.id).toBe("a1");
+    // One step before the blow it is with whoever strikes.
+    const close = squads.map((s) => (s.id === "rider" ? { ...s, x: 3000, y: 6500 } : s));
+    expect(actOf({ squads: close }, "attacker")?.key).toBe("rider|b1");
+  });
+
   it("does not swing between two pairs that are about as near", () => {
     const walk = (first: number, second: number) => [
       squad("a1", "attacker", 0, 0),

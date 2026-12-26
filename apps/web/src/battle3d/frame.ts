@@ -67,6 +67,13 @@ export function frameAll(spots: readonly Spot[], lens: Lens, most: number): Spot
   return { x: mx * cos + mz * sin, z: mz * cos - mx * sin, far };
 }
 
+/** These, and with them as many of the others, the first ones first, as one picture from no higher than `most` holds. */
+export function company(spots: readonly Spot[], others: readonly Spot[], lens: Lens, most: number): Spot[] {
+  const all = [...spots];
+  for (const s of others) if (frameAll([...all, s], lens, Number.POSITIVE_INFINITY).far <= most) all.push(s);
+  return all;
+}
+
 /**
  * Where the eye goes when an enemy is too far to be shown with the own line: the line keeps to the near edge of the
  * picture, and the rest of it is the field the enemy will come over.

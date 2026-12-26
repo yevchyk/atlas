@@ -9,6 +9,7 @@ import {
   scorch,
 } from "@atlas/battle/field";
 import type { SpellId, Troop } from "@atlas/shared";
+import type { TagAim } from "./tags";
 
 type Place = { x: number; y: number };
 
@@ -37,17 +38,25 @@ function burnt(s: Squad, troop: Troop, power: number, ticks: number): number {
   return fightersOf(s, troop) - fightersOf({ ...s, hp }, troop);
 }
 
-/**
- * Whom a harmful circle would catch if it fell there: enemies who will burn for most of its time, not only for the
- * first moment, how many of them at most will fall, and friends who might be caught.
- */
+/** What a harmful circle does. */
+export interface Harm {
+  /** Enemies who will burn for most of its time, not only for the first moment. */
+  foes: number;
+  /** How many enemies will fall in all, and in every squad that is touched, if they go on as they go now. */
+  fall: number;
+  falls: ReadonlyMap<string, number>;
+  /** Friends who might be caught. */
+  own: number;
+}
+
+/** Whom a harmful circle would catch if it fell there. */
 export function caughtAt(
   view: Pick<FieldView, "squads">,
   side: FieldSide,
   context: FieldContext,
   at: Place,
   { size, power, ticks }: { size: number; power: number; ticks: number },
-): { foes: number; fall: number; own: number } {
+): Harm {
   const men = (of: Squad[]) =>
     of.reduce((sum, s) => {
       const troop = context.troops[s.troop];
@@ -57,24 +66,41 @@ export function caughtAt(
   const times = Array.from({ length: ticks }, (_, i) => i);
   const inside = (s: Squad, reach: number) => times.filter((t) => gap(soon(s, view, t, context), at) < reach).length;
   const foes = line.filter((s) => s.side !== side);
+  const falls = new Map<string, number>();
+  for (const s of foes) {
+    const troop = context.troops[s.troop];
+    const burning = inside(s, size);
+    if (troop && burning > 0) falls.set(s.id, burnt(s, troop, power, burning));
+  }
   return {
     foes: men(foes.filter((s) => inside(s, size * DEEP) * 2 > ticks)),
-    fall: foes.reduce((sum, s) => {
-      const troop = context.troops[s.troop];
-      return troop ? sum + burnt(s, troop, power, inside(s, size)) : sum;
-    }, 0),
+    fall: [...falls.values()].reduce((sum, n) => sum + n, 0),
+    falls,
     own: men(line.filter((s) => s.side === side && inside(s, size) > 0)),
   };
 }
 
-export interface Mark {
+export interface Mark extends Harm {
   /** The enemy in the middle of the circle. */
   squad: string;
   at: Place;
-  /** How many of them stand in the circle, and how many of those fall if nobody runs out of it. */
-  foes: number;
-  fall: number;
-  own: number;
+}
+
+/**
+ * Under every enemy how many of that very squad will fall: where the best circle burns all of them together, elsewhere
+ * if the fire falls on this one.
+ */
+export function aimWords(marks: readonly Mark[]): Map<string, TagAim> {
+  const words = new Map<string, TagAim>();
+  const say = (n: number) => (n > 0 ? `−${n}` : "лише обпече");
+  for (const m of marks)
+    words.set(
+      m.squad,
+      m.own > 0 ? { text: "свої поруч!", tone: "own" } : { text: say(m.falls.get(m.squad) ?? 0), tone: "plain" },
+    );
+  const best = marks[0];
+  if (best?.own === 0) for (const [squad, n] of best.falls) words.set(squad, { text: say(n), tone: "best" });
+  return words;
 }
 
 /**

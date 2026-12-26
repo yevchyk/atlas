@@ -1,8 +1,10 @@
 import { distanceMeters, type LatLng, type MapPoint, type Sight, sightsOf } from "@atlas/shared";
-import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
+import type { GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
 import rules from "../../../../content/world/landmarks.json";
 import { dayOf } from "../location/walked";
+import { NAMES, type NameSign, short } from "./names";
 import { inCircle } from "./reach";
+import { SEAL, type Stops, scaleAt, sizedBy } from "./scale";
 
 /**
  * Real sights of the city: museums, theatres, monuments. They are read from the streets of the map on the phone,
@@ -43,7 +45,7 @@ export function joined(old: readonly Landmark[], seen: readonly Landmark[]): rea
 
 const SOURCE = "landmarks";
 const [SMALL, GREAT] = ["landmarks-small", "landmarks"];
-const LAYERS = [SMALL, GREAT] as const;
+export const SEALS = [SMALL, GREAT] as const;
 const key = "atlas.stamps";
 
 export function getStamps(): Stamp[] {
@@ -62,9 +64,10 @@ export function onLandmark(map: MapLibreMap, touch: (ids: readonly string[]) => 
     const ids = [...new Set((event.features ?? []).map((f) => f.properties.id as string))];
     if (ids.length > 0 && over.length === 0) touch(ids);
   };
-  map.on("click", [...LAYERS], click);
+  const layers = [...SEALS, NAMES];
+  map.on("click", layers, click);
   return () => {
-    map.off("click", [...LAYERS], click);
+    map.off("click", layers, click);
   };
 }
 
@@ -128,15 +131,37 @@ export function lineOf(place: Pick<Landmark, "id" | "kind">, stamps: readonly St
 
 /** So much of its place a seal takes, by rank; the closest one is never small. */
 const sizes = [0.74, 0.94, 1.12, 1.62];
-/** Words on a little board are short: the end of a long name is on the plate. */
-const boardOf = (name: string) => (name.length <= 24 ? name : `${name.slice(0, 22).replace(/[\s,.«(-]+\S*$/, "")}…`);
+const byZoom: Stops = [12, 0.36, 15, 0.72, 15.6, 0.8, 18, 1.1];
+/** `shown`: it glows in the circle, or its name is on the map. */
+export const sealSize = (l: Landmark, shown: boolean): number => Math.max(sizes[rankOf(l.kind)] ?? 1, shown ? 1 : 0);
+/** How the wax of a seal, with a pennant over it or without, stands over its place, pixels of the page. */
+export function waxBox(zoom: number, size: number, guarded: boolean): { head: number; foot: number } {
+  // The pictures have two pixels in one of the page.
+  const k = (scaleAt(byZoom, zoom) * size) / 2;
+  const { side, pennant, wax } = SEAL;
+  return { head: k * ((side + wax.near) / 2 + (guarded ? pennant : 0)), foot: (k * (side - wax.near)) / 2 };
+}
 
-/** Sights that carry words on the map: castles their own names, the one that is `named` what it is. */
-export const worded = (l: Landmark, named: string | null): boolean => rankOf(l.kind) > 2 || l.id === named;
+const nameOf = new Map(rules.kinds.map((k) => [k.id, k.name.split(" на ")[0] as string]));
+/** Sights that carry words on the map: the one that is `named` says what it is, castles their own names. */
+export function wordsOn(list: readonly Landmark[], named: string | null): NameSign[] {
+  return list
+    .filter((l) => rankOf(l.kind) > 2 || l.id === named)
+    .map((l) => {
+      const great = rankOf(l.kind) > 2;
+      return {
+        id: l.id,
+        at: l.at,
+        text: great ? short(l.name.replaceAll("|", " ")) : (nameOf.get(l.kind) ?? ""),
+        great,
+      };
+    })
+    .sort((a, b) => Number(b.great) - Number(a.great) || Number(b.id === named) - Number(a.id === named));
+}
 
 /**
  * Seals over the real sights: plain ones wait, those in the circle (`near`) glow, red ones are already in the diary.
- * Castles carry their own names, `named` says what it is, and the small stuff makes room for the rest.
+ * The one that is `named` stands out, and the small stuff makes room for the rest.
  */
 export function setLandmarks(
   map: MapLibreMap,
@@ -148,11 +173,8 @@ export function setLandmarks(
   guards: ReadonlyMap<string, string> = new Map(),
 ): void {
   const have = new Set(stamps.map((s) => s.id));
-  const iconOf = (l: Landmark) => {
-    const words = rankOf(l.kind) > 2 ? boardOf(l.name.replaceAll("|", " ")) : l.id === named ? "name" : "";
-    const state = have.has(l.id) ? "own" : near.has(l.id) ? "near" : "";
-    return `seal|${l.kind}|${state}|${guards.get(l.id) ?? ""}${words && `|${words}`}`;
-  };
+  const iconOf = (l: Landmark) =>
+    `seal|${l.kind}|${have.has(l.id) ? "own" : near.has(l.id) ? "near" : ""}|${guards.get(l.id) ?? ""}`;
   const data = {
     type: "FeatureCollection" as const,
     features: list.map((l) => {
@@ -163,7 +185,7 @@ export function setLandmarks(
         properties: {
           id: l.id,
           icon: iconOf(l),
-          size: Math.max(sizes[rank] ?? 1, chosen || near.has(l.id) ? 1 : 0),
+          size: sealSize(l, chosen || near.has(l.id)),
           order: chosen ? 9 : near.has(l.id) ? 5 + rank : rank,
           great: chosen || near.has(l.id) || rank > 1,
         },
@@ -178,8 +200,7 @@ export function setLandmarks(
   }
   map.addSource(SOURCE, { type: "geojson", data });
   const over = map.getLayer("around") ? "around" : undefined;
-  const sized = (k: number): ExpressionSpecification => ["*", k, ["get", "size"]];
-  for (const id of LAYERS) {
+  for (const id of SEALS) {
     map.addLayer(
       {
         id,
@@ -193,19 +214,7 @@ export function setLandmarks(
           "icon-anchor": "bottom",
           // Where seals may cover each other the later one lies above; where they may not, the first one stays.
           "symbol-sort-key": id === GREAT ? ["get", "order"] : ["-", 0, ["get", "order"]],
-          "icon-size": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            12,
-            sized(0.36),
-            15,
-            sized(0.72),
-            15.6,
-            sized(0.8),
-            18,
-            sized(1.1),
-          ],
+          "icon-size": sizedBy(byZoom),
         },
       },
       over,

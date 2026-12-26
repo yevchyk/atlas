@@ -1,6 +1,6 @@
 import type { FieldView, Squad } from "@atlas/battle/field";
 import { describe, expect, it } from "vitest";
-import { marksOf, soon } from "./aim";
+import { aimWords, marksOf, soon } from "./aim";
 import { firstBattle, loadMap, roster } from "./data";
 import { LocalFieldGame } from "./game";
 
@@ -48,6 +48,22 @@ describe("where a spell could fall", () => {
     const giant = Object.values(context.troops).reduce((a, b) => (b.hp > a.hp ? b : a));
     Object.assign(foe, { troop: giant.id, hp: giant.hp * 100, maxHp: giant.hp * 100 });
     expect(marksOf(view, "attacker", context, "fire-rain")[0]).toMatchObject({ foes: 1, fall: 0 });
+  });
+
+  it("says under every squad what that very squad will lose", async () => {
+    const { view, ids } = await field({ foe0: [9_000, 1_000], foe1: [9_000 + size / 2, 1_000], foe2: [1_000, 9_000] });
+    const marks = marksOf(view, "attacker", context, "fire-rain");
+    const words = aimWords(marks);
+    const lost = (id: string) => -Number(words.get(id)?.text.replace("−", "-") ?? 0);
+    const [a = "", b = "", c = ""] = ids;
+    // Both in the best circle burn together; the third are giants far away from them.
+    expect([a, b, c].map((id) => words.get(id)?.tone)).toEqual(["best", "best", "plain"]);
+    expect(lost(a) + lost(b)).toBe(marks[0]?.fall);
+    expect(words.get(c)?.text).toBe("лише обпече");
+    const near = await field({ foe0: [9_000, 1_000], own0: [9_100, 1_000] });
+    expect(aimWords(marksOf(near.view, "attacker", context, "fire-rain")).get(near.ids[0] ?? "")?.text).toBe(
+      "свої поруч!",
+    );
   });
 
   it("comes last where friends would burn too", async () => {

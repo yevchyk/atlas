@@ -74,6 +74,12 @@ describe("the words of a story", () => {
     expect(leadOf(start)).toBe(start);
   });
 
+  it("leave out what the editors write to one another", () => {
+    const text =
+      "Перший театр міста[1] відкрито 1810 року[джерело?]. Другий [джерело не вказане 120 днів] збудували 1887 року.";
+    expect(leadOf(text)).toBe("Перший театр міста відкрито 1810 року. Другий збудували 1887 року.");
+  });
+
   it("fit on a page of the diary", () => {
     const long = `${"Дуже довге речення про старе місто над рікою, ".repeat(20)}кінець.`;
     expect(leadOf(long, 200).length).toBeLessThan(210);
@@ -108,6 +114,9 @@ describe("the book of the city", () => {
     const story = await storyOf(place);
     expect(story).toMatchObject({ title: "Старий замок (Тернопіль)", url: "https://uk.wikipedia.org/wiki/x" });
     expect(await storyOf(place)).toEqual(story);
+    // A tale kept since an earlier day is cleaned when it is read.
+    shelf.set("atlas.stories", JSON.stringify([[place.id, { ...story, text: "Стара вежа[джерело?] міста." }]]));
+    expect((await storyOf(place))?.text).toBe("Стара вежа міста.");
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, how] = fetch.mock.calls[0] ?? [];
     expect(url).toMatch(/^https:\/\/uk\.wikipedia\.org\/w\/api\.php\?/);

@@ -19,7 +19,7 @@ import { type FieldMap, type SpellId, troopClassIds } from "@atlas/shared";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sound } from "../sound/player";
 import { usePageStill } from "../ui/still";
-import { marksOf } from "./aim";
+import { aimWords, marksOf } from "./aim";
 import { BoardHead } from "./BoardHead";
 import { traitOf } from "./band";
 import { Council, useCouncil } from "./Council";
@@ -222,8 +222,8 @@ export function FieldBattle(props: Props) {
       sound.play("order");
       orderSkill.learn();
       if (order.type === "cast") spellSkill.learn();
-      // They have looked round for this order: now the fight is worth seeing again.
-      else scene.current?.camera.release();
+      // They have looked round for this order: now the fight is worth seeing again, after a spell once it has fallen.
+      scene.current?.camera.release();
       if (lights) {
         zealSkill.learn();
         setLit(true);
@@ -266,14 +266,27 @@ export function FieldBattle(props: Props) {
   /** Whether the armies have met. */
   const met = useRef(false);
 
-  /** A spell is worth seeing: the eye goes to where it falls. */
+  /** A spell is worth seeing: the eye sees where it falls and does not lose those who fight beside it. */
   const show = useCallback(
-    (at: { x: number; y: number }) => {
+    (at: { x: number; y: number }, wide: number) => {
       watched.current = Date.now() + WATCH_MS;
       watchedMost.current = Date.now() + WATCH_MOST_MS;
-      scene.current?.camera.go(at.x / 100 - map.size / 200, at.y / 100 - map.size / 200);
+      const made = scene.current;
+      if (!made) return;
+      const [x, z, r] = [at.x / 100 - map.size / 200, at.y / 100 - map.size / 200, wide / 100];
+      const place = [
+        { x: x - r, z },
+        { x: x + r, z },
+        { x, z: z - r },
+        { x, z: z + r },
+      ];
+      const own = game.view.squads
+        .filter((s) => s.side === side && s.status === "line")
+        .sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))
+        .flatMap((s) => made.armies.bodies.get(s.id) ?? []);
+      made.camera.witness(place, own);
     },
-    [map],
+    [game, map, side],
   );
 
   /** A finger on a squad, on its label or on its card. */
@@ -294,7 +307,7 @@ export function FieldBattle(props: Props) {
           const at = lead?.at ?? { x: squad.x, y: squad.y };
           if (!give({ type: "cast", spell, at })) return;
           setAim(null);
-          show(at);
+          show(at, rule?.size ?? 0);
         }
         return;
       }
@@ -329,7 +342,7 @@ export function FieldBattle(props: Props) {
         else if (rule?.aim === "hero" && give({ type: "cast", spell })) setAim(null);
         else if (give({ type: "cast", spell, at })) {
           setAim(null);
-          show(at);
+          show(at, rule?.size ?? 0);
         }
         return;
       }
@@ -379,8 +392,13 @@ export function FieldBattle(props: Props) {
       if (Date.now() < watched.current) return;
       // Where the men are drawn, not where the engine has them: in a fight the front rows step forward.
       const half = map.size / 200;
-      const look = (at: readonly { x: number; y: number }[]) =>
-        made.camera.follow(at.map((s) => ({ x: s.x / 100 - half, z: s.y / 100 - half })));
+      const spot = (s: { x: number; y: number }) => ({ x: s.x / 100 - half, z: s.y / 100 - half });
+      const look = (at: readonly { x: number; y: number }[]) => {
+        const [lead] = at;
+        const away = (s: Squad) => (lead ? Math.hypot(s.x - lead.x, s.y - lead.y) : 0);
+        const others = now.squads.filter((s) => s.side === side && s.status === "line" && !at.includes(s));
+        made.camera.follow(at.map(spot), others.sort((a, b) => away(a) - away(b)).map(spot));
+      };
       const { current: asks } = call;
       if (asks) {
         const by = asks.kind === "fire" ? undefined : now.squads.find((s) => s.id === asks.by);
@@ -590,9 +608,18 @@ export function FieldBattle(props: Props) {
       setView(now);
       setMissed(game.missed);
       setAuto(game.auto);
-      // Fire is looked at as long as it burns.
-      if (now.zones.some((z) => z.kind === "fire-rain" && z.side === side) && Date.now() < watched.current)
-        watched.current = Math.min(watchedMost.current, Date.now() + 2_500);
+      // Fire is looked at as long as it burns somebody. An empty one is no reason to miss the blows of the own squads.
+      if (Date.now() < watched.current) {
+        const burning = now.zones.filter((z) => z.kind === "fire-rain" && z.side === side);
+        const caught = burning.some((z) =>
+          now.squads.some(
+            (s) => s.side !== side && s.status === "line" && Math.hypot(s.x - z.at.x, s.y - z.at.y) < z.size,
+          ),
+        );
+        const lost = now.squads.filter((s) => s.side === side && s.fighting);
+        if (caught) watched.current = Math.min(watchedMost.current, Date.now() + 2_500);
+        else if (lost.length > 0 && !lost.some((s) => scene.current?.inSight(s.id))) watched.current = 0;
+      }
       // Whoever leads looks where they want; the eye goes back to the fight once they have left it alone.
       if (now.phase === "fight" && !live.current.paused && !live.current.aim)
         followFight(
@@ -709,16 +736,7 @@ export function FieldBattle(props: Props) {
     made.chosen = new Set(chosen);
     marks.chosen = made.chosen;
     marks.guide = pointed ?? caller;
-    marks.aims = new Map(
-      targets.map((t, i) => [
-        t.squad,
-        t.own > 0
-          ? { text: "свої поруч!", tone: "own" }
-          : t.fall === 0
-            ? { text: "лише обпече", tone: "plain" }
-            : { text: i === 0 ? `впаде до ${t.fall}` : `до ${t.fall}`, tone: i === 0 ? "best" : "plain" },
-      ]),
-    );
+    marks.aims = aimWords(targets);
     marks.sync(
       view.squads
         .filter((s) => s.status !== "dead" && s.status !== "gone")
@@ -1059,7 +1077,7 @@ export function FieldBattle(props: Props) {
                 onTake={(chance) => {
                   if (!give(chance.order)) return;
                   setChosen([]);
-                  if (chance.order.type === "cast") show(chance.at);
+                  if (chance.order.type === "cast") show(chance.at, rules.spells[chance.order.spell]?.size ?? 0);
                   else letGo.current = { squad: chance.by, until: Date.now() + SENT_MS };
                 }}
                 onLate={() => say("Уже пізно")}

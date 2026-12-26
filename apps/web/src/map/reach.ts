@@ -13,13 +13,15 @@ export const way = (metres: number, over = false): string =>
 
 const DEGREE = 111_320;
 /** Whether something that carries words lies where the words of the circle would go: half of the circle and its edge. */
-function crowded(here: LatLng, boards: readonly LatLng[], half: "low" | "high"): boolean {
+function crowded(here: LatLng, boards: readonly LatLng[], half: Half): boolean {
   return boards.some(({ lat, lng }) => {
     const up = (lat - here.lat) * DEGREE * (half === "high" ? 1 : -1);
     const side = Math.abs((lng - here.lng) * DEGREE * Math.cos((here.lat * Math.PI) / 180));
     return up > REACH * 0.45 && up < REACH * 1.4 && side < REACH * 1.1;
   });
 }
-/** The words of the circle lie along its lower half, unless the names of sights are there and the upper one is free. */
-export const mottoHigh = (here: LatLng, boards: readonly LatLng[]): boolean =>
-  crowded(here, boards, "low") && !crowded(here, boards, "high");
+/** The half of the circle its words lie along. */
+export type Half = "low" | "high";
+/** The lower one, unless the names of sights are there; with names in both halves the words keep silent. */
+export const mottoHalf = (here: LatLng, boards: readonly LatLng[]): Half | null =>
+  (["low", "high"] as const).find((half) => !crowded(here, boards, half)) ?? null;

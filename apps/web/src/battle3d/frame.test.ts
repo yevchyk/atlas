@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { before, edgeOf, frameAll, frameOf, holds, type Lens } from "./frame";
+import { before, company, edgeOf, frameAll, frameOf, holds, type Lens } from "./frame";
 
 const phone: Lens = { turn: 0, tall: (46 * Math.PI) / 180, aspect: 390 / 844, free: 0.5 };
 const seen = (lens: Lens, far: number) => {
@@ -102,6 +102,24 @@ describe("frameAll", () => {
     // The eye goes further up the screen, and those near by are still in the picture.
     expect(flags.z).toBeLessThan(plain.z);
     expect(own.z - flags.z).toBeLessThan((seen(phone, flags.far).along * 1.12) / 2);
+  });
+});
+
+describe("company", () => {
+  it("takes along as many of the army as one picture holds", () => {
+    const pair = [
+      { x: 0, z: 0 },
+      { x: 0, z: -20 },
+    ];
+    const [near, far, back] = [
+      { x: 14, z: 6 },
+      { x: 120, z: 0 },
+      { x: -8, z: 12 },
+    ];
+    // Whoever is too far away does not keep out those who come after.
+    expect(company(pair, [near, far, back], phone, 130)).toEqual([...pair, near, back]);
+    expect(frameAll(company(pair, [near, far, back], phone, 130), phone, 130).far).toBeLessThanOrEqual(130);
+    expect(company(pair, [near], phone, 40)).toEqual(pair);
   });
 });
 

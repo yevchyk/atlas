@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { before, frameAll, frameOf, holds, type Lens, type Spot } from "./frame";
+import { before, company, frameAll, frameOf, holds, type Lens, type Spot } from "./frame";
 
 const floor = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -7,6 +7,8 @@ const floor = new Plane(new Vector3(0, 1, 0), 0);
 const FOLLOW_MOST = 96;
 /** And so high at most to see the whole own line before a battle, or men become dots. */
 const GATHER_MOST = 130;
+/** And so high for one own squad beside a spell that has fallen far from all of them. */
+const WITNESS_MOST = 190;
 /** From so high both armies are seen together, a flag of each under the finger. */
 const OVER_MOST = 260;
 /** The height of a flag over a squad, pixels. */
@@ -201,12 +203,28 @@ export class FieldCamera {
   }
 
   /**
-   * Goes along with a fight: slowly, only when the fight is about to leave the picture, and only as much higher or
-   * lower as it takes to see all of these squads. The height the player has chosen stays.
+   * Something falls on a place: the eye has it in the picture together with as many of these squads, the first ones
+   * first, as can be seen without going too high. When all of it is in sight already, the eye stays where it is.
    */
-  follow(spots: readonly Spot[], most = FOLLOW_MOST): void {
+  witness(place: readonly Spot[], squads: readonly Spot[]): void {
     const lens = this.lens(this.covered + this.roof);
-    const eye = frameAll(spots, lens, most);
+    let seen = company(place, squads, lens, Math.max(GATHER_MOST, this.goal.far));
+    if (seen.length === place.length) seen = company(place, squads.slice(0, 1), lens, WITNESS_MOST);
+    if (holds(this.goal, this.goal.far, seen, lens)) return;
+    const eye = frameAll(seen, lens, Number.POSITIVE_INFINITY);
+    this.flight = 0;
+    this.look(eye.x, eye.z, Math.max(eye.far, this.liked ?? 0));
+  }
+
+  /**
+   * Goes along with a fight: slowly, only when the fight is about to leave the picture, and only as much higher or
+   * lower as it takes to see all of these squads. The height the player has chosen stays. When the eye does move, it
+   * takes as many of the `others` into the picture as there is room for: a captain wants to see the army.
+   */
+  follow(spots: readonly Spot[], others: readonly Spot[] = []): void {
+    const lens = this.lens(this.covered + this.roof);
+    const crowd = company(spots, others, lens, this.liked ?? GATHER_MOST);
+    const eye = frameAll(crowd, lens, crowd.length > spots.length ? GATHER_MOST : FOLLOW_MOST);
     const high = this.liked === null && this.goal.far > eye.far * TOO_HIGH;
     if (!high && holds(this.goal, this.goal.far, spots, lens)) return;
     const far = this.liked ?? (Math.abs(eye.far / this.goal.far - 1) > 0.15 ? eye.far : this.goal.far);

@@ -398,16 +398,11 @@ function lasting(
     for (const s of battle.squads) {
       if (!onField(s) || distance(s, z.at) > z.size) continue;
       const troop = troops[s.troop] as Troop;
-      const before = fightersOf(s, troop);
       const amount = scorch(s, troop, z.power);
       hurt(s, amount);
-      events.push({
-        type: "hit",
-        from: "",
-        to: s.id,
-        how: "fire",
-        kills: Math.min(before, div(amount, troop.hp * 100)),
-      });
+      // As many as the flag of the squad will lose: whoever got half of his wounds a moment ago falls too.
+      const kills = fightersOf(s, troop) - fightersOf({ ...s, hp: Math.max(0, s.hp - amount) }, troop);
+      events.push({ type: "hit", from: "", to: s.id, how: "fire", kills });
     }
   }
   for (const healer of battle.squads) {

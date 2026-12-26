@@ -5,7 +5,7 @@ import { signOf, thingOf } from "../ui/art";
 import { around, cardsOf, signsOf } from "./around";
 import { findRules } from "./finds";
 import { placeColor, placeName, placeSign } from "./places";
-import { mottoHigh, REACH, way } from "./reach";
+import { mottoHalf, REACH, way } from "./reach";
 import { nextStep } from "./Steps";
 
 const here = { lat: 50.62, lng: 26.25 };
@@ -57,10 +57,10 @@ describe("places on the map", () => {
 
   it("lays the words of the circle where no sight has its name", () => {
     const at = (north: number, east: number) => ({ lat: here.lat + north / 111_320, lng: here.lng + east / 70_700 });
-    expect(mottoHigh(here, [])).toBe(false);
-    expect(mottoHigh(here, [at(-REACH * 0.9, 20)])).toBe(true);
-    expect(mottoHigh(here, [at(-REACH * 0.9, 20), at(REACH * 0.8, -40)])).toBe(false);
-    expect(mottoHigh(here, [at(-REACH * 2, 20), at(-20, 0), at(-REACH * 0.9, REACH * 2)])).toBe(false);
+    expect(mottoHalf(here, [])).toBe("low");
+    expect(mottoHalf(here, [at(-REACH * 0.9, 20)])).toBe("high");
+    expect(mottoHalf(here, [at(-REACH * 0.9, 20), at(REACH * 0.8, -40)])).toBeNull();
+    expect(mottoHalf(here, [at(-REACH * 2, 20), at(-20, 0), at(-REACH * 0.9, REACH * 2)])).toBe("low");
   });
 
   it("a mill that has given its handful only tells about itself", () => {
