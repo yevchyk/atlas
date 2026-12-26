@@ -80,7 +80,10 @@ export function chancesOf(
   const free = own.filter((s) => !s.fighting && !soft(s) && s.order.kind !== "move" && s.order.kind !== "retreat");
   for (const friend of own.filter((s) => soft(s) && s.fighting)) {
     const foe = foes.find((f) => f.id === friend.fighting);
-    if (!foe) continue;
+    const helps = (s: Squad) =>
+      s !== friend && (s.chasing === foe?.id || (s.order.kind === "attack" && s.order.target === foe?.id));
+    // Somebody is on the way already.
+    if (!foe || own.some(helps)) continue;
     const [near] = free
       .filter((s) => s.chasing !== foe.id && gap(s, foe) < (RIDERS.has(classOf(s)) ? RIDE : RUN))
       .sort((a, b) => gap(a, foe) - gap(b, foe) || order(a, b));

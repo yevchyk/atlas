@@ -1,5 +1,5 @@
 {
-  "note": "What the people of a town answer to a touch, in turn. `people`: by who they are (apps/web/src/town3d); `window` is a small house where people simply live; a fighter without words of their own speaks as `fighter`. `night` is said only after dark. `home`: townspeople of that nation say it too. Nobody guesses who the player is: imperatives and nouns, no forms that show a man or a woman.",
+  "note": "What the people of a town answer to a touch, in turn. `people`: by who they are (apps/web/src/town3d); `window` is a small house where people simply live; a fighter without words of their own speaks as `fighter`. `night` is said only after dark. `home`: townspeople of that nation say it too. `cards`: the few of all these lines that offer a postcard; an envelope beside every word is a nuisance. Nobody guesses who the player is: imperatives and nouns, no forms that show a man or a woman.",
   "people": {
     "woman": {
       "name": "Містянка",
@@ -111,6 +111,21 @@
     "pes": { "name": "Пес", "says": ["Гав!", "Гав. Гав? Гав!"] },
     "vepr": { "name": "Вепр", "says": ["Рох.", "Рох-рох. Рох."] }
   },
+  "cards": [
+    "Хліб у печі, діти на призьбі. Живемо.",
+    "Дід казав: чорта не клич, він і так прийде на борщ.",
+    "Заходь, борщ на столі!",
+    "Лампу не гасимо: раптом хтось заблукає.",
+    "Сіль, мед, підкови. Щастя завезуть у четвер.",
+    "Подорожник, спокій і борщ. Решта минеться.",
+    "Меч тупий, бо ним шаткували капусту.",
+    "Сім разів відмір. Я міряю вісім.",
+    "Пароль сьогодні «пиріг». Тільки нікому.",
+    "Кінь мій розумніший. Питай його.",
+    "Чай із термоса, казка з рюкзака.",
+    "До зір дві години льоту. Без вітру три.",
+    "Гав. Гав? Гав!"
+  ],
   "home": {
     "volnytsia": ["У нас отаман один, а порадників повен двір.", "Воля волею, а дрова самі не нарубаються."],
     "kniazivstvo": ["У нас і кури ходять строєм.", "Щити начищено. Дехто вже крутить у них вуса."],

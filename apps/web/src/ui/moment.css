@@ -92,8 +92,16 @@
 .mm .ui-price {
   font-size: 22px;
 }
-.mm-page > .fb-main {
+.mm-keys {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mm-keys > .fb-main {
   min-width: 220px;
+}
+.mm-keys > .fb-round + .fb-main {
+  min-width: 190px;
 }
 @keyframes mm-in {
   from {

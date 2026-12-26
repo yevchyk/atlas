@@ -69,7 +69,7 @@ export function GuardModule() {
             aria-pressed={sameGuard(g, guard)}
             onClick={() => setGuard(g)}
           >
-            {g ? <GuardSign guard={g} own={g.nation === own} size={26} /> : "нікого"}
+            {g ? <GuardSign nation={g.nation} own={g.nation === own} size={26} /> : "нікого"}
           </button>
         ))}
       </p>

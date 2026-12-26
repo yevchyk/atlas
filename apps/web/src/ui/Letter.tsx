@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../battle3d/icons";
 import { type Postcard, paint, size } from "./postcard";
 import { Sheet } from "./Sheet";
 
@@ -35,7 +36,7 @@ export function Letter(p: { card: Postcard; words?: string | undefined; onClose:
   const what = useRef(card).current;
   const [first, setFirst] = useState(false);
   const [said, setSaid] = useState<keyof typeof says | null>(null);
-  const known = what.credit !== undefined;
+  const known = "seal" in what || what.credit !== undefined;
   useEffect(() => {
     if (firstCard(known)) setFirst(true);
   }, [known]);
@@ -83,19 +84,18 @@ export function Letter(p: { card: Postcard; words?: string | undefined; onClose:
       actions={
         ready && (
           <>
-            {(!words || !sends) && (
-              <a
-                className={look(!sends && !words)}
-                href={ready.url}
-                download={ready.file.name}
-                onClick={() => setSaid("saved")}
-              >
-                Зберегти
-              </a>
-            )}
+            <a
+              className={words && sends ? "fb-round" : look(!sends && !words)}
+              href={ready.url}
+              download={ready.file.name}
+              aria-label="Зберегти"
+              onClick={() => setSaid("saved")}
+            >
+              {words && sends ? <Icon name="download" size={22} /> : "Зберегти"}
+            </a>
             {words && (
               <button type="button" className={look(!sends)} onClick={() => void copy(words)}>
-                Взяти посилання
+                {sends ? "Посилання" : "Взяти посилання"}
               </button>
             )}
             {sends && (
@@ -114,7 +114,7 @@ export function Letter(p: { card: Postcard; words?: string | undefined; onClose:
           className="ui-letter"
           width={size.width}
           height={size.height}
-          src={ready?.url ?? what.art}
+          src={ready?.url ?? ("seal" in what ? undefined : what.art)}
           alt={ready ? `${what.title}. ${what.lines.join(" ")}` : "Малюємо…"}
         />
       )}

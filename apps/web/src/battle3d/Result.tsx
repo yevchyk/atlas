@@ -91,7 +91,7 @@ export function Result(p: {
       />
       <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
       <div className="fb-result-foot">
-        {won && (
+        {won && (p.place || duel) && (
           <button
             type="button"
             className="fb-round fb-send"

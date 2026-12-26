@@ -23,6 +23,12 @@ export const folkWordsSchema = z
       .refine((of) => of.fighter?.says, "Somebody has to speak for the fighters."),
     /** What townspeople of a nation say besides. */
     home: z.record(playerNationSchema, lines),
+    /** The few of all these lines that are worth a postcard. */
+    cards: lines,
   })
-  .strict();
+  .strict()
+  .refine((of) => {
+    const said = new Set(Object.values(of.people).flatMap((p) => [...(p.says ?? []), ...(p.night ?? [])]));
+    return of.cards.every((line) => said.has(line));
+  }, "A postcard has the words of somebody of the town.");
 export type FolkWords = z.infer<typeof folkWordsSchema>;

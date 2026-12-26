@@ -101,12 +101,12 @@ describe("the guard of the city on a phone", () => {
   });
 
   it("goes into the name of an icon and back", () => {
-    expect(guardCode(zona, "volnytsia")).toBe("zona4");
-    expect(guardCode(own, "volnytsia")).toBe("volnytsia2!");
+    expect(guardCode(zona, "volnytsia")).toBe("zona");
+    expect(guardCode(own, "volnytsia")).toBe("volnytsia!");
     expect(guardCode(null, "volnytsia")).toBe("");
-    expect(readCode("volnytsia2!")).toEqual({ guard: own, own: true });
-    expect(readCode("zona4")).toEqual({ guard: zona, own: false });
-    for (const strange of ["", "wild3", "zona"]) expect(readCode(strange)).toBeNull();
+    expect(readCode("volnytsia!")).toEqual({ nation: "volnytsia", own: true });
+    expect(readCode("zona")).toEqual({ nation: "zona", own: false });
+    for (const strange of ["", "wild", "zona4"]) expect(readCode(strange)).toBeNull();
   });
 
   it("counts whose the city is and knows the closest sight of each side", () => {

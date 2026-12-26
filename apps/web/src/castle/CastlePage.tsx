@@ -80,8 +80,10 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
   const [words] = useState(() => beenTo(getStamps()));
   const [asList, setAsList] = useState(likesList);
   const [hour, setHour] = useHour();
-  /** The town was opened for a flight round it. */
-  const [flight, setFlight] = useState(false);
+  /** The town was opened for a flight round it, for so many times. */
+  const [flights, setFlights] = useState(0);
+  /** It has been built once already: it waits behind the list, nobody comes into it anew. */
+  const [stands, setStands] = useState(false);
   /** The owner looks for another place for the castle. */
   const [moving, setMoving] = useState(false);
   const showList = (list: boolean) => {
@@ -206,7 +208,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
     });
   };
   const { castle, view, army } = data ?? {};
-  const town = castle && view && army && !asList;
+  const town = castle && view && army && (!asList || stands);
   const ledger = castle && view && army && asList && !moving ? { view, army } : null;
   const move = castle ? { from: Date.parse(castle.relocateAfter), go: () => setMoving(true) } : undefined;
   const opening = !data && !message && !asList;
@@ -216,7 +218,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
       {hired && <NewHero {...hired} kind={creatureName(hired.card.creatureId)} onClose={() => setHired(null)} />}
       <HallHead
         page="castle"
-        {...(town || opening || moving ? { title: null } : {})}
+        {...((town && !asList) || opening || moving ? { title: null } : {})}
         admin={admin}
         heading="h1"
         wallet={<Wallet balances={balances} />}
@@ -242,6 +244,8 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
       ) : town ? (
         <Suspense fallback={gate}>
           <CastleTown
+            key={flights}
+            away={asList}
             name={castle.id}
             army={army}
             view={view}
@@ -250,7 +254,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
             busy={busy}
             message={message}
             hour={hour}
-            flight={flight}
+            flight={flights > 0}
             {...doings}
             decor={decor}
             words={words}
@@ -263,13 +267,17 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
             onName={(name) => void run(() => api("/castle/name", { method: "PUT", body: { name } }))}
             onWalls={toWalls}
             onList={() => {
-              setFlight(false);
+              setStands(true);
               showList(true);
             }}
-            onFail={() => setAsList(true)}
+            onFail={() => {
+              setStands(false);
+              setAsList(true);
+            }}
           />
         </Suspense>
-      ) : opening ? null : data && !castle ? (
+      ) : null}
+      {(town && !ledger) || (castle && moving) || opening ? null : data && !castle ? (
         <PlaceCastle onPlaced={reload} />
       ) : (
         <div className="fb-hall-body">
@@ -286,7 +294,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
                 hour={hour}
                 onHour={setHour}
                 onFlight={() => {
-                  setFlight(true);
+                  setFlights((n) => n + 1);
                   showList(false);
                 }}
                 {...doings}

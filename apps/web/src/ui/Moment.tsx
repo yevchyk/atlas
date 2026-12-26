@@ -12,6 +12,8 @@ export function Moment(p: {
   art: ReactNode;
   children?: ReactNode;
   button?: string;
+  /** A small key beside the button. */
+  aside?: ReactNode;
   onClose: () => void;
 }) {
   const box = useRef<HTMLDialogElement>(null);
@@ -28,9 +30,12 @@ export function Moment(p: {
           <h2>{p.title}</h2>
           {p.children}
         </div>
-        <button type="button" className="fb-main" onClick={() => box.current?.close()}>
-          {p.button ?? "Гаразд"}
-        </button>
+        <div className="mm-keys">
+          {p.aside}
+          <button type="button" className="fb-main" onClick={() => box.current?.close()}>
+            {p.button ?? "Гаразд"}
+          </button>
+        </div>
       </div>
     </dialog>
   );

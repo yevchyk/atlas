@@ -6,7 +6,7 @@ import { sound } from "../sound/player";
 import { decorOf, signOf } from "../ui/art";
 import { Levels } from "../ui/Levels";
 import { now as heard } from "../ui/news";
-import { folkSays } from "./folk";
+import { folkSays, worthSending } from "./folk";
 import { type Hour, hourOf } from "./hour";
 import { layPlates, type Plate } from "./plates";
 import { canDraw, type HouseState, type Speaker, type TagPlace, TownScene } from "./scene";
@@ -166,6 +166,8 @@ export function TownView(p: {
   onFail?: (() => void) | undefined;
   /** The town stands before the player's eyes, the flight over it is done. */
   onReady?: (() => void) | undefined;
+  /** Another page lies over the town: it stands still until somebody comes back. */
+  away?: boolean | undefined;
   /** What was touched, in full: a panel from below. */
   children?: ReactNode;
 }) {
@@ -230,7 +232,7 @@ export function TownView(p: {
     let last = performance.now();
     const turn = (at: number) => {
       frame = requestAnimationFrame(turn);
-      if (document.hidden) {
+      if (document.hidden || live.current.away) {
         last = at;
         return;
       }
@@ -521,6 +523,7 @@ export function TownView(p: {
       ref={root}
       className={`town ${flying ? "flying" : ""} ${share === null ? "" : "loading"} ${p.chosen ? "asked" : ""} ${arranging ? "arranging" : ""}`}
       aria-label="Місто"
+      hidden={p.away}
     >
       <div ref={host} className="town-scene" />
       <div className={`town-labels ${names ? "named" : ""}`}>
@@ -568,7 +571,7 @@ export function TownView(p: {
           <p className="ui-panel">
             <b>{said.name}</b>
             <span>{said.line}</span>
-            {p.onCard && (
+            {p.onCard && worthSending(said.line) && (
               <button
                 type="button"
                 className="fb-round"

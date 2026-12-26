@@ -12,7 +12,6 @@ import { ApiError, api } from "../api";
 import { refreshWallet } from "../economy/wallet";
 import { tellWhere } from "../location/report";
 import { sound } from "../sound/player";
-import { far } from "../ui/words";
 import type { Trove } from "./Treasure";
 
 /** What came of the last action at a place: words, and the resources that came with it. */
@@ -100,8 +99,7 @@ export function useSpots(position: LatLng | null, moved: number) {
         const away = at ? distanceMeters(at, outpost) : 0;
         // It never stands where its owner stood: others see it on the map.
         return {
-          text:
-            away > 25 ? `Аванпост стоїть за ${far(away)} звідси, щоб ніхто не бачив твоєї дороги.` : "Аванпост стоїть.",
+          text: away > 25 ? "Аванпост стоїть трохи збоку, щоб ніхто не бачив твоєї дороги." : "Аванпост стоїть.",
         };
       });
       return stands;

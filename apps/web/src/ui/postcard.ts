@@ -1,12 +1,17 @@
+import { frameOf } from "./art";
+
+interface Words {
+  title: string;
+  lines: readonly string[];
+}
+
 /** A picture to send to friends: a painting, a name and what was done. Drawn on the device. */
-export interface Postcard {
+interface Painting extends Words {
   art: string;
   /** What is cut away when the painting is taller than the card: 0 keeps its top, 1 its bottom. */
   cut?: number;
   /** Words of somebody in the picture: they stand large over the title, which then tells who has said them. */
   says?: string;
-  title: string;
-  lines: readonly string[];
   /** Round faces in a row over the words. */
   faces?: readonly string[];
   /**
@@ -15,6 +20,13 @@ export interface Postcard {
    */
   credit?: string;
 }
+
+/** The wax seal of a real sight on a sheet of linen, its name and a line about it. */
+interface Sealed extends Words {
+  seal: string;
+}
+
+export type Postcard = Painting | Sealed;
 
 export const size = { width: 1080, height: 1350 } as const;
 const serif = "Alegreya, Georgia, serif";
@@ -61,7 +73,108 @@ function cover(g: CanvasRenderingContext2D, of: HTMLImageElement, x: number, y: 
   g.drawImage(of, (of.naturalWidth - sw) / 2, (of.naturalHeight - sh) * cut, sw, sh, x, y, w, h);
 }
 
-export async function paint(card: Postcard): Promise<Blob> {
+export const paint = (card: Postcard): Promise<Blob> => ("seal" in card ? paintSeal(card) : paintScene(card));
+
+/** An empty card to draw on. */
+function blank(): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } {
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("No canvas");
+  return { canvas, g };
+}
+
+/** Two threads around it all, as on the painted frames. */
+function finish(canvas: HTMLCanvasElement, g: CanvasRenderingContext2D, outer: string, inner: string): Promise<Blob> {
+  const { width, height } = size;
+  g.shadowColor = "transparent";
+  g.strokeStyle = outer;
+  g.lineWidth = 5;
+  g.strokeRect(EDGE / 2, EDGE / 2, width - EDGE, height - EDGE);
+  g.strokeStyle = inner;
+  g.lineWidth = 2;
+  g.strokeRect(EDGE / 2 + 9, EDGE / 2 + 9, width - EDGE - 18, height - EDGE - 18);
+  return new Promise((done, fail) =>
+    canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("No picture came out"))), "image/jpeg", 0.9),
+  );
+}
+
+/** Wax as large as it lies on a table, so many pixels. */
+const WAX = 560;
+
+async function paintSeal(card: Sealed): Promise<Blob> {
+  const { width, height } = size;
+  const linen = frameOf("tile-linen");
+  const [wax, cloth] = await Promise.all([
+    picture(card.seal),
+    linen ? picture(linen) : null,
+    document.fonts.load(title(100), "Аб"),
+    document.fonts.load(say, "Аб"),
+  ]);
+  const { canvas, g } = blank();
+  const middle = width / 2;
+  const inner = width - EDGE * 5;
+  g.fillStyle = "#e3d7c1";
+  g.fillRect(0, 0, width, height);
+  const weave = cloth && g.createPattern(cloth, "repeat");
+  if (weave) {
+    g.fillStyle = weave;
+    g.fillRect(0, 0, width, height);
+  }
+  // Light falls on the seal, the corners stay in the shade.
+  const shade = g.createRadialGradient(middle, 440, 220, middle, 560, height * 0.8);
+  shade.addColorStop(0, "rgb(255 246 226 / 0.4)");
+  shade.addColorStop(1, "rgb(88 62 34 / 0.42)");
+  g.fillStyle = shade;
+  g.fillRect(0, 0, width, height);
+
+  g.save();
+  g.translate(middle, 110 + WAX / 2);
+  g.rotate((-7 * Math.PI) / 180);
+  g.shadowColor = "rgb(33 20 10 / 0.6)";
+  g.shadowBlur = 26;
+  g.shadowOffsetY = 14;
+  g.drawImage(wax, -WAX / 2, -WAX / 2, WAX, WAX);
+  g.restore();
+
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  /** Words as large as leave them in `most` lines. */
+  const fit = (text: string, font: (px: number) => string, from: number, most: number) => {
+    let px = from + 4;
+    let lines: string[] = [];
+    do {
+      px -= 4;
+      g.font = font(px);
+      lines = even(text, inner, (t) => g.measureText(t).width);
+    } while (px > 40 && lines.length > most);
+    return { px, lines };
+  };
+  const name = fit(card.title, title, 104, 3);
+  const words = fit(card.lines.join(" "), (px) => `500 ${px}px ${sans}`, 54, 3);
+  const tall = name.lines.length * name.px * 1.04 + 26 + words.lines.length * words.px * 1.24;
+  // Between the seal and the name of the game.
+  const [from, to] = [110 + WAX + 24, height - EDGE * 2 - 66];
+  let y = from + Math.max(0, (to - from - tall) / 2);
+  const lay = ({ px, lines }: { px: number; lines: string[] }, font: string, ink: string, step: number) => {
+    g.font = font;
+    g.fillStyle = ink;
+    for (const line of lines) {
+      y += px * step;
+      g.fillText(line, middle, y - px * 0.24);
+    }
+  };
+  lay(name, title(name.px), "#211d19", 1.04);
+  y += 26;
+  lay(words, `500 ${words.px}px ${sans}`, "#3b332a", 1.24);
+  g.font = title(42);
+  g.fillStyle = "#8a2a1e";
+  g.fillText("Атлас", middle, height - EDGE * 2 + 4);
+  return finish(canvas, g, "#8a6433", "#b57a3a");
+}
+
+async function paintScene(card: Painting): Promise<Blob> {
   const { width, height } = size;
   const [art, faces] = await Promise.all([
     picture(card.art),
@@ -69,11 +182,7 @@ export async function paint(card: Postcard): Promise<Blob> {
     document.fonts.load(title(120), "Аб"),
     document.fonts.load(say, "Аб"),
   ]);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const g = canvas.getContext("2d");
-  if (!g) throw new Error("No canvas");
+  const { canvas, g } = blank();
   const middle = width / 2;
   const inner = width - EDGE * 4;
   cover(g, art, 0, 0, width, height, card.cut);
@@ -150,17 +259,7 @@ export async function paint(card: Postcard): Promise<Blob> {
     ring(g, x, y, FACE / 2 + 2, 5, "#c99a55");
   });
 
-  // Two brass threads around it all, as on the painted frames.
-  g.strokeStyle = "#8a6433";
-  g.lineWidth = 5;
-  g.strokeRect(EDGE / 2, EDGE / 2, width - EDGE, height - EDGE);
-  g.strokeStyle = "#eac17f";
-  g.lineWidth = 2;
-  g.strokeRect(EDGE / 2 + 9, EDGE / 2 + 9, width - EDGE - 18, height - EDGE - 18);
-
-  return new Promise((done, fail) =>
-    canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("No picture came out"))), "image/jpeg", 0.9),
-  );
+  return finish(canvas, g, "#8a6433", "#eac17f");
 }
 
 function ring(g: CanvasRenderingContext2D, x: number, y: number, r: number, thick: number, color: string) {

@@ -14,6 +14,13 @@
 .nt-art > .fb-living {
   animation: nt-face 0.3s ease-out;
 }
+/* A face high in its painting looks out from under the bars at the top. */
+@media (max-aspect-ratio: 1 / 1) {
+  .nt-art > .fb-living {
+    top: 58px;
+    mask-image: linear-gradient(transparent, #000 46px);
+  }
+}
 @keyframes nt-face {
   from {
     opacity: 0;

@@ -10,7 +10,7 @@ import { BigCard } from "../BigCard";
 import { type Roster, rules } from "../data";
 import { Icon } from "../icons";
 import { worthOf } from "../SquadPicker";
-import { type OwnSquad, strongest, within } from "../squads";
+import { everybody, mostSquads, type OwnSquad, strongest, within } from "../squads";
 import { Weigh } from "../Weigh";
 import { server } from "./api";
 import { leaderFor, NoLeader, OwnArmy } from "./OwnArmy";
@@ -109,7 +109,9 @@ export function Assault(p: {
     void load();
   }, [load]);
 
-  const all = useMemo(() => strongest(army?.army ?? {}, known.troops, army?.bands), [army, known]);
+  /** Handfuls too: "everybody" has to mean it. */
+  const all = useMemo(() => everybody(army?.army ?? {}, known.troops, army?.bands).slice(0, mostSquads), [army, known]);
+  const firm = useMemo(() => strongest(army?.army ?? {}, known.troops, army?.bands), [army, known]);
   /** Their strength, where fewer squads carry more away. */
   const match = target?.bold && typeof target.worth === "number" ? target.worth : null;
   const limit = target?.bold?.worth;
@@ -120,7 +122,7 @@ export function Assault(p: {
   }, [all, known, match, limit]);
   // An army that is far too strong for them wins without anybody to lead it: the captain takes a match for them.
   const plenty = few !== null && match !== null && worthOf(all, known) >= match * PLENTY;
-  const squads = chosen ?? (plenty ? few : all);
+  const squads = chosen ?? (plenty ? few : few ? all : firm);
   if (!target || !army) {
     return (
       <>

@@ -33,6 +33,8 @@ export interface CastleTownProps extends Household, Doings {
   message?: string | null;
   /** How often the plates count, milliseconds. */
   every?: number;
+  /** The list of the buildings lies over the town. */
+  away?: boolean;
   /** How many times faster than the clock the game goes: only a try-out hurries. */
   speed?: number;
   /** The hour over the town; null: as it is outside. */
@@ -225,6 +227,7 @@ export function CastleTown(p: CastleTownProps) {
       waits={decor && place === null ? fresh(decor, "seen").length : 0}
       camera={camera}
       onCard={send}
+      away={p.away}
     >
       {house && (
         <ChosenHouse

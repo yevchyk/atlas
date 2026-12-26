@@ -6,23 +6,26 @@
   grid-row: 1 / 7;
   grid-column: 1;
 }
-.fb-hall:has(> .town) > * {
+.fb-hall:has(> .town:not([hidden])) > * {
   grid-column: 1;
 }
-.fb-hall:has(> .town) > header {
+.fb-hall:has(> .town:not([hidden])) > header {
   z-index: 3;
   pointer-events: none;
 }
-.fb-hall:has(> .town) > header > * {
+.fb-hall:has(> .town:not([hidden])) > header > * {
   pointer-events: auto;
 }
-.fb-hall:has(> .town) > .ui-nav {
+.fb-hall:has(> .town:not([hidden])) > .ui-nav {
   z-index: 3;
 }
 .town {
   min-height: 0;
   overflow: hidden;
   background: #1c1a18;
+}
+.town[hidden] {
+  display: none;
 }
 .town-scene,
 .town-labels {

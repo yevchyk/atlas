@@ -147,15 +147,19 @@ export function guardWords(
   if (!near) return { say, about: mine || "Дійди й постав свою", act: null };
   if (left === 0)
     return { say, about: [mine, "На сьогодні досить, приходь завтра"].filter(Boolean).join(". "), act: null };
-  return { say, about: mine || "Постав свою, і місце за твоєю стороною", act: guard ? "raise" : "stand" };
+  return {
+    say,
+    about: mine || `Постав свою, дістанеш ${guardRules.stand.gold} золота`,
+    act: guard ? "raise" : "stand",
+  };
 }
 
-/** How a guard is written into the name of a map icon: "zona2", with "!" for one's own. */
+/** How a guard is written into the name of a map icon: "zona", with "!" for one's own. */
 export const guardCode = (guard: Guard | null | undefined, own: PlayerNation | null): string =>
-  guard ? `${guard.nation}${guard.strength}${guard.nation === own ? "!" : ""}` : "";
+  guard ? `${guard.nation}${guard.nation === own ? "!" : ""}` : "";
 
-export function readCode(code: string): { guard: Guard; own: boolean } | null {
-  const [, nation, strength, mark] = /^([a-z]+)(\d)(!?)$/.exec(code) ?? [];
+export function readCode(code: string): { nation: PlayerNation; own: boolean } | null {
+  const [, nation, mark] = /^([a-z]+)(!?)$/.exec(code) ?? [];
   const known = playerNationSchema.safeParse(nation);
-  return known.success ? { guard: { nation: known.data, strength: Number(strength) }, own: mark === "!" } : null;
+  return known.success ? { nation: known.data, own: mark === "!" } : null;
 }

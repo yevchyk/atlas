@@ -100,7 +100,7 @@ export function GuardRow(p: {
     <div className="gd">
       {guard ? (
         // A new pennant goes up its pole.
-        <GuardSign key={`${guard.nation}${guard.strength}`} guard={guard} own={guard.nation === own} size={34} />
+        <GuardSign key={guard.nation} nation={guard.nation} own={guard.nation === own} size={34} />
       ) : (
         <span className="gd-sign none" />
       )}
@@ -117,7 +117,7 @@ export function GuardRow(p: {
         act && (
           <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onAct(act)}>
             {keys[act]}
-            {act !== "change" && <Price of={guardRules[act]} sign={act === "stand" ? "+" : ""} />}
+            {act === "raise" && <Price of={guardRules.raise} />}
           </button>
         )
       )}

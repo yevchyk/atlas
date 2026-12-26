@@ -180,7 +180,7 @@ function CityGuards({ guards, side, onGo }: { guards: readonly Held[]; side: Pla
           <li key={nation} className={nation === side ? "own" : undefined}>
             <button type="button" onClick={() => onGo(nearest)}>
               {nation ? (
-                <GuardSign guard={{ nation, strength: count }} own={nation === side} size={36} />
+                <GuardSign nation={nation} count={count} own={nation === side} size={36} />
               ) : (
                 <span className="gd-free">{count}</span>
               )}

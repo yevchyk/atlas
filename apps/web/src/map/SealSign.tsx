@@ -11,7 +11,7 @@ export function SealSign({ kind, own = true, size = 64 }: { kind: string; own?: 
 
 const { side: SIDE, pennant: PENNANT, wax: wide } = SEAL;
 
-/** The same for the map: "theatre|own", "theatre|near" that can be taken now and glows, "theatre|own|zona2" with a guard. */
+/** The same for the map: "theatre|own", "theatre|near" that can be taken now and glows, "theatre|own|zona" with a guard. */
 export async function sealOf(name: string): Promise<ImageData | null> {
   const [kind = "", own = "", code = ""] = name.split("|");
   const guard = readCode(code);
@@ -21,7 +21,7 @@ export async function sealOf(name: string): Promise<ImageData | null> {
   if (!g || !url) return null;
   const wax = new Image();
   wax.src = url;
-  await Promise.all([wax.decode(), guard && document.fonts.load("800 30px Alegreya", "123")]);
+  await wax.decode();
   canvas.width = SIDE;
   canvas.height = (guard ? PENNANT : 0) + SIDE;
   if (guard) g.translate(0, PENNANT);
@@ -40,7 +40,7 @@ export async function sealOf(name: string): Promise<ImageData | null> {
   g.shadowColor = "rgb(0 0 0 / 60%)";
   g.shadowBlur = 8;
   g.shadowOffsetY = 4;
-  if (guard) paintGuard(g, guard.guard, guard.own, middle + 2, 2 - PENNANT);
+  if (guard) paintGuard(g, guard.nation, guard.own, middle + 2, 2 - PENNANT);
   g.imageSmoothingQuality = "high";
   g.drawImage(wax, middle - side / 2, (SIDE - side) / 2, side, side);
   return g.getImageData(0, 0, canvas.width, canvas.height);

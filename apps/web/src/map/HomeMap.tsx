@@ -148,7 +148,7 @@ export function HomeMap({
     for (const { place, guard } of lost.slice(0, 2))
       tell({
         id: `guard.${place.id}`,
-        sign: guard ? <GuardSign guard={guard} size={34} /> : <SealSign kind={place.kind} own size={42} />,
+        sign: guard ? <GuardSign nation={guard.nation} size={34} /> : <SealSign kind={place.kind} own size={42} />,
         say: place.name,
         about: guard ? `${guardRules.names[guard.nation]} замість твоєї. Глянь` : "Твоєї варти тут уже немає",
         open: () => showSight.current(place),
@@ -234,7 +234,7 @@ export function HomeMap({
     guardsAreKnown();
     tell({
       id: "guards",
-      sign: <GuardSign guard={guard} size={34} />,
+      sign: <GuardSign nation={guard.nation} size={34} />,
       say: "Чиє це місто?",
       about: "Вимпел каже, чия варта біля печатки. Торкни",
       open: () => showSight.current(other.nearest),
