@@ -18,16 +18,16 @@ import { wish } from "./wish";
 import "../battle3d.css";
 import "../march.css";
 
-/** The longest a battle can last, by the rules: "до 8 хв", "до 4 год". */
-function longest(format: BattleFormatId): string {
-  const { tickSeconds = 0, maxTicks = 0 } = rules.formats[format] ?? {};
-  const minutes = Math.ceil((tickSeconds * maxTicks) / 60);
-  return minutes < 90 ? `до ${minutes} хв` : `до ${Math.ceil(minutes / 60)} год`;
+/** How long most battles last: "1–3 хв", "3–8 год". The longest the rules allow only frightens away. */
+function usually(format: BattleFormatId): string {
+  const { tickSeconds = 0, usual = [0, 0] } = rules.formats[format] ?? {};
+  const [from, to] = [usual[0], usual[1]].map((ticks) => (ticks * tickSeconds) / 60) as [number, number];
+  return to < 100 ? `${Math.ceil(from)}–${Math.ceil(to)} хв` : `${Math.ceil(from / 60)}–${Math.ceil(to / 60)} год`;
 }
 export const lengths: Record<BattleFormatId, string> = {
-  quick: longest("quick"),
-  medium: longest("medium"),
-  long: longest("long"),
+  quick: usually("quick"),
+  medium: usually("medium"),
+  long: usually("long"),
 };
 
 /** What a defeat costs: said before the battle, not after it. */

@@ -27,11 +27,11 @@ import type { TapInfo } from "./camera";
 import type { Chance } from "./chance";
 import { Deploy } from "./Deploy";
 import { type Roster, veterans } from "./data";
-import { actOf } from "./director";
+import { type Act, actOf } from "./director";
 import type { FieldGame, LogLine } from "./game";
 import { Horn } from "./Horn";
 import { Icon } from "./icons";
-import { habit, leadSkill, orderSkill, spellSkill } from "./learned";
+import { habit, leadSkill, orderSkill, spellSkill, zealSkill } from "./learned";
 import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
 import { Now } from "./Now";
@@ -59,6 +59,8 @@ const WATCH_MOST_MS = 12_000;
 /** The eye goes back to the fight so long after the player has let the field go, and after they looked round; seconds. */
 const TAPPED_S = 3;
 const LOOKED_S = 12;
+/** And so long after they have found a place with nobody in it. */
+const EMPTY_S = 5;
 /** So many times faster the hour goes while the armies only walk and nobody asks for anything. */
 const WALK = 2;
 /** So long it stays with those who have been sent on their own call; milliseconds. */
@@ -165,12 +167,14 @@ export function FieldBattle(props: Props) {
   /** How far the lesson has come; everything is learned from the start where there is none. */
   const [course, setCourse] = useState(school ? beginning : { at: lessons.length, since: null });
   const [given, setGiven] = useState<readonly FieldOrder[]>([]);
+  /** Somebody in a fight has been lit by a word already, whether anybody has taught it or not. */
+  const [lit, setLit] = useState(false);
   const teaching = course.at < lessons.length && view.phase !== "over";
   const { context } = roster;
-  const lesson = teaching ? lessonNow(course, { view, side, context, chosen, aim, given }) : null;
+  const lesson = teaching ? lessonNow(course, { view, side, context, chosen, aim, given, lit }) : null;
   useEffect(() => {
-    if (teaching) setCourse((now) => follow(now, { view, side, context, chosen, aim, given }));
-  }, [teaching, view, side, context, chosen, aim, given]);
+    if (teaching) setCourse((now) => follow(now, { view, side, context, chosen, aim, given, lit }));
+  }, [teaching, view, side, context, chosen, aim, given, lit]);
 
   // Things the frame loop and the finger handlers read: always the latest, never a reason to redraw.
   const live = useRef({
@@ -203,6 +207,12 @@ export function FieldBattle(props: Props) {
 
   const give = useCallback(
     (order: FieldOrder): boolean => {
+      // Said to those who are at it already, an attack is the word that lights them.
+      const lights =
+        order.type === "attack" &&
+        game.view.squads.some(
+          (s) => order.squads.includes(s.id) && (s.fighting || s.shooting) && zealReady(game.view, s),
+        );
       const problem = game.order(order);
       if (problem) {
         say(problems[problem], true);
@@ -212,6 +222,12 @@ export function FieldBattle(props: Props) {
       sound.play("order");
       orderSkill.learn();
       if (order.type === "cast") spellSkill.learn();
+      // They have looked round for this order: now the fight is worth seeing again.
+      else scene.current?.camera.release();
+      if (lights) {
+        zealSkill.learn();
+        setLit(true);
+      }
       sound.shake(12);
       // A joint order is given to these squads once: the next finger on a squad chooses only that one.
       if (order.type === "move" || order.type === "attack" || order.type === "disengage") setGroup(false);
@@ -255,7 +271,7 @@ export function FieldBattle(props: Props) {
     (at: { x: number; y: number }) => {
       watched.current = Date.now() + WATCH_MS;
       watchedMost.current = Date.now() + WATCH_MOST_MS;
-      scene.current?.camera.look(at.x / 100 - map.size / 200, at.y / 100 - map.size / 200);
+      scene.current?.camera.go(at.x / 100 - map.size / 200, at.y / 100 - map.size / 200);
     },
     [map],
   );
@@ -352,12 +368,14 @@ export function FieldBattle(props: Props) {
   );
 
   /** The act the eye is with. */
-  const act = useRef<string | null>(null);
+  const act = useRef<Act | null>(null);
   /** The camera goes where the fight is, unless the player has moved it `looked` seconds ago or less. */
   const followFight = useCallback(
     (now: FieldView, looked: number) => {
       const made = scene.current;
-      if (!made || made.camera.idle <= Math.min(TAPPED_S, looked) || made.camera.left <= looked) return;
+      if (!made) return;
+      const rest = now.squads.some((s) => s.status === "line" && made.inSight(s.id)) ? looked : EMPTY_S;
+      if (made.camera.idle <= Math.min(TAPPED_S, looked) || made.camera.left <= Math.min(rest, looked)) return;
       if (Date.now() < watched.current) return;
       // Where the men are drawn, not where the engine has them: in a fight the front rows step forward.
       const half = map.size / 200;
@@ -383,7 +401,7 @@ export function FieldBattle(props: Props) {
       if (!sentOn && !busy && waits.some((s) => made.inSight(s.id))) return;
       const next = actOf(now, side, new Set(sentOn ?? hand), act.current);
       if (!next) return;
-      act.current = next.key;
+      act.current = next;
       look(next.squads);
     },
     [side, map, overlook],
@@ -395,7 +413,7 @@ export function FieldBattle(props: Props) {
       .filter((s) => s.side === now.winner && s.status === "line")
       .sort((a, b) => b.kills - a.kills);
     const body = best && scene.current?.armies.bodies.get(best.id);
-    if (body) scene.current?.camera.look(body.to.x, body.to.z, 46);
+    if (body) scene.current?.camera.glide(body.to.x, body.to.z, 46);
   }, []);
 
   /** Shows the missed ticks one after another, then the field as it is now. */
@@ -696,9 +714,9 @@ export function FieldBattle(props: Props) {
         t.squad,
         t.own > 0
           ? { text: "свої поруч!", tone: "own" }
-          : i === 0
-            ? { text: `накриє ${t.foes}`, tone: "best" }
-            : { text: `${t.foes}`, tone: "plain" },
+          : t.fall === 0
+            ? { text: "лише обпече", tone: "plain" }
+            : { text: i === 0 ? `впаде до ${t.fall}` : `до ${t.fall}`, tone: i === 0 ? "best" : "plain" },
       ]),
     );
     marks.sync(
@@ -1034,6 +1052,7 @@ export function FieldBattle(props: Props) {
                   else letGo.current = { squad: chance.by, until: Date.now() + SENT_MS };
                 }}
                 onLate={() => say("Уже пізно")}
+                seen={(id) => scene.current?.inSight(id) ?? true}
               />
             )}
             {!over && (
@@ -1049,6 +1068,7 @@ export function FieldBattle(props: Props) {
                   aim={aim}
                   auto={auto}
                   tactics={tactics}
+                  plain={school}
                   onTactics={() => setTactics((t) => !t)}
                   onHero={(id) => {
                     setTactics(false);
@@ -1086,6 +1106,7 @@ export function FieldBattle(props: Props) {
                     aim={aim}
                     tactics={tactics}
                     guide={hint && "spell" in hint ? hint.spell : hint && "strike" in hint ? "strike" : null}
+                    plain={school}
                     onGroup={() => setGroup((g) => !g)}
                     onAim={(s) => {
                       // A cry is for everybody around the hero: the first tap tells what it does, the second one calls.

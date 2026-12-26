@@ -39,6 +39,17 @@ describe("where a spell could fall", () => {
     expect(marksOf(far.view, "attacker", context, "fire-rain").map((m) => m.squad)).toEqual([far.ids[0]]);
   });
 
+  it("promises no more than what falls, and nothing where giants only get warm", async () => {
+    const { view, ids } = await field({ foe0: [9_000, 1_000] });
+    const foe = view.squads.find((s) => s.id === ids[0]) as Squad;
+    const [mark] = marksOf(view, "attacker", context, "fire-rain");
+    expect(mark?.fall).toBeGreaterThan(0);
+    expect(mark?.fall).toBeLessThan(mark?.foes ?? 0);
+    const giant = Object.values(context.troops).reduce((a, b) => (b.hp > a.hp ? b : a));
+    Object.assign(foe, { troop: giant.id, hp: giant.hp * 100, maxHp: giant.hp * 100 });
+    expect(marksOf(view, "attacker", context, "fire-rain")[0]).toMatchObject({ foes: 1, fall: 0 });
+  });
+
   it("comes last where friends would burn too", async () => {
     const { view, ids } = await field({
       foe0: [9_000, 1_000],

@@ -1,9 +1,9 @@
 {
   "note": "Rules of the big battles on a city field. Distances in centimetres, shares in percent, time in ticks. First numbers from the design doc «Atlas: великі битви»; tune them here, never in code.",
   "formats": {
-    "quick": { "tickSeconds": 2, "maxTicks": 240 },
-    "medium": { "tickSeconds": 60, "maxTicks": 240 },
-    "long": { "tickSeconds": 300, "maxTicks": 240 }
+    "quick": { "tickSeconds": 2, "maxTicks": 240, "usual": [30, 90] },
+    "medium": { "tickSeconds": 60, "maxTicks": 240, "usual": [30, 90] },
+    "long": { "tickSeconds": 300, "maxTicks": 240, "usual": [30, 90] }
   },
   "command": {
     "start": 10,

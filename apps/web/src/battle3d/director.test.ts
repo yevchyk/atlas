@@ -29,6 +29,19 @@ describe("actOf", () => {
     expect(actOf({ squads }, "defender")).toMatchObject({ key: "b1|a2" });
   });
 
+  it("does not swing between two pairs that are about as near", () => {
+    const walk = (first: number, second: number) => [
+      squad("a1", "attacker", 0, 0),
+      squad("b1", "defender", 0, first),
+      squad("a2", "attacker", 30000, 0),
+      squad("b2", "defender", 30000, second),
+    ];
+    const last = actOf({ squads: walk(6000, 7000) }, "attacker");
+    expect(last?.key).toBe("a1|b1");
+    expect(actOf({ squads: walk(5800, 5000) }, "attacker", new Set(), last)?.key).toBe("a1|b1");
+    expect(actOf({ squads: walk(5800, 3000) }, "attacker", new Set(), last)?.key).toBe("a2|b2");
+  });
+
   it("stays with the squad the player leads", () => {
     const squads = [
       squad("a1", "attacker", 0, 0),
@@ -71,8 +84,28 @@ describe("actOf", () => {
       squad("a2", "attacker", 15000, 0, { fighting: "b2" }),
       squad("b2", "defender", 15000, 500, { fighting: "a2" }),
     ];
-    expect(actOf({ squads: fight(80) }, "attacker", new Set(), "a1|b1")?.key).toBe("a1|b1");
-    expect(actOf({ squads: fight(30) }, "attacker", new Set(), "a1|b1")?.key).toBe("a2|b2");
+    const last = actOf({ squads: fight(100) }, "attacker");
+    expect(last?.key).toBe("a1|b1");
+    expect(actOf({ squads: fight(80) }, "attacker", new Set(), last)?.key).toBe("a1|b1");
+    expect(actOf({ squads: fight(30) }, "attacker", new Set(), last)?.key).toBe("a2|b2");
+  });
+
+  it("stays on the spot when the partners of a fight change", () => {
+    const melee = (first: string, second: string) => [
+      squad("a1", "attacker", 0, 0, { fighting: first, hp: 80 }),
+      squad("a3", "attacker", 1500, 0, { fighting: second, hp: 70 }),
+      squad("b1", "defender", 0, 500, { fighting: "a1", hp: 80, status: first === "b1" ? "line" : "fleeing" }),
+      squad("b3", "defender", 1500, 500, { fighting: "a3", hp: 80 }),
+      squad("a2", "attacker", 15000, 0, { fighting: "b2" }),
+      squad("b2", "defender", 15000, 500, { fighting: "a2" }),
+    ];
+    const last = actOf({ squads: melee("b1", "b3") }, "attacker", new Set(["a1"]));
+    expect(last?.key).toBe("a1|b1");
+    // The first enemy has run away; the same squad goes on with the next one.
+    expect(actOf({ squads: melee("b3", "b3") }, "attacker", new Set(), last)?.key).toBe("a1|b3");
+    // Nobody fights there any more: only then the eye goes to the other end of the field.
+    const quiet = melee("b1", "b3").filter((s) => !["b1", "b3"].includes(s.id));
+    expect(actOf({ squads: quiet }, "attacker", new Set(), last)?.key).toBe("a2|b2");
   });
 
   it("has nothing to show when one side is gone", () => {

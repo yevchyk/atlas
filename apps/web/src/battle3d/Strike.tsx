@@ -100,9 +100,7 @@ export function Strike(p: {
     <button
       type="button"
       className={`fb-strike ${p.tight ? "tight" : ""} ${p.guide ? "guide" : ""}`}
-      onClick={() => {
-        if (p.onOrder({ type: "attack", squads: squads.map((s) => s.id), target: foe.id }) && ready) zealSkill.learn();
-      }}
+      onClick={() => p.onOrder({ type: "attack", squads: squads.map((s) => s.id), target: foe.id })}
     >
       <span>
         <b>{engaged ? "Навались!" : "У бій!"}</b>

@@ -1,6 +1,6 @@
 import type { FieldView } from "@atlas/battle/field";
 import { describe, expect, it } from "vitest";
-import { counsel } from "./Council";
+import { counsel, speakerOf } from "./Council";
 import { firstBattle, loadMap, roster } from "./data";
 import { LocalFieldGame } from "./game";
 
@@ -23,5 +23,21 @@ describe("the captain before the armies meet", () => {
     expect(counsel(view, "attacker", context, { led: 2, comes: true })).toContain(
       `${context.rules.command.zeal.percent}%`,
     );
+    for (const s of view.squads) s.hero = null;
+    expect(counsel(view, "attacker", context, { led: 2, comes: true })).toBeNull();
+  });
+
+  it("is the hero, without one the strongest squad that can speak", async () => {
+    const view = await field();
+    expect(speakerOf(view, "attacker", context)?.hero).not.toBeNull();
+    for (const s of view.squads) s.hero = null;
+    const own = view.squads.filter((s) => s.side === "attacker");
+    const [dogs, archers] = own;
+    for (const s of own) s.hp = 100;
+    Object.assign(dogs ?? {}, { troop: "pes", hp: 9_000 });
+    Object.assign(archers ?? {}, { troop: "stalker", hp: 500 });
+    expect(speakerOf(view, "attacker", context)?.id).toBe(archers?.id);
+    for (const s of own) s.troop = "vepr";
+    expect(speakerOf(view, "attacker", context)).toBeNull();
   });
 });

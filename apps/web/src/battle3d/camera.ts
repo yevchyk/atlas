@@ -15,6 +15,11 @@ const FOLLOW_S = 2.5;
 const OVER_S = 1.1;
 /** An eye that hangs this many times higher than it takes comes down to the fight. */
 const TOO_HIGH = 1.7;
+/**
+ * A long way to another fight goes in an arc: so many metres up for every metre that is left beyond the first ones.
+ * From above one sees where the squads stand; low over the roofs one sees roofs.
+ */
+const ARC = { from: 14, rise: 1.6, most: 130 };
 
 export interface TapInfo {
   /** Pixels from the corner of the screen. */
@@ -61,6 +66,8 @@ export class FieldCamera {
   private size = { w: 1, h: 1 };
   /** Seconds left of a slow flight; the first touch ends it. */
   private flight = 0;
+  /** Whether the way there goes in an arc. */
+  private arc = false;
 
   constructor(
     private readonly element: HTMLElement,
@@ -135,10 +142,36 @@ export class FieldCamera {
     if (jump) this.now = { ...this.goal };
   }
 
+  /** A finger has pointed at a place: the eye is there at once, whatever it was gliding to. */
+  go(x: number, z: number): void {
+    this.flight = 0;
+    this.look(x, z);
+  }
+
+  /** The player looks somewhere over the small map: the same as dragging the ground. */
+  visit(x: number, z: number): void {
+    this.touched = this.moved = performance.now();
+    this.go(x, z);
+  }
+
+  /** From wherever the eye is to a place, slowly and in an arc. */
+  glide(x: number, z: number, far: number): void {
+    this.look(x, z, far);
+    this.flight = Math.max(this.flight, FOLLOW_S);
+    this.arc = true;
+  }
+
   /** Shows a squad together with the enemy in front of it, from as high as `most`; without one, just the squad. */
   frame(own: Spot, foe: Spot | null, most?: number): void {
     const eye = frameOf(own, foe, this.lens(this.covered + this.roof), most);
+    // A finger has asked for them: no gliding over the roofs.
+    this.flight = 0;
     this.look(eye.x, eye.z, Math.max(eye.far, this.liked ?? 0));
+  }
+
+  /** The player has looked round and given an order: the eye is free to go back to the fight. */
+  release(): void {
+    this.moved = Number.NEGATIVE_INFINITY;
   }
 
   /** Shows the whole line before a battle: all of these squads in the middle of what the panels leave. */
@@ -162,6 +195,7 @@ export class FieldCamera {
     if (!there) {
       this.look(eye.x, eye.z, far);
       this.flight = Math.max(this.flight, OVER_S);
+      this.arc = false;
     }
     return fits;
   }
@@ -176,8 +210,7 @@ export class FieldCamera {
     const high = this.liked === null && this.goal.far > eye.far * TOO_HIGH;
     if (!high && holds(this.goal, this.goal.far, spots, lens)) return;
     const far = this.liked ?? (Math.abs(eye.far / this.goal.far - 1) > 0.15 ? eye.far : this.goal.far);
-    this.look(eye.x, eye.z, far);
-    this.flight = Math.max(this.flight, FOLLOW_S);
+    this.glide(eye.x, eye.z, far);
   }
 
   /** `under` is how many pixels of the height the panels take. */
@@ -195,6 +228,7 @@ export class FieldCamera {
   fly(from: { x: number; z: number; far: number; turn: number }, seconds: number): void {
     this.now = { ...this.now, ...from };
     this.flight = seconds;
+    this.arc = false;
     this.place();
   }
 
@@ -384,7 +418,10 @@ export class FieldCamera {
     if (this.fingers.size > 0 || this.keys.size > 0) this.flight = 0;
     this.flight = Math.max(0, this.flight - dt);
     const ease = 1 - Math.exp(-dt * (this.flight > 0 ? 1.5 : 9));
-    for (const k of ["x", "z", "far", "turn", "lean"] as const) this.now[k] += (this.goal[k] - this.now[k]) * ease;
+    const left = Math.hypot(this.goal.x - this.now.x, this.goal.z - this.now.z) - ARC.from;
+    const rise = this.flight > 0 && this.arc ? MathUtils.clamp(left * ARC.rise, 0, ARC.most) : 0;
+    for (const k of ["x", "z", "far", "turn", "lean"] as const)
+      this.now[k] += (this.goal[k] + (k === "far" ? rise : 0) - this.now[k]) * ease;
     this.place();
     const { w, h } = this.size;
     const y = (Math.min(this.covered, h * 0.6) - Math.min(this.roof, h * 0.4)) / 2 - this.shift.y;

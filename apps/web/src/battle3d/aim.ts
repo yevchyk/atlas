@@ -6,8 +6,9 @@ import {
   fightersOf,
   inLine,
   type Squad,
+  scorch,
 } from "@atlas/battle/field";
-import type { SpellId } from "@atlas/shared";
+import type { SpellId, Troop } from "@atlas/shared";
 
 type Place = { x: number; y: number };
 
@@ -29,18 +30,24 @@ export function soon(s: Squad, view: Pick<FieldView, "squads">, ticks: number, {
   return ahead(at, s.dir, Math.round(Math.max(0, Math.min(pace * ticks, met))));
 }
 
+/** How many of a squad fall if it stays in the fire for so many ticks. */
+function burnt(s: Squad, troop: Troop, power: number, ticks: number): number {
+  let { hp } = s;
+  for (let i = 0; i < ticks && hp > 0; i++) hp = Math.max(0, hp - scorch({ ...s, hp }, troop, power));
+  return fightersOf(s, troop) - fightersOf({ ...s, hp }, troop);
+}
+
 /**
  * Whom a harmful circle would catch if it fell there: enemies who will burn for most of its time, not only for the
- * first moment, and friends who might.
+ * first moment, how many of them at most will fall, and friends who might be caught.
  */
 export function caughtAt(
   view: Pick<FieldView, "squads">,
   side: FieldSide,
   context: FieldContext,
   at: Place,
-  size: number,
-  ticks = 1,
-): { foes: number; own: number } {
+  { size, power, ticks }: { size: number; power: number; ticks: number },
+): { foes: number; fall: number; own: number } {
   const men = (of: Squad[]) =>
     of.reduce((sum, s) => {
       const troop = context.troops[s.troop];
@@ -48,11 +55,15 @@ export function caughtAt(
     }, 0);
   const line = view.squads.filter(inLine);
   const times = Array.from({ length: ticks }, (_, i) => i);
-  const burns = (s: Squad, reach: number) =>
-    times.filter((t) => gap(soon(s, view, t, context), at) < reach).length * 2 > ticks;
+  const inside = (s: Squad, reach: number) => times.filter((t) => gap(soon(s, view, t, context), at) < reach).length;
+  const foes = line.filter((s) => s.side !== side);
   return {
-    foes: men(line.filter((s) => s.side !== side && burns(s, size * DEEP))),
-    own: men(line.filter((s) => s.side === side && times.some((t) => gap(soon(s, view, t, context), at) < size))),
+    foes: men(foes.filter((s) => inside(s, size * DEEP) * 2 > ticks)),
+    fall: foes.reduce((sum, s) => {
+      const troop = context.troops[s.troop];
+      return troop ? sum + burnt(s, troop, power, inside(s, size)) : sum;
+    }, 0),
+    own: men(line.filter((s) => s.side === side && inside(s, size) > 0)),
   };
 }
 
@@ -60,7 +71,9 @@ export interface Mark {
   /** The enemy in the middle of the circle. */
   squad: string;
   at: Place;
+  /** How many of them stand in the circle, and how many of those fall if nobody runs out of it. */
   foes: number;
+  fall: number;
   own: number;
 }
 
@@ -78,6 +91,9 @@ export function marksOf(view: FieldView, side: FieldSide, context: FieldContext,
     .filter((s) => s.side !== side)
     .map((s) => ({ squad: s.id, at: soon(s, view, (rule.ticks - 1) / 2, context) }))
     .filter(({ at }) => casters.some((c) => gap(c, at) <= context.rules.mana.reach))
-    .map((m) => ({ ...m, ...caughtAt(view, side, context, m.at, rule.size, rule.ticks) }))
-    .sort((a, b) => Number(a.own > 0) - Number(b.own > 0) || b.foes - a.foes || (a.squad < b.squad ? -1 : 1));
+    .map((m) => ({ ...m, ...caughtAt(view, side, context, m.at, rule) }))
+    .sort(
+      (a, b) =>
+        Number(a.own > 0) - Number(b.own > 0) || b.fall - a.fall || b.foes - a.foes || (a.squad < b.squad ? -1 : 1),
+    );
 }

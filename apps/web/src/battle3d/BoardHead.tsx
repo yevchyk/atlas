@@ -31,6 +31,8 @@ export function BoardHead(p: {
   auto: boolean;
   /** How a hero's squad stands is shown instead of the spells. */
   tactics: boolean;
+  /** The first battle of all: there are no quiet orders to turn the row over to. */
+  plain: boolean;
   onTactics: () => void;
   onHero: (squad: string) => void;
   /** Puts the spell away. */
@@ -82,7 +84,7 @@ export function BoardHead(p: {
     </>
   );
   // Spells take the place of the quiet orders of a hero's squad: its name turns the row over.
-  const turns = fight && !p.auto && squads.length === 1 && first?.hero && first.status === "line";
+  const turns = fight && !p.auto && !p.plain && squads.length === 1 && first?.hero && first.status === "line";
   return (
     <header className="fb-head">
       {turns ? (

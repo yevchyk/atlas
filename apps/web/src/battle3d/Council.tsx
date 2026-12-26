@@ -1,4 +1,5 @@
-import type { FieldContext, FieldSide, FieldView } from "@atlas/battle/field";
+import type { FieldContext, FieldSide, FieldView, Squad } from "@atlas/battle/field";
+import type { TroopClassId } from "@atlas/shared";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { Roster } from "./data";
 import { leadSkill } from "./learned";
@@ -7,9 +8,22 @@ import { Teacher } from "./school/Teacher";
 /** The captain speaks when it is seen who comes and who waits, and does not wait for an answer longer than that; ticks. */
 const LOOKS = 2;
 const WAITS = 12;
+/** Who can speak at all: dogs and boars give no advice. */
+const PEOPLE = new Set<TroopClassId | undefined>(["infantry", "spears", "ranged", "cavalry", "support"]);
+
+/** Whose words these are: the hero's, without one those of the strongest squad of people. */
+export function speakerOf(view: FieldView, side: FieldSide, { troops }: Pick<FieldContext, "troops">): Squad | null {
+  const line = view.squads.filter((s) => s.side === side && s.status === "line");
+  return (
+    line.find((s) => s.hero) ??
+    line.filter((s) => PEOPLE.has(troops[s.troop]?.class)).sort((a, b) => b.hp - a.hp || (a.id < b.id ? -1 : 1))[0] ??
+    null
+  );
+}
 
 /**
- * What the captain says before the armies meet: in each of the first few battles something else.
+ * What the captain says before the armies meet: in each of the first few battles something else. Null when there is
+ * nothing true to say: nobody but a hero can light a squad.
  * @param comes whether the enemy has been seen to move
  */
 export function counsel(
@@ -17,7 +31,7 @@ export function counsel(
   side: FieldSide,
   context: FieldContext,
   { led, comes }: { led: number; comes: boolean },
-): string {
+): string | null {
   const line = view.squads.filter((s) => s.status === "line");
   if (led === 0)
     return comes
@@ -27,6 +41,7 @@ export function counsel(
     return line.some((s) => s.side === side && context.troops[s.troop]?.class === "cavalry")
       ? "Кіннота б'є найдужче збоку. Притримай її, доки піхота не зчепиться."
       : "Двоє на одного то найкращий бій. Кидай вільних туди, де вже б'ються.";
+  if (!line.some((s) => s.side === side && s.hero)) return null;
   return `Твоє слово запалює загін: удар на ${context.rules.command.zeal.percent}% дужчий, та ненадовго. Кажи вчасно.`;
 }
 
@@ -53,7 +68,11 @@ export function useCouncil(
     if (view.squads.some((s) => s.side !== side && s.moving)) comes.current = true;
     if (say !== null && (met || view.tick > WAITS || view.waiting.length > 0 || view.sides[side].spent > 0)) close();
     else if (say === null && (leadSkill.known() || view.tick > LOOKS + 1 || met)) done.current = true;
-    else if (view.tick >= LOOKS) setSay(counsel(view, side, context, { led: leadSkill.count(), comes: comes.current }));
+    else if (view.tick >= LOOKS) {
+      const words = counsel(view, side, context, { led: leadSkill.count(), comes: comes.current });
+      if (words === null) done.current = true;
+      setSay(words);
+    }
   }, [view, side, context, on, say, close]);
   return { say, close };
 }
@@ -66,13 +85,14 @@ export function Council(p: {
   say: string;
   onClose: () => void;
 }) {
-  const hero = p.view.squads.find((s) => s.side === p.side && s.hero);
-  const face = hero && (p.roster.portraits[hero.hero?.model ?? hero.troop] ?? p.roster.portraits[hero.troop]);
+  // The same face from the first word to the last, whoever is stronger by then.
+  const [who] = useState(() => speakerOf(p.view, p.side, p.roster.context));
+  const face = who && (p.roster.portraits[who.hero?.model ?? who.troop] ?? p.roster.portraits[who.troop]);
   return (
     <Teacher
       box={p.box}
-      name={hero?.hero?.name ?? "Дозорець"}
-      face={face}
+      name={who?.hero?.name ?? who?.name ?? "Дозорець"}
+      face={face ?? undefined}
       id="council"
       say={p.say}
       out="Гаразд"

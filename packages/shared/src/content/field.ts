@@ -154,7 +154,14 @@ export const fieldRulesSchema = z
     note: z.string().optional(),
     formats: z.record(
       z.enum(battleFormatIds),
-      z.object({ tickSeconds: whole.min(1), maxTicks: whole.min(1) }).strict(),
+      z
+        .object({
+          tickSeconds: whole.min(1),
+          maxTicks: whole.min(1),
+          /** From how many ticks to how many most battles last: that is what a player is told before one. */
+          usual: z.tuple([whole.min(1), whole.min(1)]),
+        })
+        .strict(),
     ),
     command: z
       .object({

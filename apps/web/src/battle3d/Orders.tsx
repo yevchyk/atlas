@@ -19,6 +19,8 @@ export function Orders(p: {
   tactics: boolean;
   /** What a lesson is about: a spell or the main order. */
   guide: SpellId | "strike" | null;
+  /** The first battle of all: one big order, how to stand comes later. */
+  plain?: boolean;
   onGroup: () => void;
   onAim: (spell: SpellId) => void;
   onOrder: (order: FieldOrder) => boolean;
@@ -71,7 +73,7 @@ export function Orders(p: {
           </button>
         );
       })}
-      {!hero && (
+      {!hero && !p.plain && (
         <>
           <Slot
             icon="spears"
@@ -94,7 +96,7 @@ export function Orders(p: {
           view={view}
           roster={roster}
           guide={guide === "strike"}
-          tight={!hero && shoots}
+          tight={!hero && !p.plain && shoots}
           onOrder={p.onOrder}
         />
       )}

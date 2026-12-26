@@ -45,13 +45,14 @@ const order = (a: Squad, b: Squad) => (a.id < b.id ? -1 : 1);
  * hands, one whose spirit is about to break, a squad in a fight that only waits for a word. They only point; the
  * rules of the battle decide what is allowed.
  * @param more `soft` lets a moment that is already shown stay while it is still good; `zeal` teaches the word;
- * `alone` is for a player who finds the places for fire without help
+ * `alone` is for a player who finds the places for fire without help; `seen` tells who is on the screen: for a word
+ * the eye does not leave the fight it is with
  */
 export function chancesOf(
   view: FieldView,
   side: FieldSide,
   context: FieldContext,
-  more: { soft?: boolean; zeal?: boolean; alone?: boolean } = {},
+  more: { soft?: boolean; zeal?: boolean; alone?: boolean; seen?: (id: string) => boolean } = {},
 ): Chance[] {
   const line = view.squads.filter(inLine);
   const [own, foes] = [line.filter((s) => s.side === side), line.filter((s) => s.side !== side)];
@@ -93,11 +94,11 @@ export function chancesOf(
     const spare = more.soft ? 600 : 1_500;
     const clear = (at: { x: number; y: number }) =>
       own.every((s) => gap(s, at) > fire.size + spare && gap(soon(s, view, 2, context), at) > fire.size + spare);
-    for (const { squad, at, foes: under } of marksOf(view, side, context, "fire-rain"))
-      if (under >= (more.soft ? WORTH / 2 : WORTH) && clear(at))
+    for (const { squad, at, foes: under, fall } of marksOf(view, side, context, "fire-rain"))
+      if (under >= (more.soft ? WORTH / 2 : WORTH) && fall > 0 && clear(at))
         add(hero, squad, {
           kind: "fire",
-          text: `${fire.name} накриє ${under}`,
+          text: `${fire.name} спалить до ${fall}`,
           order: { type: "cast", spell: "fire-rain", at },
           at,
         });
@@ -128,7 +129,7 @@ export function chancesOf(
     if (foe && foe.morale < SHAKY) strike("press", s, foe, "Ще удар, і ворог побіжить!");
   }
   if (more.zeal)
-    for (const s of ready) {
+    for (const s of ready.filter((r) => more.soft || (more.seen?.(r.id) ?? true))) {
       const foe = foes.find((f) => f.id === s.fighting);
       if (foe) strike("zeal", s, foe, "Навались!");
     }

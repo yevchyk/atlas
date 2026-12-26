@@ -24,6 +24,8 @@ export function Now(p: {
   onLate: () => void;
   /** Who calls now: the battle must not run away from the finger, and the eye goes to them. */
   onCall: (chance: Chance | null) => void;
+  /** Whether a squad is on the screen. */
+  seen: (id: string) => boolean;
 }) {
   const { view, side, roster } = p;
   const { context } = roster;
@@ -31,11 +33,16 @@ export function Now(p: {
   const [gone, setGone] = useState<{ chance: Chance; taken: boolean } | null>(null);
   const call = useRef(p.onCall);
   call.current = p.onCall;
+  const sight = useRef(p.seen);
+  sight.current = p.seen;
 
   useEffect(() => {
     const [zeal, alone] = [!zealSkill.known(), spellSkill.known()];
     const rest = callSkill.known() ? REST_MS : EAGER_MS;
-    setSlot((old) => turnSlot(old, (soft) => chancesOf(view, side, context, { soft, zeal, alone }), Date.now(), rest));
+    const seen = (id: string) => sight.current(id);
+    setSlot((old) =>
+      turnSlot(old, (soft) => chancesOf(view, side, context, { soft, zeal, alone, seen }), Date.now(), rest),
+    );
   }, [view, side, context]);
 
   const { chance } = slot;

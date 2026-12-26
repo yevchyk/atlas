@@ -36,7 +36,7 @@ describe("a good moment", () => {
     });
     const chance = chanceOf(stands, "attacker", context);
     expect(chance?.order).toMatchObject({ type: "cast", spell: "fire-rain" });
-    expect(chance?.text).toMatch(/^Вогняний дощ накриє \d+$/);
+    expect(chance?.text).toMatch(/^Вогняний дощ спалить до [1-9]\d*$/);
     // Who has cast a few spells already finds the places for them without help.
     expect(chancesOf(stands, "attacker", context, { alone: true })).toEqual([]);
     const beside = await field((own, [foe]) => {

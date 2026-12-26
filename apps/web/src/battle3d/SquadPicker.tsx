@@ -56,7 +56,7 @@ export function SquadPicker(p: {
       <div>
         <h2>{p.title}</h2>
         <span>
-          {squads.length} із {Math.min(seats.length, most)}
+          {squads.length} із {seats.length}
         </span>
       </div>
       <ul>
@@ -90,6 +90,8 @@ export function SquadPicker(p: {
             <b>{band?.name ?? troop.name}</b>
             {band && `, ${troop.name.toLowerCase()}`}, сила {Math.round(troopWorth(troop, about.squad.count))}
           </>
+        ) : seats.length > most ? (
+          `На поле виходить не більше ${most} загонів. Торкнись, щоб обрати, хто саме`
         ) : (
           p.say
         )}

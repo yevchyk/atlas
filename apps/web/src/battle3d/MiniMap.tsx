@@ -90,7 +90,7 @@ export function MiniMap(p: {
     }
     const box = e.currentTarget.getBoundingClientRect();
     const half = map.size / 200;
-    scene()?.camera.look(
+    scene()?.camera.visit(
       ((e.clientX - box.left) / box.width) * half * 2 - half,
       ((e.clientY - box.top) / box.height) * half * 2 - half,
     );

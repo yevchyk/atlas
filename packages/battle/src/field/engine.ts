@@ -31,6 +31,10 @@ const onField = (s: Squad) => s.status === "line" || s.status === "fleeing";
 /** Living fighters of a squad. */
 export const fightersOf = (s: Squad, troop: Troop): number => Math.ceil(s.hp / (troop.hp * 100));
 
+/** What one tick of fire takes: it licks everyone in the circle, but a giant burns no faster than a few men. */
+export const scorch = (s: Squad, troop: Troop, power: number): number =>
+  Math.min(fightersOf(s, troop) * power * 100, div(s.maxHp, 9) + power * 400);
+
 const isWall = (s: FieldStructure) => s.kind === "fence" || s.kind === "gate";
 const middle = (s: FieldStructure): Point => ({ x: div(s.a.x + s.b.x, 2), y: div(s.a.y + s.b.y, 2) });
 const standing = (s: FieldStructure) => s.hp > 0;
@@ -371,8 +375,7 @@ function lasting(
       if (!onField(s) || distance(s, z.at) > z.size) continue;
       const troop = troops[s.troop] as Troop;
       const before = fightersOf(s, troop);
-      // Fire licks everyone in the circle, but a giant burns no faster than a few men.
-      const amount = Math.min(before * z.power * 100, div(s.maxHp, 9) + z.power * 400);
+      const amount = scorch(s, troop, z.power);
       hurt(s, amount);
       events.push({
         type: "hit",

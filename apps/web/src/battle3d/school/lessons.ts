@@ -18,6 +18,8 @@ export interface Desk {
   aim: SpellId | null;
   /** Orders the game has taken since the battle began. */
   given: readonly FieldOrder[];
+  /** The pupil has already sent somebody at an enemy they were at: that is the word the last lesson is about. */
+  lit?: boolean;
 }
 
 /** What to touch next: it glows. */
@@ -151,7 +153,7 @@ export const lessons: readonly Lesson[] = [
     // its way is the last lesson, not this one.
     when: (d) => eager(d) !== undefined && !answered(d) && !onTheWay(d),
     say: "Важко йде! Обери загін у бою й гукни: навались! Удар стане сильнішим.",
-    pointless: (d) => !leader(d) || foes(d).length === 0,
+    pointless: (d) => d.lit === true || !leader(d) || foes(d).length === 0,
     until: (d) => answered(d) || onTheWay(d),
     touch: (d) => {
       const squad = eager(d);
