@@ -59,6 +59,7 @@ import { rescuedAt } from "../castle/healing";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
+import { FORGOTTEN } from "../location/forget";
 import { addPlayerXp } from "../player/levels";
 import { clearObject } from "../world/lairs";
 import { loadFieldContent } from "./content";
@@ -300,7 +301,16 @@ function noteFor(row: FieldBattleRow, fresh: readonly LoggedEvent[], looking: bo
     if (Date.now() - row.seen_at.getTime() < notify.quietSeconds * 1000) return null;
     if (row.noted_at !== null && Date.now() - row.noted_at.getTime() < notify.gapMinutes * 60_000) return null;
   }
-  return noteOf(event, { name: scenarioOf(row).name, side: row.side, squads: row.state.squads });
+  return noteOf(event, { name: plainName(row), side: row.side, squads: row.state.squads });
+}
+
+/**
+ * A battle as notes and old bands call it. The street of a lair stays on its field: a note lies on a locked screen for
+ * everybody to read, and both are kept for long.
+ */
+function plainName(row: FieldBattleRow): string {
+  const scenario = scenarioOf(row);
+  return row.kind === "lair" ? scenario[otherSide(row.side)].name : scenario.name;
 }
 
 /**
@@ -573,7 +583,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   const { news, inBands } = await settleBands(
     client,
     row.player_id,
-    { id: row.id, name: scenarioOf(row).name, won, squads: mine, returnShare },
+    { id: row.id, name: plainName(row), won, squads: mine, returnShare },
     context.troops,
   );
   if (news.length > 0) row.result.bands = news;
@@ -595,7 +605,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     back = addToArmy(back, row.result.joined);
 
     if (row.kind === "scenario" && stakeOf(campaign, row.stake).loot > 100) row.result.stake = row.stake ?? "";
-    if (row.kind === "lair" && row.target) await clearObject(client, row.target, row.player_id);
+    if (row.kind === "lair" && row.target) await clearObject(client, row.target);
     const beasts = await wildKinds(client);
     const first = firsts.filter((troop) => beasts.has(troop));
     if (first.length > 0) row.result.firsts = first;
@@ -743,7 +753,7 @@ export async function leaveFieldBattle(
 /** Whose battle it is: the one who leads it, or the owner of a castle under siege. A guest's friendly battle waits for nobody. */
 const theirs = "(player_id = $1 OR (owner_id = $1 AND kind = 'siege'))";
 
-/** Battles that still go on, then the latest finished ones. Missed ticks are played first. */
+/** Battles that still go on, then the latest finished ones that can be looked at again. Missed ticks are played first. */
 export async function listFieldBattles(
   pool: Pool,
   playerId: string,
@@ -759,8 +769,9 @@ export async function listFieldBattles(
   const { rows } = await pool.query<FieldBattleRow>(
     `(SELECT * FROM field_battles WHERE ${theirs} AND status = 'active')
      UNION ALL
-     (SELECT * FROM field_battles WHERE ${theirs} AND status = 'finished' ORDER BY finished_at DESC LIMIT $2)`,
-    [playerId, finished],
+     (SELECT * FROM field_battles WHERE ${theirs} AND status = 'finished' AND state->>'map' <> $3
+      ORDER BY finished_at DESC LIMIT $2)`,
+    [playerId, finished, FORGOTTEN],
   );
   return rows.sort(
     (a, b) =>

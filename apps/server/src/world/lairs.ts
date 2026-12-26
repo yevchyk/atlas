@@ -117,13 +117,15 @@ export function lairSide(lair: LairView): SideInput {
   };
 }
 
-/** Marks an object as cleared for the rest of its period. Returns false if it was already cleared. */
-export async function clearObject(db: Pool | PoolClient, objectId: string, playerId: string | null): Promise<boolean> {
+/**
+ * Marks an object as cleared for the rest of its period. Returns false if it was already cleared. Who has cleared it
+ * is not written down: with the place and the hour it would be a record of somebody's walks.
+ */
+export async function clearObject(db: Pool | PoolClient, objectId: string): Promise<boolean> {
   const { rowCount } = await db.query(
-    `INSERT INTO world_object_state (object_id, cleared_at, cleared_by) VALUES ($1, now(), $2)
-     ON CONFLICT (object_id) DO UPDATE SET cleared_at = now(), cleared_by = EXCLUDED.cleared_by
-       WHERE world_object_state.cleared_at IS NULL`,
-    [objectId, playerId],
+    `INSERT INTO world_object_state (object_id, cleared_at) VALUES ($1, now())
+     ON CONFLICT (object_id) DO UPDATE SET cleared_at = now() WHERE world_object_state.cleared_at IS NULL`,
+    [objectId],
   );
   return (rowCount ?? 0) > 0;
 }

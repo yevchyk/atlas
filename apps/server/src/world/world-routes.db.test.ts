@@ -332,7 +332,7 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
         "SELECT cleared_by FROM world_object_state WHERE object_id = $1",
         [lair.id],
       );
-      expect(rows).toEqual([{ cleared_by: player.id }]);
+      expect(rows).toEqual([{ cleared_by: null }]);
       expect((await app.inject({ method: "GET", url: `/world/lairs/${lair.id}` })).json().lair.cleared).toBe(true);
 
       const listed = await devApp.inject({

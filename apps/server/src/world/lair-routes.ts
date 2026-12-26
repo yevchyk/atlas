@@ -18,6 +18,6 @@ export function registerLairRoutes(app: FastifyInstance, config: Config, pool: P
     if (!config.devMode) return reply.code(404).send({ error: "not_found", message: "Not found" });
     const lair = await getLair(pool, request.params.id);
     if (!lair) return reply.code(404).send({ error: "not_found", message: "Такого лігва немає." });
-    return { cleared: await clearObject(pool, lair.id, request.player?.id ?? null) };
+    return { cleared: await clearObject(pool, lair.id) };
   });
 }

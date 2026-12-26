@@ -188,6 +188,16 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
       expect(tries.find((t) => t.code === 200)?.body.loot).toEqual(loot);
       const gold = await Promise.all([first, second].map(async (p) => (await getBalances(db.pool, p.id)).gold));
       expect(gold.sort((a, b) => a - b)).toEqual([0, loot.gold]);
+      // Who has opened which chest is written down nowhere: the place and the hour would be a map of their walks.
+      const { rows } = await db.pool.query(
+        `SELECT l.*, o.idempotency_key FROM wallet_ledger l JOIN wallet_operations o ON o.id = l.operation_id
+         WHERE l.player_id = ANY($1)`,
+        [[first.id, second.id]],
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      expect(JSON.stringify(rows)).not.toContain(id);
+      const { rows: states } = await db.pool.query("SELECT * FROM world_object_state WHERE object_id = $1", [id]);
+      expect(states).toMatchObject([{ object_id: id, cleared_by: null }]);
     });
 
     it("hold old things: a new one goes to its shelf, a known one turns into money, a full shelf brings a prize", async () => {

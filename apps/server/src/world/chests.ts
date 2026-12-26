@@ -65,12 +65,9 @@ export async function openChest(
   if (problem) throw new ChestError(problem, "Підійди ближче до скрині.");
   const loot = chestLoot(id, chest.level, rules);
   const find = await withTransaction(pool, async (client) => {
-    if (!(await clearObject(client, id, playerId))) throw new ChestError("already_open", "Хтось відкрив її раніше.");
-    await changeWalletInTransaction(client, playerId, loot, {
-      reason: "chest",
-      ref: `chest:${id}`,
-      idempotencyKey: `chest:${id}`,
-    });
+    if (!(await clearObject(client, id))) throw new ChestError("already_open", "Хтось відкрив її раніше.");
+    // No word in the journal about where: it would become a map of somebody's walks.
+    await changeWalletInTransaction(client, playerId, loot, { reason: "chest" });
     await addPlayerXp(client, playerId, chestLevel(chest.level, rules).xp);
     return takeFind(client, playerId, { id, level: chest.level });
   });

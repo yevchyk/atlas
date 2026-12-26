@@ -19,6 +19,7 @@ import { grantCard } from "../cards/service";
 import { loadConfig } from "../config";
 import { loadHeroConfig } from "../heroes/config";
 import { promoteHero } from "../heroes/service";
+import { forgetPlaces, loadMemory } from "../location/forget";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { goldBesideLevels } from "../test/gold";
@@ -322,5 +323,39 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
       code: 409,
       body: { error: "location_required" },
     });
+  });
+
+  it("forgets after a few days where a battle was, but not how it ended", async () => {
+    const at = spot();
+    const lair = await lairAt(at);
+    const { id, call } = await player(at);
+    const { battle } = (await call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: strong }))
+      .body;
+    const over = await end(id, battle.id, "attacker");
+    const { name } = over.plan?.defender ?? { name: "" };
+    // A note lies on a locked screen: it says whom the army fought, not on which street.
+    const { rows: notes } = await db.pool.query("SELECT title FROM notes WHERE player_id = $1", [id]);
+    for (const { title } of notes) expect(title).toBe(name);
+
+    const later = (days: number) => forgetPlaces(db.pool, Date.now() + (loadMemory().placeDays + days) * 24 * HOUR);
+    const list = async () => (await call<{ battles: FieldBattleReply[] }>("GET", "/field/battles")).body.battles;
+    await later(-1);
+    expect((await call("GET", `/field/battles/${battle.id}/stage`)).code).toBe(200);
+    expect(await list()).toMatchObject([{ id: battle.id, name: `${name}, Головна вулиця` }]);
+
+    await later(1);
+    const { rows } = await db.pool.query<FieldBattleRow>("SELECT * FROM field_battles WHERE id = $1", [battle.id]);
+    const left = rows[0] as FieldBattleRow;
+    expect(left).toMatchObject({ target: null, place_id: null, status: "finished", winner: "attacker" });
+    expect(left.result).toEqual(over.result);
+    for (const word of [lair, "Головна", "Дослідне", over.place_id]) expect(JSON.stringify(left)).not.toContain(word);
+    expect((await db.pool.query("SELECT 1 FROM field_places WHERE id = $1", [over.place_id])).rowCount).toBe(0);
+    for (const page of ["", "/stage"]) {
+      expect(await call("GET", `/field/battles/${battle.id}${page}`)).toMatchObject({
+        code: 410,
+        body: { error: "forgotten" },
+      });
+    }
+    expect(await list()).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@ import { setNoteCarrier } from "./field/notes";
 import { startFieldTimers } from "./field/queue";
 import { httpTiles } from "./field/tiles";
 import { loadHeroConfig } from "./heroes/config";
+import { loadMemory, startForgetting } from "./location/forget";
 import { loadPlayerConfig } from "./player/config";
 import { pushCarrier } from "./push/service";
 import { loadChestRules } from "./world/chests";
@@ -25,6 +26,7 @@ loadFieldContent();
 loadPlayerConfig();
 loadChestRules();
 loadFindRules();
+loadMemory();
 const pool = createPool(config.databaseUrl);
 const tiles = httpTiles(config.tilesUrl);
 const app = buildApp({ config, pool, tiles, logger: true });
@@ -41,6 +43,7 @@ try {
 }
 
 stopTimers.push(startNightWatch(pool, tiles, (msg) => app.log.warn(msg)));
+stopTimers.push(startForgetting(pool, (msg) => app.log.warn(msg)));
 
 app.addHook("onClose", async () => {
   for (const stop of stopTimers) await stop();

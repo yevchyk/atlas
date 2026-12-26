@@ -37,6 +37,7 @@ import { isBesieged } from "../battles/service";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
+import { startRounds } from "../util/rounds";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
 import { breakFort, type CastleRow, findCastle, holdOf, nationOf, strongholdOf } from "./fort";
@@ -435,20 +436,9 @@ const ROUND_MS = 5 * 60 * 1000;
 
 /** Looks every few minutes whether it is morning. A round that was missed is made up for by whoever looks first. */
 export function startNightWatch(pool: Pool, tiles: TileSource, log: (msg: string) => void): () => Promise<void> {
-  let round: Promise<unknown> = Promise.resolve();
-  let busy = false;
-  const timer = setInterval(() => {
-    if (busy) return;
-    busy = true;
-    round = morningRound(pool, tiles, log)
-      .catch((error: Error) => log(`the morning round failed: ${error.message}`))
-      .finally(() => {
-        busy = false;
-      });
-  }, ROUND_MS);
-  timer.unref();
-  return async () => {
-    clearInterval(timer);
-    await round;
-  };
+  return startRounds(
+    ROUND_MS,
+    () => morningRound(pool, tiles, log),
+    (error) => log(`the morning round failed: ${error.message}`),
+  );
 }

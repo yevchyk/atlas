@@ -47,6 +47,7 @@ export * from "./world/finds";
 export * from "./world/forbidden";
 export * from "./world/handfuls";
 export * from "./world/lairs";
+export * from "./world/memory";
 export * from "./world/nearby";
 export * from "./world/objects";
 export * from "./world/reach";

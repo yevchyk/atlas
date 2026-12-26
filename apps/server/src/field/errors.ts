@@ -24,6 +24,7 @@ export class FieldError extends Error {
       | "siege_refused"
       | "insufficient_resources"
       | "not_found"
+      | "forgotten"
       | "finished"
       | "refused",
     message: string,
@@ -56,6 +57,7 @@ export const fieldStatusOf: Record<FieldError["code"], number> = {
   insufficient_resources: 409,
   // Somebody else's battle looks the same as one that never was.
   not_found: 404,
+  forgotten: 410,
   finished: 409,
   refused: 409,
 };

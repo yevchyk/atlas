@@ -73,8 +73,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("lairs (needs TEST_DATA
 
   it("vanish for the rest of the period once cleared", async () => {
     const object = lairs[1] as NearbyObject;
-    expect(await clearObject(db.pool, object.id, null)).toBe(true);
-    expect(await clearObject(db.pool, object.id, null)).toBe(false);
+    expect(await clearObject(db.pool, object.id)).toBe(true);
+    expect(await clearObject(db.pool, object.id)).toBe(false);
     expect((await getLair(db.pool, object.id))?.cleared).toBe(true);
     const around = (await getObjectsAround(db.pool, schaan, 1500, PERIOD)).objects;
     expect(around.map((o) => o.id)).not.toContain(object.id);

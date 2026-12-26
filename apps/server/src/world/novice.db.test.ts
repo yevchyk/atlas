@@ -83,7 +83,7 @@ describe.skipIf(!hasTestDatabase)("the first lair of a player (needs TEST_DATABA
   it("does not come back on the same day, and comes no more after a victory", async () => {
     const id = players[0] as string;
     const [lair] = await own(id);
-    await clearObject(db.pool, lair?.id as string, id);
+    await clearObject(db.pool, lair?.id as string);
     expect(await own(id)).toEqual([]);
     // Lost interest, not won: tomorrow there is another one.
     expect(await own(id, home, now + day)).toHaveLength(1);
@@ -107,7 +107,7 @@ describe.skipIf(!hasTestDatabase)("the first lair of a player (needs TEST_DATABA
     expect((await beastOf(two, offsetMeters(home, 9000, 0)))[0]?.id).not.toBe(beast?.id);
     // Tomorrow it is somewhere else, or somebody else.
     expect((await beastOf(two, home, now + day))[0]?.id).not.toBe(beast?.id);
-    await clearObject(db.pool, beast?.id as string, one);
+    await clearObject(db.pool, beast?.id as string);
     expect(await beastOf(two)).toEqual([]);
   }, 30_000);
 });

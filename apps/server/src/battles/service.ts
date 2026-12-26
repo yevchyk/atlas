@@ -149,7 +149,7 @@ async function finish(client: PoolClient, row: BattleRow): Promise<void> {
   await releaseCardsAfterBattle(client, row.id, survivors);
   // A hero whose battle is lost (not a draw) is out for a while.
   await releaseHero(client, row.id, state.result?.winner === "b");
-  if (row.kind === "lair" && state.result?.winner === PLAYER) await clearObject(client, row.target_id, row.player_id);
+  if (row.kind === "lair" && state.result?.winner === PLAYER) await clearObject(client, row.target_id);
   if (row.kind === "siege" && state.result?.winner === PLAYER) {
     await applySiegeLoss(client, row.target_id, row.player_id, row.id);
   }

@@ -49,11 +49,7 @@ export async function takeFind(
   );
   const first = rows[0]?.count === 1;
   if (!first) {
-    await changeWalletInTransaction(client, playerId, rules.again, {
-      reason: "find",
-      ref: `chest:${chest.id}`,
-      idempotencyKey: `find:${chest.id}`,
-    });
+    await changeWalletInTransaction(client, playerId, rules.again, { reason: "find", ref: find.id });
     return { id: find.id, first, prize: null };
   }
   const shelf = shelfOf(find.id, rules);
