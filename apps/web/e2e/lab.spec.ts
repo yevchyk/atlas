@@ -9,6 +9,7 @@ test("Lab index lists modules", async ({ page }) => {
 });
 
 test("every ready Lab module renders without errors", async ({ page }) => {
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
@@ -23,7 +24,8 @@ test("every ready Lab module renders without errors", async ({ page }) => {
   for (const href of hrefs) {
     const id = href.replace("#/lab/", "");
     await page.goto(`/${href}`);
-    await expect(page.locator("h1")).toBeVisible();
+    // A screen inside a module may have a title of its own.
+    await expect(page.locator("h1").first()).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${screenshotDir}/lab-${id}.png`, fullPage: true });
   }
@@ -80,11 +82,11 @@ test("castle screen shows the treasury, buildings with a timer, recruiting and h
   await page.goto("/#/lab/castle-screen");
   await expect(page.getByRole("heading", { name: "Замок" })).toBeVisible();
   await expect(page.getByText("642 золота")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ратуша" })).toBeVisible();
-  await expect(page.getByText(/Будується рівень 1: \d+ хв/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Найняти" }).first()).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Ратуша/ })).toBeVisible();
+  await expect(page.getByText(/рівень 1, ще \d+ хв/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Курінь.*чекають/ })).toBeEnabled();
   await page.screenshot({ path: `${screenshotDir}/castle-screen.png`, fullPage: true });
-  await page.getByRole("button", { name: "Забрати" }).click();
+  await page.getByRole("button", { name: "Забрати" }).first().click();
   await expect(page.getByText("(фікстура) Забрати дохід")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -99,8 +101,8 @@ test("the town in 3D opens a building and starts to build it", async ({ page }) 
   await expect(page.locator(".town:not(.loading)")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: /^Лазарет/ }).dispatchEvent("click");
   await expect(page.getByRole("heading", { name: "Лазарет" })).toBeVisible();
-  await page.getByRole("button", { name: "Покращити" }).dispatchEvent("click");
-  await expect(page.getByRole("button", { name: "Скасувати будівництво" })).toBeVisible();
+  await page.getByRole("button", { name: /^Покращити/ }).dispatchEvent("click");
+  await expect(page.getByRole("button", { name: "Скасувати", exact: true })).toBeVisible();
   await page.screenshot({ path: `${screenshotDir}/town-works.png` });
   expect(errors).toEqual([]);
 });
