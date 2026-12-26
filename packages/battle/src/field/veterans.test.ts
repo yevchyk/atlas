@@ -104,7 +104,7 @@ describe("deeds", () => {
   it("tell charges, shots and monsters apart", () => {
     const battle = play(
       [{ troop: "vershnyk" }, { troop: "strilets" }, { troop: "druzhynnyk" }],
-      [{ troop: "bear" }, { troop: "rats" }],
+      [{ troop: "bear" }, { troop: "bear" }, { troop: "rats" }],
     );
     const [riders, shooters] = [tale(battle, 0), tale(battle, 1)];
     expect(riders.deeds.charges).toBeGreaterThan(0);

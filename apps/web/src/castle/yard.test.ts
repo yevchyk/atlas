@@ -44,7 +44,7 @@ const kurin = (more: Partial<DwellingView>): DwellingView => ({
   level: 0,
   open: true,
   cost: { gold: 1000, wood: 10 },
-  stock: [{ troop: "kozak", perDay: 8, ready: 0, most: 24, next: null }],
+  stock: [{ troop: "kozak", perWeek: 56, ready: 0, most: 24, next: null }],
   ...more,
 });
 const yard = (buildings: BuildingStatus[], dwellings: DwellingView[] = [], gold = 0) =>
@@ -90,7 +90,7 @@ describe("the yard of a castle", () => {
         house("storage", {}),
         house("town-hall", { level: 1, next: null }),
       ],
-      [kurin({ level: 1, stock: [{ troop: "kozak", perDay: 8, ready: 5, most: 24, next: null }] })],
+      [kurin({ level: 1, stock: [{ troop: "kozak", perWeek: 56, ready: 5, most: 24, next: null }] })],
       200,
     );
     const order = [...rows].sort((x, y) => urgency(x) - urgency(y)).map((h) => h.id);
@@ -116,13 +116,13 @@ describe("the yard of a castle", () => {
     const about = from.dwellings.find((d) => d.id === "kurin");
     if (!about) throw new Error("no kurin");
     const nameOf = (t: string) => known.troops[t]?.name ?? t;
-    expect(comesAt(about, 1, nameOf)).toBe("8 бійців на день");
+    expect(comesAt(about, 1, nameOf)).toBe("60 бійців на тиждень");
     expect(comesAt(about, 2, nameOf)).toContain("ще й Характерник");
-    expect(comesAt(about, 3, nameOf)).toBe("22 бійці на день");
+    expect(comesAt(about, 3, nameOf)).toBe("137 бійців на тиждень");
   });
 
   it("has houses for fighters without a castle, those with somebody ready before the rest", () => {
-    const ready = kurin({ level: 1, stock: [{ troop: "kozak", perDay: 8, ready: 5, most: 24, next: null }] });
+    const ready = kurin({ level: 1, stock: [{ troop: "kozak", perWeek: 56, ready: 5, most: 24, next: null }] });
     const other = kurin({ id: "zimivnyk", cost: { gold: 9000 } });
     const houses = nationHouses({ dwellings: [other, ready], from, known, purse });
     expect(houses.every((h) => h.fighters && h.gold === 0)).toBe(true);

@@ -4,10 +4,12 @@ import { useBack } from "../ui/back";
 import { Letter } from "../ui/Letter";
 import { bonusOf, drillText, faceOfBand, Scars, Stripes, storyOf, traitOf } from "./band";
 import { type Roster, veterans } from "./data";
+import { edgesOf } from "./edges";
 import { Icon } from "./icons";
 import { LivingPicture } from "./living/LivingPicture";
 import { largePortraitOf } from "./portraits";
-import { classes, traits } from "./words";
+import { skillText } from "./skills";
+import { alone, classes, traits } from "./words";
 
 interface BigCardProps {
   id: string;
@@ -58,12 +60,18 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
   const url = (come && large.url) || known.portraits[id];
   const bonus: Drill = band ? bonusOf(band) : {};
   const face = band && faceOfBand(band);
+  const { rules } = known.context;
+  const skill = troop.skill === undefined ? undefined : rules.skills[troop.skill];
+  const edges = edgesOf(troop);
   const abilities: Ability[] = [
+    // First what they do when they are told to, then what they always are.
+    ...(skill ? [{ id: "skill", name: skill.name, about: skillText(skill, rules), asked: true }] : []),
     ...(band?.traits ?? []).flatMap((t) => {
       const found = traitOf(t);
       return found ? [{ id: t, name: found.name, about: `${found.about} ${sentence(drillText(found.gives))}` }] : [];
     }),
     ...troop.traits.map((t) => ({ id: t, ...traits[t] })),
+    ...(troop.lone ? [{ id: "lone", ...alone }] : []),
   ];
 
   const card = (
@@ -143,7 +151,7 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
             ).map(([sign, name, value, more]) => (
               <div key={name} className="ui-slot">
                 <Icon name={sign} size={24} />
-                <dd>{value}</dd>
+                <dd className={value >= 1000 ? "long" : undefined}>{value}</dd>
                 <dt>
                   {name}
                   {more && <i> {more}</i>}
@@ -151,6 +159,18 @@ export function BigCard({ id, known, band, among = [], onTurn, onClose, onBreakU
               </div>
             ))}
           </dl>
+          <p className="fb-big-edges">
+            {edges.good.length > 0 && (
+              <span>
+                <b>Сильні проти</b> {edges.good.join(", ")}
+              </span>
+            )}
+            {edges.bad.length > 0 && (
+              <span className="bad">
+                <b>Бояться</b> {edges.bad.join(", ")}
+              </span>
+            )}
+          </p>
           {abilities.length > 0 && <Traits key={`can-${mark}`} list={abilities} />}
           <p className="fb-big-lore">{band ? sentence(storyOf(band)) : (troop.tale ?? troop.lore)}</p>
           {onBreakUp && <BreakUp key={`end-${mark}`} busy={busy} onSure={onBreakUp} />}
@@ -180,6 +200,8 @@ interface Ability {
   id: string;
   name: string;
   about: string;
+  /** Used when the player says so, not all the time. */
+  asked?: boolean;
 }
 const sentence = (text: string) => (text ? `${text.replace(/^./, (c) => c.toUpperCase())}.` : "");
 
@@ -204,7 +226,13 @@ function Traits({ list }: { list: readonly Ability[] }) {
   return (
     <div className="fb-big-traits">
       {list.map((t) => (
-        <button key={t.id} type="button" aria-pressed={t.id === told.id} onClick={() => setTold(t)}>
+        <button
+          key={t.id}
+          type="button"
+          className={t.asked ? "asked" : ""}
+          aria-pressed={t.id === told.id}
+          onClick={() => setTold(t)}
+        >
           {t.name}
         </button>
       ))}

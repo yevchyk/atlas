@@ -127,6 +127,9 @@ describe("the commander", () => {
     if (!holds || !free || !foe) throw new Error("no squads");
     for (let i = 0; i < 6 && !holds.fighting; i++) stepField(battle, grid, context);
     expect(free.fighting).toBe(null);
+    // Both have used what they can do: nothing else to say to them.
+    holds.skillAt = 99;
+    free.skillAt = 99;
     expect(commandSide(battle, "attacker", grid, context)).toMatchObject({
       type: "attack",
       squads: [free.id],

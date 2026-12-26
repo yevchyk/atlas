@@ -332,6 +332,31 @@
 .fb .fb-stand.on small {
   color: #ffe2a8;
 }
+/* What a squad can do once in a while: it glows when the moment is right. */
+.fb .fb-skill {
+  flex: 0 1 auto;
+  min-width: 52px;
+  max-width: 78px;
+  overflow: hidden;
+}
+.fb-skill small {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 0.92;
+  text-align: center;
+  text-wrap: balance;
+}
+.fb .fb-skill.ready:not(:disabled) {
+  animation: fb-skill 1.6s ease-in-out infinite alternate;
+}
+.fb-skill.ready small {
+  color: #ffe2a8;
+}
+@keyframes fb-skill {
+  to {
+    filter: brightness(1.35) drop-shadow(0 0 5px rgb(255 196 104 / 70%));
+  }
+}
 .fb .fb-tells {
   flex: 1 1 0;
   align-self: center;

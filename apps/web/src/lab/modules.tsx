@@ -32,6 +32,7 @@ import { WorldObjectsModule } from "./WorldObjectsModule";
 const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => ({ default: m.FieldBattleModule })));
 const TownModule = lazy(() => import("./TownModule").then((m) => ({ default: m.TownModule })));
 const VisitModule = lazy(() => import("./VisitModule").then((m) => ({ default: m.VisitModule })));
+const PointsModule = lazy(() => import("./PointsModule").then((m) => ({ default: m.PointsModule })));
 const LivingCardsModule = lazy(() => import("./LivingCardsModule").then((m) => ({ default: m.LivingCardsModule })));
 
 export interface LabModule {
@@ -268,6 +269,17 @@ export const labModules: LabModule[] = [
     render: () => (
       <Suspense fallback={<p>Завантаження…</p>}>
         <LivingCardsModule />
+      </Suspense>
+    ),
+  },
+  {
+    id: "points",
+    name: "Бали істот",
+    description: "Скільки коштують стати, риси й уміння та скільки таких бійців буде в повному загоні.",
+    status: "ready",
+    render: () => (
+      <Suspense fallback={<p>Завантаження…</p>}>
+        <PointsModule />
       </Suspense>
     ),
   },

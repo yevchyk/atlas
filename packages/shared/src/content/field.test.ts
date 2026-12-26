@@ -87,8 +87,8 @@ describe("content of the big battles", () => {
     const broken = {
       ...first,
       fighters: [
-        { troop: "kozak", perDay: [1, 2] },
-        { troop: "vershnyk", perDay: [1] },
+        { troop: "kozak", share: [50, 50], perWeek: [1, 2] },
+        { troop: "vershnyk", share: [50], perWeek: [1] },
       ],
     };
     expect(troopDwellingListSchema.safeParse([broken]).success).toBe(false);

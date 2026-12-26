@@ -9,7 +9,7 @@ import { Teacher } from "./school/Teacher";
 const LOOKS = 2;
 const WAITS = 12;
 /** Who can speak at all: dogs and boars give no advice. */
-const PEOPLE = new Set<TroopClassId | undefined>(["infantry", "spears", "ranged", "cavalry", "support"]);
+const PEOPLE = new Set<TroopClassId | undefined>(["infantry", "spears", "ranged", "cavalry", "support", "artillery"]);
 
 /** Whose words these are: the hero's, without one those of the strongest squad of people. */
 export function speakerOf(view: FieldView, side: FieldSide, { troops }: Pick<FieldContext, "troops">): Squad | null {

@@ -13,6 +13,7 @@ import {
   nearbyCells,
   newDwelling,
   nextBattle,
+  oneOfEach,
   type PlayerNation,
   raiseDwelling,
   seedFromString,
@@ -75,7 +76,8 @@ export async function lockArmy(client: PoolClient, playerId: string): Promise<Ar
 }
 
 export async function saveArmy(client: PoolClient, playerId: string, army: Army): Promise<void> {
-  await client.query("UPDATE army_players SET army = $2 WHERE player_id = $1", [playerId, JSON.stringify(army)]);
+  const kept = oneOfEach(army, loadFieldContent().troops);
+  await client.query("UPDATE army_players SET army = $2 WHERE player_id = $1", [playerId, JSON.stringify(kept)]);
 }
 
 async function readDwellings(db: Pool | PoolClient, playerId: string): Promise<Map<string, DwellingState>> {
@@ -385,10 +387,18 @@ const alreadyMet = (row: ArmyRow | null, band: WildBand): boolean =>
   row?.wild_cell === band.cell &&
   (row.wild_at?.getTime() ?? 0) >= band.until - loadFieldContent().campaign.wild.periodHours * 3_600_000;
 
+/** Whoever goes alone comes once: a player who has them, at home or in a battle, does not meet a second one. */
+const haveAlready = (troop: string, ...armies: Array<Army | undefined>): boolean =>
+  loadFieldContent().troops[troop]?.lone === true && armies.some((a) => (a?.[troop] ?? 0) > 0);
+
 /** Fighters who wait on the map around the player. */
 export async function wildAround(pool: Pool, playerId: string, now = gameNow()): Promise<WildView> {
   const { wild } = loadFieldContent().campaign;
-  const [here, row] = await Promise.all([freshCell(pool, playerId), findArmy(pool, playerId, false)]);
+  const [here, row, away] = await Promise.all([
+    freshCell(pool, playerId),
+    findArmy(pool, playerId, false),
+    fightersAway(pool, playerId),
+  ]);
   const turnEnds = (wildTurn(now) + 1) * wild.periodHours * 3_600_000;
   const enough = metEnough(row, now);
   const rest = enough ? turnEnds : restEnds(row, here);
@@ -398,7 +408,7 @@ export async function wildAround(pool: Pool, playerId: string, now = gameNow()):
   const found = await Promise.all(
     nearbyCells(here, wild.showSteps).map(async (cell) => {
       const band = await bandIn(pool, cell, now);
-      if (!band || alreadyMet(row, band)) return [];
+      if (!band || alreadyMet(row, band) || haveAlready(band.troop, row?.army, away)) return [];
       return [
         {
           cell,
@@ -432,6 +442,8 @@ export async function meetWild(
   const taken = await withTransaction(pool, async (client) => {
     const row = await lockArmy(client, playerId);
     if (!band || alreadyMet(row, band)) throw new ArmyError("nobody_here", "Тут уже нікого немає.");
+    if (haveAlready(band.troop, row.army, await fightersAway(client, playerId)))
+      throw new ArmyError("nobody_here", `${band.name} вже з тобою, другого такого немає.`);
     const rest = restEnds(row, here);
     if (rest > now) {
       const walk = walkMeters(loadFieldContent().campaign.wild.restSteps);

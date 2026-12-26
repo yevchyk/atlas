@@ -1,0 +1,20 @@
+{
+  "id": "strilomet",
+  "name": "Стріломети",
+  "nation": "kniazivstvo",
+  "kind": "monster",
+  "beast": {
+    "species": "horse",
+    "size": 1.25,
+    "bulk": 1.3,
+    "legs": 0.9,
+    "tack": "bolts"
+  },
+  "palette": {
+    "hide": "#6b4a32",
+    "hair": "#2a1d16",
+    "wood": "#7d5a3a",
+    "metal": "#6d7278",
+    "metal2": "#a5762f"
+  }
+}

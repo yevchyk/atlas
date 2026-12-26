@@ -9,6 +9,11 @@ export function addToArmy(army: Army, more: Army): Army {
   return next;
 }
 
+/** Those who go alone are one of a kind: a second one has nowhere to come from, and is not kept. */
+export function oneOfEach(army: Army, troops: Record<string, Pick<Troop, "lone">>): Army {
+  return Object.fromEntries(Object.entries(army).map(([id, n]) => [id, troops[id]?.lone ? Math.min(1, n) : n]));
+}
+
 /** Null when somebody is missing: an army never goes below zero. */
 export function takeFromArmy(army: Army, less: Army): Army | null {
   const next = { ...army };
@@ -21,9 +26,12 @@ export function takeFromArmy(army: Army, less: Army): Army | null {
   return next;
 }
 
-/** Rough worth of a squad: enough to pick an enemy of the right size, too rough to foretell a battle. */
-export function troopWorth(troop: Troop, count = troop.count): number {
-  return Math.sqrt(count * troop.hp * count ** 0.5 * troop.power) * (1 + troop.defense * 0.04);
+/**
+ * What so many fighters are worth, in points (see points.ts): enough to pick an enemy of the right size, too rough
+ * to foretell a battle. Half a squad is worth more than half of the points: the front is as wide.
+ */
+export function troopWorth(troop: Pick<Troop, "points" | "count">, count = troop.count): number {
+  return troop.points * (count / troop.count) ** 0.75;
 }
 
 type Squads = FieldScenario["attacker"]["squads"];
@@ -45,6 +53,8 @@ export function enemyOfWorth(
     const squad = squads[i % squads.length];
     const troop = squad && troops[squad.troop];
     if (!squad || !troop) continue;
+    // Whoever is one of a kind is not met twice in one army.
+    if (troop.lone && chosen.some((s) => s.troop === squad.troop)) continue;
     // One squad is never most of the army, and worth grows slower than the number of heads.
     const wanted = Math.min(Math.max(need, 0), (worth * 2) / 5);
     const share = Math.min(1, (wanted / troopWorth(troop)) ** (4 / 3));
@@ -81,13 +91,21 @@ export function nextBattle(
     : { returnShare: share(rules.returnShare), foeShare: 100, novice: 0 };
 }
 
-/** Who comes home: the living, and `returnShare` percent of the fallen. */
-export function comeHome(sent: Army, alive: Army, returnShare: number): { home: Army; lost: Army } {
+/**
+ * Who comes home: the living, and `returnShare` percent of the fallen. Those who go alone always do: wounded, carried
+ * by friends, but alive, because half of one is nobody.
+ */
+export function comeHome(
+  sent: Army,
+  alive: Army,
+  returnShare: number,
+  troops: Record<string, Pick<Troop, "lone">> = {},
+): { home: Army; lost: Army } {
   const home: Army = {};
   const lost: Army = {};
   for (const [troop, n] of Object.entries(sent)) {
     const living = Math.min(n, alive[troop] ?? 0);
-    const healed = Math.floor(((n - living) * returnShare) / 100);
+    const healed = troops[troop]?.lone ? n - living : Math.floor(((n - living) * returnShare) / 100);
     if (living + healed > 0) home[troop] = living + healed;
     if (n - living - healed > 0) lost[troop] = n - living - healed;
   }

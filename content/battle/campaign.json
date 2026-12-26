@@ -5,8 +5,8 @@
   "squadsMin": 2,
   "starter": {
     "volnytsia": { "kozak": 80, "strilets": 72, "vershnyk": 20, "kharakternyk": 24 },
-    "kniazivstvo": { "druzhynnyk": 80, "luchnytsia": 68, "vytiaz": 16, "polianytsia": 24 },
-    "zona": { "stalker": 56, "shukachka": 52, "pes": 72, "vepr": 5 }
+    "kniazivstvo": { "druzhynnyk": 80, "luchnytsia": 68, "vytiaz": 12, "polianytsia": 16 },
+    "zona": { "stalker": 56, "shukachka": 52, "pes": 40, "vepr": 3 }
   },
   "foeSpread": 10,
   "returnShare": 50,
@@ -142,7 +142,8 @@
         { "troop": "stone-giant", "joins": 1, "weight": 2 },
         { "troop": "gryphon", "joins": 2, "weight": 3 },
         { "troop": "moss-sentinel", "joins": 1, "weight": 3 },
-        { "troop": "vepr", "joins": 3, "weight": 3 }
+        { "troop": "vovkulaka", "joins": 1, "weight": 2 },
+        { "troop": "vepr", "joins": 2, "weight": 3 }
       ]
     },
     "levels": [

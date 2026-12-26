@@ -132,8 +132,8 @@ export const beastBuildSchema = z
     wingSpan: share(0.4, 2.5),
     horns: z.enum(["none", "short", "long", "antlers", "crown"]).default("none"),
     spikes: z.enum(["none", "ridge", "quills", "crystals"]).default("none"),
-    /** `ram`: an iron-shod log on a frame, for breaking gates. */
-    tack: z.enum(["none", "saddle", "caparison", "plate", "ram"]).default("none"),
+    /** `ram`: an iron-shod log on a frame, for breaking gates; `gun`, `mortar` and `bolts` shoot from the back. */
+    tack: z.enum(["none", "saddle", "caparison", "plate", "ram", "gun", "mortar", "bolts"]).default("none"),
     mane: z.boolean().default(true),
   })
   .strict();

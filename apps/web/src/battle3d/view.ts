@@ -9,7 +9,7 @@ import {
   ground,
   solid,
 } from "@atlas/battle/field";
-import { createRng, type FieldMap, type ModelRecipe, type Troop } from "@atlas/shared";
+import { createRng, type FieldMap, type ModelRecipe, type Skill, type Troop } from "@atlas/shared";
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
 import { Armies, type Body } from "./armies";
 import { FieldCamera, type TapInfo } from "./camera";
@@ -41,6 +41,8 @@ export interface ViewOptions {
   recipes: Record<string, ModelRecipe>;
   /** Painted textures by model, urls. */
   skins: Record<string, string>;
+  /** What squads can do once in a while, by id. */
+  skills: Record<string, Skill>;
   /** Whose side the player leads: friends are drawn in calm colours, enemies in warm ones. */
   side: FieldSide;
   /** Draw plainer: phones and weak graphics. */

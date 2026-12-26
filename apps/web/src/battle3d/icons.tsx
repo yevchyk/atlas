@@ -317,6 +317,7 @@ const painted: Record<string, string> = {
   monster: "role-monster",
   swarm: "role-swarm",
   support: "role-support",
+  artillery: "fort-cannon",
   fence: "fort-fence",
   gate: "fort-gate",
   "archer-tower": "fort-tower",

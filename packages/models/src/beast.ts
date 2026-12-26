@@ -1039,6 +1039,11 @@ function tack(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => 
     b.part("tack.ram", () => ram(b, f, ring, skin));
     return;
   }
+  if (build.tack === "gun" || build.tack === "mortar" || build.tack === "bolts") {
+    const kind = build.tack;
+    b.part(`tack.${kind}`, () => gun(b, f, ring, skin, kind));
+    return;
+  }
   b.part(`tack.${build.tack}`, () => {
     // Saddle and girth.
     b.loft(
@@ -1175,7 +1180,6 @@ function tack(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => 
 /** A log with an iron beak, tied to two trestles on the back: it strikes the gate before the beast does. */
 function ram(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => Ring, skin: Skin): void {
   const { a, s, build } = f;
-  const wide = build.bulk ** 0.5;
   const top = Math.max(...a.trunk.map((x) => x[1] + x[3])) * s + f.lift + 0.24 * s;
   const nose = (f.neckEnds[0] as V3)[2] + (a.head.length * build.head + 0.42) * s;
   const tail = (a.trunk[0] as Slice)[0] * s - 0.1 * s;
@@ -1200,7 +1204,99 @@ function ram(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => R
     skin,
     { ...iron, capStart: true, capEnd: true },
   );
-  // Rows of the trunk that carry the trestles and the straps.
+  trestles(b, f, ring, skin, top);
+  b.detail(1, () => {
+    for (const t of [0.12, 0.42, 0.66]) {
+      const z = lerp(tail, nose, t);
+      b.tube(
+        [-0.05, 0.05].map((d) => ({ p: [0, top, z + d * s] as V3, r: 0.185 * s })),
+        skin,
+        { slot: t === 0.42 ? "leather" : "metal2", seg: 9, up: [0, 1, 0] },
+      );
+    }
+  });
+}
+
+/**
+ * A gun that shoots from the back of its beast. `gun`: a long barrel along the spine; `mortar`: a short fat one that
+ * looks at the sky; `bolts`: a box of troughs, all of which shoot at once.
+ */
+function gun(
+  b: MeshBuilder,
+  f: BeastFrame,
+  ring: (x: Slice, puff?: number) => Ring,
+  skin: Skin,
+  kind: "gun" | "mortar" | "bolts",
+): void {
+  const { a, s } = f;
+  const top = Math.max(...a.trunk.map((x) => x[1] + x[3])) * s + f.lift + 0.24 * s;
+  const middle = ((a.hind.hip[2] + a.fore.hip[2]) / 2) * s;
+  trestles(b, f, ring, skin, top);
+  // A bed of planks between the trestles.
+  b.tube(
+    [
+      { p: [0, top, middle - 0.55 * s], r: [0.26 * s, 0.07 * s] },
+      { p: [0, top, middle + 0.55 * s], r: [0.26 * s, 0.07 * s] },
+    ],
+    skin,
+    { slot: "wood", tile: "bark", density: 2.2 / s, seg: 6, up: [0, 1, 0], capStart: true, capEnd: true },
+  );
+  const iron: LoftOptions = { slot: "metal", tile: "steel", density: 3 / s, seg: 10, capStart: true, capEnd: true };
+  /** A barrel from its thick end, with a ring at the mouth and darkness inside. */
+  const barrel = (from: V3, to: V3, thick: number, mouth: number) => {
+    b.tube(
+      [
+        { p: mix3(from, to, -0.06), r: thick * 0.5 },
+        { p: from, r: thick },
+        { p: mix3(from, to, 0.55), r: lerp(thick, mouth, 0.7) },
+        { p: mix3(from, to, 0.93), r: mouth },
+        { p: to, r: mouth * 1.25 },
+      ],
+      skin,
+      { ...iron, up: [0, 1, 0] },
+    );
+    b.tube(
+      [
+        { p: mix3(from, to, 0.99), r: mouth * 0.8 },
+        { p: mix3(from, to, 1.012), r: mouth * 0.8 },
+      ],
+      skin,
+      { slot: "dark", seg: 8, up: [0, 1, 0], capStart: true, capEnd: true },
+    );
+  };
+  if (kind === "gun") {
+    barrel([0, top + 0.2 * s, middle - 0.6 * s], [0, top + 0.34 * s, middle + 1.15 * s], 0.17 * s, 0.12 * s);
+  } else if (kind === "mortar") {
+    barrel([0, top + 0.12 * s, middle - 0.1 * s], [0, top + 0.72 * s, middle + 0.32 * s], 0.27 * s, 0.27 * s);
+  } else {
+    for (const [row, y] of [0.14, 0.32].entries())
+      for (const x of [-0.21, 0, 0.21]) {
+        const at = middle + row * 0.06 * s;
+        barrel([x * s, top + y * s, at - 0.5 * s], [x * s, top + (y + 0.1) * s, at + 0.62 * s], 0.07 * s, 0.065 * s);
+      }
+  }
+  b.detail(1, () => {
+    for (const z of [middle - 0.32 * s, middle + 0.3 * s]) {
+      b.tube(
+        [-0.04, 0.04].map((d) => ({ p: [0, top + 0.02 * s, z + d * s] as V3, r: [0.3 * s, 0.12 * s] as const })),
+        skin,
+        { slot: "metal2", seg: 8, up: [0, 1, 0] },
+      );
+    }
+  });
+}
+
+/** What a beast carries on its back stands on two trestles, held by straps. */
+function trestles(
+  b: MeshBuilder,
+  f: BeastFrame,
+  ring: (x: Slice, puff?: number) => Ring,
+  skin: Skin,
+  top: number,
+): void {
+  const { a, s, build } = f;
+  const wide = build.bulk ** 0.5;
+  const wood: LoftOptions = { slot: "wood", tile: "bark", density: 2.2 / s, seg: 9 };
   const rows = a.trunk.filter((x) => x[0] > a.hind.hip[2] * 0.9 && x[0] < a.fore.hip[2] * 1.2);
   const carriers = [rows[0], rows[rows.length - 1]].filter((x): x is Slice => x !== undefined);
   for (const slice of carriers) {
@@ -1226,16 +1322,6 @@ function ram(b: MeshBuilder, f: BeastFrame, ring: (x: Slice, puff?: number) => R
       { slot: "leather", tile: "leather", density: 6 / s, seg: 14 },
     );
   }
-  b.detail(1, () => {
-    for (const t of [0.12, 0.42, 0.66]) {
-      const z = lerp(tail, nose, t);
-      b.tube(
-        [-0.05, 0.05].map((d) => ({ p: [0, top, z + d * s] as V3, r: 0.185 * s })),
-        skin,
-        { slot: t === 0.42 ? "leather" : "metal2", seg: 9, up: [0, 1, 0] },
-      );
-    }
-  });
 }
 
 export interface BirdFrame {

@@ -1,0 +1,22 @@
+{
+  "id": "mortyra",
+  "name": "Мортирники",
+  "nation": "zona",
+  "kind": "monster",
+  "beast": {
+    "species": "tur",
+    "size": 1.75,
+    "bulk": 1.1,
+    "horns": "long",
+    "tack": "mortar"
+  },
+  "palette": {
+    "hide": "#3c3a36",
+    "skin": "#2f2b28",
+    "hair": "#1c1a18",
+    "bone": "#a99f88",
+    "wood": "#54463a",
+    "metal": "#4e5459",
+    "metal2": "#7d4a2b"
+  }
+}

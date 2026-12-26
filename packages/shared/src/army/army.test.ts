@@ -4,7 +4,7 @@ import { campaignSchema, foeAt, forgedFighterSchema, withForged } from "../conte
 import { troopDwellingListSchema, troopWildsSchema } from "../content/dwellings";
 import { fieldScenarioSchema, troopListSchema } from "../content/field";
 import { cellOf, nearbyCells } from "../geo/cells";
-import { addToArmy, comeHome, enemyOfWorth, nextBattle, takeFromArmy, troopWorth } from "./army";
+import { addToArmy, comeHome, enemyOfWorth, nextBattle, oneOfEach, takeFromArmy, troopWorth } from "./army";
 import { wildBandAt } from "./wilds";
 
 const read = (path: string) =>
@@ -31,6 +31,11 @@ describe("the army at home", () => {
     expect(comeHome({ kozak: 4 }, { kozak: 9 }, 50).home).toEqual({ kozak: 4 });
   });
 
+  it("has one of those who go alone, and never loses them for good", () => {
+    expect(oneOfEach({ mamai: 2, kozak: 80 }, troops)).toEqual({ mamai: 1, kozak: 80 });
+    expect(comeHome({ mamai: 1, bear: 1 }, {}, 50, troops)).toEqual({ home: { mamai: 1 }, lost: { bear: 1 } });
+  });
+
   it("gives every nation a starting army of fighters it can get in its own buildings", () => {
     for (const [nation, army] of Object.entries(campaign.starter)) {
       const own = dwellings.filter((d) => d.nation === nation).flatMap((d) => d.fighters.map((f) => f.troop));
@@ -53,6 +58,12 @@ describe("enemyOfWorth", () => {
       expect(worthOf(foe) / worth, `${worth}`).toBeGreaterThan(0.7);
       expect(worthOf(foe) / worth, `${worth}`).toBeLessThan(1.3);
     }
+  });
+
+  it("does not put one and the same dragon into an army twice", () => {
+    const foe = enemyOfWorth([{ troop: "zmii" }, { troop: "wolf" }], troops, 2400);
+    expect(foe.filter((s) => s.troop === "zmii")).toHaveLength(1);
+    expect(foe.length).toBeGreaterThan(4);
   });
 });
 
@@ -96,7 +107,8 @@ describe("fighters from the forge", () => {
     expect(joined.troops.nichnyi).toMatchObject({ id: "nichnyi", name: "Нічний", hp: troops.kozak?.hp });
     expect(joined.dwellings.find((d) => d.id === "kurin")?.fighters.at(-1)).toEqual({
       troop: "nichnyi",
-      perDay: [4, 6, 8],
+      share: [0, 0, 0],
+      perWeek: [28, 42, 56],
     });
     const outside = forgedFighterSchema.parse({ recipe, base: "kozak", source: { kind: "map", terrain: ["forest"] } });
     expect(withForged(game, [outside]).wilds.byTerrain.forest?.[0]).toMatchObject({ troop: "nichnyi" });

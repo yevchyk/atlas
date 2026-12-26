@@ -1,6 +1,8 @@
+import { isSoft } from "@atlas/shared";
 import { type FieldGrid, nearestFree, solid } from "./grid";
 import { distance, div, type Point, towards } from "./math";
 import { inLine, orderCost, orderProblem, spellCost, zealReady } from "./orders";
+import { skillMoment, skillOf } from "./skills";
 import type { FieldBattle, FieldContext, FieldOrder, FieldSide, Squad } from "./types";
 
 /** A hero whose squad is down to this share of itself is worth more alive than in the front row. */
@@ -33,7 +35,10 @@ export function commandSide(
   if (battle.phase !== "fight" || line.length === 0 || foes.length === 0) return null;
   const allowed = (order: FieldOrder) => (orderProblem(battle, side, order, context) === null ? order : null);
   const hero = line.find((s) => s.hero);
-  const soft = (s: Squad) => troops[s.troop]?.class === "ranged" || troops[s.troop]?.class === "support";
+  const soft = (s: Squad) => {
+    const troop = troops[s.troop];
+    return troop !== undefined && isSoft(troop);
+  };
 
   // Bring back those who run past the hero.
   for (const s of mine) {
@@ -111,6 +116,21 @@ export function commandSide(
     const thick = archers[0];
     if (thick && archers.length >= 2 && bows < archers.length && !battle.zones.some((z) => z.kind === "fog")) {
       const order = allowed({ type: "cast", spell: "fog", at: { x: thick.x, y: thick.y } });
+      if (order) return order;
+    }
+  }
+
+  // What somebody can do once in a while, at the moment it is made for: the strongest first. One point stays for a
+  // squad that has to be brought back.
+  if (own.points >= rules.command.costs.skill + 1) {
+    const able = line
+      .filter((s) => {
+        const skill = skillOf(troops[s.troop], rules);
+        return skill !== null && skillMoment(battle, s, skill, context);
+      })
+      .sort((a, b) => b.hp - a.hp || (a.id < b.id ? -1 : 1));
+    for (const s of able) {
+      const order = allowed({ type: "skill", squads: [s.id] });
       if (order) return order;
     }
   }

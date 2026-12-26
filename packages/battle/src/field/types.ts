@@ -1,4 +1,4 @@
-import type { BattleFormatId, FieldRules, SpellId, SquadBand, StructureKind, Troop } from "@atlas/shared";
+import type { BattleFormatId, FieldRules, SkillEffect, SpellId, SquadBand, StructureKind, Troop } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import type { Point } from "./math";
 
@@ -20,7 +20,7 @@ export type SquadOrder =
 export type SquadCondition = { when: "enemy-near"; act: "attack" } | { when: "morale-low"; act: "retreat" };
 
 export interface SquadEffect {
-  kind: "regrowth" | "stone-skin" | "rally-call" | "burn";
+  kind: "regrowth" | "stone-skin" | "rally-call" | "burn" | SkillEffect;
   /** Last tick it works. */
   until: number;
   power: number;
@@ -99,6 +99,11 @@ export interface Squad {
    * order lights it anew from the tick `again` on. Missing until the first such order.
    */
   zeal?: { blows: number; again: number };
+  /** The tick from which its own skill can be used again; missing until the first time. */
+  skillAt?: number;
+  /** Guns: the tick of the last shot, and the wall or tower they shoot at. */
+  shotAt?: number;
+  shelling?: string | null;
   /** A squad with a name of its own and what it has learned. */
   band?: SquadBand;
   /** Missing in battles that began before deeds were written down. */
@@ -142,6 +147,8 @@ export type FieldOrder =
   | { type: "stance"; squads: string[]; stance: Stance; condition?: SquadCondition }
   | { type: "disengage"; squads: string[]; path: Point[] }
   | { type: "rally"; squads: string[] }
+  /** Its own skill. At `target`, or at whoever it is busy with. */
+  | { type: "skill"; squads: string[]; target?: string }
   | { type: "cast"; spell: SpellId; at?: Point; to?: Point; squad?: string };
 
 export interface SideState {
@@ -182,7 +189,7 @@ export type FieldEvent =
       type: "hit";
       from: string;
       to: string;
-      how: "melee" | "ranged" | "magic" | "tower" | "cannon" | "fire" | "trap";
+      how: "melee" | "ranged" | "gun" | "magic" | "skill" | "tower" | "cannon" | "fire" | "trap";
       kills: number;
     }
   | { type: "shaken"; squad: string }
@@ -192,6 +199,9 @@ export type FieldEvent =
   | { type: "dead"; squad: string }
   | { type: "breach"; structure: string }
   | { type: "cast"; side: FieldSide; spell: SpellId; at: Point | null; squad: string | null }
+  | { type: "skill"; squad: string; skill: string; foe: string | null }
+  /** A shot at a wall or a tower. */
+  | { type: "shell"; from: string; structure: string }
   | { type: "condition"; squad: string; when: SquadCondition["when"] }
   | { type: "over"; winner: FieldSide | "draw" };
 

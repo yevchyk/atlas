@@ -27,6 +27,8 @@ export interface FieldGrid {
   ground: Uint8Array;
   /** Steps to the nearest obstacle, up to 4. */
   room: Uint8Array;
+  /** The same for those who swim: water is no obstacle, and the far bank can be reached. */
+  swim: Uint8Array;
 }
 
 const inside = (outline: readonly number[], x: number, y: number): boolean => {
@@ -84,7 +86,13 @@ export function alongLine(n: number, line: readonly number[], reach: number, vis
 
 export function prepareField(map: FieldMap): FieldGrid {
   const n = Math.ceil(map.size / cellSize);
-  const g: FieldGrid = { map, n, ground: new Uint8Array(n * n), room: new Uint8Array(n * n).fill(4) };
+  const g: FieldGrid = {
+    map,
+    n,
+    ground: new Uint8Array(n * n),
+    room: new Uint8Array(n * n),
+    swim: new Uint8Array(n * n),
+  };
   for (const p of map.parks) fillOutline(g, p, ground.park);
   for (const p of map.squares) fillOutline(g, p, ground.street);
   for (const s of map.streets) {
@@ -100,13 +108,23 @@ export function prepareField(map: FieldMap): FieldGrid {
       g.ground[c] = ground.bridge;
     });
   }
-  const pocket = pockets(g);
-  const blocked = (c: number) => g.ground[c] === ground.water || g.ground[c] === ground.building || pocket[c] === 1;
+  g.room = roomFor(g, false);
+  // Most fields have no water: then it is the same for everybody.
+  g.swim = map.water.length > 0 ? roomFor(g, true) : g.room;
+  return g;
+}
+
+/** Steps from every square to the nearest obstacle, for those who walk or for those who swim as well. */
+function roomFor(g: FieldGrid, swims: boolean): Uint8Array {
+  const { n } = g;
+  const bars = (c: number) => g.ground[c] === ground.building || (!swims && g.ground[c] === ground.water);
+  const room = new Uint8Array(n * n).fill(4);
+  const pocket = pockets(g, bars);
   // Rings outwards from every obstacle.
   let edge: number[] = [];
   for (let c = 0; c < n * n; c++) {
-    if (blocked(c)) {
-      g.room[c] = 0;
+    if (bars(c) || pocket[c] === 1) {
+      room[c] = 0;
       edge.push(c);
     }
   }
@@ -118,21 +136,20 @@ export function prepareField(map: FieldMap): FieldGrid {
         const nx = x + dx;
         const at = c + dx + dy * n;
         if (nx < 0 || nx >= n || at < 0 || at >= n * n) continue;
-        if ((g.room[at] as number) > step) {
-          g.room[at] = step;
+        if ((room[at] as number) > step) {
+          room[at] = step;
           next.push(at);
         }
       }
     }
     edge = next;
   }
-  return g;
+  return room;
 }
 
 /** Closed yards and other places nobody can walk out of: everything except the largest open piece. */
-function pockets(g: FieldGrid): Uint8Array {
-  const { n } = g;
-  const open = (c: number) => g.ground[c] !== ground.water && g.ground[c] !== ground.building;
+function pockets({ n }: FieldGrid, bars: (cell: number) => boolean): Uint8Array {
+  const open = (c: number) => !bars(c);
   const piece = new Int32Array(n * n);
   let count = 0;
   let largest = 0;
@@ -187,7 +204,9 @@ export const cellMiddle = (g: FieldGrid, cell: number): Point => ({
   y: div(cell, g.n) * cellSize + cellSize / 2,
 });
 
-export const solid = (g: FieldGrid, cell: number): boolean => (g.room[cell] as number) === 0;
+/** Nobody can stand there; with `swims`, not even those who swim. */
+export const solid = (g: FieldGrid, cell: number, swims = false): boolean =>
+  ((swims ? g.swim : g.room)[cell] as number) === 0;
 
 /** Walks the squares a line crosses; stops and answers false when `free` refuses one. */
 export function lineIsFree(g: FieldGrid, a: Point, b: Point, free: (cell: number) => boolean): boolean {
@@ -239,8 +258,14 @@ export type StepCost = (cell: number) => number;
  * The cheapest way over the squares (A*), as a list of corner points. Equal ways are settled by the
  * square's number, so every machine finds the same one. `near` accepts stopping short of a blocked goal.
  */
-export function findWay(g: FieldGrid, from: Point, to: Point, cost: StepCost, near = 0): Point[] | null {
+export function findWay(g: FieldGrid, from: Point, to: Point, stepCost: StepCost, near = 0): Point[] | null {
   const n = g.n;
+  // Every square is asked about many times, from all its neighbours: its price is worked out once.
+  const known = new Float64Array(n * n);
+  const cost = (c: number): number => {
+    if (known[c] === 0) known[c] = stepCost(c);
+    return known[c] as number;
+  };
   const start = cellAt(g, from);
   const goal = cellAt(g, to);
   const [gx, gy] = [goal % n, div(goal, n)];
@@ -260,8 +285,12 @@ export function findWay(g: FieldGrid, from: Point, to: Point, cost: StepCost, ne
     return d < 0 || (d === 0 && (heapCell[i] as number) < (heapCell[j] as number));
   };
   const swap = (i: number, j: number) => {
-    [heapKey[i], heapKey[j]] = [heapKey[j] as number, heapKey[i] as number];
-    [heapCell[i], heapCell[j]] = [heapCell[j] as number, heapCell[i] as number];
+    const key = heapKey[i] as number;
+    const cell = heapCell[i] as number;
+    heapKey[i] = heapKey[j] as number;
+    heapCell[i] = heapCell[j] as number;
+    heapKey[j] = key;
+    heapCell[j] = cell;
   };
   const push = (key: number, cell: number) => {
     heapKey.push(key);

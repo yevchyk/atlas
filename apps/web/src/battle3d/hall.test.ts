@@ -21,7 +21,7 @@ describe("the hall of big battles", () => {
       { ...made("own-b"), source: { kind: "map", terrain: ["water"] } },
     ]);
     const kurin = dwellings.find((d) => d.id === "kurin");
-    expect(kurin?.fighters.find((f) => f.troop === "own-a")?.perDay).toEqual([4, 6, 8]);
+    expect(kurin?.fighters.find((f) => f.troop === "own-a")?.perWeek).toEqual([28, 42, 56]);
     expect(wilds.byTerrain.water?.[0]?.troop).toBe("own-b");
     expect(wilds.byTerrain.forest?.some((w) => w.troop === "own-b")).toBe(false);
   });

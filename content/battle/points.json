@@ -1,0 +1,50 @@
+{
+  "note": "What everything about a fighter costs, in points. Found by battles the game plays against itself (pnpm balance fight). How it works: docs/troop-points.md. After a change run `pnpm balance write`: it writes the prices of troops, what buildings give in a week and how many join on the map.",
+  "full": 300,
+  "lone": 480,
+  "spread": 5,
+  "plain": { "points": 278, "life": 2000, "blow": 84, "defense": 3, "pace": 5 },
+  "together": 37,
+  "defense": 0.8,
+  "pace": 12,
+  "attacks": { "melee": 100, "ranged": 116, "magic-area": 117, "piercing": 110, "assassin": 98 },
+  "traits": {
+    "charge": 106,
+    "brace": 102,
+    "anti-large": 105,
+    "anti-infantry": 113,
+    "anti-air": 105,
+    "armour-piercing": 104,
+    "shielded": 103,
+    "swims": 102,
+    "regrows": 117,
+    "expendable": 100,
+    "flies": 114,
+    "fear": 105,
+    "sweep": 104,
+    "stalker": 104,
+    "mender": 118,
+    "breaker": 102,
+    "fearless": 110
+  },
+  "aimed": 112,
+  "guns": { "base": 145, "area": 122, "high": 105, "walls": 5 },
+  "skills": {
+    "effects": {
+      "harder": 100,
+      "tougher": 100,
+      "weaker": 100,
+      "softer": 100,
+      "faster": 30,
+      "slower": 25,
+      "steady": 20,
+      "shotproof": 25
+    },
+    "friends": 300,
+    "foes": 150,
+    "mend": 3000,
+    "fright": 1800
+  },
+  "week": [450, 750, 1200],
+  "find": [80, 140]
+}

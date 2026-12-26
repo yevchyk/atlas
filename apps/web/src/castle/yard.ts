@@ -93,7 +93,7 @@ const besideAt = (id: string, level: number): string | null =>
 
 /** Who comes to a house of the nation at one level. */
 export function comesAt(house: TroopDwelling, level: number, nameOf: (troop: string) => string): string | null {
-  const at = (l: number) => house.fighters.map((f) => ({ troop: f.troop, n: f.perDay[l - 1] ?? 0 }));
+  const at = (l: number) => house.fighters.map((f) => ({ troop: f.troop, n: f.perWeek[l - 1] ?? 0 }));
   const sum = at(level).reduce((all, f) => all + f.n, 0);
   if (sum === 0) return null;
   const before = new Set(
@@ -102,7 +102,7 @@ export function comesAt(house: TroopDwelling, level: number, nameOf: (troop: str
       .map((f) => f.troop),
   );
   const fresh = at(level).find((f) => level > 1 && f.n > 0 && !before.has(f.troop));
-  const words = `${many(sum, ["боєць", "бійці", "бійців"])} на день`;
+  const words = `${many(sum, ["боєць", "бійці", "бійців"])} на тиждень`;
   return fresh ? `${words}, ще й ${nameOf(fresh.troop)}` : words;
 }
 

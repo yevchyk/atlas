@@ -213,7 +213,16 @@ export const beastChoices = {
   spikes: { name: "Спина", options: { none: "гладка", ridge: "гребінь", quills: "голки", crystals: "кристали" } },
   tack: {
     name: "Збруя",
-    options: { none: "немає", saddle: "сідло", caparison: "попона", plate: "обладунок", ram: "таран" },
+    options: {
+      none: "немає",
+      saddle: "сідло",
+      caparison: "попона",
+      plate: "обладунок",
+      ram: "таран",
+      gun: "гармата",
+      mortar: "мортира",
+      bolts: "стрілометна рама",
+    },
   },
 } as const satisfies {
   [K in "wings" | "headShape" | "horns" | "spikes" | "tack"]: { name: string; options: Record<BeastBuild[K], string> };

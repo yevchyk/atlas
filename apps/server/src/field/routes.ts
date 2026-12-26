@@ -92,6 +92,7 @@ const orderSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("disengage"), squads, path }).strict(),
   z.object({ type: z.literal("rally"), squads }).strict(),
+  z.object({ type: z.literal("skill"), squads, target: z.string().min(1).max(16).optional() }).strict(),
   z
     .object({
       type: z.literal("cast"),

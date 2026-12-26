@@ -805,6 +805,9 @@
   margin: 0;
   font: 800 23px / 1 var(--serif);
 }
+.fb-big-text dd.long {
+  font-size: 18px;
+}
 .fb-big-text dt {
   grid-column: 1 / -1;
   color: var(--dim);
@@ -821,8 +824,25 @@
   padding: 7px 12px 9px;
   font: 700 15px / 1 var(--serif);
 }
+.fb-big-traits button.asked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffe2a8;
+}
 .fb-big-traits p {
   width: 100%;
+}
+/* Whom they beat and whom they fear, before anything else is read */
+.fb-big-edges {
+  display: grid;
+  gap: 3px;
+}
+.fb-big-edges b {
+  color: #b9d69a;
+}
+.fb-big-edges .bad b {
+  color: var(--foe);
 }
 .fb-big-text .fb-big-lore {
   color: var(--dim);

@@ -372,13 +372,16 @@ describe.skipIf(!hasTestDatabase)("a new player of the beta", () => {
   it("meets only so many bands in a day, however far the player walks", async () => {
     const { id } = await player();
     await chooseNation(db.pool, id, "volnytsia");
-    const { perPeriod, restMinutes, periodHours } = loadFieldContent().campaign.wild;
+    const { troops, campaign } = loadFieldContent();
+    const { perPeriod, restMinutes, periodHours } = campaign.wild;
     const start = Math.ceil(Date.now() / (periodHours * 3_600_000)) * periodHours * 3_600_000;
     let now = start;
     let met = 0;
     // Back and forth between two bands: the oldest trick there is.
     await savePlayerCell(db.pool, id, place, "gps");
-    const two = (await wildAround(db.pool, id, now)).bands?.slice(0, 2).map((b) => b.cell) ?? [];
+    // Whoever goes alone joins once, so they are no use for the trick.
+    const { bands } = await wildAround(db.pool, id, now);
+    const two = (bands?.filter((b) => !troops[b.troop]?.lone) ?? []).slice(0, 2).map((b) => b.cell);
     expect(two).toHaveLength(2);
     for (let i = 0; i < perPeriod + 2; i++) {
       const cell = two[i % 2] as string;

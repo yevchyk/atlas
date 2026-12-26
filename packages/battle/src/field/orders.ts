@@ -1,6 +1,7 @@
 import type { FieldRules, SpellId } from "@atlas/shared";
 import { knowsSpell, manaOf } from "./gifts";
 import { distance } from "./math";
+import { skillAims, skillOf, skillRests } from "./skills";
 import type { FieldBattle, FieldContext, FieldOrder, FieldSide, OpenBattle, Squad } from "./types";
 
 export type OrderProblem =
@@ -19,7 +20,10 @@ export type OrderProblem =
   | "no-hero"
   | "unknown-spell"
   | "not-fleeing"
-  | "bad-aim";
+  | "bad-aim"
+  | "no-skill"
+  | "resting"
+  | "nobody-near";
 
 export const squadOf = (battle: Pick<FieldBattle, "squads">, id: string): Squad | undefined =>
   battle.squads.find((s) => s.id === id);
@@ -54,16 +58,22 @@ export function orderCost(order: FieldOrder, rules: FieldRules): number {
   if (order.type === "disengage") return costs.disengage;
   if (order.type === "rally") return costs.rally;
   const base = order.squads.length > 1 ? costs.group : costs[order.type];
+  if (order.type === "skill") return base;
   return base + (order.condition ? costs.condition : 0);
 }
+
+/** The squad has been told to use its skill already, and the next tick has not come yet. */
+export const said = (battle: Pick<OpenBattle, "waiting">, id: string): boolean =>
+  battle.waiting.some((w) => w.order.type === "skill" && w.order.squads.includes(id));
 
 /** Why an order cannot be given right now; null when it can. */
 export function orderProblem(
   battle: OpenBattle,
   side: FieldSide,
   order: FieldOrder,
-  { rules }: FieldContext,
+  context: FieldContext,
 ): OrderProblem | null {
+  const { rules, troops } = context;
   if (battle.phase === "over") return "battle-over";
   const own = battle.sides[side];
   if (own.points < orderCost(order, rules)) return "no-points";
@@ -102,6 +112,15 @@ export function orderProblem(
     return squads.every(near) ? null : "no-hero";
   }
   if (squads.some((s) => s.status === "fleeing")) return "fleeing";
+  if (order.type === "skill") {
+    for (const s of squads) {
+      const skill = skillOf(troops[s.troop], rules);
+      if (!skill) return "no-skill";
+      if (skillRests(battle, s) > 0 || said(battle, s.id)) return "resting";
+      if (!skillAims(battle, s, skill, context, order.target)) return "nobody-near";
+    }
+    return null;
+  }
   if (order.type === "disengage") {
     if (order.path.length === 0) return "bad-aim";
     if (order.path.length > rules.command.maxWaypoints) return "too-long";
@@ -140,7 +159,7 @@ export function giveOrder(
 /** Standing formations: how a joint move keeps the places of its squads. */
 export function applyOrder(
   battle: Pick<FieldBattle, "squads" | "tick">,
-  order: Exclude<FieldOrder, { type: "cast" }>,
+  order: Exclude<FieldOrder, { type: "cast" | "skill" }>,
   rules: FieldRules,
 ): void {
   const squads = order.squads.map((id) => squadOf(battle, id)).filter((s): s is Squad => s !== undefined);
@@ -182,8 +201,9 @@ export function afterOrders<T extends Pick<FieldBattle, "squads" | "tick" | "wai
   battle: T,
   rules: FieldRules,
 ): T {
-  if (battle.waiting.every((w) => w.order.type === "cast")) return battle;
+  if (battle.waiting.every((w) => w.order.type === "cast" || w.order.type === "skill")) return battle;
   const next = structuredClone(battle);
-  for (const { order } of next.waiting) if (order.type !== "cast") applyOrder(next, order, rules);
+  for (const { order } of next.waiting)
+    if (order.type !== "cast" && order.type !== "skill") applyOrder(next, order, rules);
   return next;
 }

@@ -23,12 +23,29 @@ export const troopClassIds = [
   "monster",
   "swarm",
   "support",
+  "artillery",
 ] as const;
 export type TroopClassId = (typeof troopClassIds)[number];
 
 export const troopTraitIds = [
-  /** Set spears: a frontal charge breaks on them, and they hit horses and monsters harder. */
+  /** Set spears: a frontal charge breaks on them. */
   "brace",
+  /** Hits the large harder: horses, monsters, gryphons. */
+  "anti-large",
+  /** Hits the small harder: anybody who stands on two legs or runs in a pack. */
+  "anti-infantry",
+  /** Hits those in the air harder and looks for them first. */
+  "anti-air",
+  /** A part of the enemy's defence does not count. */
+  "armour-piercing",
+  /** Shots from the front do less. */
+  "shielded",
+  /** Crosses water without a bridge: slowly, and easier to hurt while in it. */
+  "swims",
+  /** Wounds close by themselves, in a fight too. */
+  "regrows",
+  /** Cheap lives: nobody else loses heart when they run or fall. */
+  "expendable",
   /** Runs in with a crash: the first blow after a run-up is stronger and shakes the enemy. */
   "charge",
   /** Crosses houses, rivers and walls. */
@@ -48,6 +65,25 @@ export const troopTraitIds = [
 ] as const;
 export type TroopTraitId = (typeof troopTraitIds)[number];
 
+/** How a squad shoots when it does not shoot like archers do: guns, mortars, engines. */
+const shotSchema = z
+  .object({
+    /** Centimetres. Nobody closer than `least` can be hit. */
+    range: whole.min(1000),
+    least: whole.min(0).default(0),
+    /** A shot every so many ticks. */
+    every: whole.min(1).default(1),
+    /** Centimetres around the target where others are hit too; 0 for one squad. */
+    radius: whole.min(0).default(0),
+    /** Over the roofs: houses do not hide from it. */
+    high: z.boolean().default(false),
+    /** What it does to walls and towers, percent of the usual blow; 0 when it does not aim at them. */
+    walls: percent.default(0),
+  })
+  .strict()
+  .refine((s) => s.least < s.range, "a dead zone as wide as the range");
+export type TroopShot = z.infer<typeof shotSchema>;
+
 export const troopSchema = z
   .object({
     id: idSchema,
@@ -58,6 +94,8 @@ export const troopSchema = z
     attack: z.enum(["melee", "ranged", "magic-area", "piercing", "assassin"]),
     /** Fighters in a full squad. */
     count: whole.min(1).max(80),
+    /** What a full squad costs by the formula of army/points.ts. Written by `pnpm balance write`, not by hand. */
+    points: whole.min(1),
     /** Of one fighter. */
     hp: whole.min(1),
     power: whole.min(1),
@@ -65,14 +103,32 @@ export const troopSchema = z
     /** Metres per tick, before the base speed from the rules. */
     speed: whole.min(0).max(20),
     traits: z.array(z.enum(troopTraitIds)).default([]),
+    /** As big as a horse or bigger: by its class when missing. */
+    large: z.boolean().optional(),
+    /** One of a kind: a squad of one fighter, and no player has two of them. */
+    lone: z.literal(true).optional(),
+    shot: shotSchema.optional(),
+    /** What it can do once in a while when it is told to: an id in `rules.skills`. */
+    skill: idSchema.optional(),
     /** Room one fighter needs on the screen, centimetres. */
     spacing: whole.min(60).max(1500).default(140),
     lore: z.string().default(""),
     /** Two or three sentences for the card: who they are when nobody fights. */
     tale: z.string().max(220).optional(),
   })
-  .strict();
+  .strict()
+  .refine((t) => !t.lone || t.count === 1, "whoever goes alone is a squad of one")
+  .refine((t) => (t.class === "artillery") === (t.shot !== undefined), "guns, and only guns, have a shot of their own");
 export type Troop = z.infer<typeof troopSchema>;
+
+/** Horses, monsters and whoever is said to be large; everybody else is small. */
+export const isLarge = (t: Pick<Troop, "class" | "large">): boolean =>
+  t.large ?? (t.class === "cavalry" || t.class === "monster");
+/** Hits from afar, one way or another. */
+export const shootsAfar = (t: Pick<Troop, "attack">): boolean => t.attack === "ranged" || t.attack === "magic-area";
+/** Not made for a hand-to-hand fight: whoever is quick looks for them. */
+export const isSoft = (t: Pick<Troop, "class">): boolean =>
+  t.class === "ranged" || t.class === "support" || t.class === "artillery";
 export const troopListSchema = z.array(troopSchema).min(1);
 
 export const spellIds = ["fire-rain", "thorn-wall", "fog", "regrowth", "rally-call", "stone-skin"] as const;
@@ -140,6 +196,65 @@ export const giftPower = (gift: Gift, level: number): number => gift.power + gif
 export const giftText = (gift: Gift, level: number): string =>
   gift.about.replace("{n}", String(giftPower(gift, level)));
 
+/** What lasts on a squad after a skill, percent. */
+export const skillEffects = [
+  /** Strikes and shoots harder; takes less; marches faster; loses less heart; is hurt less by shots. */
+  "harder",
+  "tougher",
+  "faster",
+  "steady",
+  "shotproof",
+  /** The other way round, for enemies: strikes weaker, takes more, marches slower. */
+  "weaker",
+  "softer",
+  "slower",
+] as const;
+export type SkillEffect = (typeof skillEffects)[number];
+const lasting = z.record(z.enum(skillEffects), percent.min(1));
+
+/** The moment when a skill is worth using: the commander waits for it, and the phone shows it to the player. */
+export const skillMoments = [
+  /** Hand to hand. */
+  "fight",
+  /** Shooting at somebody. */
+  "shoot",
+  /** Under fire. */
+  "shot-at",
+  /** On the way to an enemy that is near. */
+  "run",
+  /** Has lost a good part of itself and still fights. */
+  "hurt",
+] as const;
+export type SkillMoment = (typeof skillMoments)[number];
+
+/** What a squad can do once in a while. It costs an order, not mana: mana is for heroes. */
+const skillSchema = z
+  .object({
+    name: z.string().min(1).max(24),
+    /** `{t}` stands for how long it works, `{r}` for the rest after it. */
+    about: z.string().min(1),
+    when: z.enum(skillMoments),
+    /** Ticks it works, and ticks before it can be used again. */
+    ticks: whole.min(0),
+    rest: whole.min(1),
+    /** Centimetres around the squad where `friends` and `foes` feel it; without it `foes` is the one enemy in front. */
+    reach: whole.min(0).default(0),
+    own: lasting.optional(),
+    friends: lasting.optional(),
+    foes: lasting.optional(),
+    /** At once: a blow of so many percent of the usual one at the enemy in front, or at everybody within reach. */
+    blow: percent.optional(),
+    /** At once: enemies lose so many points of heart. */
+    fright: whole.min(1).max(60).optional(),
+    /** At once: mends so many percent of the whole squad. */
+    mend: whole.min(1).max(60).optional(),
+  })
+  .strict()
+  .refine((s) => s.ticks > 0 || !(s.own || s.friends || s.foes), "what lasts needs ticks")
+  .refine((s) => s.own || s.friends || s.foes || s.blow || s.fright || s.mend, "a skill that does nothing")
+  .refine((s) => !s.friends || s.reach > 0, "friends need a reach");
+export type Skill = z.infer<typeof skillSchema>;
+
 /** What a leader brings besides mana. A leader without a list of spells knows them all. */
 export const leaderSkills = {
   gift: idSchema.optional(),
@@ -181,6 +296,7 @@ export const fieldRulesSchema = z
             rally: whole,
             cast: whole,
             condition: whole,
+            skill: whole,
           })
           .strict(),
         groupMax: whole.min(1),
@@ -201,6 +317,8 @@ export const fieldRulesSchema = z
         street: percent,
         park: percent,
         moat: percent,
+        /** Those who swim, while they are in the water. */
+        water: percent,
         fleeing: percent,
         /** Passing through friends slows both. */
         crowd: percent,
@@ -244,7 +362,17 @@ export const fieldRulesSchema = z
         rangedMoving: percent,
         charge: percent,
         braceReturn: percent,
-        braceVsLarge: percent,
+        antiLarge: percent,
+        antiInfantry: percent,
+        antiAir: percent,
+        /** So much of the enemy's defence does not count for those who pierce it. */
+        piercing: percent.max(100),
+        /** What a shot from the front does to those with shields. */
+        shielded: percent,
+        /** What any blow does to whoever swims. */
+        inWater: percent,
+        /** Thousandths of the whole squad that close every tick on those whose wounds close by themselves. */
+        regrows: whole.min(0),
         assassinFlank: percent,
         sweep: percent,
       })
@@ -276,6 +404,7 @@ export const fieldRulesSchema = z
     mana: z.object({ start: whole, cap: whole, ticksPerPoint: whole.min(1), reach: whole }).strict(),
     spells: z.record(z.enum(spellIds), spellSchema),
     gifts: z.record(idSchema, giftSchema),
+    skills: z.record(idSchema, skillSchema),
     conditions: z.object({ enemyNear: whole, moraleLow: whole }).strict(),
     structures: z
       .object({

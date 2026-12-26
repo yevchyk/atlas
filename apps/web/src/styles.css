@@ -388,3 +388,27 @@ button.primary:disabled {
 .lab-parts > .ld {
   padding: 0 14px;
 }
+
+/* The bill of a fighter: what is changed on top, what it costs under it. */
+.lab-points {
+  display: grid;
+  gap: 10px;
+  max-width: 480px;
+}
+.lab-points input[type="range"] {
+  display: block;
+  width: 100%;
+}
+.lab-points fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 10px;
+}
+.lab-points p {
+  margin: 0;
+}
+.lab-points th {
+  padding-right: 16px;
+  text-align: left;
+  font-weight: 400;
+}

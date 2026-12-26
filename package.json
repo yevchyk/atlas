@@ -17,6 +17,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "balance": "pnpm --filter @atlas/server exec tsx ../../tools/balance/index.ts",
     "seed": "pnpm --filter @atlas/server seed",
     "migrate": "pnpm --filter @atlas/server migrate",
     "world:import": "pnpm --filter @atlas/server world:import"

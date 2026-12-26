@@ -443,7 +443,7 @@ async function endSiege(client: PoolClient, row: FieldBattleRow, context: FieldC
   if (row.owner_id === null || castleId === null) return {};
   const { returnShare } = loadFieldContent().campaign;
   const own = row.state.squads.filter((s) => s.side !== row.side);
-  const { home, lost } = comeHome(row.owner_sent ?? {}, alive(own, context), returnShare);
+  const { home, lost } = comeHome(row.owner_sent ?? {}, alive(own, context), returnShare, context.troops);
   if (Object.keys(home).length > 0) {
     const { army } = await lockArmy(client, row.owner_id);
     await saveArmy(client, row.owner_id, addToArmy(army, home));
@@ -595,7 +595,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     await battlesFought(client, row.player_id),
     await rescuedAt(client, row.player_id, now),
   );
-  const { home, lost } = comeHome(row.sent, alive(mine, context), returnShare);
+  const { home, lost } = comeHome(row.sent, alive(mine, context), returnShare, context.troops);
   row.result = { ...row.result, home, lost };
   // Two players may besiege each other at once: their armies are always locked in the same order.
   if (row.owner_id !== null) await lockArmies(client, [row.player_id, row.owner_id]);

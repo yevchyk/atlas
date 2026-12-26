@@ -1,0 +1,22 @@
+{
+  "id": "harmata",
+  "name": "Гармаші",
+  "nation": "volnytsia",
+  "kind": "monster",
+  "beast": {
+    "species": "tur",
+    "size": 1.7,
+    "bulk": 1.1,
+    "horns": "short",
+    "tack": "gun"
+  },
+  "palette": {
+    "hide": "#5a4331",
+    "skin": "#4a372c",
+    "hair": "#241913",
+    "bone": "#d8c9a4",
+    "wood": "#6f4e33",
+    "metal": "#8a6a3c",
+    "metal2": "#4c4a48"
+  }
+}

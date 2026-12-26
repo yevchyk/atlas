@@ -59,6 +59,7 @@ const rowOf: Record<string, number> = {
   flyer: 2,
   ranged: 1,
   support: 2,
+  artillery: 2,
 };
 
 /** Places a side's squads in its zone. Squads with a place of their own stay there. */
