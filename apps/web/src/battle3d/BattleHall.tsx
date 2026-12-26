@@ -20,11 +20,8 @@ import "./battle3d.css";
 type SideId = "attacker" | "defender";
 const most = 12;
 
-/** Rough worth of a squad, only to show the player which army is heavier. */
-function worth(r: Roster, id: string): number {
-  const t = r.troops[id];
-  return t ? Math.round(Math.sqrt(t.count * t.hp * t.count ** 0.5 * t.power) * (1 + t.defense * 0.04)) : 0;
-}
+/** What a full squad costs in points: the player sees which army is heavier. */
+const worth = (r: Roster, id: string): number => r.troops[id]?.points ?? 0;
 
 interface Running {
   map: FieldMap;
