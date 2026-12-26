@@ -7,15 +7,17 @@ import {
   prepareField,
   readyFort,
   scenarioMap,
+  shutByWater,
+  walkersFrom,
 } from "@atlas/battle/field";
 import { type Army, crowdOf, type FieldMap, type FieldScenario, hordeOf, nextNight } from "@atlas/shared";
 import { useEffect, useMemo, useState } from "react";
 import { loadMap, nightRules, type Roster, fortRules as rules } from "../data";
 import { FortEditor } from "./FortEditor";
-import { trialOf } from "./trial";
 
 const storageKey = "atlas.fort";
 const townHall = 3;
+const masonry = 3;
 const nation = "volnytsia";
 /** Somebody to put on the walls: the demo has no army of its own. */
 const home: Army = { kozak: 80, strilets: 72, vershnyk: 20, kharakternyk: 12, mavka: 12 };
@@ -68,11 +70,12 @@ export function DemoCastle({
           castleId: "demo",
           owner: "Твій замок",
           nation,
+          ...ground,
           map: { ...map, zones: ground.zones },
-          castle: ground.castle,
           townHall,
-          ready: readyFort(grid, ground.castle, ground.zones.attacker, rules, townHall),
-          militia: militiaOf(nation, townHall, rules, known.troops),
+          masonry,
+          ready: readyFort(grid, ground.castle, walkersFrom(ground), rules, masonry),
+          militia: militiaOf(nation, townHall, rules, known.troops, shutByWater(ground.ways, ground.side)),
           bands: [],
           besieged: false,
           ...loadPlan(),
@@ -107,9 +110,9 @@ export function DemoCastle({
       night={night}
       onSave={save}
       onRepair={() => undefined}
-      onDrill={(plan) => {
+      onDrill={(plan, trial) => {
         save(plan);
-        onDrill(fort.map, trialOf(fort, plan, { known, home, night }));
+        onDrill(fort.map, trial);
       }}
     />
   );

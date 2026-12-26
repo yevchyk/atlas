@@ -31,6 +31,7 @@ import { WorldObjectsModule } from "./WorldObjectsModule";
 /** Brings its own 3D library, so it loads only when opened. */
 const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => ({ default: m.FieldBattleModule })));
 const TownModule = lazy(() => import("./TownModule").then((m) => ({ default: m.TownModule })));
+const YardModule = lazy(() => import("./YardModule").then((m) => ({ default: m.YardModule })));
 const VisitModule = lazy(() => import("./VisitModule").then((m) => ({ default: m.VisitModule })));
 const LivingCardsModule = lazy(() => import("./LivingCardsModule").then((m) => ({ default: m.LivingCardsModule })));
 
@@ -203,6 +204,18 @@ export const labModules: LabModule[] = [
     render: () => (
       <Suspense>
         <TownModule />
+      </Suspense>
+    ),
+  },
+  {
+    id: "yard",
+    name: "Двір і річка",
+    description:
+      "Звідки можна почати облогу: що закриває вода, що дає рівень Мулярні й що бачить нападник на кожному боці.",
+    status: "ready",
+    render: () => (
+      <Suspense fallback={<p>Міряємо двір…</p>}>
+        <YardModule />
       </Suspense>
     ),
   },

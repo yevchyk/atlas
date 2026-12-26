@@ -1,4 +1,5 @@
 import {
+  type CastleGround,
   type CastlePreview,
   castleGround,
   type FieldGrid,
@@ -9,24 +10,40 @@ import {
   fortWorth,
   militiaOf,
   type OwnSquads,
+  pieceOnField,
   prepareField,
   readyFort,
   redrawFort,
   repairPrice,
+  type SidePreview,
   type StrategyId,
   type Stronghold,
   scenarioMap,
+  shutByWater,
+  sideOfPiece,
+  walkersFrom,
+  type YardOnMap,
 } from "@atlas/battle/field";
-import { type FieldMap, type FortPiece, type PlayerNation, troopWorth, type WalletChanges } from "@atlas/shared";
+import {
+  type CastleSide,
+  castleSides,
+  type FortPiece,
+  isWall,
+  type LngLat,
+  type PlayerNation,
+  troopWorth,
+  type WalletChanges,
+} from "@atlas/shared";
 import { bandsAtHome } from "../army/bands";
 import { gameSources } from "../army/forge";
 import { castleLevels, isBesieged } from "../battles/service";
+import { yardMetres } from "../castle/yard";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction, InsufficientResourcesError } from "../economy/wallet";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
-import { type FieldPlace, fieldAt } from "./place";
+import { type FieldPlace, fieldAt, type Geo, geoOf, offField } from "./place";
 import type { TileSource } from "./tiles";
 
 export interface CastleRow {
@@ -43,16 +60,17 @@ interface FortRow {
   pieces: FortPiece[];
   garrison: OwnSquads;
   doctrine: StrategyId;
+  keep: Geo | null;
 }
 
-/** A castle on its field and the fort its owner has drawn. */
-export interface Hold {
+/** A castle on its field, the ways to it and the fort its owner has drawn. */
+export interface Hold extends CastleGround {
   row: CastleRow;
   place: FieldPlace;
-  castle: { x: number; y: number; size: number };
-  zones: FieldMap["zones"];
   grid: FieldGrid;
   townHall: number;
+  /** Level of the building that gives the yard. */
+  masonry: number;
   fort: Pick<FortRow, "pieces" | "garrison" | "doctrine">;
 }
 
@@ -76,21 +94,31 @@ export async function castlePlace(
   castle: CastleRow,
   log?: (msg: string) => void,
 ): Promise<FieldPlace> {
-  const rules = loadFieldContent().fort;
-  const place = await fieldAt(
-    pool,
-    tiles,
-    {
-      key: `castle:${castle.id}:${castle.lat.toFixed(5)}:${castle.lng.toFixed(5)}`,
-      name: `Замок · ${castle.owner_name}`,
-      lat: castle.lat,
-      lng: castle.lng,
-      zones: (map, spot) => castleGround(map, spot, rules)?.zones ?? null,
-    },
-    log,
-  );
+  const place = await fieldAt(pool, tiles, askedFor(castle), log);
   if (!place) throw new FieldError("no_ground", "Мапа довкола замку зараз недоступна. Спробуй трохи згодом.");
   return place;
+}
+
+const askedFor = (castle: CastleRow) => ({
+  key: `castle:${castle.id}:${castle.lat.toFixed(5)}:${castle.lng.toFixed(5)}`,
+  name: `Замок · ${castle.owner_name}`,
+  lat: castle.lat,
+  lng: castle.lng,
+  beside: loadFieldContent().fort.beside,
+  zones: (map: Parameters<typeof castleGround>[0], spot: FieldPlace["spot"]) =>
+    castleGround(map, spot, loadFieldContent().fort)?.zones ?? null,
+});
+
+/** A field never changes, and neither do the ways to the castle on it: to find them takes a tenth of a second. */
+const grounds = new Map<string, CastleGround | null>();
+const KNOWN_GROUNDS = 500;
+function groundOf(place: FieldPlace): CastleGround | null {
+  const known = grounds.get(place.id);
+  if (known !== undefined) return known;
+  const ground = castleGround(place.map, place.spot, loadFieldContent().fort);
+  if (grounds.size >= KNOWN_GROUNDS) grounds.clear();
+  grounds.set(place.id, ground);
+  return ground;
 }
 
 const minus = (price: WalletChanges): WalletChanges =>
@@ -120,7 +148,10 @@ async function lockFort(client: PoolClient, castle: CastleRow, placeId: string):
   const row = rows[0] as FortRow;
   if (row.place_id === placeId) return row;
   await pay(client, castle.owner_id, fortWorth(row.pieces, loadFieldContent().fort), "building");
-  await client.query("UPDATE castle_forts SET place_id = $2, pieces = '[]' WHERE castle_id = $1", [castle.id, placeId]);
+  await client.query("UPDATE castle_forts SET place_id = $2, pieces = '[]', keep = NULL WHERE castle_id = $1", [
+    castle.id,
+    placeId,
+  ]);
   return { ...row, place_id: placeId, pieces: [] };
 }
 
@@ -131,19 +162,33 @@ export async function holdOf(
   castle: CastleRow,
   log?: (msg: string) => void,
 ): Promise<Hold> {
-  const rules = loadFieldContent().fort;
   const place = await castlePlace(pool, tiles, castle, log);
-  const ground = castleGround(place.map, place.spot, rules);
+  const ground = groundOf(place);
   if (!ground) throw new FieldError("no_ground", "Довкола замку немає місця для фортеці.");
   const fort = await withTransaction(pool, (client) => lockFort(client, castle, place.id));
+  if (!fort.keep) await markKeep(pool, tiles, castle, place, ground);
+  const levels = await castleLevels(pool, castle.id, gameNow());
   return {
     row: castle,
     place,
     ...ground,
     grid: prepareField(scenarioMap(place.map, ground)),
-    townHall: (await castleLevels(pool, castle.id, gameNow()))["town-hall"] ?? 1,
+    townHall: levels["town-hall"] ?? 1,
+    masonry: levels[loadFieldContent().fort.building] ?? 1,
     fort,
   };
+}
+
+/** Writes down where the keep stands on the earth: the border of the yard on the map goes around it. */
+async function markKeep(pool: Pool, tiles: TileSource, castle: CastleRow, place: FieldPlace, ground: CastleGround) {
+  const geo = await geoOf(pool, tiles, askedFor(castle), place);
+  if (!geo) return;
+  const keep: Geo = { ...offField(ground.castle, geo, place.map.size), turn: geo.turn };
+  await pool.query("UPDATE castle_forts SET keep = $3 WHERE castle_id = $1 AND place_id = $2", [
+    castle.id,
+    place.id,
+    JSON.stringify(keep),
+  ]);
 }
 
 /** An owner who has not chosen a nation yet is defended by the folk of the Volnytsia. */
@@ -154,16 +199,18 @@ export async function nationOf(db: Pool | PoolClient, playerId: string): Promise
   return rows[0]?.nation ?? "volnytsia";
 }
 
-/** The castle as the engine's scenarios want it. */
+/** The castle as the engine's scenarios want it, with the enemy at one of its sides. */
 export async function strongholdOf(
   db: Pool | PoolClient,
-  { row, place, castle, zones, townHall }: Hold,
+  { row, place, castle, zones, fronts, ways, side, townHall }: Hold,
   { pieces, garrison, doctrine }: Hold["fort"],
+  from: CastleSide = side,
 ): Promise<Stronghold> {
   const nation = await nationOf(db, row.owner_id);
-  const militia = militiaOf(nation, townHall, loadFieldContent().fort, (await gameSources(db)).troops);
-  const plan = { pieces, garrison, militia, doctrine };
-  return { mapId: place.map.id, owner: row.owner_name, nation, castle, townHall, zones, ...plan };
+  const { troops } = await gameSources(db);
+  const militia = militiaOf(nation, townHall, loadFieldContent().fort, troops, shutByWater(ways, from));
+  const plan = { pieces, garrison, militia, doctrine, zones: fronts[from] ?? zones };
+  return { mapId: place.map.id, owner: row.owner_name, nation, castle, townHall, ...plan };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -187,7 +234,7 @@ export async function getFort(
 ): Promise<FortView> {
   const hold = await ownHold(pool, tiles, playerId, log);
   const { fort: rules } = loadFieldContent();
-  const { place, castle, zones, grid, townHall, fort } = hold;
+  const { place, castle, side, ways, fronts, zones, grid, townHall, masonry, fort } = hold;
   const nation = await nationOf(pool, playerId);
   return {
     castleId: hold.row.id,
@@ -195,12 +242,16 @@ export async function getFort(
     nation,
     map: { ...place.map, zones },
     castle,
+    side,
+    ways,
+    fronts,
     townHall,
+    masonry,
     pieces: fort.pieces,
-    ready: readyFort(grid, castle, zones.attacker, rules, townHall),
+    ready: readyFort(grid, castle, walkersFrom(hold), rules, masonry),
     garrison: fort.garrison,
     bands: await bandsAtHome(pool, playerId),
-    militia: militiaOf(nation, townHall, rules, (await gameSources(pool)).troops),
+    militia: militiaOf(nation, townHall, rules, (await gameSources(pool)).troops, shutByWater(ways, side)),
     doctrine: fort.doctrine,
     besieged: await isBesieged(pool, hold.row.id),
   };
@@ -228,7 +279,7 @@ async function changeFort(
 export async function saveFort(pool: Pool, tiles: TileSource, playerId: string, plan: FortPlan): Promise<FortView> {
   const { fort: rules } = loadFieldContent();
   const hold = await ownHold(pool, tiles, playerId);
-  const wrong = fortProblem(hold.grid, plan.pieces, hold.castle, rules, hold.townHall);
+  const wrong = fortProblem(hold.grid, plan.pieces, hold.castle, rules, hold.masonry);
   if (wrong) throw new FieldError("bad_fort", fortProblemWords[wrong.problem]);
   const { troops } = await gameSources(pool);
   if (plan.garrison.length > rules.garrison.most) {
@@ -268,25 +319,69 @@ export async function breakFort(client: PoolClient, castleId: string, standing: 
 }
 
 // ---------------------------------------------------------------------------------------------------
+// The yard on the map of the city
+
+/** The own fort as lines and points of the map; null while the place of the field on the earth is not known. */
+export async function yardOnMap(
+  pool: Pool,
+  tiles: TileSource,
+  playerId: string,
+  log?: (msg: string) => void,
+): Promise<YardOnMap | null> {
+  const hold = await ownHold(pool, tiles, playerId, log);
+  const geo = await geoOf(pool, tiles, askedFor(hold.row), hold.place);
+  if (!geo) return null;
+  const { fort: rules } = loadFieldContent();
+  const at = (p: { x: number; y: number }): LngLat => {
+    const { lat, lng } = offField(p, geo, hold.place.map.size);
+    return [lng, lat];
+  };
+  const placed = hold.fort.pieces.map((p) => ({ kind: p.kind, on: pieceOnField(p, hold.castle, rules) }));
+  return {
+    lines: placed.flatMap(({ kind, on }) => (isWall(kind) && on.b ? [{ kind, line: [at(on.a), at(on.b)] }] : [])),
+    points: placed.flatMap(({ kind, on }) => (isWall(kind) ? [] : [{ kind, at: at(on.a) }])),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------
 // A scout's look
 
 export async function scout(pool: Pool, hold: Hold): Promise<Omit<CastlePreview, "cost" | "problem">> {
   const { fort: rules } = loadFieldContent();
   const { troops } = await gameSources(pool);
   const standing = hold.fort.pieces.filter((p) => !p.broken);
-  const count = (...kinds: Array<FortPiece["kind"]>) => standing.filter((p) => kinds.includes(p.kind)).length;
   const nation = await nationOf(pool, hold.row.owner_id);
-  const squads = [...hold.fort.garrison, ...militiaOf(nation, hold.townHall, rules, troops)];
-  const worth = squads.reduce((sum, { troop, count: n }) => {
-    const kind = troops[troop];
-    return kind ? sum + troopWorth(kind, n) : sum;
-  }, 0);
+  const count = (pieces: readonly FortPiece[], ...kinds: Array<FortPiece["kind"]>) =>
+    pieces.filter((p) => kinds.includes(p.kind)).length;
+  const worthFrom = (from: CastleSide) => {
+    const militia = militiaOf(nation, hold.townHall, rules, troops, shutByWater(hold.ways, from));
+    const worth = [...hold.fort.garrison, ...militia].reduce((sum, { troop, count: n }) => {
+      const kind = troops[troop];
+      return kind ? sum + troopWorth(kind, n) : sum;
+    }, 0);
+    return Math.round(worth / 100) * 100;
+  };
+  const sides = castleSides.map((side): SidePreview => {
+    const here = standing.filter((p) => sideOfPiece(p, rules) === side);
+    return {
+      side,
+      way: hold.ways[side],
+      walls: count(here, "fence"),
+      gates: count(here, "gate"),
+      moats: count(here, "moat"),
+      towers: count(here, "archer-tower", "cannon"),
+      worth: worthFrom(side),
+    };
+  });
   return {
     id: hold.row.id,
     owner: hold.row.owner_name,
     format: rules.siege.format,
-    walls: count("fence", "gate"),
-    towers: count("archer-tower", "cannon"),
-    worth: Math.round(worth / 100) * 100,
+    yard: yardMetres(hold.masonry),
+    side: hold.side,
+    sides,
+    walls: count(standing, "fence", "gate"),
+    towers: count(standing, "archer-tower", "cannon"),
+    worth: worthFrom(hold.side),
   };
 }

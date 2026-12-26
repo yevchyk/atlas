@@ -49,6 +49,17 @@
 .fb .fc-undo {
   right: 8px;
 }
+/* The needle looks where the walls are tried from; a touch turns it to the next open side. */
+.fb .fc-turn {
+  position: absolute;
+  top: 116px;
+  right: 8px;
+}
+.fc-turn > span {
+  display: grid;
+  color: #ff9980;
+  transition: rotate 0.25s ease-out;
+}
 /* Who comes, and from where. */
 .fb .fc-enemy {
   position: absolute;

@@ -369,6 +369,19 @@
 .as-walls b {
   font: 700 19px / 1 var(--serif);
 }
+/* From which side a siege begins, and what stands there. */
+.as-sides {
+  display: grid;
+  gap: 9px;
+}
+.fb .as-sides h2,
+.fb .as-sides p {
+  margin: 0;
+}
+.as-sides p {
+  color: var(--dim);
+  font: 500 15px / 1.25 var(--sans);
+}
 .fb-hall > .as-keys {
   flex-wrap: wrap;
 }

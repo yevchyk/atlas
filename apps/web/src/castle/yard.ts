@@ -5,10 +5,13 @@ import {
   buildingSchema,
   type CastleBuildingsView,
   type DwellingView,
+  fortLimits,
+  fortRulesSchema,
   type ResourceId,
   type TroopDwelling,
   type TroopSources,
 } from "@atlas/shared";
+import fortJson from "../../../../content/battle/fort.json";
 import buildingsJson from "../../../../content/buildings.json";
 import castleRules from "../../../../content/castle/rules.json";
 import type { Roster } from "../battle3d/data";
@@ -19,6 +22,8 @@ import { many } from "../ui/words";
 /** What the household knows about its houses. The town, the panel under it and the ledger all read from here. */
 
 const content = new Map(buildingsJson.map((b): [string, Building] => [b.id, buildingSchema.parse(b)]));
+
+const fort = fortRulesSchema.parse(fortJson);
 
 export type Cost = Partial<Record<ResourceId, number>>;
 
@@ -82,6 +87,11 @@ export function givesAt(id: string, level: number): string | null {
   if (l.exchangeRate) return `обмін за ${Math.round(l.exchangeRate * 100)}% ціни`;
   if (l.rescued) return `лікує ще ${l.rescued} зі 100 поранених`;
   if (l.recruits) return "новий герой: ще одна битва водночас";
+  if (id === fort.building) {
+    const { yard, ...most } = fortLimits(fort, level);
+    const towers = most["archer-tower"] + most.cannon;
+    return `двір ${(yard * fort.step) / 100} м завширшки, ${many(towers, ["вежа", "вежі", "веж"])}`;
+  }
   return null;
 }
 

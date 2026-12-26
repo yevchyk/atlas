@@ -1,7 +1,18 @@
-import { type FortPlan, type FortView, type NightPlan, redrawFort, repairPrice, walledIn } from "@atlas/battle/field";
+import {
+  type FortPlan,
+  type FortView,
+  fromSide,
+  type NightPlan,
+  redrawFort,
+  repairPrice,
+  walkersFrom,
+  walledIn,
+} from "@atlas/battle/field";
 import {
   type Army,
   type Balances,
+  type CastleSide,
+  type FieldScenario,
   type FortPiece,
   fortLimits,
   type ResourceId,
@@ -15,9 +26,9 @@ import { Icon } from "../icons";
 import { watchSays } from "../online/watch";
 import { Board } from "./Board";
 import { drawingOf, keepDrawing } from "./draft";
-import { type Side, sideOf } from "./draw";
 import { Garrison } from "./Garrison";
 import { affordable, gapsOf, groundOf, sameFort, type Tool, whyNot } from "./plan";
+import { guarded, openSides } from "./sides";
 import { laterNights, trialOf } from "./trial";
 import { Watch } from "./Watch";
 import { useWatchman } from "./watchman";
@@ -33,12 +44,9 @@ const tools: ReadonlyArray<{ id: StructureKind; name: string; about: string }> =
   { id: "trap", name: "Пастка", about: "Ворог бачить її лише тоді, коли вона спрацює." },
 ];
 const shovel = { name: "Лопата", about: "Веди по тому, що треба прибрати." };
-const from: Record<Side, string> = {
-  north: "з півночі",
-  south: "з півдня",
-  west: "із заходу",
-  east: "зі сходу",
-};
+/** Quarter turns of the needle. */
+const quarter: Record<CastleSide, number> = { north: 0, east: 90, south: 180, west: 270 };
+
 /** What the chosen tool does is told for so long, milliseconds. */
 const TIP_MS = 4_500;
 /** So many steps back are remembered. */
@@ -71,17 +79,21 @@ export function FortEditor(p: {
   night?: NightPlan | null;
   onSave: (plan: FortPlan) => void;
   onRepair: () => void;
-  onDrill: (plan: FortPlan) => void;
+  onDrill: (plan: FortPlan, trial: FieldScenario) => void;
   /** Back to the yard. */
   onBack?: () => void;
 }) {
-  const { fort, known, busy, home, night = null } = p;
+  const { fort, known, busy, home } = p;
   const [drawn, setDrawn] = useState(() => ({ fort, ...drawingOf(fort) }));
   const [steps, setSteps] = useState<FortPiece[][]>([]);
   const [tool, setTool] = useState<Tool>("fence");
   const [told, setTold] = useState<string | null>(null);
+  /** What was said of a side of the castle. */
+  const [note, setNote] = useState<string | null>(null);
   const [tip, setTip] = useState(true);
   const [people, setPeople] = useState(false);
+  /** The side the walls are tried from: the night comes by the usual one, a neighbour chooses. */
+  const [from, setFrom] = useState(fort.side);
   // A saved or mended fort comes back from the server.
   const { pieces, garrison, doctrine } = drawn.fort === fort ? drawn : drawingOf(fort);
   const draw = (change: Partial<Pick<FortPlan, "pieces" | "garrison" | "doctrine">>) => {
@@ -91,12 +103,14 @@ export function FortEditor(p: {
   };
   const remember = () => {
     setTold(null);
+    setNote(null);
     setTip(false);
     setSteps((all) => (all.at(-1) === pieces ? all : [...all.slice(1 - STEPS), pieces]));
   };
   const choose = (id: Tool) => {
     setTool(id);
     setTold(null);
+    setNote(null);
     setTip(true);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: a newly chosen tool is told about for as long as the first
@@ -107,7 +121,7 @@ export function FortEditor(p: {
   }, [tip, tool]);
 
   const ground = useMemo(() => groundOf(fort), [fort]);
-  const limits = fortLimits(rules, fort.townHall);
+  const limits = fortLimits(rules, fort.masonry);
   const plan: FortPlan = { pieces: pieces.map(({ broken: _, ...piece }) => piece), garrison, doctrine };
   const { pay, pieces: standing } = useMemo(() => redrawFort(fort.pieces, pieces, rules), [fort, pieces]);
   const [cost, back] = [part(pay, -1), part(pay, 1)];
@@ -120,7 +134,7 @@ export function FortEditor(p: {
   const locked = busy || fort.besieged;
 
   const walled = useMemo(
-    () => walledIn(ground, standing, fort.castle, fort.map.zones.attacker, rules),
+    () => walledIn(ground, standing, fort.castle, walkersFrom(fort), rules),
     [ground, standing, fort],
   );
   const gaps = useMemo(
@@ -128,7 +142,8 @@ export function FortEditor(p: {
     [walled, standing, ground, fort],
   );
   const left = (kind: StructureKind) => limits[kind] - standing.filter((x) => x.kind === kind).length;
-  const around = { known, home, night };
+  const night = from === fort.side ? (p.night ?? null) : null;
+  const around = { known, home, night, from };
   const standingPlan = { ...plan, pieces: standing };
   const watch = useWatchman({
     map: fort.map,
@@ -158,7 +173,15 @@ export function FortEditor(p: {
   /** Help is offered to whoever has hardly begun; after that the hand of the player is better. */
   const helps = !locked && broken === 0 && pieces.length < able.length / 2;
   const about = tools.find((t) => t.id === tool) ?? shovel;
-  const enemy = from[sideOf(fort)];
+  const open = openSides(fort.ways);
+  const turnTo = () => {
+    const next = open[(open.indexOf(from) + 1) % open.length] ?? fort.side;
+    setFrom(next);
+    setTip(false);
+    setTold(null);
+    const who = next === fort.side ? "Звідси приходить орда." : "Сусід може почати облогу й звідси.";
+    setNote(`${who} ${guarded(fort.ways)}`);
+  };
   const fighters = [...garrison, ...fort.militia].reduce((sum, s) => sum + s.count, 0);
   const word = fort.besieged ? "Замок в облозі. Перебудовувати можна, коли вона скінчиться." : (p.said ?? told);
 
@@ -168,6 +191,7 @@ export function FortEditor(p: {
         fort={fort}
         ground={ground}
         pieces={standing}
+        from={from}
         gaps={holes}
         tool={tool}
         locked={locked}
@@ -185,13 +209,22 @@ export function FortEditor(p: {
             <Icon name={`horde-${night.horde.id}`} size={36} />
             <b>{night.horde.name}</b>
             <small>
-              {enemy}, о {clock(night.strikesAt)}
+              {fromSide[from]}, о {clock(night.strikesAt)}
             </small>
           </a>
         ) : (
           <p className="ui-plate fc-enemy">
-            <b>Ворог {enemy}</b>
+            <b>
+              {from === fort.side ? "Ворог" : "Облога"} {fromSide[from]}
+            </b>
           </p>
+        )}
+        {open.length > 1 && (
+          <button type="button" className="fb-round fc-turn" aria-label="Глянути з іншого боку" onClick={turnTo}>
+            <span style={{ rotate: `${quarter[from]}deg` }}>
+              <Icon name="needle" size={24} />
+            </span>
+          </button>
         )}
         {steps.length > 0 && !locked && (
           <button
@@ -214,7 +247,9 @@ export function FortEditor(p: {
             </p>
           ) : (
             !helps &&
-            (tip ? (
+            (note ? (
+              <p className="fc-word tip">{note}</p>
+            ) : tip ? (
               <p className="fc-word tip">
                 <b>{about.name}.</b> {about.about}
               </p>
@@ -260,7 +295,7 @@ export function FortEditor(p: {
                 className={`${tool === id ? "on" : ""} ${later || (t && left(t.id) <= 0) ? "later" : ""}`}
                 onClick={() => {
                   choose(id);
-                  if (t && later) setTold(whyNot("too-many", t.id, fort.townHall, rules));
+                  if (t && later) setTold(whyNot("too-many", t.id, fort.masonry, rules));
                 }}
               >
                 <Icon name={t?.id ?? "shovel"} size={30} />
@@ -284,7 +319,7 @@ export function FortEditor(p: {
             type="button"
             className="fb-quiet"
             disabled={busy}
-            onClick={() => p.onDrill({ ...plan, pieces: standing })}
+            onClick={() => p.onDrill(standingPlan, trialOf(fort, standingPlan, around))}
           >
             {night ? "Проба ночі" : "Проба"}
           </button>

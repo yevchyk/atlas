@@ -1,5 +1,5 @@
 import type { FortView } from "@atlas/battle/field";
-import { type FortPiece, isWall } from "@atlas/shared";
+import { type CastleSide, type FortPiece, isWall } from "@atlas/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { sound } from "../../sound/player";
 import { fortRules as rules } from "../data";
@@ -30,6 +30,8 @@ export function Board(p: {
   fort: FortView;
   ground: Place["ground"];
   pieces: readonly FortPiece[];
+  /** The side the walls are tried from. */
+  from: CastleSide;
   gaps: readonly GridPoint[];
   tool: Tool;
   locked: boolean;
@@ -40,7 +42,7 @@ export function Board(p: {
   /** Lies over the picture. */
   children: ReactNode;
 }) {
-  const { fort, ground, pieces, gaps, tool, locked } = p;
+  const { fort, ground, pieces, from, gaps, tool, locked } = p;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<{ width: number; height: number; top: number } | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -109,6 +111,7 @@ export function Board(p: {
         fort,
         rules,
         pieces,
+        from,
         gaps,
         drawing,
         fresh: fresh.current,
@@ -118,7 +121,7 @@ export function Board(p: {
     };
     paint();
     return () => cancelAnimationFrame(frame);
-  }, [fort, pieces, gaps, drawing, land, view, pictures]);
+  }, [fort, pieces, from, gaps, drawing, land, view, pictures]);
 
   const pointOf = (e: React.PointerEvent<HTMLCanvasElement>): GridPoint => {
     const { left, top, width } = e.currentTarget.getBoundingClientRect();
@@ -154,7 +157,7 @@ export function Board(p: {
     if (there?.kind === spot.kind) return;
     const done = put(now.current, spot, { ground, fort, rules });
     if ("pieces" in done) change(done.pieces);
-    else if (!moving || done.problem === "too-many") p.onProblem(whyNot(done.problem, spot.kind, fort.townHall, rules));
+    else if (!moving || done.problem === "too-many") p.onProblem(whyNot(done.problem, spot.kind, fort.masonry, rules));
   };
   const lift = () => {
     stroke.current = null;

@@ -1,13 +1,22 @@
-import type { FieldMap } from "@atlas/shared";
-import { cellAt, cellSize, type FieldGrid, findWay, ground, nearestFree, prepareField, solid } from "./grid";
+import { type CastleSide, castleSides, type FieldMap } from "@atlas/shared";
+import {
+  cellAt,
+  cellSize,
+  type FieldGrid,
+  findWay,
+  ground,
+  LEAST_OPEN,
+  nearestFree,
+  prepareField,
+  solid,
+  spread,
+} from "./grid";
 import { clamp, distance, div, type Point } from "./math";
 
 /** Half sizes of a line-up zone, and how far its middle is from the edge of the field. Centimetres. */
 const WIDE = 9000;
 const DEEP = 3600;
 const EDGE = 5500;
-/** An army needs this share of its zone to be open ground, percent. */
-const LEAST_OPEN = 35;
 /** The way to the enemy may be this many times longer than the straight line, percent. */
 const LONGEST_WAY = 190;
 
@@ -111,31 +120,96 @@ export function openLane(map: FieldMap): number {
   return div(open * 100, all);
 }
 
-/** The best of the four edges for an army that comes for one place, at least `clear` away from it. Null: no way in. */
-export function approach(map: Omit<FieldMap, "zones">, target: Point, clear: number): Zone | null {
+/**
+ * How an army gets to a place from one side of the field: over dry `land`; only over a `bridge`; only through the
+ * `water`, because it stands on the far bank; not at all, because a `river` or `houses` leave no room to stand.
+ */
+export type SideWay = "land" | "bridge" | "water" | "river" | "houses";
+export interface Approach {
+  side: CastleSide;
+  way: SideWay;
+  /** Where an army lines up there; null where it cannot stand. */
+  zone: Zone | null;
+  /** How good the place is for an army; only to compare the sides with each other. */
+  score: number;
+}
+
+/** Those who come from a side look away from it. */
+const facingFrom: Record<CastleSide, number> = { west: 4, south: 0, east: 12, north: 8 };
+
+/** Every side of the field for an army that comes for one place and lines up at least `clear` away from it. */
+export function approaches(map: Omit<FieldMap, "zones">, target: Point, clear: number): Approach[] {
   const { size } = map;
   const nowhere: Zone = { x: div(size, 2), y: div(size, 2), w: 0, h: 0, facing: 0 };
   const g = prepareField({ ...map, zones: { attacker: nowhere, defender: nowhere } });
   const edge = EDGE - 1000;
-  let best: { attacker: Zone; score: number } | null = null;
-  for (const facing of [4, 0, 12, 8]) {
-    const along = facing === 4 || facing === 12;
-    const depth = facing === 4 || facing === 8 ? edge : size - edge;
-    if (Math.abs((along ? target.x : target.y) - depth) < clear + DEEP) continue;
-    for (const shift of [0, 4000, -4000, 7000, -7000]) {
-      const side = clamp((along ? target.y : target.x) + shift, WIDE + 500, size - WIDE - 500);
-      const attacker: Zone = along
-        ? { x: depth, y: side, w: DEEP, h: WIDE, facing }
-        : { x: side, y: depth, w: WIDE, h: DEEP, facing };
-      const open = openShare(g, attacker);
-      const way = open < LEAST_OPEN ? null : wayLength(g, attacker, target);
+  /** Everywhere somebody gets to from the target who does not mind what `free` lets through. */
+  const reached = (free: (c: number) => boolean) => {
+    const seen = new Uint8Array(g.n * g.n);
+    const start = cellAt(g, nearestFree(g, target, (c) => !solid(g, c)) ?? target);
+    spread(
+      g.n,
+      [start],
+      (c) => !seen[c] && free(c),
+      (c) => {
+        seen[c] = 1;
+      },
+    );
+    return seen;
+  };
+  const dry = reached((c) => !solid(g, c) && g.ground[c] !== ground.bridge);
+  const swum = reached((c) => g.ground[c] !== ground.building);
+  const thisBank = reached((c) => g.ground[c] !== ground.water && g.ground[c] !== ground.bridge);
+
+  return castleSides.map((side): Approach => {
+    const facing = facingFrom[side];
+    const along = side === "west" || side === "east";
+    const depth = side === "west" || side === "north" ? edge : size - edge;
+    const zoneAt = (shift: number): Zone => {
+      const across = clamp((along ? target.y : target.x) + shift, WIDE + 500, size - WIDE - 500);
+      return along
+        ? { x: depth, y: across, w: DEEP, h: WIDE, facing }
+        : { x: across, y: depth, w: WIDE, h: DEEP, facing };
+    };
+    const room = Math.abs((along ? target.x : target.y) - depth) >= clear + DEEP;
+    const zones = room ? [0, 4000, -4000, 7000, -7000].map((shift) => ({ shift, zone: zoneAt(shift) })) : [];
+
+    let best: { zone: Zone; score: number } | null = null;
+    for (const { shift, zone } of zones) {
+      const open = openShare(g, zone);
+      const way = open < LEAST_OPEN ? null : wayLength(g, zone, target);
       if (way === null) continue;
-      const straight = Math.max(1, distance(attacker, target));
+      const straight = Math.max(1, distance(zone, target));
       const score = open - div(Math.max(0, way - straight) * 60, straight) - div(Math.abs(shift), 1000);
-      if (!best || score > best.score) best = { attacker, score };
+      if (!best || score > best.score) best = { zone, score };
+    }
+    if (best) {
+      const foot = nearestFree(g, best.zone, (c) => roomy(g)(c) && g.ground[c] !== ground.bridge, 20);
+      return { side, way: foot && dry[cellAt(g, foot)] ? "land" : "bridge", ...best };
+    }
+    // Nobody walks here from there. Is there a far bank to stand on?
+    for (const { shift, zone } of zones) {
+      const there = prepareField({ ...map, zones: { attacker: zone, defender: nowhere } });
+      const score = openShare(there, zone) - div(Math.abs(shift), 1000);
+      const foot = nearestFree(there, zone, roomy(there), 20);
+      if (!foot || score < LEAST_OPEN || !solid(g, cellAt(g, foot)) || !swum[cellAt(g, foot)]) continue;
+      if (!best || score > best.score) best = { zone, score };
+    }
+    if (best) return { side, way: "water", ...best };
+    return { side, way: farBank(g, zoneAt(0), thisBank) ? "river" : "houses", zone: null, score: 0 };
+  });
+}
+
+/** Whether nearly everything in a zone is water or lies behind it. */
+function farBank(g: FieldGrid, zone: Zone, thisBank: Uint8Array): boolean {
+  let [near, all] = [0, 0];
+  for (let y = zone.y - zone.h; y < zone.y + zone.h; y += cellSize) {
+    for (let x = zone.x - zone.w; x < zone.x + zone.w; x += cellSize) {
+      all++;
+      if (thisBank[cellAt(g, { x, y })]) near++;
     }
   }
-  return best?.attacker ?? null;
+  return near * 100 < all * LEAST_OPEN;
 }
 
 /** Share of the whole field an army can walk on, percent. A place in the middle of a lake is no battlefield. */

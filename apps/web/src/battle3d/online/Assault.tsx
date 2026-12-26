@@ -82,12 +82,14 @@ export function Assault(p: {
   art: ReactNode;
   /** Asks the server about the place; the same function as long as the place is the same. */
   look: () => Promise<Target>;
+  /** What depends on who goes and on what the player has chosen about the place. */
+  seen?: (squads: readonly OwnSquad[]) => Partial<Target>;
   attack: (attack: LairAttack) => Promise<FieldBattleReply>;
   verb: string;
   onStarted: (reply: FieldBattleReply) => Promise<void>;
 }) {
   const { known, look } = p;
-  const [target, setTarget] = useState<Target | null>(null);
+  const [found, setTarget] = useState<Target | null>(null);
   const [army, setArmy] = useState<ArmyView | null>(null);
   const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
   const [leader, setLeader] = useState<string | null>(null);
@@ -111,8 +113,8 @@ export function Assault(p: {
 
   const all = useMemo(() => strongest(army?.army ?? {}, known.troops, army?.bands), [army, known]);
   /** Their strength, where fewer squads carry more away. */
-  const match = target?.bold && typeof target.worth === "number" ? target.worth : null;
-  const limit = target?.bold?.worth;
+  const match = found?.bold && typeof found.worth === "number" ? found.worth : null;
+  const limit = found?.bold?.worth;
   /** A small squad that is a match for them, when there is a choice at all. */
   const few = useMemo(() => {
     const fair = match === null ? [] : within(all, known.troops, match, limit);
@@ -121,7 +123,7 @@ export function Assault(p: {
   // An army that is far too strong for them wins without anybody to lead it: the captain takes a match for them.
   const plenty = few !== null && match !== null && worthOf(all, known) >= match * PLENTY;
   const squads = chosen ?? (plenty ? few : all);
-  if (!target || !army) {
+  if (!found || !army) {
     return (
       <>
         <div className="ui-scene">{p.art}</div>
@@ -130,6 +132,7 @@ export function Assault(p: {
     );
   }
 
+  const target: Target = { ...found, ...p.seen?.(squads) };
   const { bold, loot, foes = [], hint } = target;
   const worth = worthOf(squads, known);
   const theirs = typeof target.worth === "function" ? target.worth(worth) : target.worth;

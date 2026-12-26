@@ -1,7 +1,10 @@
 import {
+  cellAt,
+  cellSize,
   type FortProblem,
   type FortView,
   fortProblemWords,
+  ground as lands,
   pieceKey,
   pieceProblem,
   prepareField,
@@ -35,7 +38,7 @@ export interface GridPoint {
 /** Where a fort is drawn. */
 export interface Place {
   ground: Ground;
-  fort: Pick<FortView, "castle" | "townHall">;
+  fort: Pick<FortView, "castle" | "masonry">;
   rules: FortRules;
 }
 
@@ -136,10 +139,10 @@ export function put(
   spot: Spot,
   { ground, fort, rules }: Place,
 ): { pieces: FortPiece[] } | { problem: FortProblem } {
-  const problem = pieceProblem(ground, spot, fort.castle, rules);
+  const problem = pieceProblem(ground, spot, fort.castle, rules, fort.masonry);
   if (problem) return { problem };
   const rest = without(pieces, spot);
-  if (rest.filter((p) => p.kind === spot.kind).length >= fortLimits(rules, fort.townHall)[spot.kind]) {
+  if (rest.filter((p) => p.kind === spot.kind).length >= fortLimits(rules, fort.masonry)[spot.kind]) {
     return { problem: "too-many" };
   }
   return { pieces: [...rest, spot] };
@@ -180,16 +183,20 @@ export function jointsOf(pieces: readonly FortPiece[]): Joint[] {
  * no gap. Two ends that look at each other across a narrow gap count as one place in the middle.
  */
 export function gapsOf(pieces: readonly FortPiece[], { ground, fort, rules }: Place): GridPoint[] {
-  const leans = ({ x, y }: GridPoint) =>
-    [
-      { x, y, dir: "h" as const },
-      { x: x - 1, y, dir: "h" as const },
-      { x, y, dir: "v" as const },
-      { x, y: y - 1, dir: "v" as const },
-    ].some((spot) => {
-      const problem = pieceProblem(ground, { kind: "fence", ...spot }, fort.castle, rules);
-      return problem === "house" || problem === "water";
+  const placeOf = (n: number, keep: number) => keep + (n - rules.cells / 2) * rules.step;
+  /** Whether a house or water begins right behind the end of a wall, within the yard or beyond it. */
+  const leans = ({ x, y }: GridPoint) => {
+    const [px, py] = [placeOf(x, fort.castle.x), placeOf(y, fort.castle.y)];
+    return [
+      { x: px + cellSize, y: py },
+      { x: px - cellSize, y: py },
+      { x: px, y: py + cellSize },
+      { x: px, y: py - cellSize },
+    ].some((p) => {
+      const under = ground.ground[cellAt(ground, p)];
+      return under === lands.water || under === lands.building;
     });
+  };
   /** Whether the way from one end to another leads along its own wall: then there is no gap between them. */
   const back = (from: Joint, to: GridPoint) => {
     const [dx, dy] = [to.x - from.x, to.y - from.y];
@@ -211,16 +218,19 @@ export function gapsOf(pieces: readonly FortPiece[], { ground, fort, rules }: Pl
   return gaps;
 }
 
-/** The level of the town hall that lets the first piece of a kind be put up. */
+/** The level of the masonry that lets the first piece of a kind be put up. */
 const opensAt = (kind: StructureKind, rules: FortRules) => rules.limits.findIndex((l) => l[kind] > 0) + 1;
 
 /** Why a piece cannot stand here, and what to do about it. */
-export function whyNot(problem: FortProblem, kind: StructureKind, townHall: number, rules: FortRules): string {
+export function whyNot(problem: FortProblem, kind: StructureKind, masonry: number, rules: FortRules): string {
+  if (problem === "outside" && masonry < rules.limits.length) {
+    return `Двір кінчається тут. Мулярня рівня ${masonry + 1} дасть ширший.`;
+  }
   if (problem !== "too-many") return fortProblemWords[problem];
-  const now = fortLimits(rules, townHall)[kind];
-  if (now === 0) return `Для цього потрібна ратуша рівня ${opensAt(kind, rules)}.`;
-  const next = rules.limits.findIndex((l, i) => i >= townHall && l[kind] > now);
-  return `Усі ${now} вже стоять. ${next < 0 ? "Прибери зайве лопатою." : `Ратуша рівня ${next + 1} дасть ${rules.limits[next]?.[kind]}.`}`;
+  const now = fortLimits(rules, masonry)[kind];
+  if (now === 0) return `Для цього потрібна Мулярня рівня ${opensAt(kind, rules)}.`;
+  const next = rules.limits.findIndex((l, i) => i >= masonry && l[kind] > now);
+  return `Усі ${now} вже стоять. ${next < 0 ? "Прибери зайве лопатою." : `Мулярня рівня ${next + 1} дасть ${rules.limits[next]?.[kind]}.`}`;
 }
 
 /** What helps most for its price comes first when there is not enough for everything. */

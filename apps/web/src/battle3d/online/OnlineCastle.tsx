@@ -8,7 +8,6 @@ import { Alarm } from "../../ui/Alarm";
 import { hrefOf } from "../../ui/GameNav";
 import { troubleText } from "../../ui/trouble";
 import { FortEditor } from "../castle/FortEditor";
-import { trialOf } from "../castle/trial";
 import type { Roster } from "../data";
 import { server } from "./api";
 
@@ -80,7 +79,7 @@ export function OnlineCastle({
       purse={purse}
       onSave={(plan) => change(() => server.saveFort(plan))}
       onRepair={() => change(server.repairFort)}
-      onDrill={(plan) => onDrill(fort, trialOf(fort, plan, { known, home, night }))}
+      onDrill={(_, trial) => onDrill(fort, trial)}
       onBack={() => {
         window.location.hash = hrefOf.castle;
       }}

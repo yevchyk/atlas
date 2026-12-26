@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema, rarityIds, resourceIdSchema } from "../content/schemas";
+import type { LngLat } from "../field/cut";
 import { WORLD_CELL_RESOLUTION } from "../geo/cells";
 import type { LatLng } from "../geo/geo";
 
@@ -154,6 +155,8 @@ export interface PublicCastleView {
   lng: number;
   distance: number;
   mine: boolean;
+  /** Corners of the yard around the castle. What stands in it only a scout sees. */
+  yard: LngLat[];
 }
 
 /** When a castle placed at `placedAt` may move again, after it has moved so many times. */

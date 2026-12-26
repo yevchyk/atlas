@@ -1,12 +1,14 @@
 {
-  "note": "The player's own castle in the big battles. A square of cells x cells around the keep; walls stand on its lines, towers and traps in its cells. Limits by town-hall level, the last one holds for all higher levels. First numbers; tune them here, never in code.",
+  "note": "The player's own castle in the big battles. A square of cells x cells around the keep; walls stand on its lines, towers and traps in its cells. The building below gives the yard: its limits by level, the last one holds for all higher levels, the yard is so many cells across. First numbers; tune them here, never in code.",
   "cells": 12,
   "step": 1000,
   "keep": 1500,
+  "building": "masonry",
+  "beside": ["water", "river"],
   "limits": [
-    { "fence": 12, "gate": 1, "archer-tower": 2, "cannon": 0, "moat": 4, "trap": 2, "ring": 2 },
-    { "fence": 20, "gate": 1, "archer-tower": 3, "cannon": 1, "moat": 8, "trap": 3, "ring": 3 },
-    { "fence": 28, "gate": 2, "archer-tower": 4, "cannon": 2, "moat": 12, "trap": 4, "ring": 4 }
+    { "yard": 8, "fence": 12, "gate": 1, "archer-tower": 2, "cannon": 0, "moat": 4, "trap": 2, "ring": 2 },
+    { "yard": 10, "fence": 20, "gate": 1, "archer-tower": 3, "cannon": 1, "moat": 8, "trap": 3, "ring": 3 },
+    { "yard": 12, "fence": 28, "gate": 2, "archer-tower": 4, "cannon": 2, "moat": 12, "trap": 4, "ring": 4 }
   ],
   "cost": {
     "fence": { "wood": 1 },
@@ -26,6 +28,7 @@
       "zona": ["stalker", "shukachka", "pes", "stalker"]
     },
     "militiaSquads": [2, 3, 4],
+    "waterSquads": 1,
     "militiaShare": 75,
     "castellans": {
       "volnytsia": {
@@ -51,6 +54,7 @@
   "siege": {
     "format": "long",
     "deployMinutes": 10,
+    "crossShare": 50,
     "engines": [{ "troop": "taran", "count": 2 }],
     "drillFormat": "quick",
     "drillWorth": [900, 1500, 2100]

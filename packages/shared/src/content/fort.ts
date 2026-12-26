@@ -9,6 +9,10 @@ const price = z.record(resourceIdSchema, whole);
 const byKind = <T extends z.ZodTypeAny>(value: T) =>
   z.object(Object.fromEntries(structureKinds.map((k) => [k, value])) as Record<(typeof structureKinds)[number], T>);
 
+/** The sides of a field, and so of a castle: the enemy comes from one of them. */
+export const castleSides = ["north", "east", "south", "west"] as const;
+export type CastleSide = (typeof castleSides)[number];
+
 /** content/battle/fort.json: how a player fortifies their castle, and what a siege of it is like. */
 export const fortRulesSchema = z
   .object({
@@ -18,11 +22,21 @@ export const fortRulesSchema = z
     step: whole.min(500).max(2000),
     /** Side of the keep, centimetres. */
     keep: whole.min(600).max(4000),
-    /** What may stand at town-hall level 1, 2, 3…; `ring`: how far from the keep the ready-made wall goes, in cells. */
+    /** The building of the castle that gives the yard, by its id. */
+    building: idSchema,
+    /**
+     * Forbidden zones of the world (content/world/forbidden.json) that may lie on the field of a castle: nobody walks
+     * there for real, and a river is a wall.
+     */
+    beside: z.array(z.string().min(1)),
+    /**
+     * What it gives at level 1, 2, 3…: the side of the yard in cells, an even number; how far from the keep the
+     * ready-made wall goes; and how many pieces of each kind may stand.
+     */
     limits: z
       .array(
         byKind(whole)
-          .extend({ ring: whole.min(1) })
+          .extend({ yard: whole.min(4).max(24).multipleOf(2), ring: whole.min(1) })
           .strict(),
       )
       .min(1),
@@ -37,6 +51,8 @@ export const fortRulesSchema = z
         /** Townsfolk who take up arms: they cost nothing and belong to nobody's army. By town-hall level. */
         militia: z.record(playerNationSchema, z.array(idSchema).min(1)),
         militiaSquads: z.array(whole).min(1),
+        /** So many squads more for every side that water has shut: nobody has to guard it. */
+        waterSquads: whole.max(3),
         /** How full their squads are. */
         militiaShare: percent.min(1),
         /** Who leads the defence: the player's own heroes stay free for other battles. */
@@ -51,7 +67,9 @@ export const fortRulesSchema = z
         format: z.enum(battleFormatIds),
         /** The besieger may line up for so long; then the battle starts by itself, for the owner cannot wait forever. */
         deployMinutes: whole.min(1),
-        /** What the price of a siege buys: helpers who go with the army for this one battle. */
+        /** Over the water comes only an army with this share of its squads that fly or swim, percent. */
+        crossShare: percent,
+        /** What the price of a siege buys: helpers who go with the army for this one battle. They cannot swim. */
         engines: z.array(z.object({ troop: idSchema, count: whole.min(1) }).strict()),
         /** A drill: the horde tries the walls, nobody loses anything. */
         drillFormat: z.enum(battleFormatIds),
@@ -59,7 +77,8 @@ export const fortRulesSchema = z
       })
       .strict(),
   })
-  .strict();
+  .strict()
+  .refine((r) => r.limits.every((l) => l.yard <= r.cells), "a yard cannot be larger than the square of cells");
 export type FortRules = z.infer<typeof fortRulesSchema>;
 
 /**
@@ -79,5 +98,6 @@ export const fortPieceSchema = z
 export type FortPiece = z.infer<typeof fortPieceSchema>;
 
 export const isWall = (kind: FortPiece["kind"]): boolean => kind === "fence" || kind === "gate" || kind === "moat";
-export const fortLimits = (rules: FortRules, townHall: number): FortRules["limits"][number] =>
-  rules.limits[Math.min(rules.limits.length, Math.max(1, townHall)) - 1] as FortRules["limits"][number];
+/** What the yard of a castle holds at a level of its building; the last level of the list holds for all higher ones. */
+export const fortLimits = (rules: FortRules, level: number): FortRules["limits"][number] =>
+  rules.limits[Math.min(rules.limits.length, Math.max(1, level)) - 1] as FortRules["limits"][number];

@@ -1,3 +1,4 @@
+import type { YardOnMap } from "@atlas/battle/field";
 import type { LatLng, NearbyResponse, PublicCastleView } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -60,6 +61,7 @@ import { type Pressed, useLandmarks } from "./useLandmarks";
 import { useLooking } from "./useLooking";
 import { useSpots } from "./useSpots";
 import { useWaters } from "./useWaters";
+import { addYards, setYards } from "./yards";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./home.css";
@@ -106,6 +108,7 @@ export function HomeMap({
   const reports = told === 0 ? 0 : told + again;
   const [streets, setStreets] = useState(true);
   const [castles, setCastleList] = useState<PublicCastleView[]>([]);
+  const [yard, setYard] = useState<YardOnMap | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const wild = useWild(reports);
   const spots = useSpots(position, reports);
@@ -192,6 +195,16 @@ export function HomeMap({
       .catch((error: unknown) => console.warn("castles failed", error));
   }, [reports]);
 
+  // The own walls, once the own castle is in sight.
+  const near = castles.some((c) => c.mine);
+  useEffect(() => {
+    if (!near) return setYard(null);
+    api<{ yard: YardOnMap | null }>("/field/yard").then(
+      (own) => setYard(own.yard),
+      (error: unknown) => console.warn("yard failed", error),
+    );
+  }, [near]);
+
   // Ask again when the set expires, even if the player stands still.
   useEffect(() => {
     if (!nearby) return;
@@ -257,6 +270,7 @@ export function HomeMap({
     if (item && map && position) reveal(map, position, item.at);
   };
   const onReady = useCallback((instance: MapLibreMap) => {
+    addYards(instance);
     addMedallions(instance, (key) => look.current(key));
     // Streets come from another server than the game: without them everything else still works.
     instance.on("error", (event) => "sourceId" in event && setStreets(false));
@@ -272,6 +286,10 @@ export function HomeMap({
   useEffect(() => {
     if (map) setMedallions(map, signsOf(list, picked), picked);
   }, [map, list, picked]);
+
+  useEffect(() => {
+    if (map) setYards(map, castles, yard);
+  }, [map, castles, yard]);
 
   // The way to what is chosen, straight as the crow flies: streets are the walker's own business.
   const aim = sights.goal ?? list.find((a) => a.key === picked && !a.open);

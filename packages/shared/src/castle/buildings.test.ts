@@ -35,9 +35,10 @@ describe("neighbours", () => {
     planBuild("storage", "iron-guild", all, levels, [], { ...construction, helpers }).plan?.minutes;
 
   it("build the first houses of a castle within a minute, and leave when it has grown", () => {
-    expect(minutes({ "town-hall": 1 })).toBe(1);
-    expect(minutes({ "town-hall": 1, market: 1, infirmary: 1 })).toBe(1);
-    expect(minutes({ "town-hall": 1, market: 1, infirmary: 1, "iron-workshop-1": 1 })).toBe(30);
+    const fresh = rules.startingBuildings;
+    expect(minutes(fresh)).toBe(1);
+    expect(minutes({ ...fresh, market: 1, infirmary: 1 })).toBe(1);
+    expect(minutes({ ...fresh, market: 1, infirmary: 1, "iron-workshop-1": 1 })).toBe(30);
     const [status] = buildingStatuses("iron-guild", all, { "town-hall": 1 }, [], { ...construction, helpers }).filter(
       (b) => b.id === "market",
     );

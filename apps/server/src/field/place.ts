@@ -59,8 +59,21 @@ function mainTurn(streets: Surroundings["streets"], center: LatLng): number {
   return angle > 45 ? 90 - angle : -angle;
 }
 
+/** Where on the earth a field lies: its middle, and how it is turned. */
+export interface Geo extends LatLng {
+  turn: number;
+}
+
+/** A place of the field on the earth. */
+export function offField({ x, y }: { x: number; y: number }, geo: Geo, size = FIELD_SIZE): LatLng {
+  const per = metresPerDegree(geo.lat);
+  const [cos, sin] = [Math.cos((geo.turn * Math.PI) / 180), Math.sin((geo.turn * Math.PI) / 180)];
+  const [dx, dy] = [(x - size / 2) / 100, (y - size / 2) / 100];
+  return { lat: geo.lat - (dy * cos - dx * sin) / per.lat, lng: geo.lng + (dx * cos + dy * sin) / per.lng };
+}
+
 /** A place on the earth in centimetres of the field. */
-function onField({ lat, lng }: LatLng, center: LatLng, turn: number): { x: number; y: number } {
+export function onField({ lat, lng }: LatLng, center: LatLng, turn: number): { x: number; y: number } {
   const per = metresPerDegree(center.lat);
   const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
   const [x, y] = [(lng - center.lng) * per.lng * 100, (center.lat - lat) * per.lat * 100];
@@ -110,6 +123,8 @@ export interface FieldPlace {
   map: FieldMap;
   /** Where the asked place is on the field, centimetres; outside when the field had to move far aside. */
   spot: { x: number; y: number };
+  /** Null for a field that was cut before this was kept. */
+  geo: Geo | null;
 }
 
 type LineUp = (map: Omit<FieldMap, "zones">, spot: FieldPlace["spot"]) => FieldMap["zones"] | null;
@@ -157,7 +172,7 @@ export async function cutPlace(
       const at = onField(spot, center, turn);
       const zones = options.zones ? options.zones(map, at) : findZones(map);
       if (!zones || walkable(prepareField({ ...map, zones })) < LEAST_WALKABLE) continue;
-      const place = { map: { ...map, zones }, spot: at };
+      const place = { map: { ...map, zones }, spot: at, geo: { ...center, turn } };
       if (!options.lane) return place;
       const lane = openLane(place.map);
       if (lane >= options.lane) return place;
@@ -167,6 +182,30 @@ export async function cutPlace(
   return best?.place ?? null;
 }
 
+/** Whether the game keeps away from a point, all but the zones in `beside`. */
+export const keptAwayFrom =
+  (pool: Pool, beside: readonly string[] = []) =>
+  async (point: LatLng): Promise<boolean> =>
+    (await forbiddenZonesAt(pool, point)).some((zone) => !beside.includes(zone));
+
+type Asked = {
+  key: string;
+  name: string;
+  zones?: LineUp;
+  lane?: number;
+  /** Forbidden zones that may lie on this field. */
+  beside?: readonly string[];
+} & LatLng;
+
+const cutFor = (pool: Pool, tiles: TileSource, place: Asked, id: string) =>
+  cutPlace(tiles, place, {
+    id: `place-${id}`,
+    name: place.name,
+    zones: place.zones,
+    lane: place.lane,
+    forbidden: keptAwayFrom(pool, place.beside),
+  });
+
 /**
  * The field of a place on the map. It is cut once and kept: two battles at one lair are fought on the same
  * streets. Null when the map service is silent or no battle can be fought there.
@@ -174,7 +213,7 @@ export async function cutPlace(
 export async function fieldAt(
   pool: Pool,
   tiles: TileSource,
-  place: { key: string; name: string; zones?: LineUp; lane?: number } & LatLng,
+  place: Asked,
   log: (msg: string) => void = () => undefined,
 ): Promise<FieldPlace | null> {
   const known = await find(pool, "key", place.key);
@@ -182,29 +221,47 @@ export async function fieldAt(
   const id = randomUUID();
   let cut: Omit<FieldPlace, "id"> | null;
   try {
-    cut = await cutPlace(tiles, place, {
-      id: `place-${id}`,
-      name: place.name,
-      zones: place.zones,
-      lane: place.lane,
-      forbidden: async (point) => (await forbiddenZonesAt(pool, point)).length > 0,
-    });
+    cut = await cutFor(pool, tiles, place, id);
   } catch (error) {
     // The service may answer next time, so nothing is remembered.
     log(`no field at ${place.key}: ${(error as Error).message}`);
     return null;
   }
   await pool.query(
-    "INSERT INTO field_places (id, key, map, spot) VALUES ($1, $2, $3, $4) ON CONFLICT (key) DO NOTHING",
-    [id, place.key, cut && JSON.stringify(cut.map), cut && JSON.stringify(cut.spot)],
+    "INSERT INTO field_places (id, key, map, spot, geo) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (key) DO NOTHING",
+    [id, place.key, cut && JSON.stringify(cut.map), cut && JSON.stringify(cut.spot), cut && JSON.stringify(cut.geo)],
   );
   const saved = await find(pool, "key", place.key);
   return saved?.map ? (saved as FieldPlace) : null;
 }
 
-type Kept = { id: string; map: FieldMap | null; spot: FieldPlace["spot"] | null };
+/** Fields that could not be found on the earth again: nobody looks for them twice. */
+const lost = new Set<string>();
+
+/**
+ * Where a field lies that was cut before this was kept: it is cut again, and when it comes out the same, its place is
+ * known. The field itself never changes, somebody may have built on it.
+ */
+export async function geoOf(pool: Pool, tiles: TileSource, place: Asked, field: FieldPlace): Promise<Geo | null> {
+  if (field.geo || lost.has(field.id)) return field.geo;
+  const again = await cutFor(pool, tiles, place, field.id).catch(() => undefined);
+  // The map service is silent: another time.
+  if (again === undefined) return null;
+  const same =
+    again?.spot.x === field.spot.x &&
+    again.spot.y === field.spot.y &&
+    again.map.streets.length === field.map.streets.length;
+  if (!again || !same) {
+    lost.add(field.id);
+    return null;
+  }
+  await pool.query("UPDATE field_places SET geo = $2 WHERE id = $1", [field.id, JSON.stringify(again.geo)]);
+  return again.geo;
+}
+
+type Kept = { id: string; map: FieldMap | null; spot: FieldPlace["spot"] | null; geo: Geo | null };
 async function find(db: Pool | PoolClient, by: "id" | "key", value: string): Promise<Kept | undefined> {
-  return (await db.query<Kept>(`SELECT id, map, spot FROM field_places WHERE ${by} = $1`, [value])).rows[0];
+  return (await db.query<Kept>(`SELECT id, map, spot, geo FROM field_places WHERE ${by} = $1`, [value])).rows[0];
 }
 
 export async function getPlace(db: Pool | PoolClient, id: string): Promise<FieldPlace | null> {

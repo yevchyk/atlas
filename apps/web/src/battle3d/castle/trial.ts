@@ -6,7 +6,7 @@ import {
   nightScenario,
   presentGarrison,
 } from "@atlas/battle/field";
-import { type Army, crowdOf, type FieldScenario, lastNight, nightsLater } from "@atlas/shared";
+import { type Army, type CastleSide, crowdOf, type FieldScenario, lastNight, nightsLater } from "@atlas/shared";
 import { nightRules, type Roster, fortRules as rules, scenarios } from "../data";
 
 /** Those who come to try the walls when no night is near. */
@@ -20,20 +20,22 @@ interface Around {
   known: Roster;
   home: Army;
   night: NightPlan | null;
+  /** The side they come from; the usual one when it is not said. */
+  from?: CastleSide;
 }
 
-const holdOf = (fort: FortView, plan: FortPlan, home: Army) => ({
+const holdOf = (fort: FortView, plan: FortPlan, home: Army, from = fort.side) => ({
   ...fort,
   ...plan,
   // Who is out at a battle cannot stand on the walls.
   garrison: presentGarrison(plan.garrison, home).squads,
   mapId: fort.map.id,
-  zones: fort.map.zones,
+  zones: fort.fronts[from] ?? fort.map.zones,
 });
 
 /** The walls as they are drawn now against those who come tonight, or against a horde that only trains. */
-export function trialOf(fort: FortView, plan: FortPlan, { known, home, night }: Around): FieldScenario {
-  const hold = holdOf(fort, plan, home);
+export function trialOf(fort: FortView, plan: FortPlan, { known, home, night, from }: Around): FieldScenario {
+  const hold = holdOf(fort, plan, home, from);
   return night
     ? nightScenario(hold, night.horde, night.format, rules)
     : drillScenario(hold, fort.townHall, horde(), rules, known.troops);

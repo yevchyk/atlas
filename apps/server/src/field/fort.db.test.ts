@@ -5,8 +5,18 @@ import type {
   FortPlan,
   FortView,
   HomeField,
+  SiteGround,
+  YardOnMap,
 } from "@atlas/battle/field";
-import { type ArmyView, cellOf, type FortPiece, type LatLng, type NoteView } from "@atlas/shared";
+import {
+  type ArmyView,
+  cellOf,
+  distanceMeters,
+  type FortPiece,
+  type LatLng,
+  type NoteView,
+  type PublicCastleView,
+} from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -17,7 +27,8 @@ import { loadConfig } from "../config";
 import { changeWallet, getBalances } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
-import { drawnTiles, drawTown } from "../test/tiles";
+import { around, drawnTiles, drawTown } from "../test/tiles";
+import { learnGround } from "../world/ground";
 import { loadFieldContent } from "./content";
 import { type FieldBattleRow, lookAtFieldBattle, nextLook, settleSieges } from "./service";
 
@@ -34,7 +45,10 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
 
   beforeAll(async () => {
     db = await createTestDatabase();
-    app = buildApp({ config: loadConfig({}), pool: db.pool, tiles: drawnTiles(drawTown(50.62, 26.25)) });
+    const tiles = drawnTiles(drawTown(50.62, 26.25));
+    // As in the game: the world keeps away from water, the field of a castle does not.
+    learnGround(db.pool, tiles);
+    app = buildApp({ config: loadConfig({}), pool: db.pool, tiles });
     await app.ready();
   });
   afterAll(async () => {
@@ -69,6 +83,15 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
     );
     return { ...owner, at, castle: rows[0]?.id as string };
   };
+  const build = (castle: string, building: string, level: number) =>
+    db.pool.query(
+      `INSERT INTO castle_buildings (castle_id, building, level) VALUES ($1, $2, $3)
+       ON CONFLICT (castle_id, building) DO UPDATE SET level = EXCLUDED.level`,
+      [castle, building, level],
+    );
+  /** Between the last street and the river, with no bridge near. */
+  const [bankLng, bankLat] = around(50.62, 26.25)(80, 250);
+  const bank = { lat: bankLat, lng: bankLng };
   /** Somebody who has already learned enough for a siege. */
   const besieger = async (at: LatLng) => {
     const who = await player(at);
@@ -309,5 +332,83 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
     const owner = await lord();
     const view = (await owner.call<{ army: ArmyView }>("GET", "/army")).body;
     expect(JSON.stringify(view)).not.toMatch(/taran/);
+  });
+  it("gives a yard as wide as the masons have measured", async () => {
+    const owner = await lord();
+    const wide: FortPiece[] = [tower(0, 6)];
+    expect(await fortOf(owner)).toMatchObject({ masonry: 1 });
+    // A great town hall alone does not move the walls.
+    await build(owner.castle, "town-hall", 3);
+    const fort = await fortOf(owner);
+    const refused = await owner.call("PUT", "/field/fort", planOf(fort, { pieces: wide }));
+    expect(refused.body).toMatchObject({ error: "bad_fort", message: expect.stringMatching(/двор/) });
+    await build(owner.castle, "masonry", 3);
+    expect((await fortOf(owner)).ready.length).toBeGreaterThan(fort.ready.length);
+    expect((await owner.call("PUT", "/field/fort", planOf(fort, { pieces: wide }))).code).toBe(200);
+
+    // Everybody sees how wide the yard is, and the owner what stands in it.
+    const near = await owner.call<{ castles: PublicCastleView[] }>(
+      "GET",
+      `/castles?lat=${owner.at.lat}&lng=${owner.at.lng}&radius=300`,
+    );
+    const mine = near.body.castles.find((c) => c.id === owner.castle);
+    const [a, b] = (mine?.yard ?? []).map(([lng, lat]) => ({ lat, lng }));
+    expect(distanceMeters(a as LatLng, b as LatLng)).toBeCloseTo(120, 0);
+    const { yard } = (await owner.call<{ yard: YardOnMap }>("GET", "/field/yard")).body;
+    expect(yard).toMatchObject({ lines: [], points: [{ kind: "archer-tower" }] });
+    const [lng = 0, lat = 0] = yard.points[0]?.at ?? [];
+    // On the western edge, half a cell from the border.
+    expect(distanceMeters({ lat, lng }, owner.at)).toBeGreaterThan(50);
+    expect(distanceMeters({ lat, lng }, owner.at)).toBeLessThan(65);
+    expect(lng).toBeLessThan(owner.at.lng);
+  });
+
+  it("lets a besieger choose the side, and only those who fly or swim cross the river", async () => {
+    const owner = await lord(bank);
+    const fort = await fortOf(owner);
+    expect(fort.ways).toEqual({ north: "land", east: "water", south: "land", west: "land" });
+    const enemy = await besieger(bank);
+    const look = await enemy.call<{ castle: CastlePreview }>("GET", `/field/castles/${owner.castle}`);
+    const { sides, yard } = look.body.castle;
+    expect(yard).toBe(80);
+    expect(sides.map(({ side, way }) => [side, way])).toEqual(Object.entries(fort.ways));
+    // Those who would watch the river stand where the enemy comes from.
+    const [north, east] = sides;
+    expect(north?.worth ?? 0).toBeGreaterThan(east?.worth ?? 0);
+
+    const from = (side: string, army: object[]) =>
+      enemy.call<{ battle: FieldBattleReply }>("POST", `/field/castles/${owner.castle}`, { squads: army, side });
+    const before = await getBalances(db.pool, enemy.id);
+    const wet = await from("east", squads);
+    expect(wet.body).toMatchObject({ error: "siege_refused", message: expect.stringMatching(/50 %/) });
+    expect((await from("up", squads)).code).toBe(400);
+    expect(await getBalances(db.pool, enemy.id)).toEqual(before);
+
+    await db.pool.query("UPDATE army_players SET army = army || '{\"vidma\": 10}' WHERE player_id = $1", [enemy.id]);
+    const flight = [
+      { troop: "vidma", count: 10 },
+      { troop: "kozak", count: 40 },
+    ];
+    const start = await from("east", flight);
+    expect(start.code).toBe(201);
+    const { view } = start.body.battle;
+    const own = view.squads.filter((s) => s.side === "attacker");
+    expect(own.map((s) => s.troop).sort()).toEqual(["kozak", "vidma"]);
+    for (const s of own) expect(s.x).toBeGreaterThan(fort.castle.x);
+    const { notes } = (await owner.call<{ notes: NoteView[] }>("GET", "/notes")).body;
+    expect(notes[0]?.text).toMatch(/зі сходу/);
+  });
+
+  it("tells before a castle is founded from where it can be besieged", async () => {
+    const who = await player(bank);
+    const here = `lat=${bank.lat}&lng=${bank.lng}`;
+    const { sites } = (await who.call<{ sites: LatLng[] }>("GET", `/castle/sites?${here}`)).body;
+    const site = sites[0] as LatLng;
+    const look = await who.call<SiteGround>("GET", `/field/site?${here}&siteLat=${site.lat}&siteLng=${site.lng}`);
+    expect(look.code).toBe(200);
+    if (look.body.ways) expect(Object.keys(look.body.ways)).toEqual(["north", "east", "south", "west"]);
+    // Nobody asks about a place of their own.
+    const other = `/field/site?${here}&siteLat=${site.lat + 0.001}&siteLng=${site.lng}`;
+    expect((await who.call("GET", other)).code).toBe(404);
   });
 });

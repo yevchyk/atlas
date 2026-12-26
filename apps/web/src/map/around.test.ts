@@ -87,6 +87,7 @@ describe("what is around the player", () => {
 
   it("lays out only cards the player can do something with", () => {
     const castle = (id: string, mine: boolean): PublicCastleView => ({
+      yard: [],
       id,
       name: "Вовче Гніздо",
       ownerName: "Петро",
@@ -120,6 +121,7 @@ describe("what is around the player", () => {
 
   it("leads home, and to neighbours as a guest", () => {
     const castle = (id: string, distance: number, mine = false): PublicCastleView => ({
+      yard: [],
       id,
       name: "Вовче Гніздо",
       ownerName: "Петро",

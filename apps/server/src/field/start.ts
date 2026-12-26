@@ -7,12 +7,15 @@ import {
   type FieldContext,
   type FieldStart,
   findZones,
+  fromSide,
   type LairAttack,
   type LairPreview,
+  mayCome,
   type OwnSquads,
   otherSide,
   presentGarrison,
   type SentSquads,
+  type SiegeAttack,
   type SquadHero,
   startScenario,
   visited,
@@ -455,15 +458,16 @@ export async function previewCastle(
 }
 
 /**
- * Besieges somebody's castle on its real streets, with the fort its owner has drawn. The price of the siege
- * buys rams. The garrison that is at home fights by the owner's doctrine, together with the townsfolk.
+ * Besieges somebody's castle on its real streets, from the side the besieger has chosen, with the fort its owner has
+ * drawn. The price of the siege buys rams, except over a river. The garrison that is at home fights by the owner's
+ * doctrine, together with the townsfolk.
  */
 export async function besiegeCastle(
   pool: Pool,
   tiles: TileSource,
   playerId: string,
   castleId: string,
-  attack: LairAttack,
+  attack: SiegeAttack,
   { now = gameNow(), log }: { now?: number; log?: (msg: string) => void } = {},
 ): Promise<FieldBattleRow> {
   const { fort: rules } = loadFieldContent();
@@ -472,10 +476,21 @@ export async function besiegeCastle(
   const context = await contextOf(pool);
   headCount(attack.squads, context.troops);
   const hold = await holdOf(pool, tiles, castle, log);
-  const rams = rules.siege.engines.map((e) => ({ ...e, temporary: true }));
+  const side = attack.side ?? hold.side;
+  const way = hold.ways[side];
+  if (!mayCome(way, attack.squads, context.troops, rules)) {
+    throw new FieldError(
+      "siege_refused",
+      way === "water"
+        ? `Через воду підуть лише ті, хто летить або плаває: їх треба щонайменше ${rules.siege.crossShare} % загонів.`
+        : "З цього боку до замку не підступити.",
+    );
+  }
+  // Nobody carries a ram over a river.
+  const rams = way === "water" ? [] : rules.siege.engines.map((e) => ({ ...e, temporary: true }));
   const scenario = async (db: Pool | PoolClient, fort: Hold["fort"]) =>
     castleScenario(
-      await strongholdOf(db, hold, fort),
+      await strongholdOf(db, hold, fort, side),
       {
         id: "siege",
         name: `Облога: ${castle.owner_name}`,
@@ -489,7 +504,7 @@ export async function besiegeCastle(
 
   const alarm = {
     title: "Твій замок в облозі",
-    text: "Залога й містяни стали на стіни. Подивись, як вони тримаються.",
+    text: `Ворог прийшов ${fromSide[side]}. Залога й містяни стали на стіни, подивись, як вони тримаються.`,
   };
   const row = await launch(pool, playerId, context, {
     kind: "siege",

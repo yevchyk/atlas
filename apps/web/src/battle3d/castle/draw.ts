@@ -1,26 +1,14 @@
 import type { FortView } from "@atlas/battle/field";
-import { type FortPiece, type FortRules, fortLimits, isWall } from "@atlas/shared";
+import { type CastleSide, castleSides, type FortPiece, type FortRules, fortLimits, isWall } from "@atlas/shared";
 import type { SpriteName, Sprites } from "./pictures";
 import { type GridPoint, jointsOf, keyOf } from "./plan";
 
 /** Land that stays in sight beyond the yard on every side, centimetres. */
 const RIM = 650;
-/** Squares around the ready wall where something may stand too: traps, a ditch. */
-const OUTSIDE = 2;
 /** A piece falls into its place, then its dust settles, milliseconds. */
 const FALL_MS = 150;
 const DUST_MS = 280;
 export const SETTLE_MS = FALL_MS + DUST_MS;
-
-export type Side = "north" | "south" | "west" | "east";
-
-/** The side of the castle the enemy comes from. */
-export function sideOf({ map, castle }: Pick<FortView, "map" | "castle">): Side {
-  const { attacker } = map.zones;
-  const [dx, dy] = [attacker.x - castle.x, attacker.y - castle.y];
-  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? "west" : "east";
-  return dy < 0 ? "north" : "south";
-}
 
 /** What of the field the board shows. */
 export interface View {
@@ -33,16 +21,9 @@ export interface View {
   height: number;
 }
 
-/** Half of the part of the yard a castle of this size can fill, squares: a small fort is drawn large. */
-export function halfOf({ pieces, townHall }: Pick<FortView, "pieces" | "townHall">, rules: FortRules): number {
-  const middle = rules.cells / 2;
-  const far = pieces.flatMap((p) => {
-    const inside = isWall(p.kind) ? 0 : 0.5;
-    return [Math.abs(p.x + inside - middle), Math.abs(p.y + inside - middle)];
-  });
-  const ring = fortLimits(rules, townHall).ring + OUTSIDE;
-  return Math.min(middle, Math.max(ring, Math.ceil(Math.max(0, ...far)) + 1));
-}
+/** Half of the yard, squares. */
+export const halfOf = ({ masonry }: Pick<FortView, "masonry">, rules: FortRules): number =>
+  fortLimits(rules, masonry).yard / 2;
 
 /**
  * The yard as large as it fits on a board `width` by `height` pixels, the upper `top` of which lies under other
@@ -55,7 +36,7 @@ export function viewOf(
 ): View {
   const half = halfOf(fort, rules) * rules.step;
   const k = Math.min(width, height - top) / (2 * (half + RIM));
-  const side = sideOf(fort);
+  const { side } = fort;
   const free = (height - top) / k - 2 * (half + RIM);
   const over = side === "north" ? free : side === "south" ? 0 : free / 2;
   return {
@@ -83,10 +64,10 @@ interface Stamp {
   since?: number | undefined;
 }
 
-const turns: Record<Side, number> = { north: 0, east: 1, south: 2, west: 3 };
+const turns: Record<CastleSide, number> = { north: 0, east: 1, south: 2, west: 3 };
 
 /** How each piece that stands looks from above. Water and traps lie on the ground and are drawn before. */
-function stampsOf(piece: FortPiece, enemy: Side): Stamp[] {
+function stampsOf(piece: FortPiece, enemy: CastleSide): Stamp[] {
   const { kind, x, y, dir, broken } = piece;
   if (isWall(kind) && broken) {
     if (dir === "h") return [{ sprite: "fence-broken", x: x - 0.06, y: y - 0.36, w: 1.12, h: 0.51, foot: y }];
@@ -144,6 +125,8 @@ export function drawPlan(
     fort: FortView;
     rules: FortRules;
     pieces: readonly FortPiece[];
+    /** The side the walls are tried from. */
+    from: CastleSide;
     /** Where the enemy walks around the wall. */
     gaps: readonly GridPoint[];
     /** The finger is down: the grid shows where things can stand. */
@@ -159,7 +142,8 @@ export function drawPlan(
   const middle = rules.cells / 2;
   const left = (fort.castle.x - view.x) * k - middle * cell;
   const top = (fort.castle.y - view.y) * k - middle * cell;
-  const enemy = sideOf(fort);
+  const { from: enemy } = p;
+  const half = halfOf(fort, rules);
 
   const stamp = (on: CanvasRenderingContext2D, s: Stamp) => {
     const image = sprites[s.sprite];
@@ -191,8 +175,16 @@ export function drawPlan(
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.imageSmoothingQuality = "high";
   c.drawImage(p.land, 0, 0, width, height);
-  arrow(c, sprites, enemy, { left, top, cell, cells: rules.cells, half: halfOf(fort, rules), width, height });
-  if (p.drawing) grid(c, { left, top, cell, cells: rules.cells });
+  border(c, { left, top, cell, middle, half });
+  // From everywhere else on dry land they may come too.
+  for (const side of castleSides) {
+    const way = fort.ways[side];
+    if (side !== enemy && (way === "land" || way === "bridge")) {
+      arrow(c, sprites, side, { left, top, cell, middle, half, width, height }, 0.55);
+    }
+  }
+  arrow(c, sprites, enemy, { left, top, cell, middle, half, width, height });
+  if (p.drawing) grid(c, { left, top, cell, middle, half });
   ditches(c, sprites, pieces, { left, top, cell });
   for (const t of pieces) {
     if (t.kind !== "trap") continue;
@@ -243,18 +235,28 @@ export function drawPlan(
     for (const gap of p.gaps) warning(c, left + gap.x * cell, top + gap.y * cell, Math.max(cell * 0.3, width / 60));
 }
 
+/** Where the yard lies on the board: the corner of the grid, a square of it, its middle and half of the yard. */
+interface Yard {
+  left: number;
+  top: number;
+  cell: number;
+  middle: number;
+  half: number;
+}
+
 /** Painted on the grass: they come from here. */
 function arrow(
   c: CanvasRenderingContext2D,
   sprites: Sprites,
-  enemy: Side,
-  at: { left: number; top: number; cell: number; cells: number; half: number; width: number; height: number },
+  enemy: CastleSide,
+  at: Yard & { width: number; height: number },
+  size = 1,
 ): void {
   const image = sprites.arrow;
   if (!image) return;
   const { cell, half } = at;
-  const [x, y] = [at.left + (at.cells / 2) * cell, at.top + (at.cells / 2) * cell];
-  const long = cell * 1.7;
+  const [x, y] = [at.left + at.middle * cell, at.top + at.middle * cell];
+  const long = cell * 1.7 * size;
   // Its tip reaches into the yard, and all of it stays on the board.
   const far = (half - 0.4) * cell + long / 2;
   const away = enemy === "west" || enemy === "east" ? Math.min(far, at.width / 2 - long * 0.52) : far;
@@ -262,20 +264,34 @@ function arrow(
   c.save();
   c.translate(x + dx * away, y + dy * away);
   c.rotate((turns[enemy] * Math.PI) / 2);
-  c.globalAlpha = 0.82;
+  c.globalAlpha = size < 1 ? 0.6 : 0.82;
   const wide = (long * image.naturalWidth) / image.naturalHeight;
   c.drawImage(image, -wide / 2, -long / 2, wide, long);
   c.restore();
 }
 
-function grid(c: CanvasRenderingContext2D, g: { left: number; top: number; cell: number; cells: number }): void {
-  const side = g.cells * g.cell;
+/** The border of the yard, a cord on pegs: the masons have measured so much. */
+function border(c: CanvasRenderingContext2D, { left, top, cell, middle, half }: Yard): void {
+  const [x, y, side] = [left + (middle - half) * cell, top + (middle - half) * cell, 2 * half * cell];
+  c.save();
+  c.setLineDash([cell * 0.3, cell * 0.2]);
+  c.lineWidth = Math.max(2, cell / 18);
+  c.strokeStyle = "rgba(20,17,13,0.45)";
+  c.strokeRect(x, y + c.lineWidth * 0.6, side, side);
+  c.strokeStyle = "rgba(255,226,170,0.85)";
+  c.strokeRect(x, y, side, side);
+  c.restore();
+}
+
+function grid(c: CanvasRenderingContext2D, g: Yard): void {
+  const side = 2 * g.half * g.cell;
+  const [left, top] = [g.left + (g.middle - g.half) * g.cell, g.top + (g.middle - g.half) * g.cell];
   c.beginPath();
-  for (let i = 0; i <= g.cells; i++) {
-    c.moveTo(g.left + i * g.cell, g.top);
-    c.lineTo(g.left + i * g.cell, g.top + side);
-    c.moveTo(g.left, g.top + i * g.cell);
-    c.lineTo(g.left + side, g.top + i * g.cell);
+  for (let i = 0; i <= 2 * g.half; i++) {
+    c.moveTo(left + i * g.cell, top);
+    c.lineTo(left + i * g.cell, top + side);
+    c.moveTo(left, top + i * g.cell);
+    c.lineTo(left + side, top + i * g.cell);
   }
   c.strokeStyle = "rgba(255,243,220,0.3)";
   c.lineWidth = Math.max(1, g.cell / 40);

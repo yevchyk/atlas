@@ -317,7 +317,13 @@ describe.skipIf(!hasTestDatabase)("castle routes over HTTP (needs TEST_DATABASE_
         "mine",
         "name",
         "ownerName",
+        "yard",
       ]);
+      // The first yard, 80 metres wide, lies around the public point and tells nothing more.
+      const corners = mine?.yard as Array<[number, number]>;
+      for (const [lng, lat] of corners) {
+        expect(distanceMeters({ lat, lng }, stored)).toBeCloseTo(Math.hypot(40, 40), 0);
+      }
       expect(mine?.ownerName).toBe("Я");
 
       // The point shown is not where the owner stood, nor the centre of the cell they stood in.

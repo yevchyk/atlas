@@ -13,7 +13,7 @@ const drawings = new Map<string, { base: string; drawing: Drawing }>();
 
 /** The fort a drawing was made on: after a siege or on another device it is another one. */
 const baseOf = (fort: FortView): string =>
-  JSON.stringify([fort.castle, fort.townHall, fort.pieces, fort.garrison, fort.doctrine]);
+  JSON.stringify([fort.castle, fort.masonry, fort.pieces, fort.garrison, fort.doctrine]);
 
 export const keepDrawing = (fort: FortView, drawing: Drawing): void => {
   drawings.set(fort.castleId, { base: baseOf(fort), drawing });

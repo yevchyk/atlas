@@ -106,7 +106,17 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("castles (needs TEST_DA
     const near = await castlesNear(db.pool, viewer, schaan, 3000);
     expect(near.length).toBeGreaterThan(0);
     for (const castle of near) {
-      expect(Object.keys(castle).sort()).toEqual(["distance", "faction", "id", "lat", "lng", "mine", "ownerName"]);
+      expect(Object.keys(castle).sort()).toEqual([
+        "distance",
+        "faction",
+        "id",
+        "lat",
+        "lng",
+        "mine",
+        "name",
+        "ownerName",
+        "yard",
+      ]);
       expect(castle.mine).toBe(false);
     }
     expect(near.map((c) => c.distance)).toEqual([...near.map((c) => c.distance)].sort((a, b) => a - b));

@@ -2,6 +2,8 @@ import {
   type Army,
   addToArmy,
   type BattleFormatId,
+  type CastleSide,
+  castleSides,
   enemyOfWorth,
   type FieldMap,
   type FieldScenario,
@@ -28,7 +30,7 @@ import {
   solid,
   wallReach,
 } from "./grid";
-import { approach } from "./ground";
+import { approaches, type SideWay } from "./ground";
 import { clamp, distance, div, type Point } from "./math";
 import type { StructureSetup } from "./setup";
 import type { FieldSide } from "./types";
@@ -44,8 +46,16 @@ export const fortProblemWords: Record<FortProblem, string> = {
   taken: "Два укріплення на одному місці.",
   water: "На воді не збудуєш.",
   house: "Тут уже стоїть будинок, він і є стіною.",
-  "too-many": "Забагато укріплень для такої ратуші.",
+  "too-many": "Забагато укріплень для такого двору.",
   shape: "Такого укріплення не буває.",
+};
+
+/** Where the enemy comes from, in words. */
+export const fromSide: Record<CastleSide, string> = {
+  north: "з півночі",
+  east: "зі сходу",
+  south: "з півдня",
+  west: "із заходу",
 };
 
 /** The keep stands at the castle's place, or at the nearest open ground large enough for it. */
@@ -74,21 +84,61 @@ function keepSpot(map: Omit<FieldMap, "zones">, spot: Point, rules: FortRules): 
   return nearestFree(grid, wish, yard, 60);
 }
 
+/** Where somebody's castle stands and how it can be reached from every side. */
+export interface CastleGround {
+  castle: Point & { size: number };
+  /** The side an army gets here from most easily: the horde takes it. Its zones are the usual ones. */
+  side: CastleSide;
+  zones: FieldMap["zones"];
+  ways: Record<CastleSide, SideWay>;
+  /** Where both armies line up when the besieger comes from a side; nothing where nobody can stand. */
+  fronts: Partial<Record<CastleSide, FieldMap["zones"]>>;
+}
+
 /** Where the keep stands and where both sides of a siege line up. Null when no castle can stand on this field. */
-export function castleGround(
-  map: Omit<FieldMap, "zones">,
-  spot: Point,
-  rules: FortRules,
-): { castle: Point & { size: number }; zones: FieldMap["zones"] } | null {
+export function castleGround(map: Omit<FieldMap, "zones">, spot: Point, rules: FortRules): CastleGround | null {
   const keep = keepSpot(map, spot, rules);
+  if (!keep) return null;
   // Room between the widest wall and those who only line up; a keep in the very middle of a field must have it too.
-  const attacker = keep && approach(map, keep, div(rules.cells * rules.step, 2) + 1500);
-  if (!keep || !attacker) return null;
+  const all = approaches(map, keep, div(rules.cells * rules.step, 2) + 1500);
+  const byFoot = all.filter((a) => a.way === "land" || a.way === "bridge");
+  const [best] = byFoot.sort((a, b) => b.score - a.score);
+  if (!best?.zone) return null;
   const reach = Math.max(3300, div(rules.keep, 2) + 200);
+  const zonesOf = (attacker: FieldMap["zones"]["attacker"]): FieldMap["zones"] => ({
+    attacker,
+    defender: { x: keep.x, y: keep.y, w: reach, h: reach, facing: (attacker.facing + 8) % 16 },
+  });
   return {
     castle: { x: keep.x, y: keep.y, size: rules.keep },
-    zones: { attacker, defender: { x: keep.x, y: keep.y, w: reach, h: reach, facing: (attacker.facing + 8) % 16 } },
+    side: best.side,
+    zones: zonesOf(best.zone),
+    ways: Object.fromEntries(all.map((a) => [a.side, a.way])) as CastleGround["ways"],
+    fronts: Object.fromEntries(all.flatMap((a) => (a.zone ? [[a.side, zonesOf(a.zone)]] : []))),
   };
+}
+
+/** Where those who walk line up: the walls have to stop them from each of these places. The usual one comes first. */
+export function walkersFrom({ side, ways, fronts }: Pick<CastleGround, "side" | "ways" | "fronts">): Point[] {
+  const open = castleSides.filter((s) => ways[s] === "land" || ways[s] === "bridge");
+  return [side, ...open.filter((s) => s !== side)].flatMap((s) => fronts[s]?.attacker ?? []);
+}
+
+/** Traits of those whom no river stops. */
+const crossing: readonly string[] = ["flies", "swims"];
+export const crossesWater = ({ traits }: Pick<Troop, "traits">): boolean => traits.some((t) => crossing.includes(t));
+
+/** Whether an army may come from a side: over the water, only when enough of its squads fly or swim. */
+export function mayCome(
+  way: SideWay,
+  squads: ReadonlyArray<{ troop: string }>,
+  troops: Record<string, Troop>,
+  rules: FortRules,
+): boolean {
+  if (way === "land" || way === "bridge") return true;
+  if (way !== "water") return false;
+  const able = squads.filter(({ troop }) => troops[troop] && crossesWater(troops[troop])).length;
+  return able > 0 && able * 100 >= squads.length * rules.siege.crossShare;
 }
 
 const corner = (keep: Point, rules: FortRules, x: number, y: number): Point => ({
@@ -120,34 +170,69 @@ const middleOf = (piece: FortPiece, keep: Point, rules: FortRules): Point => {
   return b ? { x: div(a.x + b.x, 2), y: div(a.y + b.y, 2) } : a;
 };
 
-/** Whether one piece may stand where it is, whatever else there is. Null means yes. */
-export function pieceProblem(grid: FieldGrid, piece: FortPiece, keep: Point, rules: FortRules): FortProblem | null {
+/** The yard at a level of its building: from which line of the square of cells to which. */
+export function yardOf(rules: FortRules, level: number): { low: number; high: number } {
+  const half = div(fortLimits(rules, level).yard, 2);
+  const middle = div(rules.cells, 2);
+  return { low: middle - half, high: middle + half };
+}
+
+/** The side of the castle a piece stands on. */
+export function sideOfPiece({ kind, x, y, dir }: FortPiece, rules: FortRules): CastleSide {
+  // From the keep to the middle of the piece, in halves of a cell.
+  const wall = isWall(kind);
+  const east = 2 * x + (wall && dir === "v" ? 0 : 1) - rules.cells;
+  const south = 2 * y + (wall && dir === "h" ? 0 : 1) - rules.cells;
+  if (Math.abs(east) > Math.abs(south)) return east < 0 ? "west" : "east";
+  return south < 0 ? "north" : "south";
+}
+
+/** Whether one piece may stand where it is in a yard of this level, whatever else there is. Null means yes. */
+export function pieceProblem(
+  grid: FieldGrid,
+  piece: FortPiece,
+  keep: Point,
+  rules: FortRules,
+  level: number,
+): FortProblem | null {
   const { kind, x, y, dir } = piece;
   const wall = isWall(kind);
   if (wall !== (dir !== undefined)) return "shape";
-  const last = rules.cells - 1;
-  if (x > (wall && dir === "v" ? rules.cells : last) || y > (wall && dir === "h" ? rules.cells : last))
-    return "outside";
+  const { low, high } = yardOf(rules, level);
+  const [lastX, lastY] = [wall && dir === "v" ? high : high - 1, wall && dir === "h" ? high : high - 1];
+  if (x < low || y < low || x > lastX || y > lastY) return "outside";
   const at = middleOf(piece, keep, rules);
   const reach = div(rules.keep, 2) + (wall ? 200 : 400);
   if (Math.abs(at.x - keep.x) < reach && Math.abs(at.y - keep.y) < reach) return "keep";
   if (at.x < 0 || at.y < 0 || at.x >= grid.map.size || at.y >= grid.map.size) return "outside";
+  // A house is a wall already, and so is water. One that takes only a part of the line leaves a gap beside it.
   const under = grid.ground[cellAt(grid, at)];
-  if (under === ground.water) return "water";
-  // A house is a wall already.
-  if (under === ground.building) return "house";
-  return null;
+  if (under !== ground.water && under !== ground.building) return null;
+  if (wall && !lineShut(grid, pieceOnField(piece, keep, rules))) return null;
+  return under === ground.water ? "water" : "house";
+}
+
+/** Whether houses and water stand along the whole of a line. */
+function lineShut(grid: FieldGrid, { a, b = a }: StructureSetup): boolean {
+  const steps = div(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)), div(cellSize, 2));
+  return Array.from({ length: steps + 1 }, (_, i) => ({
+    x: a.x + div((b.x - a.x) * i, steps),
+    y: a.y + div((b.y - a.y) * i, steps),
+  })).every((p) => {
+    const under = grid.ground[cellAt(grid, p)];
+    return under === ground.water || under === ground.building;
+  });
 }
 
 /**
- * Whether the keep is walled in: nobody gets to it from where the enemy lines up without breaking something.
+ * Whether the keep is walled in: nobody gets to it from where the enemy may line up without breaking something.
  * Houses and water are as good as a wall, a gate is a wall for a stranger.
  */
 export function walledIn(
   grid: FieldGrid,
   pieces: readonly FortPiece[],
   keep: Point,
-  enemy: Point,
+  enemies: readonly Point[],
   rules: FortRules,
 ): boolean {
   const { n } = grid;
@@ -159,11 +244,12 @@ export function walledIn(
       });
     }
   }
-  const from = nearestFree(grid, enemy, (c) => !solid(grid, c));
-  if (!from) return true;
   // Right at the foot of the keep: a wall may stand only a little further away.
   const foot = div(rules.keep, 2) + wallReach;
-  const way = [cellAt(grid, from)];
+  const way = enemies.flatMap((enemy) => {
+    const from = nearestFree(grid, enemy, (c) => !solid(grid, c));
+    return from ? [cellAt(grid, from)] : [];
+  });
   for (let i = 0; i < way.length; i++) {
     const c = way[i] as number;
     const at = cellMiddle(grid, c);
@@ -198,13 +284,13 @@ export function fortProblem(
   pieces: readonly FortPiece[],
   keep: Point,
   rules: FortRules,
-  townHall: number,
+  level: number,
 ): { piece: FortPiece | null; problem: FortProblem } | null {
-  const limits = fortLimits(rules, townHall);
+  const limits = fortLimits(rules, level);
   const seen = new Set<string>();
   const count: Partial<Record<FortPiece["kind"], number>> = {};
   for (const piece of pieces) {
-    const problem = pieceProblem(grid, piece, keep, rules);
+    const problem = pieceProblem(grid, piece, keep, rules, level);
     if (problem) return { piece, problem };
     const key = pieceKey(piece);
     if (seen.has(key)) return { piece, problem: "taken" };
@@ -216,43 +302,58 @@ export function fortProblem(
 }
 
 /**
- * A ready fort: a wall around the keep with a gate towards the enemy, towers at its corners. What the limits
- * do not allow stays open on the far side. Lines that houses already block are left to the houses.
+ * A ready fort: a wall around the keep with a gate towards the enemy, towers at its corners, whichever of the sides
+ * they come from. `enemies` are the places where they line up, the usual one first. What the limits do not allow
+ * stays open in one stretch, where it is the longest way for all of them. Lines that houses already block are left to
+ * the houses.
  */
 export function readyFort(
   grid: FieldGrid,
   keep: Point,
-  attackers: Point,
+  enemies: readonly Point[],
   rules: FortRules,
-  townHall: number,
+  level: number,
 ): FortPiece[] {
-  const limits = fortLimits(rules, townHall);
+  const limits = fortLimits(rules, level);
   const half = div(rules.cells, 2);
-  const ring = Math.min(limits.ring, half);
+  const ring = Math.min(limits.ring, div(limits.yard, 2));
   const [low, high] = [half - ring, half + ring];
-  const lines: FortPiece[] = [];
-  for (let i = low; i < high; i++) {
-    lines.push({ kind: "fence", x: i, y: low, dir: "h" }, { kind: "fence", x: i, y: high, dir: "h" });
-    lines.push({ kind: "fence", x: low, y: i, dir: "v" }, { kind: "fence", x: high, y: i, dir: "v" });
-  }
-  const far = (p: FortPiece) => distance(middleOf(p, keep, rules), attackers);
-  const nearest = (a: FortPiece, b: FortPiece) => far(a) - far(b) || a.x - b.x || a.y - b.y;
-  const free = lines.filter((p) => pieceProblem(grid, p, keep, rules) === null).sort(nearest);
+  const fits = (p: FortPiece) => pieceProblem(grid, p, keep, rules, level) === null;
+  const [usual = keep] = enemies;
+  const from = (enemy: Point) => (p: FortPiece) => distance(middleOf(p, keep, rules), enemy);
+  const nearest = (enemy: Point) => (a: FortPiece, b: FortPiece) =>
+    from(enemy)(a) - from(enemy)(b) || a.x - b.x || a.y - b.y;
+  // Round the keep, one line after another.
+  const steps = Array.from({ length: 2 * ring }, (_, i) => i);
+  const free = [
+    ...steps.map((i): FortPiece => ({ kind: "fence", x: low + i, y: low, dir: "h" })),
+    ...steps.map((i): FortPiece => ({ kind: "fence", x: high, y: low + i, dir: "v" })),
+    ...steps.map((i): FortPiece => ({ kind: "fence", x: high - 1 - i, y: high, dir: "h" })),
+    ...steps.map((i): FortPiece => ({ kind: "fence", x: low, y: high - 1 - i, dir: "v" })),
+  ].filter(fits);
   // Gates where the wall is closest to the enemy, and the second one as far from the first as can be.
-  const gates: FortPiece[] = [];
-  const first = free[0];
-  if (first && limits.gate > 0) gates.push(first);
-  if (first && limits.gate > 1) gates.push(free.at(-1) as FortPiece);
-  const walls = free.filter((p) => !gates.includes(p)).slice(0, limits.fence);
+  const [first, ...rest] = [...free].sort(nearest(usual));
+  const gates = [first, limits.gate > 1 ? rest.at(-1) : undefined].filter((p) => p !== undefined);
+  const walls = leaveOpen(
+    free,
+    gates,
+    Math.max(0, free.length - gates.length - limits.fence),
+    (p) => Math.min(...enemies.map((enemy) => from(enemy)(p))),
+    from(usual),
+  );
 
   const towers: FortPiece[] = [];
+  /** The first one stands towards the enemy, each next one as far from its like as it can: they cover one another. */
   const put = (kind: "archer-tower" | "cannon" | "trap", spots: Array<[number, number]>, most: number) => {
-    const able = spots
-      .map(([x, y]): FortPiece => ({ kind, x, y }))
-      .filter((p) => pieceProblem(grid, p, keep, rules) === null)
-      .filter((p) => !towers.some((t) => t.x === p.x && t.y === p.y))
-      .sort(nearest);
-    towers.push(...able.slice(0, most));
+    const able = spots.map(([x, y]): FortPiece => ({ kind, x, y })).filter(fits);
+    for (let i = 0; i < most; i++) {
+      const like = towers.filter((t) => t.kind === kind);
+      const apart = (p: FortPiece) => Math.min(...like.map((t) => (t.x - p.x) ** 2 + (t.y - p.y) ** 2));
+      const [next] = able
+        .filter((p) => !towers.some((t) => t.x === p.x && t.y === p.y))
+        .sort((a, b) => (like.length > 0 ? apart(b) - apart(a) : 0) || nearest(usual)(a, b));
+      if (next) towers.push(next);
+    }
   };
   const inner: Array<[number, number]> = [];
   const outer: Array<[number, number]> = [];
@@ -271,6 +372,29 @@ export function readyFort(
   put("cannon", inner, limits.cannon);
   put("trap", outer, limits.trap);
   return [...gates.map((g): FortPiece => ({ ...g, kind: "gate" })), ...walls, ...towers];
+}
+
+/** The ring without its gates and without `gap` pieces in a row: those that are the furthest from everybody. */
+function leaveOpen(
+  ring: readonly FortPiece[],
+  gates: readonly FortPiece[],
+  gap: number,
+  far: (p: FortPiece) => number,
+  farFromUsual: (p: FortPiece) => number,
+): FortPiece[] {
+  const n = ring.length;
+  let best: { open: Set<FortPiece>; score: number; second: number } | null = null;
+  for (let start = 0; start < n && gap > 0; start++) {
+    const open = new Set<FortPiece>();
+    for (let i = 0; i < n && open.size < gap; i++) {
+      const piece = ring[(start + i) % n] as FortPiece;
+      if (!gates.includes(piece)) open.add(piece);
+    }
+    const sumOf = (of: (p: FortPiece) => number) => [...open].reduce((sum, p) => sum + of(p), 0);
+    const [score, second] = [sumOf(far), sumOf(farFromUsual)];
+    if (!best || score > best.score || (score === best.score && second > best.second)) best = { open, score, second };
+  }
+  return ring.filter((p) => !gates.includes(p) && !best?.open.has(p));
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -344,18 +468,28 @@ export function redrawFort(
 /** The last entry holds for all higher levels. */
 const levelled = <T>(list: readonly T[], level: number): T => list[Math.min(list.length, Math.max(1, level)) - 1] as T;
 
-/** Townsfolk who take up arms, by nation and town hall. They cost nothing and never join anybody's army. */
+/** Sides of a castle that water shuts, apart from the one the enemy comes from: nobody has to stand guard there. */
+export const shutByWater = (ways: CastleGround["ways"], from: CastleSide | null = null): number =>
+  castleSides.filter((side) => side !== from && (ways[side] === "water" || ways[side] === "river")).length;
+
+/**
+ * Townsfolk who take up arms, by nation and town hall. They cost nothing and never join anybody's army. Those who
+ * would guard the sides that water has shut stand with the others.
+ */
 export function militiaOf(
   nation: PlayerNation,
   townHall: number,
   rules: FortRules,
   troops: Record<string, Troop>,
+  shut: number,
 ): OwnSquads {
-  const { militia, militiaSquads, militiaShare } = rules.garrison;
-  return (militia[nation] ?? []).slice(0, levelled(militiaSquads, townHall)).map((troop) => ({
-    troop,
-    count: Math.max(1, Math.round(((troops[troop]?.count ?? 1) * militiaShare) / 100)),
-  }));
+  const { militia, militiaSquads, militiaShare, waterSquads } = rules.garrison;
+  const kinds = militia[nation] ?? [];
+  if (kinds.length === 0) return [];
+  return Array.from({ length: levelled(militiaSquads, townHall) + shut * waterSquads }, (_, i) => {
+    const troop = kinds[i % kinds.length] as string;
+    return { troop, count: Math.max(1, Math.round(((troops[troop]?.count ?? 1) * militiaShare) / 100)) };
+  });
 }
 
 /** The defenders: a castellan leads, the militia is marked as nobody's own. */
@@ -377,6 +511,7 @@ export interface Stronghold {
   castle: Point & { size: number };
   /** Level of the town hall: the keep on the field looks like it. */
   townHall: number;
+  /** Where both armies line up: the besieger has come from one of the sides. */
   zones: FieldMap["zones"];
   pieces: readonly FortPiece[];
   garrison: OwnSquads;

@@ -16,6 +16,7 @@ import type {
   NightPlan,
   NightReplay,
   NightView,
+  SiegeAttack,
 } from "@atlas/battle/field";
 import type { Army, ArmyView, FieldMap, Guard, NoteView, PlayerNation, WalletChanges, WildView } from "@atlas/shared";
 import { api } from "../../api";
@@ -54,7 +55,7 @@ export const server = {
   attackLair: async (id: string, attack: LairAttack) =>
     (await post<Battle>(`/field/lairs/${encodeURIComponent(id)}`, attack)).battle,
   castle: async (id: string) => (await api<{ castle: CastlePreview }>(`/field/castles/${id}`)).castle,
-  besiege: async (id: string, attack: LairAttack) => (await post<Battle>(`/field/castles/${id}`, attack)).battle,
+  besiege: async (id: string, attack: SiegeAttack) => (await post<Battle>(`/field/castles/${id}`, attack)).battle,
   duel: async (id: string) => (await api<{ duel: DuelPreview }>(`/field/castles/${id}/duel`)).duel,
   challenge: async (id: string, attack: LairAttack) => (await post<Battle>(`/field/castles/${id}/duel`, attack)).battle,
   guards: async () => (await api<{ guards: Array<{ sight: string; guard: Guard | null }> }>("/guards")).guards,

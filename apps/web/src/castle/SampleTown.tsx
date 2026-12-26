@@ -35,9 +35,17 @@ const speed = 60;
 const longest = 40;
 
 const starts = {
-  hamlet: { "town-hall": 1 },
-  town: { "town-hall": 2, storage: 1, market: 1, infirmary: 1 },
-  city: { "town-hall": 3, storage: 3, market: 3, infirmary: 2, "grove-dwelling-1": 2, "iron-workshop-1": 2 },
+  hamlet: { "town-hall": 1, masonry: 1 },
+  town: { "town-hall": 2, masonry: 2, storage: 1, market: 1, infirmary: 1 },
+  city: {
+    "town-hall": 3,
+    masonry: 3,
+    storage: 3,
+    market: 3,
+    infirmary: 2,
+    "grove-dwelling-1": 2,
+    "iron-workshop-1": 2,
+  },
 } as const satisfies Record<string, Record<string, number>>;
 export type SampleStart = keyof typeof starts;
 export const startNames: Record<SampleStart, string> = { hamlet: "Селище", town: "Містечко", city: "Місто" };

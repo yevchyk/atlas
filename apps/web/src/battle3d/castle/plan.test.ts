@@ -1,4 +1,4 @@
-import { castleGround, type FortView, readyFort } from "@atlas/battle/field";
+import { castleGround, type FortView, readyFort, walkersFrom } from "@atlas/battle/field";
 import { type FortPiece, fieldMapSchema, fortRulesSchema } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import mapJson from "../../../../../content/battle/fields/basiv-kut.json";
@@ -13,10 +13,10 @@ if (!yard) throw new Error("no ground");
 const fort = {
   map: { ...map, zones: yard.zones },
   castle: yard.castle,
-  townHall: 1,
+  masonry: 1,
 } as FortView;
 const ground = groundOf(fort);
-const ready = readyFort(ground, yard.castle, yard.zones.attacker, rules, 1);
+const ready = readyFort(ground, yard.castle, walkersFrom(yard), rules, 1);
 const place = { ground, fort, rules };
 
 describe("drawing a fort with a finger", () => {
@@ -125,11 +125,13 @@ describe("drawing a fort with a finger", () => {
     expect(anyAt(pieces, { x: 8.5, y: 8.5 }, rules)).toBe(undefined);
   });
 
-  it("tells why a piece cannot stand and which town hall helps", () => {
+  it("tells why a piece cannot stand and which masonry helps", () => {
     expect(whyNot("house", "fence", 1, rules)).toBe("Тут уже стоїть будинок, він і є стіною.");
-    expect(whyNot("too-many", "cannon", 1, rules)).toBe("Для цього потрібна ратуша рівня 2.");
+    expect(whyNot("too-many", "cannon", 1, rules)).toBe("Для цього потрібна Мулярня рівня 2.");
     const [now, next] = [rules.limits[0]?.fence, rules.limits[1]?.fence];
-    expect(whyNot("too-many", "fence", 1, rules)).toBe(`Усі ${now} вже стоять. Ратуша рівня 2 дасть ${next}.`);
+    expect(whyNot("too-many", "fence", 1, rules)).toBe(`Усі ${now} вже стоять. Мулярня рівня 2 дасть ${next}.`);
+    expect(whyNot("outside", "fence", 1, rules)).toContain("Мулярня рівня 2");
+    expect(whyNot("outside", "fence", 3, rules)).not.toContain("Мулярня");
     expect(whyNot("too-many", "fence", rules.limits.length, rules)).toContain("лопатою");
   });
 
@@ -153,7 +155,7 @@ describe("the ends of a wall", () => {
       trees: [],
       ...more,
     };
-    const own = { map: { ...open, zones: yard.zones }, castle: yard.castle, townHall: 1 } as FortView;
+    const own = { map: { ...open, zones: yard.zones }, castle: yard.castle, masonry: 1 } as FortView;
     return { ground: groundOf(own), fort: own, rules };
   };
   const line = (x: number, y: number, dir: "h" | "v", n: number): FortPiece[] =>

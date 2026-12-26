@@ -1,8 +1,10 @@
+import type { SiteGround } from "@atlas/battle/field";
 import type { ArmyView, CastleSitesView, LatLng, PlayerNation } from "@atlas/shared";
 import { distanceMeters } from "@atlas/shared";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import rules from "../../../../content/castle/rules.json";
 import { ApiError, api } from "../api";
+import { besiegedFrom } from "../battle3d/castle/sides";
 import { Icon } from "../battle3d/icons";
 import { tellWhere } from "../location/report";
 import { getPosition, type PlayerPosition, subscribePosition } from "../location/store";
@@ -71,6 +73,8 @@ export function PlaceCastle({
   const [plan, setPlan] = useState<Plan | null>(null);
   const [at, setAt] = useState(0);
   const [names, setNames] = useState<readonly SiteName[]>([]);
+  /** From where a castle at each of the places could be besieged, as far as it has been asked. */
+  const [grounds, setGrounds] = useState<ReadonlyMap<LatLng, SiteGround["ways"] | "unknown">>(new Map());
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -104,6 +108,23 @@ export function PlaceCastle({
     if (nation && known) void ask();
   }, [nation, known, ask]);
 
+  // The streets around a place are measured when it is looked at; without an answer the choice is still free.
+  const looked = plan?.sites[at];
+  useEffect(() => {
+    if (!plan || !looked) return;
+    let gone = false;
+    const { from } = plan;
+    const query = `lat=${from.lat}&lng=${from.lng}&siteLat=${looked.lat}&siteLng=${looked.lng}`;
+    const learn = (ways: SiteGround["ways"] | "unknown") => gone || setGrounds((all) => new Map(all).set(looked, ways));
+    api<SiteGround>(`/field/site?${query}`).then(
+      ({ ways }) => learn(ways),
+      () => learn("unknown"),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [plan, looked]);
+
   // The map shows the places over the card, however many lines there are in it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the words in the card make it higher
   useLayoutEffect(() => {
@@ -115,7 +136,7 @@ export function PlaceCastle({
     setRoom((was) =>
       was && Math.abs(was.bottom - bottom) + Math.abs(was.right - right) < 36 ? was : { bottom, right },
     );
-  }, [plan, names, said]);
+  }, [plan, names, said, grounds]);
 
   const turn = (by: number) => {
     if (!plan) return;
@@ -182,6 +203,7 @@ export function PlaceCastle({
     );
   }
   const name = names[at];
+  const ways = grounds.get(site);
   return (
     <>
       <Suspense fallback={null}>
@@ -231,6 +253,9 @@ export function PlaceCastle({
             <Icon name="back" />
           </button>
         </header>
+        {ways !== "unknown" && (
+          <p className="sites-ways">{ways === undefined ? "Дивимось, звідки сюди підступити…" : besiegedFrom(ways)}</p>
+        )}
         <p>
           {moving
             ? "Будинки, бійці й золото переїдуть із тобою. Мури розберуть, їхня ціна вернеться."

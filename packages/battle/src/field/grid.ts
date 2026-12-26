@@ -129,7 +129,35 @@ export function prepareField(map: FieldMap): FieldGrid {
   return g;
 }
 
-/** Closed yards and other places nobody can walk out of: everything except the largest open piece. */
+/** An army needs this share of its zone to be open ground, percent. */
+export const LEAST_OPEN = 35;
+
+/**
+ * The piece of ground where the attackers line up: the largest one, or the far bank of a river when nearly all of
+ * their zone lies there.
+ */
+function bankOf(g: FieldGrid, piece: Int32Array, largest: number): number {
+  const { x, y, w, h } = g.map.zones.attacker;
+  const cells = new Map<number, number>();
+  let all = 0;
+  for (let py = y - h; py < y + h; py += cellSize) {
+    for (let px = x - w; px < x + w; px += cellSize) {
+      all++;
+      if (px < 0 || py < 0 || px >= g.map.size || py >= g.map.size) continue;
+      const at = piece[cellAt(g, { x: px, y: py })] as number;
+      if (at > 0) cells.set(at, (cells.get(at) ?? 0) + 1);
+    }
+  }
+  const enough = (p: number) => (cells.get(p) ?? 0) * 100 >= all * LEAST_OPEN;
+  if (all === 0 || enough(largest)) return largest;
+  const [most] = [...cells].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  return most && enough(most[0]) ? most[0] : largest;
+}
+
+/**
+ * Closed yards and other places nobody can walk out of: everything except the largest open piece, and the far bank
+ * when an army stands there.
+ */
 function pockets(g: FieldGrid): Uint8Array {
   const { n } = g;
   const open = (c: number) => g.ground[c] !== ground.water && g.ground[c] !== ground.building;
@@ -140,30 +168,49 @@ function pockets(g: FieldGrid): Uint8Array {
   for (let start = 0; start < n * n; start++) {
     if (piece[start] !== 0 || !open(start)) continue;
     count++;
-    let size = 0;
-    const queue = [start];
-    piece[start] = count;
-    while (queue.length > 0) {
-      const c = queue.pop() as number;
-      size++;
-      const x = c % n;
-      for (const [at, ok] of [
-        [c - 1, x > 0],
-        [c + 1, x < n - 1],
-        [c - n, c >= n],
-        [c + n, c < n * (n - 1)],
-      ] as const) {
-        if (!ok || piece[at] !== 0 || !open(at)) continue;
-        piece[at] = count;
-        queue.push(at);
-      }
-    }
+    const size = spread(
+      n,
+      [start],
+      (c) => piece[c] === 0 && open(c),
+      (c) => {
+        piece[c] = count;
+      },
+    );
     if (size > most) {
       most = size;
       largest = count;
     }
   }
-  return Uint8Array.from(piece, (p) => (p === largest ? 0 : 1));
+  const bank = bankOf(g, piece, largest);
+  return Uint8Array.from(piece, (p) => (p === largest || p === bank ? 0 : 1));
+}
+
+/** Goes from square to square, never across a corner, wherever `free` lets it; answers how many it has been to. */
+export function spread(
+  n: number,
+  from: readonly number[],
+  free: (cell: number) => boolean,
+  visit: (cell: number) => void,
+): number {
+  const queue = [...from];
+  for (const c of from) visit(c);
+  let size = 0;
+  while (queue.length > 0) {
+    const c = queue.pop() as number;
+    size++;
+    const x = c % n;
+    for (const [at, inside] of [
+      [c - 1, x > 0],
+      [c + 1, x < n - 1],
+      [c - n, c >= n],
+      [c + n, c < n * (n - 1)],
+    ] as const) {
+      if (!inside || !free(at)) continue;
+      visit(at);
+      queue.push(at);
+    }
+  }
+  return size;
 }
 
 export const around: ReadonlyArray<readonly [number, number]> = [

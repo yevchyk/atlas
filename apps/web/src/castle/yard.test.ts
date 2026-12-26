@@ -109,7 +109,15 @@ describe("the yard of a castle", () => {
   });
 
   it("names what every level gives", () => {
-    for (const id of ["town-hall", "storage", "market", "infirmary", "grove-dwelling-1", "iron-workshop-1"]) {
+    for (const id of [
+      "town-hall",
+      "storage",
+      "market",
+      "infirmary",
+      "masonry",
+      "grove-dwelling-1",
+      "iron-workshop-1",
+    ]) {
       expect(givesAt(id, 1), id).toBeTruthy();
       expect(givesAt(id, 2), id).toBeTruthy();
     }

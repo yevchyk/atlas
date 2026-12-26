@@ -1,18 +1,23 @@
 import type {
   Army,
   BattleFormatId,
+  CastleSide,
   DuelScore,
   FieldMap,
   FieldScenario,
   FortPiece,
   Guard,
+  LngLat,
   PlayerNation,
   ResourceId,
   SpellId,
   SquadBand,
+  StructureKind,
 } from "@atlas/shared";
 import type { StrategyId } from "../strategies";
 import type { FieldFrame } from "./film";
+import type { CastleGround } from "./fort";
+import type { SideWay } from "./ground";
 import type { FieldStage } from "./scenario";
 import type { FieldEvent, FieldSide } from "./types";
 import type { FieldView } from "./watch";
@@ -71,14 +76,16 @@ export type FieldScenarioSquads = FieldScenario["attacker"]["squads"];
 /** Squads with a name of their own as they stand on the field, with everything they have learned. */
 export type NamedSquads = Array<{ troop: string; count: number; band: SquadBand }>;
 
-/** GET /field/fort: the ground around the player's castle and what stands on it. */
-export interface FortView {
+/** GET /field/fort: the ground around the player's castle, the ways to it and what stands on it. */
+export interface FortView extends Pick<CastleGround, "side" | "ways" | "fronts"> {
   castleId: string;
   owner: string;
   nation: PlayerNation;
   map: FieldMap;
   castle: { x: number; y: number; size: number };
   townHall: number;
+  /** Level of the building that gives the yard and says how much may stand in it. */
+  masonry: number;
   pieces: FortPiece[];
   /** A sensible fort for this ground, for those who do not want to draw. */
   ready: FortPiece[];
@@ -167,11 +174,44 @@ export interface NightReplay {
   seed: number;
 }
 
+/** GET /field/yard: the player's own fort on the map of the city. */
+export interface YardOnMap {
+  lines: Array<{ kind: StructureKind; line: LngLat[] }>;
+  points: Array<{ kind: StructureKind; at: LngLat }>;
+}
+
+/** GET /field/site: how a castle could be reached if it stood at one of the offered places; null: no room for a yard. */
+export interface SiteGround {
+  ways: Record<CastleSide, SideWay> | null;
+}
+
+/** One side of somebody's castle: how to get there, and what stands on it. */
+export interface SidePreview {
+  side: CastleSide;
+  way: SideWay;
+  walls: number;
+  gates: number;
+  moats: number;
+  towers: number;
+  /** Who meets an army that comes from here. */
+  worth: number;
+}
+
+/** POST /field/castles/:id: the army and the side it comes from; the easiest one when none is named. */
+export interface SiegeAttack extends LairAttack {
+  side?: CastleSide;
+}
+
 /** GET /field/castles/:id: somebody's castle as a scout sees it. Traps and the garrison's squads stay hidden. */
 export interface CastlePreview {
   id: string;
   owner: string;
   format: BattleFormatId;
+  /** How wide the yard is, metres. */
+  yard: number;
+  /** The side an army gets to most easily. */
+  side: CastleSide;
+  sides: SidePreview[];
   walls: number;
   towers: number;
   /** Rounded: a scout counts fires, not heads. */

@@ -17,6 +17,7 @@ import {
 import { isBesieged } from "../battles/service";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
+import { loadFieldContent } from "../field/content";
 import { presenceProblem } from "../location/presence";
 import { forbiddenZonesAt, placeInCell } from "../world/forbidden";
 import { loadForbiddenConfig } from "../world/forbidden-config";
@@ -24,6 +25,7 @@ import { grantStartingBuildings } from "./buildings";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
 import { nameOf } from "./names";
+import { yardCorners, yardMetres } from "./yard";
 
 export { CastleError } from "./errors";
 
@@ -296,6 +298,7 @@ export async function relocateCastle(
       [current.id, cell, center.lng, center.lat, shown.lng, shown.lat, new Date(now), new Date(current.placedAt)],
     );
     if (rowCount === 0) throw new CastleError("relocate_cooldown", "Замок переносять рідко. Ще не час.");
+    await client.query("UPDATE castle_forts SET keep = NULL WHERE castle_id = $1", [current.id]);
   });
   return (await getCastle(pool, playerId)) as CastleView;
 }
@@ -317,15 +320,21 @@ export async function castlesNear(
     lat: number;
     lng: number;
     distance: number;
+    masonry: number;
+    keep: (LatLng & { turn: number }) | null;
   }>(
     `WITH pt AS (SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography AS g)
      SELECT c.id, c.name, c.owner_id, p.name AS owner_name, c.faction,
             ST_Y(c.public_location) AS lat, ST_X(c.public_location) AS lng,
-            ST_Distance(c.public_location::geography, pt.g) AS distance
-     FROM castles c JOIN players p ON p.id = c.owner_id, pt
+            ST_Distance(c.public_location::geography, pt.g) AS distance, f.keep,
+            GREATEST(1,
+              (SELECT level FROM castle_buildings b WHERE b.castle_id = c.id AND b.building = $5),
+              (SELECT max(level) FROM castle_construction b
+               WHERE b.castle_id = c.id AND b.building = $5 AND b.finishes_at <= $6)) AS masonry
+     FROM pt, castles c JOIN players p ON p.id = c.owner_id LEFT JOIN castle_forts f ON f.castle_id = c.id
      WHERE ST_DWithin(c.public_location::geography, pt.g, $3)
      ORDER BY distance LIMIT $4`,
-    [point.lng, point.lat, radiusMeters, limit],
+    [point.lng, point.lat, radiusMeters, limit, loadFieldContent().fort.building, new Date(gameNow())],
   );
   return rows.map((row) => ({
     id: row.id,
@@ -336,5 +345,6 @@ export async function castlesNear(
     lng: row.lng,
     distance: Math.round(row.distance),
     mine: row.owner_id === playerId,
+    yard: yardCorners(yardMetres(row.masonry), row.keep ?? row),
   }));
 }

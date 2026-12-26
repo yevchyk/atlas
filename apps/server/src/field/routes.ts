@@ -1,11 +1,12 @@
 import { type FieldBegin, type FieldOrder, type FieldStart, type FortPlan, strategyIds } from "@atlas/battle/field";
-import { battleFormatIds, fortPieceSchema, idSchema, spellIds } from "@atlas/shared";
+import { battleFormatIds, castleSides, fortPieceSchema, idSchema, spellIds } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Pool } from "../db/pool";
+import { pointFields } from "../util/numeric";
 import { previewDuel, startDuel } from "./duel";
 import { FieldError, fieldStatusOf } from "./errors";
-import { getFort, repairFort, saveFort } from "./fort";
+import { getFort, repairFort, saveFort, yardOnMap } from "./fort";
 import { homeField } from "./home";
 import { giveLesson } from "./lesson";
 import { claimNight, getNight, planNight, replayNight } from "./night";
@@ -24,6 +25,7 @@ import {
   stageReply,
   summaryOf,
 } from "./service";
+import { siteGround } from "./site";
 import { attackLair, besiegeCastle, firstField, previewCastle, previewLair, startFieldBattle } from "./start";
 import type { TileSource } from "./tiles";
 
@@ -51,6 +53,7 @@ const startSchema = z
   })
   .strict();
 export const attackSchema = z.object({ squads: sentSquads, leader }).strict();
+const siegeSchema = attackSchema.extend({ side: z.enum(castleSides).optional() }).strict();
 
 /** `broken` is the server's to say. */
 const fortSchema = z
@@ -104,6 +107,7 @@ const orderSchema = z.discriminatedUnion("type", [
 ]);
 
 const params = z.object({ id: z.string().uuid() });
+const siteSchema = z.object({ ...pointFields, siteLat: pointFields.lat, siteLng: pointFields.lng });
 const lairParams = z.object({ id: z.string().min(1).max(100) });
 const sinceQuery = z.object({ since: z.coerce.number().int().min(0).default(0) });
 export const unauthorized = { error: "unauthorized", message: "Потрібно увійти." };
@@ -128,6 +132,8 @@ const MOST_HURRY = 3;
  * POST /field/lairs/:id {squads, leader?} — a battle on the real streets around it; I must stand near.
  * GET /field/fort — my castle's ground, walls and garrison; PUT the same with a new plan (paid for).
  * POST /field/fort/repair — mend what a siege has broken.
+ * GET /field/yard — my own walls and towers as lines and points of the map; null while their place is not known.
+ * GET /field/site?lat&lng&siteLat&siteLng — how an army could get to a castle at one of the places offered to me.
  * GET /field/night — how the last night went for my castle; POST /field/night/claim takes what it brought.
  * GET /field/night/plan — who comes tonight; GET /field/night/replay — the last night to watch again.
  * GET /field/castles/:id — somebody's castle as a scout sees it, and the price of a siege.
@@ -230,6 +236,27 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     }
   });
 
+  app.get("/field/yard", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    try {
+      return { yard: await yardOnMap(pool, tiles, request.player.id, log) };
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/site", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const query = siteSchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send(invalid("Потрібно знати, де ти і яке місце обираєш."));
+    const { lat, lng, siteLat, siteLng } = query.data;
+    try {
+      return await siteGround(pool, tiles, request.player.id, { lat, lng }, { lat: siteLat, lng: siteLng });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
   app.post("/field/fort/repair", async (request, reply) => {
     if (!request.player) return reply.code(401).send(unauthorized);
     try {
@@ -294,7 +321,7 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     if (!request.player) return reply.code(401).send(unauthorized);
     const id = params.safeParse(request.params);
     if (!id.success) return reply.code(404).send(missing);
-    const body = attackSchema.safeParse(request.body);
+    const body = siegeSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send(invalid("Битву не почати: перевір загони."));
     try {
       await settleSieges(pool, { id: id.data.id });

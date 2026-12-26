@@ -1,4 +1,4 @@
-import { createRng } from "@atlas/shared";
+import { createRng, type Rng } from "@atlas/shared";
 import { type Box, band, chimney, cornersOf, feastHall, round, turret } from "../battle3d/town";
 import {
   across,
@@ -768,6 +768,99 @@ const workshop: Maker = (s, level, style) => {
   roofed(s, style, wing, 3.4, 2, { as: style.roof === "thatch" ? "shingle" : style.roof, eave: 0.5 });
 };
 
+/** Blocks laid out in rows, some on top of the others: `n` of them, in no great order. */
+function blocks(s: Stuff, rng: Rng, x: number, z: number, n: number, tone: string, yaw = 0): void {
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  for (let i = 0; i < n; i++) {
+    const [row, high] = [i % 3, Math.floor(i / 6)];
+    const [u, v] = [(row - 1) * 1.15 + high * 0.3, (Math.floor(i / 3) % 2) * 0.85];
+    const turned = yaw + (rng.next() - 0.5) * 0.1;
+    s.stone
+      .dye(tone, 0.9 + rng.next() * 0.16)
+      .box(x + cos * u + sin * v, high * 0.62, z - sin * u + cos * v, 1.05, 0.6, 0.72, turned);
+  }
+}
+
+/** Masons under a roof on posts; then their crane; then a tower they are building to show what they can. */
+const masonry: Maker = (s, level, style) => {
+  const rng = createRng(91);
+  const zona = style.house === "shed";
+  const tone = zona ? "#b3b0a4" : style.house === "log" ? "#e2ddd0" : "#c9bda6";
+  const shed = rect(-3.2, -2.4, 3.6, 2.4);
+  for (const x of [-6.4, -3.2, 0]) for (const z of [-4.4, -0.4]) pillar(s, x, z, 0, 3, 0.32, z > -1 ? "x" : null);
+  s.logs
+    .dye("#7a6650")
+    .rod([-6.9, 3, -0.4], [0.5, 3, -0.4], 0.16, 0.16, 6)
+    .rod([-6.9, 3, -4.4], [0.5, 3, -4.4], 0.16, 0.16, 6);
+  roofed(s, style, shed, 3.1, 2.2, { as: style.roof === "thatch" ? "shingle" : style.roof, eave: 0.6 });
+  // A block on the bench, half a cornice already.
+  s.planks.dye("#8d7152").box(-3.4, 0.62, -1.9, 3, 0.16, 1.1);
+  for (const x of [-4.6, -2.2]) s.planks.box(x, 0, -1.9, 0.2, 0.62, 0.9);
+  s.stone.dye(tone, 1.08).box(-3.7, 0.78, -1.9, 1.1, 0.6, 0.8).box(-2.4, 0.78, -1.9, 0.5, 0.42, 0.6, 0.3);
+  s.extras.folk.push({ at: [-3.4, 0, -0.7], yaw: Math.PI, who: "smith", clip: "attack" });
+  lantern(s, 0, 2.3, -0.1);
+  blocks(s, rng, 3.4, -3.4, 9, tone, 0.2);
+  blocks(s, rng, -4.6, 3.6, 5, tone, -0.4);
+  barrel(s, 1.2, -1.2);
+  sack(s, 1.6, -3.9, 0, 1.2, "#cfc8b8");
+  // The yard as they have measured it: pegs with a cord.
+  const pegs: ReadonlyArray<readonly [number, number]> = [
+    [-1.6, 3],
+    [2.6, 2.4],
+    [3.4, 6],
+    [-0.8, 6.6],
+  ];
+  pegs.forEach(([x, z], i) => {
+    const [tx, tz] = pegs[(i + 1) % pegs.length] as readonly [number, number];
+    post(s, x, z, -0.2, 0.8, 0.12);
+    s.cloth.dye("#d8c9a4").rod([x, 0.7, z], [tx, 0.7, tz], 0.025, 0.025, 4);
+  });
+  if (level < 2) return;
+
+  // A crane with a wheel that somebody walks in.
+  const [cx, cz] = [5.4, 1.4];
+  s.planks.dye("#7c654d").box(cx, 0, cz, 2.8, 0.3, 2.8);
+  s.logs
+    .dye("#836a4d")
+    .rod([cx, 0, cz], [cx, 6.6, cz], 0.24, 0.18, 8)
+    .rod([cx + 1.2, 5, cz + 0.6], [cx - 4.6, 8.4, cz - 2.1], 0.17, 0.11, 7)
+    .rod([cx - 1.2, 0.3, cz], [cx, 3.6, cz], 0.11, 0.1, 6)
+    .rod([cx, 0.3, cz - 1.2], [cx, 3.6, cz], 0.11, 0.1, 6);
+  s.extras.wheels.push({ at: [cx + 0.8, 1.7, cz + 0.4], yaw: 0.4, kind: "wheel", big: 1.5, speed: 0.35 });
+  s.cloth.dye("#cdbb93").rod([cx - 4.4, 8.3, cz - 2], [cx - 4.4, 3.9, cz - 2], 0.04, 0.04, 4);
+  s.stone.dye(tone).box(cx - 4.4, 3.2, cz - 2, 1.05, 0.66, 0.8, 0.5);
+  blocks(s, rng, 5.8, 4.8, 12, tone, -0.3);
+  s.extras.folk.push({ at: [3.9, 0, 4], yaw: 2.2, who: "man", clip: "idle" });
+  if (level < 3) return;
+
+  // A tower with teeth, and the boards they stand on.
+  const [tx, tz, r] = [-6, -6.6, 1.9];
+  octagon(s, tx, tz, r + 0.35, 0, 1, s.stone, tone, false);
+  octagon(s, tx, tz, r, 1, 9.4, zona ? s.concrete : s.stone, tone);
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    s.stone.dye(tone, 0.96).box(tx + Math.cos(a) * r, 9.4, tz + Math.sin(a) * r, 0.72, 0.95, 0.5, -a + Math.PI / 2);
+  }
+  for (const y of [3.4, 6.6]) {
+    for (const [x, z, w, d] of [
+      [tx, tz + r + 0.75, 5.4, 0.9],
+      [tx + r + 0.75, tz, 0.9, 3.9],
+    ] as const) {
+      s.planks.dye("#a58663").box(x, y, z, w, 0.12, d);
+    }
+  }
+  for (const [x, z] of [
+    [tx - 2.5, tz + r + 1.1],
+    [tx + 2.9, tz + r + 1.1],
+    [tx + 2.9, tz - 1.8],
+  ] as const) {
+    post(s, x, z, 0, 8.2, 0.16);
+  }
+  flagpole(s, tx, tz, 3, style, 9.4, 0.8);
+  blocks(s, rng, 1, -6.4, 12, tone, 0.1);
+  streetLamp(s, 1.8, 0.8);
+};
+
 export const commonMakers: Record<string, Maker> = {
   "town-hall": townHall,
   storage,
@@ -775,6 +868,7 @@ export const commonMakers: Record<string, Maker> = {
   infirmary,
   "grove-dwelling-1": grove,
   "iron-workshop-1": workshop,
+  masonry,
 };
 
 /** Houses of townspeople: white houses under straw, log houses under slate, huts of whatever was found. */

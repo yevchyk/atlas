@@ -114,6 +114,11 @@
   font: 500 15px / 1.25 var(--sans);
   text-wrap: balance;
 }
+.sites > .sites-ways {
+  color: var(--ink);
+  font-weight: 600;
+  text-wrap: balance;
+}
 .sites header {
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr) 46px;
