@@ -1,0 +1,18 @@
+{
+  "id": "siromanets",
+  "name": "Сіроманець",
+  "nation": "wild",
+  "kind": "swarm",
+  "beast": {
+    "species": "wolf",
+    "size": 1.35,
+    "bulk": 1.12
+  },
+  "palette": {
+    "hide": "#8d8f92",
+    "hair": "#5a5d62",
+    "skin": "#5e5450",
+    "bone": "#d8d2c4",
+    "glow": "#9fd0e8"
+  }
+}

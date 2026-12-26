@@ -26,6 +26,7 @@ function markOfAround(a: Around): Mark {
   }
   // What can be taken now stands in the light, the rest waits in the shade. An own outpost is never dim.
   const light = a.open ? "lit" : a.mine ? undefined : "dim";
+  if (a.kind === "wonder") return { place: "wonder", tone: "own", light: a.open ? "lit" : undefined };
   if (a.spot) {
     const tone = a.kind === "outpost" ? "own" : "calm";
     return { place: a.spot.object, seal: a.spot.level > 1 ? a.mark : undefined, tone, light };

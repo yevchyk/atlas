@@ -9,6 +9,7 @@ const usual: PlayerNation = "volnytsia";
 export function HomeTown({
   army,
   ...rest
-}: Omit<CastleTownProps, "nation" | "dwellings" | "from" | "known"> & { army: ArmyView }) {
-  return <CastleTown {...rest} {...useKnown()} nation={army.nation ?? usual} dwellings={army.dwellings} />;
+}: Omit<CastleTownProps, "nation" | "dwellings" | "estate" | "from" | "known"> & { army: ArmyView }) {
+  const { dwellings, estate } = army;
+  return <CastleTown {...rest} {...useKnown()} nation={army.nation ?? usual} dwellings={dwellings} estate={estate} />;
 }

@@ -9,6 +9,7 @@ import {
   givesAt,
   goldCalls,
   nationHouses,
+  stands,
   urgency,
   yardOf,
   yields,
@@ -17,6 +18,7 @@ import {
 const purse: Balances = { gold: 2000, wood: 12, ore: 5, mercury: 0, sulfur: 0, crystal: 0, gems: 0 };
 const from = sources([]);
 const known = roster([], []);
+const estate = { places: 4, taken: 1 };
 
 const house = (id: string, more: Partial<BuildingStatus>): BuildingStatus => ({
   id,
@@ -43,12 +45,13 @@ const kurin = (more: Partial<DwellingView>): DwellingView => ({
   id: "kurin",
   level: 0,
   open: true,
+  archived: false,
   cost: { gold: 1000, wood: 10 },
   stock: [{ troop: "kozak", perWeek: 56, ready: 0, most: 24, next: null }],
   ...more,
 });
 const yard = (buildings: BuildingStatus[], dwellings: DwellingView[] = [], gold = 0) =>
-  yardOf({ view: view(buildings, gold), dwellings, from, known, purse });
+  yardOf({ view: view(buildings, gold), dwellings, estate, from, known, purse });
 
 describe("the yard of a castle", () => {
   it("calls for the gold after three hours of income, and when nothing more fits in", () => {
@@ -78,7 +81,7 @@ describe("the yard of a castle", () => {
   });
 
   it("promises nothing while the purse is not known", () => {
-    const [h] = yardOf({ view: view([house("market", {})]), dwellings: [], from, known, purse: null });
+    const [h] = yardOf({ view: view([house("market", {})]), dwellings: [], estate, from, known, purse: null });
     expect(h && affordable(h)).toBe(false);
   });
 
@@ -127,14 +130,33 @@ describe("the yard of a castle", () => {
     const nameOf = (t: string) => known.troops[t]?.name ?? t;
     expect(comesAt(about, 1, nameOf)).toBe("60 бійців на тиждень");
     expect(comesAt(about, 2, nameOf)).toContain("ще й Характерник");
-    expect(comesAt(about, 3, nameOf)).toBe("137 бійців на тиждень");
+    expect(comesAt(about, 3, nameOf)).toBe("137 бійців на тиждень, ще й Козак Мамай");
+    expect(givesAt("town-hall", 5)).toContain("20 місць");
   });
 
   it("has houses for fighters without a castle, those with somebody ready before the rest", () => {
     const ready = kurin({ level: 1, stock: [{ troop: "kozak", perWeek: 56, ready: 5, most: 24, next: null }] });
     const other = kurin({ id: "zimivnyk", cost: { gold: 9000 } });
-    const houses = nationHouses({ dwellings: [other, ready], from, known, purse });
+    const houses = nationHouses({ dwellings: [other, ready], estate, from, known, purse });
     expect(houses.every((h) => h.fighters && h.gold === 0)).toBe(true);
     expect(byUrgency(houses)[0]).toMatchObject({ id: "kurin", men: [{ troop: "kozak", n: 5 }] });
+  });
+
+  it("builds nothing new without a free place, and asks for no work from what lies in the archive", () => {
+    const den = kurin({ id: "wolf-den", level: 2, archived: true });
+    const list = (taken: number) =>
+      nationHouses({ dwellings: [kurin({}), den], estate: { places: 4, taken }, from, known, purse });
+    const [free, lies] = list(3);
+    expect(free && affordable(free)).toBe(true);
+    expect(lies).toMatchObject({ archived: true, room: true, work: null, face: "wolf" });
+    expect(lies && stands(lies)).toBe(false);
+    const [full, waits] = list(4);
+    expect(full?.work?.stop).toEqual({ why: "place" });
+    expect(waits?.room).toBe(false);
+    expect(
+      byUrgency(
+        [den, kurin({ level: 1 })].flatMap((d) => nationHouses({ dwellings: [d], estate, from, known, purse })),
+      ).map((h) => h.id),
+    ).toEqual(["kurin", "wolf-den"]);
   });
 });

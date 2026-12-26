@@ -8,6 +8,7 @@ import {
   type ResourceId,
   type WalletChanges,
   type WildView,
+  type WonderView,
 } from "@atlas/shared";
 import { compass } from "./edge";
 import { placeName } from "./places";
@@ -16,11 +17,11 @@ import { acrossWater, type Water } from "./water";
 
 /**
  * Something around the player worth walking to: fighters who wait, a lair, a castle, a chest, an own outpost, the spot
- * for a new one, or a place that gives resources to an outpost near it.
+ * for a new one, a place that gives resources to an outpost near it, or a real place of Ukraine that gives a house.
  */
 export interface Around {
   key: string;
-  kind: "band" | "lair" | "castle" | "chest" | "outpost" | "site" | "place";
+  kind: "band" | "lair" | "castle" | "chest" | "outpost" | "site" | "place" | "wonder";
   title: string;
   /** Picture: a troop's card, or a building. */
   picture: { card: string } | { building: string } | { place: string };
@@ -56,8 +57,12 @@ export interface Spotted {
   opened: ReadonlySet<string>;
   /** Mills and fairs that have given their handful since the server was asked. */
   emptied: ReadonlySet<string>;
+  /** Real places whose house the player has not taken yet. */
+  wonders?: readonly WonderView[];
 }
 const nothing: Spotted = { outposts: [], site: null, opened: new Set(), emptied: new Set() };
+/** From so far a place of power has a plate of its own, metres; the map shows it from anywhere. */
+const CALLS = 3_000;
 
 /** A river makes a way longer: there is a bridge somewhere, and nobody knows how far. Metres. */
 const ROUND = 1_000;
@@ -100,6 +105,7 @@ export const verbs: Record<Around["kind"], string> = {
   outpost: "Забрати",
   site: "Поставити",
   place: "Взяти",
+  wonder: "Забрати",
 };
 
 /**
@@ -116,7 +122,7 @@ const rank = (a: Around): number => {
 /** So many of a kind stand on the map outside of the circle, the nearest ones: more of them would hide the city. */
 const NEAREST: Record<Around["kind"], number> = {
   ...{ band: 3, lair: 3, chest: 3, castle: 3, place: 4 },
-  ...{ outpost: 9, site: 0 },
+  ...{ outpost: 9, site: 0, wonder: 30 },
 };
 
 /** What stands on the map: all that lies in the circle, all that is the player's own, and the nearest of the rest. */
@@ -147,6 +153,7 @@ export function cardsOf(list: readonly Around[], picked: string | null): Around[
       if (a.key === picked) return true;
       if (a.kind === "place") return a.open;
       if (a.kind === "castle") return !a.mine;
+      if (a.kind === "wonder") return a.open || a.metres <= CALLS;
       if (!a.band) return true;
       if (troops.has(a.band.troop)) return false;
       troops.add(a.band.troop);
@@ -161,7 +168,7 @@ export function around(
   wild: WildView | null,
   objects: readonly NearbyObjectView[],
   castles: readonly PublicCastleView[],
-  { outposts, site, opened, emptied }: Spotted = nothing,
+  { outposts, site, opened, emptied, wonders = [] }: Spotted = nothing,
   waters: readonly Water[] = [],
 ): Around[] {
   type Found = Omit<Around, "toward">;
@@ -267,7 +274,27 @@ export function around(
           },
         ]
       : [];
-  return [...bands, ...lairs, ...keeps, ...things, ...posts, ...free]
+  const famous = wonders.flatMap<Found>((w) => {
+    if (!w.at || !w.gives) return [];
+    const metres = distanceMeters(position, w.at);
+    return [
+      {
+        key: `wonder:${w.id}`,
+        kind: "wonder",
+        title: w.name,
+        picture: { place: "wonder" },
+        at: w.at,
+        metres,
+        mark: "",
+        open: metres <= w.metres,
+        mine: false,
+        href: "#/battles/army/wonders",
+        band: null,
+        spot: null,
+      },
+    ];
+  });
+  return [...bands, ...lairs, ...keeps, ...things, ...posts, ...free, ...famous]
     .map((a) => ({
       ...a,
       toward: compass(position, a.at),

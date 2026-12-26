@@ -17,6 +17,10 @@ export class ArmyError extends Error {
       | "unknown_troop"
       | "not_found"
       | "no_room"
+      | "no_place"
+      | "archived"
+      | "known"
+      | "too_few"
       | "not_there",
     message: string,
     public readonly details?: Record<string, unknown>,
@@ -41,5 +45,9 @@ export const armyStatusOf: Record<ArmyError["code"], number> = {
   unknown_troop: 400,
   not_found: 404,
   no_room: 409,
+  no_place: 409,
+  archived: 409,
+  known: 409,
+  too_few: 409,
   not_there: 409,
 };

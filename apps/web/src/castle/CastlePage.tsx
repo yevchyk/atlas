@@ -190,6 +190,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
           return `До війська стало: ${Object.values(taken).reduce((sum, n) => sum + n, 0)}`;
         },
       ),
+    onPlace: (id: string, stands: boolean, instead?: string) => run(() => server.place(id, stands, instead)),
     onTrade: (trade: { give: ResourceId; amount: number; take: ResourceId }) =>
       run(
         () => api("/castle/market", { method: "POST", body: { ...trade, requestId: crypto.randomUUID() } }),

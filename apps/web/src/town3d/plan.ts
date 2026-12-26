@@ -40,7 +40,7 @@ export type PlotName =
 
 /** The places of the town. The hill, the roads and the walls are drawn around them. */
 export const plots: Record<PlotName, Plot> = {
-  crown: { x: 0, z: -29, yaw: 0, reach: 14, tall: [4, 18, 24, 33], look: { far: 50, turn: 0.3, lean: 0.24 } },
+  crown: { x: 0, z: -29, yaw: 0, reach: 14, tall: [4, 18, 24, 33, 34, 39], look: { far: 50, turn: 0.3, lean: 0.24 } },
   "west-yard": { x: -29, z: -9, yaw: 0.75, reach: 10, tall: [4, 9, 12, 14], look: { far: 34, turn: 0.95, lean: 0.34 } },
   masons: { x: -18, z: 9, yaw: 0.35, reach: 9, tall: [4, 7, 11, 13], look: { far: 34, turn: 0.5, lean: 0.4 } },
   camp: {

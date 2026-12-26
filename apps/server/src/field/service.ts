@@ -40,10 +40,13 @@ import {
   boldWorth,
   comeHome,
   createRng,
+  goldenChance,
+  isKnown,
   lairLevel,
   lairLoot,
   nextBattle,
   type PlayerNation,
+  type Rng,
   seedFromString,
   squadsWorth,
   stakedLoot,
@@ -52,7 +55,9 @@ import {
   type WalletChanges,
 } from "@atlas/shared";
 import { releaseBands, settleBands } from "../army/bands";
+import { readHouses } from "../army/estate";
 import { gameSources } from "../army/forge";
+import { learnHouse } from "../army/houses";
 import { releaseLeader } from "../army/leaders";
 import { type ArmyRow, battlesFought, countDrill, drillsPaid, lockArmy, saveArmy } from "../army/service";
 import { applySiegeLoss } from "../castle/buildings";
@@ -375,17 +380,21 @@ async function prizeOf(client: PoolClient, row: FieldBattleRow): Promise<{ loot:
     const loot = stakedLoot(campaign.rewards[format] ?? {}, stakeOf(campaign, row.stake));
     return { loot, xp: campaign.leaders.xp[format] };
   }
-  const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
-  const level = rows[0]?.level ?? 1;
+  const level = await lairLevelOf(client, row);
   return { loot: lairLoot({ id: row.target ?? "", level }, campaign.lair), xp: lairLevel(campaign.lair, level).xp };
+}
+
+/** How great the lair is that this battle is for; 0 when it is for something else. */
+async function lairLevelOf(client: PoolClient, row: FieldBattleRow): Promise<number> {
+  if (row.kind !== "lair") return 0;
+  const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
+  return rows[0]?.level ?? 1;
 }
 
 /** The beast of the day follows whoever beats it, unless they have one like it already. */
 async function tamed(client: PoolClient, row: FieldBattleRow, player: ArmyRow): Promise<Army | null> {
-  if (row.kind !== "lair") return null;
   const { lair } = loadFieldContent().campaign;
-  const { rows } = await client.query<{ level: number }>("SELECT level FROM world_objects WHERE id = $1", [row.target]);
-  if ((rows[0]?.level ?? 1) < beastLevel(lair)) return null;
+  if ((await lairLevelOf(client, row)) < beastLevel(lair)) return null;
   const scenario = scenarioOf(row);
   const great = scenario[otherSide(scenario.player)].squads[0]?.troop;
   const beast = lair.beast.troops.find((b) => b.troop === great);
@@ -581,6 +590,30 @@ async function noteFoes(
 const wildKinds = async (client: PoolClient): Promise<Set<string>> =>
   new Set(Object.values((await gameSources(client)).wilds.byTerrain).flatMap((list) => list.map((w) => w.troop)));
 
+/**
+ * The card of a house left by the beaten: a golden one from the boss of a great lair and from the beast of the day, of
+ * any house the player does not know; now and then a hidden house of their own nation from anybody.
+ */
+async function cardFrom(
+  client: PoolClient,
+  row: FieldBattleRow,
+  player: ArmyRow,
+  rng: Rng,
+): Promise<{ id: string; golden: boolean } | null> {
+  const { campaign, estate } = loadFieldContent();
+  const houses = await readHouses(client, row.player_id);
+  const unknown = (await gameSources(client)).dwellings.filter((d) => !isKnown(d, player, houses));
+  const pick = (list: typeof unknown, chance: number) =>
+    list.length > 0 && rng.int(1, 100) <= chance ? (list[rng.int(0, list.length - 1)]?.id ?? null) : null;
+  const golden = pick(unknown, goldenChance(await lairLevelOf(client, row), campaign.lair, estate));
+  if (golden) return { id: golden, golden: true };
+  const own = pick(
+    unknown.filter((d) => d.nation === player.nation),
+    campaign.cardChance,
+  );
+  return own ? { id: own, golden: false } : null;
+}
+
 /** Fighters come home; a victory brings loot, beaten enemies who join, and now and then a card. */
 async function finish(client: PoolClient, row: FieldBattleRow, context: FieldContext, now = gameNow()): Promise<void> {
   row.status = "finished";
@@ -658,16 +691,11 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
     }
     row.result.loot = addUp(row.result.loot, plunder);
 
-    const hidden = (await gameSources(client)).dwellings.filter(
-      (d) => d.needsCard && d.nation === player.nation && !player.cards.includes(d.id),
-    );
-    if (hidden.length > 0 && rng.int(1, 100) <= campaign.cardChance) {
-      const card = (hidden[rng.int(0, hidden.length - 1)] as (typeof hidden)[number]).id;
-      row.result.card = card;
-      await client.query("UPDATE army_players SET cards = $2 WHERE player_id = $1", [
-        row.player_id,
-        JSON.stringify([...player.cards, card]),
-      ]);
+    const card = await cardFrom(client, row, player, rng);
+    if (card) {
+      row.result.card = card.id;
+      if (card.golden) row.result.golden = true;
+      await learnHouse(client, player, card.id);
     }
   }
   await saveArmy(client, row.player_id, addToArmy(player.army, back), { ended: row.id });

@@ -3,6 +3,7 @@ import type { Bestiary } from "../army/bestiary";
 import type { SlotSquad } from "../army/slots";
 import type { Band } from "../army/veterans";
 import type { DwellingStock } from "../castle/dwellings";
+import type { EstateView } from "../castle/estate";
 import type { SpellId } from "../content/field";
 import type { PlayerNation } from "../content/models";
 import type { WalletChanges } from "../economy/wallet";
@@ -13,8 +14,10 @@ export interface DwellingView {
   id: string;
   /** 0 when it is not built yet. */
   level: number;
-  /** Hidden buildings need a card first. */
+  /** The player knows how to build it. Those that come from a find need a card first. */
   open: boolean;
+  /** It has no place in the castle: nobody comes to it, and those who are there wait. */
+  archived: boolean;
   /** Price of the next level; null at the highest one. */
   cost: WalletChanges | null;
   stock: DwellingStock[];
@@ -81,7 +84,9 @@ export interface ArmyView {
   army: Army;
   /** Fighters who are at battles now. */
   away: Army;
+  /** The houses of the player's nation, and all others that they know. */
   dwellings: DwellingView[];
+  estate: EstateView;
   /** Who can lead a big battle, the nation's captain first. */
   leaders: LeaderView[];
   bands: BandView[];

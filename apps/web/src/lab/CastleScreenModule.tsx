@@ -113,6 +113,7 @@ const dwellings: DwellingView[] = [
     id: "kurin",
     level: 1,
     open: true,
+    archived: false,
     cost: { gold: 2500, wood: 25 },
     stock: [
       { troop: "kozak", perWeek: 60, ready: 11, most: 24, next: 2 * HOUR },
@@ -123,6 +124,7 @@ const dwellings: DwellingView[] = [
     id: "steppe-stable",
     level: 0,
     open: true,
+    archived: false,
     cost: { gold: 1800, wood: 12, ore: 4 },
     stock: [{ troop: "vershnyk", perWeek: 30, ready: 0, most: 9, next: null }],
   },
@@ -148,7 +150,11 @@ export function CastleScreenModule() {
           <div className="fb-hall-body">
             <Ledger
               move={{ from: data.movesFrom, go: () => setMessage("(фікстура) Перенести замок") }}
-              army={{ nation: "volnytsia", dwellings }}
+              army={{
+                nation: "volnytsia",
+                dwellings,
+                estate: { places: 8, taken: 1, next: { level: 3, places: 12 }, offers: [] },
+              }}
               view={data.view}
               receivedAt={receivedAt}
               balances={{ gold: 6200, wood: 34, ore: 21, mercury: 1, sulfur: 0, crystal: 7, gems: 2 }}
@@ -158,6 +164,7 @@ export function CastleScreenModule() {
               onFlight={() => setMessage("(фікстура) Обліт міста")}
               onRaise={(id) => setMessage(`(фікстура) Збудувати: ${id}`)}
               onTake={(id) => setMessage(`(фікстура) Забрати бійців: ${id}`)}
+              onPlace={(id, stands) => setMessage(`(фікстура) ${stands ? "Поставити" : "В архів"}: ${id}`)}
               onBuild={(id) => setMessage(`(фікстура) Будувати: ${id}`)}
               onCancel={(id) => setMessage(`(фікстура) Скасувати: ${id}`)}
               onRepair={(id) => setMessage(`(фікстура) Відремонтувати: ${id}`)}

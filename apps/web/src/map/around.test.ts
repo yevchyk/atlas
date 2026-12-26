@@ -1,6 +1,6 @@
 import type { NearbyObjectView, PublicCastleView, WildView } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
-import { around, cardsOf, goalOf, sourceOf } from "./around";
+import { around, cardsOf, goalOf, signsOf, sourceOf } from "./around";
 
 const here = { lat: 50.62, lng: 26.25 };
 const lair = (id: string, dLat: number, level = 1): NearbyObjectView => ({
@@ -28,6 +28,30 @@ const wild = {
 } as unknown as WildView;
 
 describe("what is around the player", () => {
+  it("shows places of power from afar on the map, and calls to them only from near", () => {
+    const place = (id: string, dLat: number, more = {}) => ({
+      ...{ id, name: id, region: "", about: "", metres: 400, gives: "chort-mill", taken: false, task: null },
+      at: { lat: here.lat + dLat, lng: here.lng },
+      ...more,
+    });
+    const wonders = [
+      place("there", 0.003),
+      place("close", 0.02),
+      place("far", 1),
+      place("empty", 0.001, { gives: null, taken: true }),
+      place("waits", 0, { at: null }),
+    ];
+    const ground = { outposts: [], site: null, opened: new Set<string>(), emptied: new Set<string>(), wonders };
+    const list = around(here, null, [], [], ground);
+    expect(list.map((a) => [a.key, a.open])).toEqual([
+      ["wonder:there", true],
+      ["wonder:close", false],
+      ["wonder:far", false],
+    ]);
+    expect(signsOf(list, null)).toHaveLength(3);
+    expect(cardsOf(list, null).map((a) => a.key)).toEqual(["wonder:there", "wonder:close"]);
+  });
+
   it("puts first what can be done on the spot, then the nearest", () => {
     const list = around(
       here,

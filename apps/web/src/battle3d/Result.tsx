@@ -334,7 +334,7 @@ function turnOf({ before, after }: NonNullable<FieldResult["guard"]>): string {
 
 /** What is remembered from this battle, a line each. */
 function featsOf(spoils: FieldResult, roster: Roster, watching = false): Feat[] {
-  const { leader, firsts, card, stake, duel, guard } = spoils;
+  const { leader, firsts, card, golden, stake, duel, guard } = spoils;
   const bold = sum(spoils.bold ?? {});
   const star = (say: string): Feat => ({ say, sign: "star" });
   const good = [
@@ -343,7 +343,9 @@ function featsOf(spoils: FieldResult, roster: Roster, watching = false): Feat[] 
     ...(firsts?.length
       ? [star(`Уперше здолано: ${firsts.map((id) => roster.troops[id]?.name ?? id).join(", ")}`)]
       : []),
-    ...(card ? [star(`Відкрито: ${dwellings.find((d) => d.id === card)?.name ?? card}`)] : []),
+    ...(card
+      ? [star(`${golden ? "Золота картка" : "Відкрито"}: ${dwellings.find((d) => d.id === card)?.name ?? card}`)]
+      : []),
     ...(leader?.grown ? [star(`${leader.name}: рівень ${leader.grown.level}`)] : []),
     ...(bold > 0 ? [star("Надбавка за сміливість")] : []),
     ...(stake ? [{ say: `${stakeOf({ stakes }, stake).name} здолані: здобич більша`, sign: `stake-${stake}` }] : []),

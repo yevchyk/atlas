@@ -131,7 +131,10 @@ function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster
         </>
       ),
     ],
-    ["Відкрито будівлю", spoils.card && (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card)],
+    [
+      spoils.golden ? "Золота картка" : "Відкрито будівлю",
+      spoils.card && (dwellings.find((d) => d.id === spoils.card)?.name ?? spoils.card),
+    ],
     ["Новий рівень", spoils.leader?.grown && growth(spoils.leader.grown)],
   ];
   const cost: Array<[string, ReactNode]> = [

@@ -1,0 +1,36 @@
+{
+  "id": "kamianchuk",
+  "name": "Кам'янчук",
+  "nation": "wild",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 2.1,
+      "bulk": 1.8,
+      "shoulders": 1.4,
+      "arms": 1.25,
+      "hands": 1.6,
+      "head": 0.85,
+      "legs": 0.75,
+      "hunch": 0.4,
+      "surface": "stone"
+    },
+    "parts": {
+      "torso": "bare",
+      "legs": "loincloth",
+      "feet": "bare",
+      "shoulders": ["stones", "moss", "stones"],
+      "main": ["club", "none", "mace"]
+    }
+  },
+  "palette": {
+    "skin": "#7d7a72",
+    "hair": "#4d5c36",
+    "cloth": "#5a4c3a",
+    "cloth2": "#66753c",
+    "trim": "#6a7244",
+    "bone": "#8b877c",
+    "glow": "#8fd6c4"
+  }
+}

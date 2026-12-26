@@ -43,7 +43,8 @@ export function dwellingStock(dwelling: TroopDwelling, state: DwellingState, now
 
 /**
  * What the next level costs; null when there is none. The very first house for fighters is raised by the neighbours
- * for nothing, whatever the gold has gone to before; one that needs a card is nobody's gift.
+ * for nothing, whatever the gold has gone to before: `first` is true for a house of the player's own nation while
+ * nothing stands. One that needs a card is nobody's gift.
  */
 export function dwellingCost(
   dwelling: TroopDwelling,

@@ -7,22 +7,23 @@ import {
   type CastleBuildingsView,
   type Construction,
   type DecorView,
-  type DwellingState,
-  type DwellingView,
   dwellingCost,
-  dwellingStock,
+  estateView,
+  housesView,
   marketQuote,
   newDwelling,
+  type OwnHouse,
   type PlayerNation,
   type ResourceId,
   raiseDwelling,
   settleConstruction,
   takeFromDwelling,
+  wakeDwelling,
 } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import buildingsJson from "../../../../content/buildings.json";
 import rulesJson from "../../../../content/castle/rules.json";
-import { roster, sources } from "../battle3d/data";
+import { estateRules, roster, sources } from "../battle3d/data";
 import { CastleTown } from "./CastleTown";
 import { inviteTo } from "./invite";
 import { decorRules } from "./shelf";
@@ -59,7 +60,7 @@ const dwellingStart: Record<SampleStart, readonly number[]> = {
 interface State {
   levels: Record<string, number>;
   queue: Construction[];
-  dwellings: Record<string, DwellingState>;
+  dwellings: Record<string, OwnHouse>;
   balances: Balances;
   /** Moments of the game. */
   taken: number;
@@ -91,7 +92,7 @@ export function SampleTown({
       mine.flatMap((d, i) => {
         const level = Math.min(dwellingStart[start][i] ?? 0, d.cost.length);
         const since = Object.fromEntries(d.fighters.map((f) => [f.troop, born - day * (0.4 + i * 0.3)]));
-        return level > 0 ? [[d.id, { level, since }]] : [];
+        return level > 0 ? [[d.id, { level, since, archivedAt: null }]] : [];
       }),
     ),
     balances: { gold: 37_400, wood: 367, ore: 385, mercury: 9, sulfur: 4, crystal: 22, gems: 12 },
@@ -149,10 +150,10 @@ export function SampleTown({
 
   const none = Object.keys(state.dwellings).length === 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the beat moves the stores on
-  const { view, dwellings, receivedAt } = useMemo(() => {
+  const { view, dwellings, estate, receivedAt } = useMemo(() => {
     const now = game();
     const hall = state.levels["town-hall"] ?? 0;
-    const perDay = [0, 500, 1000, 2000][hall] ?? 0;
+    const perDay = all.find((b) => b.id === "town-hall")?.levels[hall - 1]?.income.gold ?? 0;
     const cap = [2000, 4000, 8000, 14_000][state.levels.storage ?? 0] ?? 2000;
     const stored = Math.min(cap, ((now - state.taken) / day) * perDay);
     const market = state.levels.market ?? 0;
@@ -180,19 +181,15 @@ export function SampleTown({
       market: { rate: [0, 0.5, 0.65, 0.8][market] ?? 0, values: rulesJson.market.values },
       siege: { debuffUntil: null, shieldUntil: null },
     };
-    const houses = mine.map((d): DwellingView => {
-      const built = state.dwellings[d.id];
-      const level = built?.level ?? 0;
-      return {
-        id: d.id,
-        level,
-        open: true,
-        cost: dwellingCost(d, level, none),
-        stock: dwellingStock(d, built ?? { level: 1, since: {} }, now),
-      };
-    });
-    return { view: castle, dwellings: houses, receivedAt: Date.now() };
-  }, [state, nation, mine, game, beat]);
+    const owner = { nation, cards: mine.map((d) => d.id), army: {} };
+    const houses = new Map(Object.entries(state.dwellings));
+    return {
+      view: castle,
+      dwellings: housesView({ dwellings: mine }, owner, houses, {}, now),
+      estate: estateView({ dwellings: mine, troops: from.troops }, owner, houses, hall, estateRules),
+      receivedAt: Date.now(),
+    };
+  }, [state, nation, mine, from, game, beat]);
 
   const build = (id: string) => {
     const b = view.buildings.find((x) => x.id === id);
@@ -218,7 +215,7 @@ export function SampleTown({
       setMessage("Не вистачає ресурсів.");
       return;
     }
-    const next = old ? raiseDwelling(d, old, now) : newDwelling(d, now);
+    const next = { ...(old ? raiseDwelling(d, old, now) : newDwelling(d, now)), archivedAt: null };
     setState((s) => ({ ...s, balances, dwellings: { ...s.dwellings, [id]: next } }));
   };
   const take = (id: string) => {
@@ -227,7 +224,22 @@ export function SampleTown({
     const { state: next, taken } = takeFromDwelling(d, old, game());
     const n = Object.values(taken).reduce((sum, x) => sum + x, 0);
     setMessage(`До казарми пішли: ${n}`);
-    setState((s) => ({ ...s, dwellings: { ...s.dwellings, [id]: next } }));
+    setState((s) => ({ ...s, dwellings: { ...s.dwellings, [id]: { ...next, archivedAt: null } } }));
+  };
+  const place = (id: string, stands: boolean, instead?: string) => {
+    const now = game();
+    setState((s) => {
+      const moved = { ...s.dwellings };
+      for (const [house, there] of [...(instead ? [[instead, false] as const] : []), [id, stands] as const]) {
+        const h = moved[house];
+        if (!h || (h.archivedAt === null) === there) continue;
+        moved[house] =
+          h.archivedAt === null
+            ? { ...h, archivedAt: now }
+            : { ...wakeDwelling(h, h.archivedAt, now), archivedAt: null };
+      }
+      return { ...s, dwellings: moved };
+    });
   };
 
   return (
@@ -239,6 +251,7 @@ export function SampleTown({
         view={view}
         receivedAt={receivedAt}
         dwellings={dwellings}
+        estate={estate}
         from={from}
         known={known}
         balances={state.balances}
@@ -258,6 +271,7 @@ export function SampleTown({
         onRepair={() => undefined}
         onRaise={raise}
         onTake={take}
+        onPlace={place}
         onRecruit={() => undefined}
         onCollect={() => {
           const gold = view.income.ready.gold ?? 0;

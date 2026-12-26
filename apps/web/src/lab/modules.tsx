@@ -33,6 +33,7 @@ const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => (
 const TownModule = lazy(() => import("./TownModule").then((m) => ({ default: m.TownModule })));
 const YardModule = lazy(() => import("./YardModule").then((m) => ({ default: m.YardModule })));
 const SlotsModule = lazy(() => import("./SlotsModule").then((m) => ({ default: m.SlotsModule })));
+const EstateModule = lazy(() => import("./EstateModule").then((m) => ({ default: m.EstateModule })));
 const VisitModule = lazy(() => import("./VisitModule").then((m) => ({ default: m.VisitModule })));
 const PointsModule = lazy(() => import("./PointsModule").then((m) => ({ default: m.PointsModule })));
 const LivingCardsModule = lazy(() => import("./LivingCardsModule").then((m) => ({ default: m.LivingCardsModule })));
@@ -217,6 +218,18 @@ export const labModules: LabModule[] = [
     render: () => (
       <Suspense fallback={<p>Завантажуємо…</p>}>
         <SlotsModule />
+      </Suspense>
+    ),
+  },
+  {
+    id: "estate",
+    name: "Будівлі бійців",
+    description:
+      "Місця за рівнем ратуші, креслення з повного загону, архів і обмін місцями, господарі будівель, місця сили України.",
+    status: "ready",
+    render: () => (
+      <Suspense fallback={<p>Завантажуємо…</p>}>
+        <EstateModule />
       </Suspense>
     ),
   },

@@ -1,0 +1,21 @@
+{
+  "id": "ratnyi-bear",
+  "name": "Ратний ведмідь",
+  "nation": "wild",
+  "kind": "monster",
+  "beast": {
+    "species": "bear",
+    "size": 2.2,
+    "bulk": 1.2,
+    "tack": "plate"
+  },
+  "palette": {
+    "hair": "#241812",
+    "skin": "#4a3226",
+    "hide": "#4d3424",
+    "metal": "#7d828a",
+    "leather": "#4a2f20",
+    "bone": "#a98a62",
+    "glow": "#e0a040"
+  }
+}

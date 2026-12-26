@@ -6,6 +6,8 @@ import {
   campaignSchema,
   type DuelRules,
   duelRulesSchema,
+  type EstateRules,
+  estateRulesSchema,
   type FieldMap,
   type FieldRules,
   type FieldScenario,
@@ -42,6 +44,7 @@ export interface FieldContent extends TroopSources {
   veterans: VeteranRules;
   fort: FortRules;
   slots: SlotRules;
+  estate: EstateRules;
   night: NightRules;
   duel: DuelRules;
   scenarios: Map<string, FieldScenario>;
@@ -63,10 +66,16 @@ export function loadFieldContent(): FieldContent {
   const campaign = campaignSchema.parse(read("campaign.json"));
   const fort = fortRulesSchema.parse(read("fort.json"));
   const slots = slotRulesSchema.parse(read("slots.json"));
+  const estate = estateRulesSchema.parse(read("estate.json"));
   const night = nightRulesSchema.parse(read("night.json"));
   const duel = duelRulesSchema.parse(read("duel.json"));
   for (const { id, troops: crowd } of night.hordes) {
     for (const troop of crowd) if (!troops[troop]) throw new Error(`night.json: ${id}: no troop "${troop}"`);
+  }
+  for (const { id, fighters, master } of dwellings) {
+    for (const { troop } of [...fighters, ...(master ? [master] : [])]) {
+      if (!troops[troop]) throw new Error(`dwellings.json: ${id}: no troop "${troop}"`);
+    }
   }
   const veterans = veteranRulesSchema.parse(read("veterans.json"));
   const scenarios = new Map(
@@ -121,6 +130,7 @@ export function loadFieldContent(): FieldContent {
     veterans,
     fort,
     slots,
+    estate,
     night,
     duel,
     scenarios,

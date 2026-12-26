@@ -1,11 +1,10 @@
 import type { Balances } from "@atlas/shared";
 import type { Roster } from "../battle3d/data";
-import { Icon } from "../battle3d/icons";
-import { buildingOf } from "../battle3d/portraits";
 import { Levels } from "../ui/Levels";
 import { Price } from "../ui/Resource";
 import { big, duration, many } from "../ui/words";
 import { type Doings, order, take } from "./doings";
+import { Facade } from "./Facade";
 import { workLine, workNames } from "./HousePanel";
 import { menAt, type YardHouse, yields } from "./yard";
 import "../battle3d/battle3d.css";
@@ -24,18 +23,17 @@ export function HouseRows(p: {
   now: number;
   purse: Balances | null;
   busy?: boolean | undefined;
-  doings: Pick<Doings, "onBuild" | "onRepair" | "onRaise" | "onTake" | "onCollect">;
+  doings: Pick<Doings, "onBuild" | "onRepair" | "onRaise" | "onTake" | "onCollect" | "onPlace">;
   onChoose: (id: string | null) => void;
 }) {
-  const { chosen, now, purse } = p;
+  const { chosen, known, now, purse } = p;
   return (
     <ul className="yl-rows">
       {p.houses.map((h) => {
-        const picture = buildingOf(h.id);
         return (
           <li
             key={h.id}
-            className={`${h.level > 0 ? "" : "unbuilt"} ${h.id === chosen ? "chosen" : ""}`}
+            className={`${h.level > 0 && !h.archived ? "" : "unbuilt"} ${h.id === chosen ? "chosen" : ""}`}
             ref={h.id === chosen ? sight : undefined}
           >
             <button
@@ -45,7 +43,7 @@ export function HouseRows(p: {
               onClick={() => p.onChoose(h.id === chosen ? null : h.id)}
             >
               <span className="yl-art">
-                {picture ? <img src={picture} alt="" loading="lazy" /> : <Icon name="house" size={34} />}
+                <Facade house={h.id} face={h.face} known={known} />
               </span>
               <span className="yl-words">
                 <b>{h.name}</b>
@@ -84,6 +82,13 @@ function Key({
       </button>
     );
   }
+  if (h.archived && h.room) {
+    return (
+      <button type="button" className="fb-quiet" disabled={busy} onClick={() => doings.onPlace(h.id, true)}>
+        Поставити
+      </button>
+    );
+  }
   const { work } = h;
   if (!work || work.stop) return null;
   return (
@@ -101,6 +106,7 @@ function Key({
 /** One line under the name: what lies there, what it costs, why not now. */
 function Line({ house: h, now, purse }: { house: YardHouse; now: number; purse: Balances | null }) {
   const men = menAt(h);
+  if (h.archived) return <small>В архіві, нові не приходять</small>;
   if (h.calls) return <small>{h.gold.toLocaleString("uk-UA")} золота</small>;
   if (men > 0) return <small>{many(men, ["боєць чекає", "бійці чекають", "бійців чекають"])}</small>;
   if (h.works) {

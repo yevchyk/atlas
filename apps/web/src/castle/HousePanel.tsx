@@ -30,7 +30,8 @@ export const movesAfter = (move: Move, now: number): string | null =>
 export function workLine(work: Work, now: number): string | null {
   const { stop } = work;
   if (stop?.why === "needs") return `Спершу ${stop.name}, рівень ${stop.level}`;
-  if (stop?.why === "blueprint") return "Потрібне креслення: його здобувають у битвах";
+  if (stop?.why === "blueprint") return "Креслення здобувають у битвах";
+  if (stop?.why === "place") return "Усі місця зайняті: прибери щось в архів або підніми ратушу";
   if (stop?.why === "busy") {
     return stop.until === null ? "Будівельники зайняті" : `Будівельники зайняті ще ${duration(stop.until - now)}`;
   }
@@ -66,6 +67,8 @@ export function HousePanel(p: {
   onCancel: (house: YardHouse) => void;
   /** Takes the gold or the fighters; `from` is the key. */
   onTake: (house: YardHouse, from: Element) => void;
+  /** To a place in the castle, or to the archive. */
+  onPlace?: ((house: YardHouse, stands: boolean) => void) | undefined;
   /** Goes in: to the counter of the market, to the heroes who wait. */
   onEnter?: ((house: YardHouse) => void) | undefined;
   /** What the castle is called; the hall is where it gets another name. */
@@ -129,6 +132,20 @@ export function HousePanel(p: {
             Забрати
           </button>
         </div>
+      ) : house.archived ? (
+        <>
+          <div className="hp-row whole">{p.comers}</div>
+          <div className="hp-row">
+            <Icon name="house" size={24} />
+            <p>
+              <b>В архіві</b>
+              <small>Рівень і бійці збережені, нові не приходять</small>
+            </p>
+            <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onPlace?.(house, true)}>
+              {house.room ? "Поставити" : "Замість…"}
+            </button>
+          </div>
+        </>
       ) : house.fighters && house.level > 0 ? (
         <div className="hp-row">
           {p.comers}
@@ -217,7 +234,19 @@ export function HousePanel(p: {
           )}
         </div>
       ) : (
-        <p className="hp-done">Вищого рівня немає</p>
+        !house.archived && <p className="hp-done">Вищого рівня немає</p>
+      )}
+      {more && p.onPlace && house.fighters && house.level > 0 && !house.archived && (
+        <div className="hp-row">
+          <Icon name="house" size={24} />
+          <p>
+            <b>Звільнити місце</b>
+            <small>В архіві рівень і бійці збережуться</small>
+          </p>
+          <button type="button" className="fb-quiet" disabled={p.busy} onClick={() => p.onPlace?.(house, false)}>
+            В архів
+          </button>
+        </div>
       )}
       {hall && p.title && p.onNaming && (
         <div className="hp-row">

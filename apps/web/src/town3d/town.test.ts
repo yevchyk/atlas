@@ -15,7 +15,10 @@ const playerNations = Object.keys(styles) as PlayerNation[];
 const own = sources([]).dwellings;
 const levels: Array<[id: string, most: number, nations: PlayerNation[]]> = [
   ...buildingsJson.map((b): [string, number, PlayerNation[]] => [b.id, b.levels.length, [...playerNations]]),
-  ...own.map((d): [string, number, PlayerNation[]] => [d.id, d.cost.length, [d.nation]]),
+  // What is found elsewhere is on the list of houses: the hill has places only for those of the nation.
+  ...own.flatMap(
+    (d): Array<[string, number, PlayerNation[]]> => (d.nation === "wild" ? [] : [[d.id, d.cost.length, [d.nation]]]),
+  ),
 ];
 
 /** Every number of every face a building is made of. */
@@ -23,7 +26,7 @@ const points = (stuff: Stuff): number[] =>
   Object.values(stuff).flatMap((part) => (part && "position" in part ? (part as { position: number[] }).position : []));
 
 describe("the town in 3D", () => {
-  it("has a place and a look for every building in the content", () => {
+  it("has a place and a look for every building of a castle and of its nation", () => {
     expect(levels.map(([id]) => id).filter((id) => !canDraw(id))).toEqual([]);
   });
 

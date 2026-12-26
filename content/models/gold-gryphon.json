@@ -1,0 +1,26 @@
+{
+  "id": "gold-gryphon",
+  "name": "Золотий грифон",
+  "nation": "wild",
+  "kind": "flyer",
+  "beast": {
+    "species": "lion",
+    "size": 1.9,
+    "headShape": "eagle",
+    "wings": "feather",
+    "wingSpan": 1.25,
+    "bulk": 1.15,
+    "mane": false,
+    "tack": "plate"
+  },
+  "palette": {
+    "hair": "#7a5418",
+    "skin": "#a87828",
+    "bone": "#efe0b0",
+    "cloth2": "#d9a840",
+    "metal": "#c79a3c",
+    "leather": "#5a3a1a",
+    "glow": "#fff0a0",
+    "hide": "#c08a30"
+  }
+}

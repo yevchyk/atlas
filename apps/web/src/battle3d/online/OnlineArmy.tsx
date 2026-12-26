@@ -2,6 +2,7 @@ import type { ArmyView, TroopSources } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../api";
 import { refreshWallet, useWallet } from "../../economy/wallet";
+import { OnlineWonders } from "../../estate/OnlineWonders";
 import { Alarm } from "../../ui/Alarm";
 import { hrefOf } from "../../ui/GameNav";
 import { troubleText } from "../../ui/trouble";
@@ -70,6 +71,7 @@ export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSou
         army={view.army}
         standings={view}
         dwellings={view.dwellings}
+        estate={view.estate}
         bands={view.bands}
         fallen={view.fallen}
         met={view.bestiary}
@@ -77,6 +79,9 @@ export function OnlineArmy({ known, from, tab }: { known: Roster; from: TroopSou
         busy={busy}
         purse={purse}
         heroes={<Leaders leaders={view.leaders} onChange={setView} />}
+        wonders={<OnlineWonders known={known} from={from} onArmy={setView} />}
+        onPlace={(id, stands, instead) => act(server.place(id, stands, instead))}
+        onBlueprint={(troop) => act(server.blueprint(troop).then(({ army }) => army))}
         onPlaces={(places) => act(server.places(places).catch(anew))}
         onRelease={(squad) => act(server.release(squad).catch(anew))}
         onBreakUp={(id) => act(server.breakUp(id))}

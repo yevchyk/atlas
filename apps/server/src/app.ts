@@ -25,6 +25,7 @@ import { registerHandfulRoutes } from "./world/handfuls";
 import { registerLairRoutes } from "./world/lair-routes";
 import { registerNearbyRoutes } from "./world/nearby-routes";
 import { registerWorldRoutes } from "./world/routes";
+import { registerWonderRoutes } from "./world/wonders";
 
 export interface AppOptions {
   config: Config;
@@ -68,6 +69,7 @@ export function buildApp({
     registerChestRoutes(app, pool);
     registerHandfulRoutes(app, pool);
     registerFindRoutes(app, pool);
+    registerWonderRoutes(app, pool);
     registerPlayerRoutes(app, pool);
     registerWalletRoutes(app, config, pool);
     registerOutpostRoutes(app, config, pool);

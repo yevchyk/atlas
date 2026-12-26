@@ -1,0 +1,38 @@
+{
+  "id": "didko",
+  "name": "Дідько",
+  "nation": "wild",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 2.25,
+      "bulk": 1.35,
+      "shoulders": 1.35,
+      "head": 1.1,
+      "arms": 1.15,
+      "hands": 1.3,
+      "hunch": 0.25,
+      "surface": "fur"
+    },
+    "parts": {
+      "hat": "horns",
+      "beard": ["long-beard", "none", "beard"],
+      "face": ["tusks", "none", "tusks"],
+      "torso": ["rags", "bare", "rags"],
+      "legs": "loincloth",
+      "feet": "hooves",
+      "tail": "imp",
+      "cloak": ["none", "torn-cape", "none"],
+      "main": ["great-axe", "club", "pitchfork"]
+    }
+  },
+  "palette": {
+    "skin": "#4a2f2a",
+    "hair": "#1d1513",
+    "cloth": "#3a1f1c",
+    "cloth2": "#7a4a32",
+    "bone": "#d2bd92",
+    "glow": "#ff7a3a"
+  }
+}

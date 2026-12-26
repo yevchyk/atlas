@@ -94,7 +94,8 @@ export async function getYard(
   const homes = loadFieldContent().dwellings.filter((d) => d.nation === castle.nation);
   const { rows: built } = await db.query<{ id: string; level: number }>(
     `SELECT building AS id, level FROM castle_buildings WHERE castle_id = $1
-     UNION ALL SELECT dwelling, level FROM army_dwellings WHERE player_id = $2 AND dwelling = ANY($3)`,
+     UNION ALL SELECT dwelling, level FROM army_dwellings
+                WHERE player_id = $2 AND dwelling = ANY($3) AND archived_at IS NULL`,
     [castle.id, castle.owner_id, homes.map((d) => d.id)],
   );
   const { rows: mine } = await db.query(

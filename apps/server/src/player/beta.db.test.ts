@@ -11,7 +11,8 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
-import { chooseNation, getArmy, meetWild, raiseOwnDwelling, wildAround } from "../army/service";
+import { raiseOwnDwelling } from "../army/houses";
+import { chooseNation, getArmy, meetWild, wildAround } from "../army/service";
 import { setRoleByEmail } from "../auth/roles";
 import { createSession, SESSION_COOKIE } from "../auth/sessions";
 import { loadConfig } from "../config";

@@ -78,17 +78,23 @@ function markOf(h: YardHouse, best: ReadonlySet<string>, now: number): { mark: M
 
 /** The household of a castle as a town in 3D: a touch on a building opens what it can do. Pure view; actions go up. */
 export function CastleTown(p: CastleTownProps) {
-  const { view, dwellings, from, known, balances, speed = 1 } = p;
+  const { view, dwellings, estate, from, known, balances, speed = 1 } = p;
   const clock = useNow(p.every ?? 1000);
   const start = Date.parse(view.now);
   // The clock ticks once a second, so right after an answer it is still a little behind it.
   const now = start + Math.max(0, clock - p.receivedAt) * speed;
   const [chosen, setChosen] = useState<string | null>(null);
 
-  const yard = useMemo(
-    () => yardOf({ view, dwellings, from, known, purse: balances }),
-    [view, dwellings, from, known, balances],
+  const all = useMemo(
+    () => yardOf({ view, dwellings, estate, from, known, purse: balances }),
+    [view, dwellings, estate, from, known, balances],
   );
+  // The hill has places for the houses of the nation; what was found elsewhere is on the list until it is drawn here.
+  const yard = useMemo(
+    () => all.filter((h) => !h.fighters || from.dwellings.some((d) => d.id === h.id && d.nation === p.nation)),
+    [all, from, p.nation],
+  );
+  const elsewhere = all.filter((h) => !yard.includes(h)).reduce((sum, h) => sum + menAt(h), 0);
   const best = useMemo(() => {
     const list = advised(yard, view.market.values);
     // The first house for fighters is a gift, and the player says which: only these are named.
@@ -101,11 +107,12 @@ export function CastleTown(p: CastleTownProps) {
         (h): TownHouse => ({
           id: h.id,
           name: h.name,
-          level: h.level,
+          // What lies in the archive has left an empty place.
+          level: h.archived ? 0 : h.level,
           most: h.most,
           works: h.works,
           hurt: h.hurt,
-          gives: h.now,
+          gives: h.archived ? null : h.now,
           ...markOf(h, best, now),
         }),
       ),
@@ -199,6 +206,7 @@ export function CastleTown(p: CastleTownProps) {
       }}
       onWalls={p.onWalls}
       onList={p.onList}
+      listed={elsewhere}
       onFail={p.onFail}
       onReady={() => setStands(true)}
       onBorn={(h) =>

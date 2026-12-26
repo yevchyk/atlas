@@ -1,0 +1,21 @@
+{
+  "id": "iron-rats",
+  "name": "Залізний щур",
+  "nation": "wild",
+  "kind": "swarm",
+  "beast": {
+    "species": "rat",
+    "size": 2.6,
+    "bulk": 1.1,
+    "tack": "plate"
+  },
+  "palette": {
+    "hair": "#24201c",
+    "skin": "#9a7468",
+    "hide": "#4a4038",
+    "metal": "#8a7f72",
+    "leather": "#4a3a2c",
+    "bone": "#9a8672",
+    "glow": "#ff9040"
+  }
+}

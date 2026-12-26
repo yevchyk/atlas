@@ -61,6 +61,7 @@ import { type Pressed, useLandmarks } from "./useLandmarks";
 import { useLooking } from "./useLooking";
 import { useSpots } from "./useSpots";
 import { useWaters } from "./useWaters";
+import { useWonders } from "./useWonders";
 import { addYards, setYards } from "./yards";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
@@ -214,6 +215,7 @@ export function HomeMap({
   }, [nearby]);
 
   const waters = useWaters(map);
+  const wonders = useWonders(ready);
   const list = useMemo(
     () =>
       position
@@ -222,11 +224,11 @@ export function HomeMap({
             wild.view,
             nearby?.objects ?? [],
             castles,
-            { outposts: spots.outposts, site: spots.site, opened: spots.opened, emptied: spots.emptied },
+            { outposts: spots.outposts, site: spots.site, opened: spots.opened, emptied: spots.emptied, wonders },
             waters,
           )
         : [],
-    [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened, spots.emptied, waters],
+    [position, wild.view, nearby, castles, spots.outposts, spots.site, spots.opened, spots.emptied, wonders, waters],
   );
   const poured = useMemo(() => new Set([...spots.emptied].map((id) => `place:${id}`)), [spots.emptied]);
   // A full bag: no mill has anything for the player until tomorrow, and the server knows it best.

@@ -1,0 +1,35 @@
+{
+  "id": "upyr",
+  "name": "Упир",
+  "nation": "wild",
+  "kind": "flyer",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.92,
+      "bulk": 0.85,
+      "shoulders": 1.1,
+      "hands": 1.35,
+      "arms": 1.15,
+      "hunch": 0.15
+    },
+    "parts": {
+      "hair": ["long", "short", "none"],
+      "face": ["none", "tusks", "none"],
+      "torso": ["zhupan", "robe", "zhupan"],
+      "legs": "trousers",
+      "feet": "boots",
+      "back": "bat-wings",
+      "main": "claws"
+    }
+  },
+  "palette": {
+    "skin": "#a9a39a",
+    "hair": "#1a1618",
+    "cloth": "#3a1420",
+    "cloth2": "#7a2a34",
+    "trim": "#a08050",
+    "dark": "#1b1518",
+    "glow": "#ff4a4a"
+  }
+}

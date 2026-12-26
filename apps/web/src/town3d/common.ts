@@ -230,20 +230,26 @@ export const townHall = (s: Stuff, level: number, style: Style, tight = false): 
   if (level < 3) return;
 
   // The third level is seen from the other bank of the river.
-  corners.forEach(([x, z], i) => {
-    const high = i < 2 ? 9.5 : 12.5;
-    tower(x, z, 2);
+  const spire = (x: number, z: number, high: number, r = 2) => {
     if (zona) {
-      plastered(s, rng, rect(x, z, 1.7, 1.7), 0, high, "#aeaca0", { shape: s.concrete, every: 1.6, lit: 0.8 });
-      roofed(s, style, rect(x, z, 1.9, 1.9), high, 1.2, { hip: 1.8, eave: 0.4 });
-      s.glow.dye("#fff0c0").box(x, high - 1, z + 1.9, 0.9, 0.5, 0.2);
-      s.extras.lamps.push({ at: [x, high - 0.7, z + 2.1], big: 2.4 });
-    } else if (prince) turret(s, s.slate, x, z, 0, high, 1.9, 6.5, stone);
+      plastered(s, rng, rect(x, z, r * 0.85, r * 0.85), 0, high, "#aeaca0", {
+        shape: s.concrete,
+        every: 1.6,
+        lit: 0.8,
+      });
+      roofed(s, style, rect(x, z, r * 0.95, r * 0.95), high, 1.2, { hip: r * 0.9, eave: 0.4 });
+      s.glow.dye("#fff0c0").box(x, high - 1, z + r * 0.95, 0.9, 0.5, 0.2);
+      s.extras.lamps.push({ at: [x, high - 0.7, z + r * 0.95 + 0.2], big: 2.4 });
+    } else if (prince) turret(s, s.slate, x, z, 0, high, r * 0.95, r * 3.25, stone);
     else {
-      octagon(s, x, z, 2, 0, high * 0.62, s.stone, stone, false);
-      octagon(s, x, z, 1.75, high * 0.62, high, s.plaster, style.wash[0] as string);
-      pear(s, x, z, high, 1.55, "#5f8b7c", style.metal);
+      octagon(s, x, z, r, 0, high * 0.62, s.stone, stone, false);
+      octagon(s, x, z, r * 0.875, high * 0.62, high, s.plaster, style.wash[0] as string);
+      pear(s, x, z, high, r * 0.775, "#5f8b7c", style.metal);
     }
+  };
+  corners.forEach(([x, z], i) => {
+    tower(x, z, 2);
+    spire(x, z, i < 2 ? 9.5 : 12.5);
   });
   if (tight) s.again(main);
   // Walls between the corner towers, a terrace before the door.
@@ -295,7 +301,28 @@ export const townHall = (s: Stuff, level: number, style: Style, tight = false): 
       pear(s, x, -3.6, 12.4, 1.35, "#5f8b7c", style.metal);
     }
   }
-  if (!tight) for (const x of [-3.4, 3.4]) brazier(s, x, 9);
+  if (tight) return;
+  for (const x of [-3.4, 3.4]) brazier(s, x, 9);
+  if (level < 4) return;
+
+  // The fourth: a guest house behind the tower, between two slender ones.
+  const guests = rect(0, -11.4, 7.4, 2.5);
+  foot(s, guests, 0.8, 0.2);
+  plastered(s, rng, guests, 0.1, 7.6, stone, { ...lower, every: 2.2, lit: 0.75 });
+  band(s.planks.dye("#6d5540"), cornersOf(guests), 4.1, 0.25, 0.3);
+  roofed(s, style, guests, 7.6, 3.2, { as: zona ? "rust" : prince ? "slate" : "shingle", hip: 2.4, eave: 0.7 });
+  for (const x of [-9, 9]) spire(x, -11.4, 17, 1.8);
+  flagpole(s, -5.4, -11.4, 14, style);
+  flagpole(s, 5.4, -11.4, 14, style, 0, 1.3);
+  if (level < 5) return;
+
+  // The fifth: the great tower of twenty houses, and lights on both sides of the way to the door.
+  spire(0, -14.4, 27, 3.1);
+  flagpole(s, 0, -10.6, 18, style, 0, 1.8);
+  for (const x of [-7.2, 7.2]) {
+    spire(x, 11.6, 6.4, 1.3);
+    brazier(s, x, 9.2);
+  }
 };
 
 /** A barn on stone feet, then a loft with a hoist, then round towers for the grain. */

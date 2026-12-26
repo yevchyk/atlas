@@ -12,7 +12,8 @@ export const troopDwellingSchema = z
   .object({
     id: idSchema,
     name: z.string().min(1),
-    nation: nationSchema.exclude(["wild"]),
+    /** Whose it is. A wild one is nobody's: anybody can have it who has its blueprint. */
+    nation: nationSchema,
     about: z.string().min(1),
     /** The building can be raised only by those who found its card. */
     needsCard: z.boolean().default(false),
@@ -34,6 +35,11 @@ export const troopDwellingSchema = z
           .strict(),
       )
       .min(1),
+    /** Somebody who goes alone: they come once the house has reached the level, to whoever has none like them. */
+    master: z
+      .object({ troop: idSchema, from: z.number().int().min(1).max(5) })
+      .strict()
+      .optional(),
     /** How many days of recruits wait inside before new ones stop coming. */
     holdsDays: z.number().int().min(1).max(30),
   })
@@ -43,7 +49,9 @@ export const troopDwellingSchema = z
   })
   .refine((d) => d.fighters.every((f) => f.perWeek.length === d.cost.length), {
     message: "every level of a building needs a price",
-  });
+  })
+  .refine((d) => d.nation !== "wild" || d.needsCard, { message: "a wild house is found, not given" })
+  .refine((d) => !d.master || d.master.from <= d.cost.length, { message: "the master comes at a level there is" });
 export type TroopDwelling = z.infer<typeof troopDwellingSchema>;
 export const troopDwellingListSchema = z.array(troopDwellingSchema).min(1);
 

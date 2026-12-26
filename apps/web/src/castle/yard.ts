@@ -5,13 +5,17 @@ import {
   buildingSchema,
   type CastleBuildingsView,
   type DwellingView,
+  type EstateView,
+  estateRulesSchema,
   fortLimits,
   fortRulesSchema,
+  placesAt,
   type ResourceId,
   slotRulesSchema,
   type TroopDwelling,
   type TroopSources,
 } from "@atlas/shared";
+import estateJson from "../../../../content/battle/estate.json";
 import fortJson from "../../../../content/battle/fort.json";
 import slotsJson from "../../../../content/battle/slots.json";
 import buildingsJson from "../../../../content/buildings.json";
@@ -27,6 +31,7 @@ const content = new Map(buildingsJson.map((b): [string, Building] => [b.id, buil
 
 const fort = fortRulesSchema.parse(fortJson);
 const slots = slotRulesSchema.parse(slotsJson);
+const estate = estateRulesSchema.parse(estateJson);
 
 export type Cost = Partial<Record<ResourceId, number>>;
 
@@ -35,7 +40,9 @@ export type Stop =
   | { why: "lack"; of: readonly ResourceId[] }
   | { why: "needs"; building: string; name: string; level: number }
   | { why: "busy"; until: number | null }
-  | { why: "blueprint" };
+  | { why: "blueprint" }
+  /** All places for houses of fighters are taken. */
+  | { why: "place" };
 
 /** What can be ordered for a house: its next level or a repair. */
 export interface Work {
@@ -61,8 +68,13 @@ export interface YardHouse {
   about: string;
   level: number;
   most: number;
-  /** A house of the nation: fighters come to it. */
+  /** Fighters come to it: a house of the nation or a find. */
   fighters: boolean;
+  /** It lies in the archive; `room`: there is a place for it in the castle now. */
+  archived: boolean;
+  room: boolean;
+  /** Who lives there first of all: their face stands for a house without a painting. */
+  face: string | null;
   /** Broken in a siege: it does not work. */
   hurt: boolean;
   works: { from: number; until: number; level: number } | null;
@@ -87,7 +99,12 @@ const n = (x: number) => x.toLocaleString("uk-UA");
 export function givesAt(id: string, level: number): string | null {
   const l = content.get(id)?.levels[level - 1];
   if (!l) return null;
-  if (l.income.gold) return `${n(l.income.gold)} золота на добу`;
+  if (l.income.gold) {
+    const day = `${n(l.income.gold)} золота на добу`;
+    return id === estate.building
+      ? `${day}, ${many(placesAt(estate, level), ["місце", "місця", "місць"])} для будівель бійців`
+      : day;
+  }
   if (l.storage.gold) return `тримає ${n(l.storage.gold)} золота`;
   if (l.exchangeRate) return `обмін за ${Math.round(l.exchangeRate * 100)}% ціни`;
   if (l.rescued) return `лікує ще ${l.rescued} зі 100 поранених`;
@@ -123,7 +140,8 @@ export function comesAt(house: TroopDwelling, level: number, nameOf: (troop: str
   );
   const fresh = at(level).find((f) => level > 1 && f.n > 0 && !before.has(f.troop));
   const words = `${many(sum, ["боєць", "бійці", "бійців"])} на тиждень`;
-  return fresh ? `${words}, ще й ${nameOf(fresh.troop)}` : words;
+  const also = [fresh?.troop, house.master?.from === level ? house.master.troop : undefined].filter((t) => t);
+  return [words, ...also.map((t) => `ще й ${nameOf(t as string)}`)].join(", ");
 }
 
 /** Gold is worth a walk to the treasury after three hours of income, and always when nothing more fits in. */
@@ -140,6 +158,7 @@ const shortOf = (purse: Balances | null, cost: Cost): Stop | null => {
 
 interface NationYard {
   dwellings: readonly DwellingView[];
+  estate: Pick<EstateView, "places" | "taken">;
   from: TroopSources;
   known: Roster;
   /** What the player has; null: not known yet, so nothing is promised. */
@@ -148,6 +167,7 @@ interface NationYard {
 
 /** The houses that send fighters. They stand without a castle too. */
 export function nationHouses(p: NationYard): YardHouse[] {
+  const room = p.estate.taken < p.estate.places;
   return p.dwellings.flatMap((d): YardHouse[] => {
     const about = p.from.dwellings.find((x) => x.id === d.id);
     if (!about) return [];
@@ -160,6 +180,9 @@ export function nationHouses(p: NationYard): YardHouse[] {
         level: d.level,
         most: about.cost.length,
         fighters: true,
+        archived: d.archived,
+        room,
+        face: about.fighters[0]?.troop ?? null,
         hurt: false,
         works: null,
         now: d.level > 0 ? comesAt(about, d.level, named) : null,
@@ -167,16 +190,22 @@ export function nationHouses(p: NationYard): YardHouse[] {
         calls: false,
         men: d.level > 0 ? d.stock.filter((s) => s.ready > 0).map((s) => ({ troop: s.troop, n: s.ready })) : [],
         heroes: 0,
-        work: d.cost && {
-          what: d.level === 0 ? "build" : "raise",
-          level: d.level + 1,
-          cost: d.cost,
-          minutes: null,
-          helped: false,
-          gift: Object.keys(d.cost).length === 0,
-          gives: comesAt(about, d.level + 1, named),
-          stop: d.open ? shortOf(p.purse, d.cost) : { why: "blueprint" },
-        },
+        work: d.archived
+          ? null
+          : d.cost && {
+              what: d.level === 0 ? "build" : "raise",
+              level: d.level + 1,
+              cost: d.cost,
+              minutes: null,
+              helped: false,
+              gift: d.level === 0 && Object.keys(d.cost).length === 0,
+              gives: comesAt(about, d.level + 1, named),
+              stop: !d.open
+                ? { why: "blueprint" }
+                : d.level === 0 && !room
+                  ? { why: "place" }
+                  : shortOf(p.purse, d.cost),
+            },
       },
     ];
   });
@@ -223,6 +252,9 @@ export function yardOf(p: NationYard & { view: CastleBuildingsView }): YardHouse
       level: b.level,
       most: b.maxLevel,
       fighters: false,
+      archived: false,
+      room: false,
+      face: null,
       hurt: b.damaged ?? false,
       works: c ? { from: Date.parse(c.startedAt), until: Date.parse(c.finishesAt), level: c.level } : null,
       now: b.level > 0 ? givesAt(b.id, b.level) : null,
@@ -244,12 +276,13 @@ export const yields = (h: YardHouse): boolean => h.calls || h.men.length > 0;
 /** It can be ordered this very moment. */
 export const affordable = (h: YardHouse): boolean => h.work !== null && h.work.stop === null;
 
-/** The order of the ledger: to take, to repair, to build, being built, out of reach, finished. */
+/** The order of the ledger: to take, to repair, to build, being built, out of reach, finished, in the archive. */
 export function urgency(h: YardHouse): number {
   if (yields(h)) return 0;
   if (h.hurt) return 1;
   if (affordable(h)) return 2;
   if (h.works) return 3;
+  if (h.archived) return 6;
   return h.work ? 4 : 5;
 }
 
@@ -260,8 +293,11 @@ export const byUrgency = (houses: readonly YardHouse[]): YardHouse[] =>
     .sort((a, b) => urgency(a.h) - urgency(b.h) || a.i - b.i)
     .map(({ h }) => h);
 
+/** Who has a place in the castle; the others lie in the archive. */
+export const stands = (h: YardHouse): boolean => h.level > 0 && !h.archived;
+
 /** Fighters have a house to come to, or will have one soon. */
-export const guarded = (houses: readonly YardHouse[]): boolean => houses.some((h) => h.fighters && h.level > 0);
+export const guarded = (houses: readonly YardHouse[]): boolean => houses.some((h) => h.fighters && stands(h));
 
 /**
  * What to build first: a broken house, then one house for fighters while there is none, then whatever costs least.

@@ -69,6 +69,8 @@
   height: 60px;
 }
 .yl-art > img:not(.ui-sign) {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -146,7 +148,7 @@
     mask: var(--end);
   }
 }
-.fb-hall:has(.yl.asked) > .yl-keys {
+.fb-hall:has(.yl.asked) > :is(.yl-keys, .cp-keys) {
   display: none;
 }
 /* One key for one thing: the panel holds it now. */
@@ -180,4 +182,17 @@
 }
 .fb .yl-keys .fb-quiet {
   padding-inline: 8px 14px;
+}
+/* A house without a painting shows who lives there, with a roof in the corner. */
+.yl-roof {
+  position: absolute;
+  z-index: 1;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 21px;
+  background: #241b14e6;
+  color: var(--gold);
 }

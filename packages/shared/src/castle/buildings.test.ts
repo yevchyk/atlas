@@ -91,7 +91,7 @@ describe("castle buildings", () => {
     expect(needsHall.problem).toBe("requirements");
     expect(needsHall).toMatchObject({ missing: { "town-hall": 2 } });
 
-    expect(planBuild("town-hall", "iron-guild", all, { "town-hall": 3 }, [], construction).problem).toBe("max_level");
+    expect(planBuild("town-hall", "iron-guild", all, { "town-hall": 5 }, [], construction).problem).toBe("max_level");
     const running = [job("market", 1, 10_000)];
     expect(planBuild("storage", "iron-guild", all, start, running, construction).problem).toBe("busy");
     expect(planBuild("market", "iron-guild", all, start, running, construction).problem).toBe("already_building");
@@ -114,7 +114,7 @@ describe("castle buildings", () => {
       construction,
     );
     const byId = Object.fromEntries(statuses.map((s) => [s.id, s]));
-    expect(byId["town-hall"]).toMatchObject({ level: 1, maxLevel: 3, problem: "busy", next: { level: 2 } });
+    expect(byId["town-hall"]).toMatchObject({ level: 1, maxLevel: 5, problem: "busy", next: { level: 2 } });
     expect(byId.storage).toMatchObject({ level: 0, problem: "already_building", construction: { level: 1 } });
     expect(byId["grove-dwelling-1"]?.next?.cost).toEqual({ gold: 500, wood: 5 });
     expect(byId["iron-workshop-1"]).toBeUndefined();

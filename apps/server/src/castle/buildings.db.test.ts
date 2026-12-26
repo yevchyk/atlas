@@ -85,7 +85,7 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       const player = await castleOwner("Новий замок", "iron-guild");
       const view = await getCastleBuildings(db.pool, player, T0);
       expect(view.levels).toEqual({ "town-hall": 1, masonry: 1, barracks: 1 });
-      expect(building(view, "town-hall")).toMatchObject({ level: 1, maxLevel: 3, problem: null });
+      expect(building(view, "town-hall")).toMatchObject({ level: 1, maxLevel: 5, problem: null });
       expect(building(view, "iron-workshop-1")).toMatchObject({ level: 0, problem: null });
       expect(building(view, "grove-dwelling-1")).toBeUndefined();
       await expectError(startBuilding(db.pool, player, "grove-dwelling-1", T0), "unknown_building");

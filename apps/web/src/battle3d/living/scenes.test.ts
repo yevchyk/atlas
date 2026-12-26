@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dwellings, troopList } from "../data";
+import { portraitOf } from "../portraits";
 import { fallings, scenes } from "./scenes";
 import { most } from "./shader";
 
@@ -24,8 +25,12 @@ describe("living cards", () => {
     }
   });
 
-  it("has a picture for every building that gives fighters", () => {
-    for (const { id } of dwellings) expect(existsSync(new URL(`buildings/${id}.webp`, art)), id).toBe(true);
+  it("has a picture for every building that gives fighters, or the face of whoever lives there until it is painted", () => {
+    const painted = (id: string) => existsSync(new URL(`buildings/${id}.webp`, art));
+    // Every nation's own ones are painted; those of finds wait for Astra.
+    for (const d of dwellings) if (d.nation !== "wild") expect(painted(d.id), d.id).toBe(true);
+    for (const { id, fighters } of dwellings.filter((d) => !painted(d.id)))
+      expect(fighters[0] && portraitOf(fighters[0].troop), id).toBeTruthy();
   });
 
   it("moves nothing further than the eye believes and fits the shader", () => {

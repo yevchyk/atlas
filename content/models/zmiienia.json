@@ -1,0 +1,24 @@
+{
+  "id": "zmiienia",
+  "name": "Змієня",
+  "nation": "wild",
+  "kind": "flyer",
+  "beast": {
+    "species": "wyrm",
+    "size": 1.25,
+    "heads": 1,
+    "wings": "membrane",
+    "wingSpan": 1.2,
+    "horns": "short",
+    "spikes": "ridge",
+    "head": 1.3
+  },
+  "palette": {
+    "skin": "#8a5a34",
+    "hair": "#2a3d22",
+    "cloth": "#a0522d",
+    "bone": "#e0d2a8",
+    "glow": "#ffa03a",
+    "hide": "#6a8a4a"
+  }
+}

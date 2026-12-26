@@ -161,6 +161,7 @@ function saying(a: Around, p: Props): string {
   }
   if (a.kind === "place" && a.open) return "По жмені щодня";
   if (a.beast) return `Звір дня. ${where}`;
+  if (a.kind === "wonder") return a.open ? "Дарує будівлю. Ти на місці" : `Дарує будівлю. ${far(a.metres)} звідси`;
   if (a.kind === "site") return "Збиратиме ресурси без тебе";
   if (a.whose) return `${a.whose}, ${far(a.metres)}`;
   return where;

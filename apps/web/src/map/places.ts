@@ -18,6 +18,7 @@ const colors: Record<string, string> = {
   "crystal-cave": "#3b8296",
   "gem-shoal": "#9a4233",
   chest: "#8a5a2b",
+  wonder: "#a8781f",
 };
 export const placeColor = (kind: string): string => colors[kind] ?? "#44565c";
 
@@ -34,6 +35,7 @@ const signs: Record<string, string> = {
   "sulfur-spring": "M5 20c4 1.5 10 1.5 14 0M8 16c-2-3 2-4 0-7M12 16c-2-4 2-6 0-10M16 16c-2-3 2-4 0-7",
   "crystal-cave": "M8 20L5 12l3-5 3 5-1 8M13 20l-1-10 3-6 3 6-2 10M4 20h16",
   "gem-shoal": "M4 9l4-4h8l4 4-8 10zM4 9h16M9 9l3 10 3-10",
+  wonder: "M12 3l1.6 3.6 3.9.4-2.9 2.6.8 3.8L12 11.5 8.6 13.4l.8-3.8L6.5 7l3.9-.4zM5 21h14M7 21v-4h10v4M9.5 17v-2h5v2",
   chest: "M4 11c0-4 2-6 5-6h6c3 0 5 2 5 6zM4 11v8h16v-8M10.5 11v3h3v-3",
 };
 export const placeSign = (kind: string): string => signs[kind] ?? "M12 4a8 8 0 1 0 .1 0z";

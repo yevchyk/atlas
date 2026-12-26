@@ -30,7 +30,11 @@
         "share": [0, 25, 35],
         "perWeek": [0, 15, 33]
       }
-    ]
+    ],
+    "master": {
+      "troop": "mamai",
+      "from": 3
+    }
   },
   {
     "id": "strilets-yard",
@@ -175,7 +179,11 @@
         "share": [20, 30, 35],
         "perWeek": [5, 12, 22]
       }
-    ]
+    ],
+    "master": {
+      "troop": "kozhumiaka",
+      "from": 3
+    }
   },
   {
     "id": "archer-gallery",
@@ -361,6 +369,492 @@
         "share": [0, 30, 35],
         "perWeek": [0, 2, 4]
       }
+    ],
+    "master": {
+      "troop": "vovkulaka",
+      "from": 3
+    }
+  },
+  {
+    "id": "wolf-den",
+    "name": "Вовче лігво",
+    "nation": "wild",
+    "about": "Яма під вивернутим дубом. Кістки складені акуратно, за розміром.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1000,
+        "wood": 8,
+        "mercury": 1
+      },
+      {
+        "gold": 2500,
+        "wood": 20,
+        "mercury": 2
+      },
+      {
+        "gold": 5000,
+        "wood": 40,
+        "mercury": 5
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "wolf",
+        "share": [100, 60, 45],
+        "perWeek": [89, 89, 107]
+      },
+      {
+        "troop": "siromanets",
+        "share": [0, 40, 55],
+        "perWeek": [0, 19, 42]
+      }
+    ],
+    "master": {
+      "troop": "vovkulaka",
+      "from": 3
+    }
+  },
+  {
+    "id": "bear-den",
+    "name": "Ведмежий барліг",
+    "nation": "wild",
+    "about": "Тут сплять до весни, а гостей зустрічають цілий рік.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1500,
+        "wood": 14,
+        "ore": 2
+      },
+      {
+        "gold": 3750,
+        "wood": 35,
+        "ore": 5
+      },
+      {
+        "gold": 7500,
+        "wood": 70,
+        "ore": 10
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "bear",
+        "share": [100, 60, 50],
+        "perWeek": [5, 5, 6]
+      },
+      {
+        "troop": "ratnyi-bear",
+        "share": [0, 40, 50],
+        "perWeek": [0, 3, 6]
+      }
     ]
+  },
+  {
+    "id": "boar-wallow",
+    "name": "Кабаняче болото",
+    "nation": "wild",
+    "about": "Болото пахне порохом і желудями. Хто його перейшов, той перейде що завгодно.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1600,
+        "ore": 8,
+        "sulfur": 1
+      },
+      {
+        "gold": 4000,
+        "ore": 20,
+        "sulfur": 2
+      },
+      {
+        "gold": 8000,
+        "ore": 40,
+        "sulfur": 5
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "vepr",
+        "share": [100, 60, 50],
+        "perWeek": [5, 5, 6]
+      },
+      {
+        "troop": "crystal-boar",
+        "share": [0, 40, 50],
+        "perWeek": [0, 2, 4]
+      }
+    ]
+  },
+  {
+    "id": "chort-mill",
+    "name": "Чортів млин",
+    "nation": "wild",
+    "about": "Меле без вітру й без води. Мірошника ніхто не бачив, зате всі йому винні.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1000,
+        "wood": 10,
+        "sulfur": 1
+      },
+      {
+        "gold": 2500,
+        "wood": 25,
+        "sulfur": 2
+      },
+      {
+        "gold": 5000,
+        "wood": 50,
+        "sulfur": 5
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "chort",
+        "share": [100, 55, 45],
+        "perWeek": [89, 82, 107]
+      },
+      {
+        "troop": "didko",
+        "share": [0, 45, 55],
+        "perWeek": [0, 12, 24]
+      }
+    ]
+  },
+  {
+    "id": "rat-hole",
+    "name": "Щуряча нора",
+    "nation": "wild",
+    "about": "Вхід один, виходів сорок. Сир краще не залишати.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 900,
+        "wood": 6,
+        "ore": 4
+      },
+      {
+        "gold": 2250,
+        "wood": 15,
+        "ore": 10
+      },
+      {
+        "gold": 4500,
+        "wood": 30,
+        "ore": 20
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "rats",
+        "share": [100, 55, 45],
+        "perWeek": [120, 110, 144]
+      },
+      {
+        "troop": "iron-rats",
+        "share": [0, 45, 55],
+        "perWeek": [0, 32, 62]
+      }
+    ]
+  },
+  {
+    "id": "rookery",
+    "name": "Крукове дерево",
+    "nation": "wild",
+    "about": "Сухий ясен, на якому завжди хтось сидить і все запам'ятовує.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1000,
+        "wood": 12
+      },
+      {
+        "gold": 2500,
+        "wood": 30
+      },
+      {
+        "gold": 5000,
+        "wood": 60
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "kruky",
+        "share": [100, 55, 45],
+        "perWeek": [84, 77, 100]
+      },
+      {
+        "troop": "iron-beaks",
+        "share": [0, 45, 55],
+        "perWeek": [0, 15, 30]
+      }
+    ]
+  },
+  {
+    "id": "bat-belfry",
+    "name": "Нетопиряча дзвіниця",
+    "nation": "wild",
+    "about": "Дзвона давно нема, а опівночі однаково гуде.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1200,
+        "wood": 6,
+        "ore": 6
+      },
+      {
+        "gold": 3000,
+        "wood": 15,
+        "ore": 15
+      },
+      {
+        "gold": 6000,
+        "wood": 30,
+        "ore": 30
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "netopyry",
+        "share": [100, 55, 45],
+        "perWeek": [60, 55, 72]
+      },
+      {
+        "troop": "upyr",
+        "share": [0, 45, 55],
+        "perWeek": [0, 10, 20]
+      }
+    ]
+  },
+  {
+    "id": "moss-grove",
+    "name": "Мохова діброва",
+    "nation": "wild",
+    "about": "Дерева тут ходять повільно й не люблять, коли на це дивляться.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 2000,
+        "wood": 16,
+        "gems": 1
+      },
+      {
+        "gold": 5000,
+        "wood": 40,
+        "gems": 2
+      },
+      {
+        "gold": 10000,
+        "wood": 80,
+        "gems": 5
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "moss-sentinel",
+        "share": [100, 55, 45],
+        "perWeek": [3, 3, 4]
+      },
+      {
+        "troop": "lisovyk",
+        "share": [0, 45, 55],
+        "perWeek": [0, 5, 11]
+      }
+    ]
+  },
+  {
+    "id": "gryphon-rock",
+    "name": "Грифоняча скеля",
+    "nation": "wild",
+    "about": "Гніздо з возових коліс і одна підкова на щастя.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 2500,
+        "ore": 10,
+        "gems": 2
+      },
+      {
+        "gold": 6250,
+        "ore": 25,
+        "gems": 5
+      },
+      {
+        "gold": 12500,
+        "ore": 50,
+        "gems": 10
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "gryphon",
+        "share": [100, 60, 50],
+        "perWeek": [4, 4, 6]
+      },
+      {
+        "troop": "gold-gryphon",
+        "share": [0, 40, 50],
+        "perWeek": [0, 2, 4]
+      }
+    ]
+  },
+  {
+    "id": "chaika-wharf",
+    "name": "Чайкарська пристань",
+    "nation": "wild",
+    "about": "Човни смолять щосуботи. Куди пливуть, питати не заведено.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1300,
+        "wood": 14
+      },
+      {
+        "gold": 3250,
+        "wood": 35
+      },
+      {
+        "gold": 6500,
+        "wood": 70
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "chaikar",
+        "share": [100, 65, 55],
+        "perWeek": [45, 49, 66]
+      },
+      {
+        "troop": "vodianyk",
+        "share": [0, 35, 45],
+        "perWeek": [0, 12, 25]
+      }
+    ]
+  },
+  {
+    "id": "gun-yard",
+    "name": "Гарматний двір",
+    "nation": "wild",
+    "about": "Ливарня, купа ядер і майстер, який чує краще за інших, бо решта вже оглухла.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 2200,
+        "ore": 14,
+        "sulfur": 2
+      },
+      {
+        "gold": 5500,
+        "ore": 35,
+        "sulfur": 5
+      },
+      {
+        "gold": 11000,
+        "ore": 70,
+        "sulfur": 10
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "harmata",
+        "share": [100, 60, 40],
+        "perWeek": [5, 5, 5]
+      },
+      {
+        "troop": "strilomet",
+        "share": [0, 40, 30],
+        "perWeek": [0, 3, 4]
+      },
+      {
+        "troop": "mortyra",
+        "share": [0, 0, 30],
+        "perWeek": [0, 0, 4]
+      }
+    ]
+  },
+  {
+    "id": "stone-circle",
+    "name": "Кам'яне коло",
+    "nation": "wild",
+    "about": "Дванадцять каменів. Уранці їх буває тринадцять.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 1800,
+        "ore": 16,
+        "crystal": 1
+      },
+      {
+        "gold": 4500,
+        "ore": 40,
+        "crystal": 2
+      },
+      {
+        "gold": 9000,
+        "ore": 80,
+        "crystal": 5
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "kamianchuk",
+        "share": [100, 100, 100],
+        "perWeek": [18, 30, 48]
+      }
+    ],
+    "master": {
+      "troop": "stone-giant",
+      "from": 3
+    }
+  },
+  {
+    "id": "zmii-cave",
+    "name": "Зміїна печера",
+    "nation": "wild",
+    "about": "З печери тягне теплом. Овець поруч уже не пасуть.",
+    "needsCard": true,
+    "cost": [
+      {
+        "gold": 2800,
+        "ore": 8,
+        "crystal": 2
+      },
+      {
+        "gold": 7000,
+        "ore": 20,
+        "crystal": 5
+      },
+      {
+        "gold": 14000,
+        "ore": 40,
+        "crystal": 10
+      }
+    ],
+    "holdsDays": 3,
+    "fighters": [
+      {
+        "troop": "zmiienia",
+        "share": [100, 100, 100],
+        "perWeek": [14, 23, 37]
+      }
+    ],
+    "master": {
+      "troop": "zmii",
+      "from": 3
+    }
   }
 ]

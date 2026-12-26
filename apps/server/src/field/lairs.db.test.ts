@@ -248,6 +248,27 @@ describe.skipIf(!hasTestDatabase)("battles at lairs", () => {
     expect(names).toHaveLength(2);
   });
 
+  it("leaves a golden card of any house after the beast of the day, sooner or later", async () => {
+    const at = spot();
+    const { lair: rules } = loadFieldContent().campaign;
+    const { id, call } = await player(at);
+    const native = (await getArmy(db.pool, id)).nation;
+    let golden: string | null = null;
+    // Thirty-five of a hundred: forty times without one happen once in thirty million.
+    for (let i = 0; i < 40 && golden === null; i++) {
+      const lair = await lairAt(at, beastLevel(rules));
+      const { battle } = (await call<{ battle: FieldBattleReply }>("POST", `/field/lairs/${lair}`, { squads: small }))
+        .body;
+      const { result } = await end(id, battle.id, "attacker");
+      if (result?.golden) golden = result.card;
+      // Without the gold it can only be a hidden house of the own nation.
+      else if (result?.card)
+        expect(loadFieldContent().dwellings.find((d) => d.id === result.card)?.nation).toBe(native);
+    }
+    expect(golden).not.toBeNull();
+    expect((await getArmy(db.pool, id)).dwellings.find((d) => d.id === golden)).toMatchObject({ level: 0, open: true });
+  });
+
   it("sends a routed leader to rest and lets a hero card lead the next battle", async () => {
     const at = spot();
     const { id, call } = await player(at);

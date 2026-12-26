@@ -1,27 +1,34 @@
-import {
-  type Army,
-  addToArmy,
-  type Balances,
-  type BandView,
-  type Bestiary as Beasts,
-  type DwellingState,
-  type DwellingView,
-  dwellingStock,
-  emptyBalances,
-  type FallenBand,
-  newDwelling,
-  type Places,
-  type PlayerNation,
-  raiseDwelling,
-  type SlotSquad,
-  type TroopSources,
-  takeFromDwelling,
+import type {
+  Army,
+  Balances,
+  BandView,
+  Bestiary as Beasts,
+  DwellingView,
+  EstateView,
+  FallenBand,
+  Places,
+  PlayerNation,
+  SlotSquad,
+  TroopSources,
 } from "@atlas/shared";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { emptyBalances } from "@atlas/shared";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChosenHouse } from "../castle/ChosenHouse";
 import { type Doings, welcome } from "../castle/doings";
-import { HouseRows } from "../castle/HouseRows";
 import { byUrgency, menAt, nationHouses } from "../castle/yard";
+import { Estate } from "../estate/Estate";
+import {
+  blueprintHere,
+  lookHere,
+  placeHouse,
+  raiseHere,
+  type Settled,
+  takeHere,
+  visitHere,
+  wondersHere,
+} from "../estate/here";
+import { Wonders } from "../estate/Wonders";
 import { Tabs } from "../ui/Tabs";
 import { Bestiary } from "./Bestiary";
 import { BigCard } from "./BigCard";
@@ -32,14 +39,12 @@ import { sampleBands, sampleFallen, sampleLeaders } from "./sample";
 import { type Camped, placeHere, releaseHere, standingsHere } from "./slots/here";
 import type { Standings } from "./slots/SlotBoard";
 
-const storageKey = "atlas.barracks";
+/** The older one had no archive. */
+const storageKey = "atlas.barracks.2";
 const hour = 3_600_000;
 
-interface Saved {
-  nation: PlayerNation;
-  built: Record<string, DwellingState>;
-  /** Fighters at home, by troop, and where they stand. */
-  own: Army;
+/** Fighters at home, by troop, and where they stand; what is built and known. */
+interface Saved extends Settled {
   holdings: Camped["holdings"];
   /** Time skipped for the try-out, milliseconds. */
   ahead: number;
@@ -48,13 +53,22 @@ interface Saved {
 /** Nothing costs anything here. */
 const free = emptyBalances();
 
-const blank: Saved = { nation: "volnytsia", built: {}, own: {}, holdings: {}, ahead: 0 };
+const blank: Saved = {
+  nation: "volnytsia",
+  cards: [],
+  army: {},
+  built: {},
+  hall: 1,
+  wonders: [],
+  holdings: {},
+  ahead: 0,
+};
 
-function load(): Saved {
+function load(key: string, start: Partial<Saved>): Saved {
   try {
-    return { ...blank, ...(JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Partial<Saved>) };
+    return { ...blank, ...start, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<Saved>) };
   } catch {
-    return blank;
+    return { ...blank, ...start };
   }
 }
 
@@ -69,6 +83,7 @@ interface BarracksProps {
   /** Who can lead, the captain first, and who stands where. */
   standings: Standings;
   dwellings: readonly DwellingView[];
+  estate: EstateView;
   /** Squads with a name, and those that are no more. */
   bands: readonly BandView[];
   fallen: readonly FallenBand[];
@@ -86,16 +101,21 @@ interface BarracksProps {
   purse: Balances | null;
   /** Under the buildings. */
   tool?: ReactNode;
+  /** Real places that give a building. */
+  wonders: ReactNode;
   /** Where heroes are appointed and let go. */
   heroes?: ReactNode;
   onNation: (nation: PlayerNation) => void;
   onRaise: (id: string, level: number) => void;
   /** Takes everybody who waits in these buildings. */
   onTake: (ids: readonly string[]) => void;
+  /** To the archive or back, there `instead` of another one. */
+  onPlace: (id: string, stands: boolean, instead?: string) => void;
+  onBlueprint: (troop: string) => void;
   onBattles: () => void;
 }
 
-const pages = { squads: "Загони", buildings: "Будівлі", beasts: "Бестіарій" } as const;
+const pages = { squads: "Загони", buildings: "Будівлі", wonders: "Місця", beasts: "Бестіарій" } as const;
 type Page = keyof typeof pages;
 const none = () => undefined;
 
@@ -112,12 +132,13 @@ export function BarracksView(p: BarracksProps) {
   // A link to another page of the army works from the army too.
   useEffect(() => setPage(wanted), [wanted]);
   const houses = useMemo(
-    () => byUrgency(nationHouses({ dwellings: p.dwellings, from, known, purse: p.purse })),
-    [p.dwellings, from, known, p.purse],
+    () => byUrgency(nationHouses({ dwellings: p.dwellings, estate: p.estate, from, known, purse: p.purse })),
+    [p.dwellings, p.estate, from, known, p.purse],
   );
   /** The building whose panel is open. */
   const [chosen, setChosen] = useState<string | null>(null);
   const house = page === "buildings" ? houses.find((h) => h.id === chosen) : undefined;
+  const root = useRef<HTMLDivElement>(null);
   const [choosing, setChoosing] = useState(false);
   if (p.nation === null || choosing) {
     return (
@@ -137,6 +158,7 @@ export function BarracksView(p: BarracksProps) {
   const doings: Doings = {
     onRaise: p.onRaise,
     onTake: (id) => p.onTake([id]),
+    onPlace: p.onPlace,
     onBuild: none,
     onCancel: none,
     onRepair: none,
@@ -171,9 +193,10 @@ export function BarracksView(p: BarracksProps) {
           />
         )}
         {page === "buildings" && (
-          <div className={`yl ${house ? "asked" : ""}`}>
-            <HouseRows
+          <div ref={root} className={`yl ${house ? "asked" : ""}`}>
+            <Estate
               houses={houses}
+              estate={p.estate}
               chosen={chosen}
               known={known}
               now={Date.now()}
@@ -181,29 +204,38 @@ export function BarracksView(p: BarracksProps) {
               busy={p.busy}
               doings={doings}
               onChoose={setChosen}
+              onBlueprint={p.onBlueprint}
+              nameOf={(id) => from.dwellings.find((d) => d.id === id)?.name ?? id}
             />
             {p.tool}
-            {house && (
-              <ChosenHouse
-                key={house.id}
-                house={house}
-                dwellings={p.dwellings}
-                from={from}
-                known={known}
-                balances={p.purse}
-                busy={p.busy}
-                now={Date.now()}
-                doings={doings}
-                onChoose={setChosen}
-              />
-            )}
+            {/* Over the page, not at the end of a long list. */}
+            {house &&
+              createPortal(
+                <div className="yl-over">
+                  <ChosenHouse
+                    key={house.id}
+                    house={house}
+                    dwellings={p.dwellings}
+                    estate={p.estate}
+                    from={from}
+                    known={known}
+                    balances={p.purse}
+                    busy={p.busy}
+                    now={Date.now()}
+                    doings={doings}
+                    onChoose={setChosen}
+                  />
+                </div>,
+                root.current?.closest(".fb-hall") ?? document.body,
+              )}
           </div>
         )}
+        {page === "wonders" && p.wonders}
         {page === "beasts" && (
           <Bestiary known={known} wilds={from.wilds} met={p.met} onOpen={(id, among) => setOpen({ id, among })} />
         )}
       </div>
-      {page !== "beasts" && (waiting > 0 || page === "squads") && (
+      {(page === "squads" || (page === "buildings" && waiting > 0)) && (
         <footer className="cp-keys">
           {waiting > 0 ? (
             <button
@@ -238,8 +270,20 @@ export function BarracksView(p: BarracksProps) {
 }
 
 /** A try-out of the barracks on this device: the Lab and the demo. Buildings cost nothing here. */
-export function Barracks({ known, onBattles }: { known: Roster; onBattles: () => void }) {
-  const [state, setState] = useState<Saved>(load);
+export function Barracks({
+  known,
+  onBattles,
+  start,
+  tab,
+}: {
+  known: Roster;
+  onBattles: () => void;
+  /** Something to begin with, kept apart from the usual try-out. */
+  start?: Partial<Settled> & { name: string };
+  tab?: string;
+}) {
+  const key = start ? `${storageKey}.${start.name}` : storageKey;
+  const [state, setState] = useState<Saved>(() => load(key, start ?? {}));
   const [clock, setClock] = useState(() => Date.now());
   const now = clock + state.ahead;
   useEffect(() => {
@@ -248,35 +292,21 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
+      localStorage.setItem(key, JSON.stringify(state));
     } catch {
       // A private window keeps nothing; the screen still works until it is closed.
     }
-  }, [state]);
+  }, [key, state]);
 
   const from = useMemo(() => sources(loadFighters()), []);
-  const mine = from.dwellings.filter((d) => d.nation === state.nation);
-  const find = (id: string) => mine.find((d) => d.id === id);
-  const set = (id: string, next: DwellingState) => setState((s) => ({ ...s, built: { ...s.built, [id]: next } }));
-  const raise = (id: string) => {
-    const [d, built] = [find(id), state.built[id]];
-    if (!d) return;
-    set(id, built ? raiseDwelling(d, built, now) : newDwelling(d, now));
-  };
-  const take = (id: string) => {
-    const [d, built] = [find(id), state.built[id]];
-    if (!d || !built) return;
-    const { state: next, taken } = takeFromDwelling(d, built, now);
-    setState((s) => ({ ...s, own: addToArmy(s.own, taken), built: { ...s.built, [id]: next } }));
-  };
-  const { own, holdings } = state;
+  const { army, holdings } = state;
   const bands = sampleBands[state.nation];
   const about = useMemo(
     () => ({ known, leaders: sampleLeaders(state.nation), bands: sampleBands[state.nation], barracks: 0 }),
     [known, state.nation],
   );
-  const standings = useMemo(() => standingsHere({ army: own, holdings }, about), [own, holdings, about]);
-  const camp = ({ army, holdings }: Camped) => setState((s) => ({ ...s, own: army, holdings }));
+  const standings = useMemo(() => standingsHere({ army, holdings }, about), [army, holdings, about]);
+  const camp = (next: Camped) => setState((s) => ({ ...s, ...next }));
 
   return (
     <BarracksView
@@ -284,20 +314,11 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
       from={from}
       nation={state.nation}
       canChange
-      army={own}
+      army={army}
       standings={standings}
       purse={free}
-      dwellings={mine.map((d) => {
-        const built = state.built[d.id];
-        const level = built?.level ?? 0;
-        return {
-          id: d.id,
-          level,
-          open: true,
-          cost: level < d.cost.length ? {} : null,
-          stock: dwellingStock(d, built ?? { level: 1, since: {} }, now),
-        };
-      })}
+      {...lookHere(state, from, now)}
+      tab={tab}
       bands={bands}
       fallen={sampleFallen}
       tool={
@@ -309,11 +330,22 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
           Проба: +6 годин
         </button>
       }
-      onPlaces={(places) => camp(placeHere({ army: own, holdings }, places, about))}
-      onRelease={(squad) => camp(releaseHere({ army: own, holdings }, squad, about))}
+      wonders={
+        <Wonders
+          view={wondersHere(state, from)}
+          here={null}
+          from={from}
+          known={known}
+          onVisit={(id) => setState((s) => visitHere(s, id, from, now))}
+        />
+      }
+      onPlaces={(places) => camp(placeHere({ army, holdings }, places, about))}
+      onRelease={(squad) => camp(releaseHere({ army, holdings }, squad, about))}
       onNation={(nation) => setState((s) => ({ ...s, nation }))}
-      onRaise={raise}
-      onTake={(ids) => ids.forEach(take)}
+      onRaise={(id) => setState((s) => raiseHere(s, id, from, now))}
+      onTake={(ids) => setState((s) => ids.reduce((next, id) => takeHere(next, id, from, now), s))}
+      onPlace={(id, stands, instead) => setState((s) => placeHouse(s, id, stands, now, instead))}
+      onBlueprint={(troop) => setState((s) => blueprintHere(s, troop, from))}
       onBattles={onBattles}
     />
   );

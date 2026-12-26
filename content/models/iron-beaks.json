@@ -1,0 +1,17 @@
+{
+  "id": "iron-beaks",
+  "name": "Залізнодзьоб",
+  "nation": "wild",
+  "kind": "flyer",
+  "bird": {
+    "kind": "crow",
+    "span": 2.9,
+    "bulk": 1.15
+  },
+  "palette": {
+    "hair": "#20242c",
+    "bone": "#aeb6c0",
+    "glow": "#8fc7ff",
+    "hide": "#2a3038"
+  }
+}

@@ -21,7 +21,7 @@ const hourNames: Record<Hour, string> = { morning: "Ранок", day: "День"
 
 export interface LedgerProps extends Doings {
   move?: Move | undefined;
-  army: Pick<ArmyView, "nation" | "dwellings">;
+  army: Pick<ArmyView, "nation" | "dwellings" | "estate">;
   view: CastleBuildingsView;
   /** Client time when `view` came from the server. */
   receivedAt: number;
@@ -43,8 +43,8 @@ export function Ledger(p: LedgerProps) {
   const now = Date.parse(view.now) + (useNow() - p.receivedAt);
   const [chosen, setChosen] = useState<string | null>(null);
   const yard = useMemo(
-    () => byUrgency(yardOf({ view, dwellings: army.dwellings, from, known, purse: balances })),
-    [view, army.dwellings, from, known, balances],
+    () => byUrgency(yardOf({ view, dwellings: army.dwellings, estate: army.estate, from, known, purse: balances })),
+    [view, army.dwellings, army.estate, from, known, balances],
   );
   const house = yard.find((h) => h.id === chosen);
   const root = useRef<HTMLDivElement>(null);
@@ -130,6 +130,7 @@ export function Ledger(p: LedgerProps) {
               house={house}
               view={view}
               dwellings={army.dwellings}
+              estate={army.estate}
               from={from}
               known={known}
               balances={balances}

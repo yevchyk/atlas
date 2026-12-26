@@ -1,6 +1,7 @@
 import type { FieldContext } from "@atlas/battle/field";
 import {
   campaignSchema,
+  estateRulesSchema,
   type FieldMap,
   type FieldScenario,
   type ForgedFighter,
@@ -25,6 +26,7 @@ import {
 } from "@atlas/shared";
 import campaignJson from "../../../../content/battle/campaign.json";
 import dwellingsJson from "../../../../content/battle/dwellings.json";
+import estateJson from "../../../../content/battle/estate.json";
 import rulesJson from "../../../../content/battle/field.json";
 import firstJson from "../../../../content/battle/first.json";
 import fortJson from "../../../../content/battle/fort.json";
@@ -62,6 +64,7 @@ export const firstPay = (kinds: number): Partial<Record<ResourceId, number>> =>
   Object.fromEntries(Object.entries(firstWin).map(([id, n]) => [id, (n ?? 0) * kinds]));
 export const veterans = veteranRulesSchema.parse(veteransJson);
 export const slotRules = slotRulesSchema.parse(slotsJson);
+export const estateRules = estateRulesSchema.parse(estateJson);
 export const troopList: Troop[] = troopListSchema.parse(troopsJson);
 export const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(dwellingsJson);
 export const wilds: TroopWilds = troopWildsSchema.parse(wildsJson);

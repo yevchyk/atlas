@@ -128,6 +128,8 @@ export function TownView(p: {
   onWalls?: (() => void) | undefined;
   /** The same buildings as a list, for those who are in a hurry. */
   onList?: (() => void) | undefined;
+  /** Fighters who wait in houses that are only on the list. */
+  listed?: number;
   /** The one house that is asked for now: the first look at the town takes it in. */
   toward?: string | null | undefined;
   /** What the castle is called: it is written over the town for a while when somebody comes in. */
@@ -605,6 +607,7 @@ export function TownView(p: {
             <button type="button" className="fb-quiet" aria-label="Списком" onClick={p.onList}>
               <Icon name="ledger" size={28} />
               {!p.onDecor && "Списком"}
+              {(p.listed ?? 0) > 0 && <i className="town-waits">{p.listed}</i>}
             </button>
           )}
         </div>

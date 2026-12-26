@@ -29,6 +29,8 @@ import type {
   SlotSquad,
   WalletChanges,
   WildView,
+  WonderGift,
+  WondersView,
 } from "@atlas/shared";
 import { api } from "../../api";
 import type { OwnFighter } from "../data";
@@ -46,6 +48,11 @@ export const server = {
   chooseNation: (nation: PlayerNation) => api<ArmyView>("/army/nation", { method: "PUT", body: { nation } }),
   raise: (id: string, level: number) => post<ArmyView>(`/army/dwellings/${id}/raise`, { level }),
   take: (id: string) => post<Taken>(`/army/dwellings/${id}/take`),
+  place: (id: string, stands: boolean, instead?: string) =>
+    api<ArmyView>(`/army/dwellings/${id}/place`, { method: "PUT", body: { stands, ...(instead ? { instead } : {}) } }),
+  blueprint: (troop: string) => post<{ dwelling: string; army: ArmyView }>("/army/blueprints", { troop }),
+  wonders: () => api<WondersView>("/wonders"),
+  visitWonder: (id: string) => post<WonderGift>(`/wonders/${id}`),
   places: (places: Places) => api<ArmyView>("/army/slots", { method: "PUT", body: { places } }),
   release: (squad: SlotSquad & { holder: string }) => post<ArmyView>("/army/slots/release", squad),
   breakUp: (id: string) => api<ArmyView>(`/army/bands/${id}`, { method: "DELETE" }),

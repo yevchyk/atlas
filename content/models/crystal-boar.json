@@ -1,0 +1,19 @@
+{
+  "id": "crystal-boar",
+  "name": "Кришталевий вепр",
+  "nation": "wild",
+  "kind": "monster",
+  "beast": {
+    "species": "boar",
+    "size": 2.6,
+    "bulk": 1.2,
+    "spikes": "crystals"
+  },
+  "palette": {
+    "hair": "#1f2326",
+    "skin": "#5a5458",
+    "hide": "#3f4448",
+    "bone": "#cfd8dc",
+    "glow": "#7fe0ff"
+  }
+}

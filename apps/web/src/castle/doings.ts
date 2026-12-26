@@ -12,6 +12,8 @@ export interface Doings {
   onRepair: (building: string) => void;
   onRaise: (dwelling: string, level: number) => void;
   onTake: (dwelling: string) => void;
+  /** To a place in the castle, there `instead` of another one, or to the archive. */
+  onPlace: (dwelling: string, stands: boolean, instead?: string) => void;
   onRecruit: (creature: string) => void;
   onCollect: () => void;
   onTrade: (trade: { give: ResourceId; amount: number; take: ResourceId }) => void;

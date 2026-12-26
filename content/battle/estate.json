@@ -1,0 +1,7 @@
+{
+  "note": "Houses that give fighters. The building below gives places for them by its level; the last level holds for all higher ones. A house without a place lies in the archive: it keeps its level and its fighters wait, but nobody new comes. `squads` full squads of a kind are given for the blueprint of their house. `golden`: how often the boss of a great lair and the beast of the day leave a golden card, the blueprint of any house the player has not got yet, percent. First numbers; tune them here, never in code.",
+  "building": "town-hall",
+  "places": [4, 8, 12, 16, 20],
+  "squads": 1,
+  "golden": { "boss": 15, "beast": 35 }
+}

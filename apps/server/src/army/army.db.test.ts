@@ -11,7 +11,8 @@ import { loadFieldContent } from "../field/content";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { getCellTerrain } from "../world/terrain";
-import { chooseNation, getArmy, meetWild, raiseOwnDwelling, saveArmy, takeFighters, wildAround } from "./service";
+import { raiseOwnDwelling, takeFighters } from "./houses";
+import { chooseNation, getArmy, meetWild, saveArmy, wildAround } from "./service";
 
 const DAY = 86_400_000;
 const place: LatLng = { lat: 50.6199, lng: 26.2516 };

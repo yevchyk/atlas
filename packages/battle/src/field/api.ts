@@ -307,6 +307,8 @@ export interface FieldResult {
   unpaid?: boolean;
   /** A hidden building whose card was found. */
   card: string | null;
+  /** It is a golden one, from the boss of a great lair or the beast of the day: a house of any nation or of none. */
+  golden?: true;
   /** What the leader has learned, and whether they are out for a while. */
   leader?: { name: string; xp: number; out: boolean; grown?: LeaderGrowth };
   bands?: BandNews[];

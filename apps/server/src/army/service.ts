@@ -7,21 +7,17 @@ import {
   CASTLE,
   type CellId,
   cellSteps,
-  type DwellingState,
-  type DwellingView,
-  dwellingCost,
-  dwellingStock,
+  estateView,
   GATE,
   type Holdings,
+  housesView,
   type LatLng,
   type Muster,
   nearbyCells,
-  newDwelling,
   nextBattle,
   oneOfEach,
   type Places,
   type PlayerNation,
-  raiseDwelling,
   regroup,
   roomFor,
   type Settled,
@@ -33,10 +29,7 @@ import {
   slotsAt,
   squadsOnField,
   type Terrain,
-  type TroopDwelling,
   takeFromArmy,
-  takeFromDwelling,
-  type WalletChanges,
   type WildBand,
   type WildView,
   walkMeters,
@@ -47,7 +40,6 @@ import { rescuedAt, workingLevels } from "../castle/healing";
 import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
-import { changeWalletInTransaction, InsufficientResourcesError } from "../economy/wallet";
 import { loadFieldContent } from "../field/content";
 import { noteFirstFoes } from "../field/lesson";
 import { loadReach } from "../location/reach";
@@ -56,6 +48,7 @@ import { placeInCell } from "../world/forbidden";
 import { getCellTerrain } from "../world/terrain";
 import { bandsAtHome, breakUp, listBands } from "./bands";
 import { ArmyError } from "./errors";
+import { readHouses } from "./estate";
 import { gameSources } from "./forge";
 import { listLeaders } from "./leaders";
 
@@ -108,8 +101,8 @@ async function musterOf(
   army: Army,
   { begun, ended }: Change = {},
   now = gameNow(),
-): Promise<Muster & { barracks: number }> {
-  const { slots: rules } = loadFieldContent();
+): Promise<Muster & { barracks: number; hall: number }> {
+  const { slots: rules, estate } = loadFieldContent();
   // One after another: inside a transaction there is only one connection.
   const { troops } = await gameSources(db);
   const levels = await workingLevels(db, playerId, now);
@@ -126,6 +119,7 @@ async function musterOf(
   if (ended) battles.delete(ended);
   return {
     barracks,
+    hall: levels[estate.building] ?? 0,
     army,
     bands: bands.filter((b) => b.battleId === null || b.battleId === ended),
     most: { ...Object.fromEntries(leaders.map((l) => [l.id, hero])), [CASTLE]: castle },
@@ -209,38 +203,7 @@ export async function releaseSquad(
   return getArmy(pool, playerId);
 }
 
-async function readDwellings(db: Pool | PoolClient, playerId: string): Promise<Map<string, DwellingState>> {
-  const { rows } = await db.query<{ dwelling: string; level: number; since: Record<string, number> }>(
-    "SELECT dwelling, level, since FROM army_dwellings WHERE player_id = $1",
-    [playerId],
-  );
-  return new Map(rows.map((r) => [r.dwelling, { level: r.level, since: r.since }]));
-}
-
-/** Fighters the forge has added to a building after it was built start gathering when they are first seen. */
-const known = (d: TroopDwelling, state: DwellingState, now: number): DwellingState => ({
-  level: state.level,
-  since: Object.fromEntries(d.fighters.map((f) => [f.troop, state.since[f.troop] ?? now])),
-});
-
-function dwellingView(
-  d: TroopDwelling,
-  row: ArmyRow,
-  built: ReadonlyMap<string, DwellingState>,
-  now: number,
-): DwellingView {
-  const state = built.get(d.id);
-  const level = state?.level ?? 0;
-  return {
-    id: d.id,
-    level,
-    open: !d.needsCard || row.cards.includes(d.id),
-    cost: dwellingCost(d, level, built.size === 0),
-    stock: dwellingStock(d, state ? known(d, state, now) : { level: 1, since: {} }, now),
-  };
-}
-
-async function fightersAway(db: Pool | PoolClient, playerId: string): Promise<Army> {
+export async function fightersAway(db: Pool | PoolClient, playerId: string): Promise<Army> {
   const { rows } = await db.query<{ sent: Army }>(
     "SELECT sent FROM field_battles WHERE player_id = $1 AND status = 'active'",
     [playerId],
@@ -289,6 +252,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
       army: {},
       away: {},
       dwellings: [],
+      estate: estateView(loadFieldContent(), null, new Map(), 0, loadFieldContent().estate),
       leaders: [],
       bands: [],
       holders: [],
@@ -299,10 +263,10 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
       next: nextBattle(campaign, 0),
     };
   }
-  const [{ dwellings }, built, sent, leaders, { bands, fallen }, fought, rescued, { holdings, gate, muster }] =
+  const [sources, houses, sent, leaders, { bands, fallen }, fought, rescued, { holdings, gate, muster }] =
     await Promise.all([
       gameSources(pool),
-      readDwellings(pool, playerId),
+      readHouses(pool, playerId),
       fightersAway(pool, playerId),
       listLeaders(pool, playerId, now),
       listBands(pool, playerId),
@@ -321,10 +285,11 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
   return {
     now: at,
     nation: row.nation,
-    canChange: built.size === 0 && untouched(row) && (await castleFree(pool, playerId)),
+    canChange: houses.size === 0 && untouched(row) && (await castleFree(pool, playerId)),
     army: row.army,
     away,
-    dwellings: dwellings.filter((d) => d.nation === row.nation).map((d) => dwellingView(d, row, built, now)),
+    dwellings: housesView(sources, row, houses, sent, now),
+    estate: estateView(sources, row, houses, muster.hall, loadFieldContent().estate),
     leaders,
     bands,
     holders: Object.entries(muster.most).map(([id, most]) => ({
@@ -390,7 +355,7 @@ export async function chooseNation(pool: Pool, playerId: string, nation: PlayerN
     if (made.rowCount === 1) return noteFirstFoes(client, playerId);
     const row = await lockArmy(client, playerId);
     if (row.nation === nation) return;
-    if ((await readDwellings(client, playerId)).size > 0 || !(await castleFree(client, playerId))) {
+    if ((await readHouses(client, playerId)).size > 0 || !(await castleFree(client, playerId))) {
       throw new ArmyError("nation_settled", "Твій замок уже має будівлі: сторону не змінити.");
     }
     if (!untouched(row)) {
@@ -409,100 +374,8 @@ export async function chooseNation(pool: Pool, playerId: string, nation: PlayerN
   return getArmy(pool, playerId);
 }
 
-async function ownDwelling(client: PoolClient, row: ArmyRow, id: string): Promise<TroopDwelling> {
-  const found = (await gameSources(client)).dwellings.find((d) => d.id === id && d.nation === row.nation);
-  if (!found) throw new ArmyError("unknown_dwelling", "Твоя сторона такої будівлі не має.");
-  return found;
-}
-
-/**
- * Builds a building or raises it by one level. `toLevel` is what the player saw on the button: a second tap
- * on the same button changes nothing and costs nothing.
- */
-export async function raiseOwnDwelling(
-  pool: Pool,
-  playerId: string,
-  id: string,
-  toLevel: number,
-  now = gameNow(),
-): Promise<ArmyView> {
-  await withTransaction(pool, async (client) => {
-    const row = await lockArmy(client, playerId);
-    const dwelling = await ownDwelling(client, row, id);
-    if (dwelling.needsCard && !row.cards.includes(id)) {
-      throw new ArmyError("needs_card", "Для цієї будівлі потрібне креслення. Його знаходять у битвах.");
-    }
-    const built = await readDwellings(client, playerId);
-    const state = built.get(id);
-    const level = state?.level ?? 0;
-    if (toLevel <= level) return;
-    const cost = dwellingCost(dwelling, level, built.size === 0);
-    if (!cost || toLevel !== level + 1) throw new ArmyError("max_level", "Вище вже не збудувати.");
-    const debit = Object.fromEntries(
-      Object.entries(cost).flatMap(([resource, n]) => (n && n > 0 ? [[resource, -n]] : [])),
-    ) as WalletChanges;
-    if (Object.keys(debit).length > 0) {
-      try {
-        await changeWalletInTransaction(client, playerId, debit, {
-          reason: "building",
-          ref: `dwelling:${id}:${toLevel}`,
-          idempotencyKey: `dwelling:${id}:${toLevel}`,
-        });
-      } catch (error) {
-        if (error instanceof InsufficientResourcesError) {
-          throw new ArmyError("insufficient_resources", "Не вистачає ресурсів.", { missing: error.missing });
-        }
-        throw error;
-      }
-    }
-    const next = state ? raiseDwelling(dwelling, known(dwelling, state, now), now) : newDwelling(dwelling, now);
-    await writeDwelling(client, playerId, id, next);
-  });
-  return getArmy(pool, playerId, now);
-}
-
-async function writeDwelling(client: PoolClient, playerId: string, id: string, state: DwellingState): Promise<void> {
-  await client.query(
-    `INSERT INTO army_dwellings (player_id, dwelling, level, since) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (player_id, dwelling) DO UPDATE SET level = EXCLUDED.level, since = EXCLUDED.since`,
-    [playerId, id, state.level, JSON.stringify(state.since)],
-  );
-}
-
-/** Everybody who has gathered in a building goes to the player's army. */
-export async function takeFighters(
-  pool: Pool,
-  playerId: string,
-  id: string,
-  now = gameNow(),
-): Promise<{ taken: Army; army: ArmyView }> {
-  const taken = await withTransaction(pool, async (client) => {
-    const row = await lockArmy(client, playerId);
-    const dwelling = await ownDwelling(client, row, id);
-    const state = (await readDwellings(client, playerId)).get(id);
-    if (!state) throw new ArmyError("not_built", "Спершу збудуй цю будівлю.");
-    const { holdings, muster } = await standing(client, row, now);
-    let here = { slots: holdings, army: row.army };
-    let refused = false;
-    const result = takeFromDwelling(dwelling, known(dwelling, state, now), now, (troop, ready) => {
-      const count = Math.min(ready, roomFor(here.slots, troop, muster));
-      if (count === 0) refused = true;
-      const army = addToArmy(here.army, { [troop]: count });
-      here = { army, slots: settle(here.slots, { ...muster, army }).holdings };
-      return count;
-    });
-    if (refused && Object.keys(result.taken).length === 0) {
-      throw new ArmyError("no_room", "Немає вільного місця: у «Війську» переклади загони або відпусти когось.");
-    }
-    await writeDwelling(client, playerId, id, result.state);
-    if (Object.keys(result.taken).length > 0) await saveArmy(client, playerId, addToArmy(row.army, result.taken));
-    return result.taken;
-  });
-  return { taken, army: await getArmy(pool, playerId, now) };
-}
-
 /** Where the player is now, if they have said so recently enough. */
-async function freshCell(pool: Pool, playerId: string): Promise<CellId | null> {
+export async function freshCell(pool: Pool, playerId: string): Promise<CellId | null> {
   const here = await getPlayerCell(pool, playerId);
   if (!here) return null;
   const minutes = (Date.now() - here.updatedAt.getTime()) / 60_000;
