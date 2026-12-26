@@ -10,12 +10,15 @@ import "./decor.css";
 export function Decor({
   view,
   place,
+  arrows = [],
   onPlace,
   onPut,
   onLetter,
   onClose,
 }: {
   view: DecorView;
+  /** What is written on the signpost: from afar nobody reads it. */
+  arrows?: readonly string[];
   /** The chosen place of the green. */
   place: number;
   onPlace: (place: number) => void;
@@ -109,7 +112,11 @@ export function Decor({
       <p className="yd-about" aria-live="polite">
         <b>{about?.name}</b>
         <small>
-          {mine ? about?.memory : about?.how}
+          {!mine
+            ? about?.how
+            : thing === "waymark" && arrows.length > 0
+              ? `На стрілках: ${arrows.join(", ")}.`
+              : about?.memory}
           {calls && progress && progress.have > 0 && ` Уже було: ${progress.have}.`}
         </small>
       </p>

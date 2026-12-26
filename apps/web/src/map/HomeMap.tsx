@@ -58,6 +58,7 @@ import { Treasure } from "./Treasure";
 import { type Pressed, useLandmarks } from "./useLandmarks";
 import { useLooking } from "./useLooking";
 import { useSpots } from "./useSpots";
+import { useStride } from "./useStride";
 import { useWaters } from "./useWaters";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
@@ -108,6 +109,7 @@ export function HomeMap({
   const [picked, setPicked] = useState<string | null>(null);
   const wild = useWild(reports);
   const spots = useSpots(position, reports);
+  const walks = useStride(position);
   const steps = useSteps(
     `${reports} ${wild.said?.text} ${wild.joined?.troop} ${spots.news?.text} ${spots.opened.size}`,
   );
@@ -449,6 +451,7 @@ export function HomeMap({
           <Steps
             view={steps.view}
             beginner={beginner}
+            walks={walks}
             busy={steps.busy}
             onClaim={(id) => void steps.claim(id)}
             goalOf={(step) => goalOf(step, list)}

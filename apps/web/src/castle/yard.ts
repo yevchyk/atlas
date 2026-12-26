@@ -38,8 +38,8 @@ export interface Work {
   minutes: number | null;
   /** The neighbours lend a hand with the first houses of a castle. */
   helped: boolean;
-  /** They raise the first house for fighters for nothing: the player only chooses which. */
-  gift?: boolean;
+  /** They raise the first house for fighters for nothing: the player only chooses which. So much gold it saves. */
+  gift?: number | undefined;
   /** What it brings, in a few words. */
   gives: string | null;
   /** How it is without this work, when that is not seen anywhere. */
@@ -153,7 +153,7 @@ export function nationHouses(p: NationYard): YardHouse[] {
           cost: d.cost,
           minutes: null,
           helped: false,
-          gift: Object.keys(d.cost).length === 0,
+          gift: Object.keys(d.cost).length === 0 ? about.cost[d.level]?.gold : undefined,
           gives: comesAt(about, d.level + 1, named),
           stop: d.open ? shortOf(p.purse, d.cost) : { why: "blueprint" },
         },

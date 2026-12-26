@@ -184,8 +184,17 @@ export function HousePanel(p: {
       ) : work ? (
         <div className="hp-row">
           <p>
-            {work.gift ? <b>Задарма: зводить громада</b> : <Price of={work.cost} purse={p.purse} />}
-            <small>{work.gift ? "Але тільки одну, далі за золото" : workLine(work, now)}</small>
+            {work.gift ? (
+              <b>
+                Задарма{" "}
+                <s className="ui-was">
+                  <Price of={{ gold: work.gift }} />
+                </s>
+              </b>
+            ) : (
+              <Price of={work.cost} purse={p.purse} />
+            )}
+            <small>{work.gift ? "Зводить громада, але лише одну" : workLine(work, now)}</small>
           </p>
           {lack.length > 0 ? (
             <button type="button" className="fb-quiet" onClick={() => setMore(true)}>

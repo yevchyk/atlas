@@ -99,6 +99,7 @@
 .yl-words .yl-gift {
   color: var(--gold);
   font-weight: 700;
+  white-space: nowrap;
 }
 .yl-words .fb-levels {
   gap: 5px;

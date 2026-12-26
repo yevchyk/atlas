@@ -141,6 +141,7 @@ export function BetaModule() {
         <Steps
           view={view}
           beginner={false}
+          walks={false}
           busy={false}
           onClaim={claim}
           goalOf={() => null}

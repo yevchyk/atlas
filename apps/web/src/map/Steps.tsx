@@ -59,6 +59,8 @@ export function Steps(p: {
   view: StepsView | null;
   /** The first battle comes before any errand: only what is already earned is offered. */
   beginner: boolean;
+  /** On the way it is the same, the map matters more. */
+  walks: boolean;
   busy: boolean;
   onClaim: (id: string) => void;
   /** Where the step is done, if that is a place on the map around the player. */
@@ -70,7 +72,7 @@ export function Steps(p: {
   const steps = p.view?.steps ?? [];
   const next = nextStep(steps);
   if (!next) return steps.length > 0 ? <Finale goal={p.goalOf("beast")} onGoal={p.onGoal} /> : null;
-  if (p.beginner && !next.done) return null;
+  if ((p.beginner || p.walks) && !next.done) return null;
   const words = (
     <>
       <small>

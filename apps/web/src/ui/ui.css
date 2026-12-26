@@ -154,6 +154,21 @@
 .ui-price .lack {
   color: var(--foe);
 }
+/* A price nobody asks for any more. */
+.ui-was {
+  position: relative;
+  display: inline-block;
+  margin-inline: 3px;
+  opacity: 0.8;
+  text-decoration: none;
+}
+.ui-was::after {
+  position: absolute;
+  inset: 50% -3px auto;
+  border-top: 2px solid var(--foe);
+  content: "";
+  transform: rotate(-2deg);
+}
 .ui-price svg,
 .ui-price img {
   flex: none;

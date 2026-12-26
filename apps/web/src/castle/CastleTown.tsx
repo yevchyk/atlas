@@ -262,6 +262,7 @@ export function CastleTown(p: CastleTownProps) {
         <Decor
           view={decor}
           place={place}
+          arrows={p.words}
           onPlace={setPlace}
           onPut={onPut}
           onLetter={() => send()}
