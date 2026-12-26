@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { findZones, prepareField, walkable } from "@atlas/battle/field";
+import { findZones, openLane, prepareField, walkable } from "@atlas/battle/field";
 import {
   clipRing,
   cutField,
@@ -125,6 +125,8 @@ export async function cutPlace(
     forbidden?: (point: LatLng) => Promise<boolean>;
     /** Where the armies stand; the field moves on until there is room for them. */
     zones?: LineUp;
+    /** So much open ground is wanted between them, percent; the most open field around when there is no such one. */
+    lane?: number;
   },
 ): Promise<Omit<FieldPlace, "id"> | null> {
   const wanted = tilesAround(spot, REACH + Math.max(...SHIFTS));
@@ -139,6 +141,7 @@ export async function cutPlace(
     const points = [-110, 0, 110].flatMap((east) => [-110, 0, 110].map((north) => moved(center, east, north)));
     return (await Promise.all(points.map(options.forbidden))).some(Boolean);
   };
+  let best: { place: Omit<FieldPlace, "id">; lane: number } | null = null;
   for (const shift of SHIFTS) {
     for (const [east, north] of shift === 0 ? [[0, 0]] : DIRECTIONS) {
       const center = moved(spot, (east ?? 0) * shift, (north ?? 0) * shift);
@@ -153,11 +156,15 @@ export async function cutPlace(
       });
       const at = onField(spot, center, turn);
       const zones = options.zones ? options.zones(map, at) : findZones(map);
-      if (zones && walkable(prepareField({ ...map, zones })) >= LEAST_WALKABLE)
-        return { map: { ...map, zones }, spot: at };
+      if (!zones || walkable(prepareField({ ...map, zones })) < LEAST_WALKABLE) continue;
+      const place = { map: { ...map, zones }, spot: at };
+      if (!options.lane) return place;
+      const lane = openLane(place.map);
+      if (lane >= options.lane) return place;
+      if (!best || lane > best.lane) best = { place, lane };
     }
   }
-  return null;
+  return best?.place ?? null;
 }
 
 /**
@@ -167,7 +174,7 @@ export async function cutPlace(
 export async function fieldAt(
   pool: Pool,
   tiles: TileSource,
-  place: { key: string; name: string; zones?: LineUp } & LatLng,
+  place: { key: string; name: string; zones?: LineUp; lane?: number } & LatLng,
   log: (msg: string) => void = () => undefined,
 ): Promise<FieldPlace | null> {
   const known = await find(pool, "key", place.key);
@@ -179,6 +186,7 @@ export async function fieldAt(
       id: `place-${id}`,
       name: place.name,
       zones: place.zones,
+      lane: place.lane,
       forbidden: async (point) => (await forbiddenZonesAt(pool, point)).length > 0,
     });
   } catch (error) {

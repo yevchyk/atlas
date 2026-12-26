@@ -288,6 +288,10 @@ export async function startFieldBattle(
  * once. Centimetres from the edge.
  */
 const FIRST_EDGE = 12_000;
+/** The first battle looks for a street or a square: between courtyards of an old town nobody sees their fighters. */
+const FIRST_LANE = 65;
+/** A lair is fought for where it is, but not among roofs when there is a street near by. */
+const LAIR_LANE = 45;
 
 /**
  * The streets around the player, for the first battle: it is a lesson played on the phone, and nothing depends on
@@ -306,11 +310,12 @@ export async function firstField(
     pool,
     tiles,
     {
-      // Fields are kept: another distance needs another name.
-      key: `first:${FIRST_EDGE}:${here.cell}`,
+      // Fields are kept: another rule needs another name.
+      key: `first:${FIRST_EDGE}:${FIRST_LANE}:${here.cell}`,
       name: "Твій квартал",
       ...cellCenter(here.cell),
       zones: (map) => findZones(map, FIRST_EDGE),
+      lane: FIRST_LANE,
     },
     log,
   );
@@ -387,7 +392,7 @@ export async function attackLair(
   const place = await fieldAt(
     pool,
     tiles,
-    { key: `lair:${lair.id}`, name: army.name, lat: lair.lat, lng: lair.lng },
+    { key: `lair:${lair.id}`, name: army.name, lat: lair.lat, lng: lair.lng, lane: LAIR_LANE },
     log,
   );
   const map = place?.map ?? maps.get(rules.spareFields[lair.terrain] ?? "") ?? [...maps.values()][0];

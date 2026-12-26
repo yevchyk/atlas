@@ -1,4 +1,4 @@
-import { prepareField, walkable } from "@atlas/battle/field";
+import { openLane, prepareField, walkable } from "@atlas/battle/field";
 import { fieldMapSchema } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import { around, type Drawn, drawnTiles, drawTown } from "../test/tiles";
@@ -41,6 +41,26 @@ describe("a battle field cut from map tiles", () => {
     expect(Math.hypot(zones.attacker.x - zones.defender.x, zones.attacker.y - zones.defender.y)).toBeGreaterThan(
       18_000,
     );
+  });
+
+  it("looks for open ground between the armies when it is asked to, and takes the best there is", async () => {
+    const roofs = (from: number, to: number): Drawn[] => {
+      const list: Drawn[] = [];
+      // Houses with narrow lanes between them: there is a way, and nothing to be seen on it.
+      for (let x = from; x < to; x += 26)
+        for (let y = -160; y < 160; y += 26)
+          list.push({ layer: "building", tags: { render_height: 12 }, area: ground(x, y, 18, 18) });
+      return list;
+    };
+    const near = await cut([...roofs(-60, 60)]);
+    const wide = await cut([...roofs(-60, 60)], { lane: 80 });
+    expect(near && wide).toBeTruthy();
+    if (!near || !wide) return;
+    expect(openLane(near.map)).toBeLessThan(80);
+    expect(openLane(wide.map)).toBeGreaterThanOrEqual(80);
+    // Nothing is open enough here, and there is still a battle.
+    const crowded = await cut([...roofs(-500, 500)], { lane: 99 });
+    expect(crowded).not.toBeNull();
   });
 
   it("moves away from a cemetery and gives up in the middle of one", async () => {

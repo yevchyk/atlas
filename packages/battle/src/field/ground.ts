@@ -86,6 +86,31 @@ export function findZones(map: Omit<FieldMap, "zones">, edge = EDGE): FieldMap["
   return best?.zones ?? null;
 }
 
+/** Half the width of the lane between two armies, and how far it goes on behind them. Centimetres. */
+const LANE = 3000;
+const BEHIND = 1500;
+
+/**
+ * Share of open ground between the two armies, percent. It is where they fight: among roofs and courtyards a player
+ * sees flags and no fighters.
+ */
+export function openLane(map: FieldMap): number {
+  const g = prepareField(map);
+  const free = roomy(g);
+  const { attacker: from, defender: to } = map.zones;
+  const far = Math.max(1, distance(from, to));
+  let [open, all] = [0, 0];
+  for (let along = -BEHIND; along <= far + BEHIND; along += cellSize) {
+    for (let side = -LANE; side <= LANE; side += cellSize) {
+      const x = from.x + div((to.x - from.x) * along - (to.y - from.y) * side, far);
+      const y = from.y + div((to.y - from.y) * along + (to.x - from.x) * side, far);
+      all++;
+      if (x >= 0 && y >= 0 && x < map.size && y < map.size && free(cellAt(g, { x, y }))) open++;
+    }
+  }
+  return div(open * 100, all);
+}
+
 /** The best of the four edges for an army that comes for one place, at least `clear` away from it. Null: no way in. */
 export function approach(map: Omit<FieldMap, "zones">, target: Point, clear: number): Zone | null {
   const { size } = map;
