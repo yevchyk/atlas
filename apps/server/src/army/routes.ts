@@ -45,7 +45,7 @@ export function registerArmyRoutes(app: FastifyInstance, pool: Pool): void {
   app.put("/army/nation", async (request, reply) => {
     if (!request.player) return reply.code(401).send(unauthorized);
     const body = nationBody.safeParse(request.body);
-    if (!body.success) return reply.code(400).send(invalid("Такої фракції немає."));
+    if (!body.success) return reply.code(400).send(invalid("Такої сторони немає."));
     try {
       return await chooseNation(pool, request.player.id, body.data.nation);
     } catch (error) {

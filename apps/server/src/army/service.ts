@@ -23,6 +23,7 @@ import {
   type WalletChanges,
   type WildBand,
   type WildView,
+  walkMeters,
   wildBandAt,
 } from "@atlas/shared";
 import { loadCastleRules } from "../castle/config";
@@ -69,7 +70,7 @@ async function findArmy(db: Pool | PoolClient, playerId: string, lock: boolean):
 /** Locks the player's army until the end of the transaction: every change to it goes through here. */
 export async function lockArmy(client: PoolClient, playerId: string): Promise<ArmyRow> {
   const row = await findArmy(client, playerId, true);
-  if (!row) throw new ArmyError("no_nation", "Спершу обери фракцію.");
+  if (!row) throw new ArmyError("no_nation", "Спершу обери, за кого ти.");
   return row;
 }
 
@@ -245,10 +246,10 @@ export async function chooseNation(pool: Pool, playerId: string, nation: PlayerN
     const row = await lockArmy(client, playerId);
     if (row.nation === nation) return;
     if ((await readDwellings(client, playerId)).size > 0 || !(await castleFree(client, playerId))) {
-      throw new ArmyError("nation_settled", "Ти вже збудувався тут: фракцію не змінити.");
+      throw new ArmyError("nation_settled", "Твій замок уже має будівлі: сторону не змінити.");
     }
     if (!untouched(row)) {
-      throw new ArmyError("nation_settled", "Твоє військо вже має свою історію: фракцію не змінити.");
+      throw new ArmyError("nation_settled", "Твоє військо вже має свою історію: сторону не змінити.");
     }
     await client.query("UPDATE army_players SET nation = $2, army = $3 WHERE player_id = $1", [
       playerId,
@@ -265,7 +266,7 @@ export async function chooseNation(pool: Pool, playerId: string, nation: PlayerN
 
 async function ownDwelling(client: PoolClient, row: ArmyRow, id: string): Promise<TroopDwelling> {
   const found = (await gameSources(client)).dwellings.find((d) => d.id === id && d.nation === row.nation);
-  if (!found) throw new ArmyError("unknown_dwelling", "Такої будівлі твоя фракція не має.");
+  if (!found) throw new ArmyError("unknown_dwelling", "Твоя сторона такої будівлі не має.");
   return found;
 }
 
@@ -390,7 +391,8 @@ export async function wildAround(pool: Pool, playerId: string, now = gameNow()):
   const turnEnds = (wildTurn(now) + 1) * wild.periodHours * 3_600_000;
   const enough = metEnough(row, now);
   const rest = enough ? turnEnds : restEnds(row, here);
-  const view = { restUntil: rest > now ? new Date(rest).toISOString() : null, enough };
+  const restWalk = walkMeters(wild.restSteps);
+  const view = { restUntil: rest > now ? new Date(rest).toISOString() : null, restWalk, enough };
   if (!here) return { ...view, bands: null };
   const found = await Promise.all(
     nearbyCells(here, wild.showSteps).map(async (cell) => {
@@ -431,7 +433,8 @@ export async function meetWild(
     if (!band || alreadyMet(row, band)) throw new ArmyError("nobody_here", "Тут уже нікого немає.");
     const rest = restEnds(row, here);
     if (rest > now) {
-      throw new ArmyError("rest", "Нові люди ще звикають до твоїх. Зачекай або пройдись кілька кварталів.", {
+      const walk = walkMeters(loadFieldContent().campaign.wild.restSteps);
+      throw new ArmyError("rest", `Нові люди ще звикають до твоїх. Зачекай або пройди метрів ${walk}.`, {
         until: new Date(rest).toISOString(),
       });
     }

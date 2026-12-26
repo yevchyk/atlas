@@ -18,6 +18,9 @@ interface State {
 
 const parts = ["x", "y", "z", "far", "turn", "lean"] as const;
 
+/** Two fingers that only come together always turn a little too: the town follows after so many pixels of the arc. */
+const twist = 28;
+
 /** Nobody wants to wait for a camera: a flight can be ended by a touch at any moment. */
 interface Flight {
   frames: readonly Frame[];
@@ -40,6 +43,10 @@ export class TownCamera {
   private fingers = new Map<number, { x: number; y: number }>();
   private start = { x: 0, y: 0, moved: false, button: 0 };
   private spin = { turn: 0, lean: 0 };
+  /** Two fingers: how far they have turned, the least distance between them, and whether they mean to turn. */
+  private grip = { turn: 0, least: 0, turns: false };
+  /** Where the eye was before it came nearer to somebody. */
+  private wide: State | null = null;
   private keys = new Set<string>();
   private flight: Flight | null = null;
   private ray = new Raycaster();
@@ -134,6 +141,7 @@ export class TownCamera {
   /** Goes to hang over a place. */
   look(x: number, z: number, look: Look, jump = false, up = 2.5): void {
     this.flight = null;
+    this.wide = null;
     const turn = this.now.turn + MathUtils.euclideanModulo(look.turn - this.now.turn + Math.PI, Math.PI * 2) - Math.PI;
     this.goal = { x, y: this.heightAt(x, z) + up, z, far: this.framed(look).far, turn, lean: look.lean };
     this.spin.turn = this.spin.lean = 0;
@@ -143,6 +151,22 @@ export class TownCamera {
       this.now = { ...this.goal };
       this.place();
     }
+  }
+
+  /** Comes nearer to a place, to a part of the distance, as a neighbour bends down; `back` rises again. */
+  peek(x: number, z: number, part: number): void {
+    this.wide ??= { ...this.goal };
+    const far = Math.max(this.limits.near, this.goal.far * part);
+    this.goal = { ...this.goal, x, z, y: this.heightAt(x, z) + 1.2, far };
+    this.pull = 3.4;
+  }
+
+  /** Back from a `peek`, unless the player has moved the eye meanwhile. */
+  back(): void {
+    if (!this.wide) return;
+    this.goal = this.wide;
+    this.wide = null;
+    this.pull = 2.6;
   }
 
   /** Flies along the frames as a bird would. */
@@ -171,6 +195,7 @@ export class TownCamera {
 
   private zoom(step: number): void {
     this.pull = 9;
+    this.wide = null;
     this.goal.far = MathUtils.clamp(this.goal.far * step, this.limits.near, this.limits.far);
   }
 
@@ -184,6 +209,7 @@ export class TownCamera {
     if (!stops) this.pull = 12;
     if (this.fingers.size === 1) this.start = { x: e.clientX, y: e.clientY, moved: stops, button: e.button };
     else this.start.moved = true;
+    this.grip = { turn: 0, least: Number.POSITIVE_INFINITY, turns: false };
   }
 
   private move(e: PointerEvent): void {
@@ -196,6 +222,7 @@ export class TownCamera {
     if (Math.hypot(e.clientX - this.start.x, e.clientY - this.start.y) > (e.pointerType === "touch" ? 10 : 5)) {
       this.start.moved = true;
     }
+    if (this.start.moved) this.wide = null;
     if (this.start.moved && this.fingers.size === 1) {
       if (this.start.button === 2) this.pan(dx, dy);
       else {
@@ -216,7 +243,11 @@ export class TownCamera {
         let turn = Math.atan2(by, bx) - Math.atan2(ay, ax);
         if (turn > Math.PI) turn -= Math.PI * 2;
         if (turn < -Math.PI) turn += Math.PI * 2;
-        this.goal.turn += turn;
+        const { grip } = this;
+        grip.turn += turn;
+        grip.least = Math.min(grip.least, Math.max(12, Math.hypot(ax, ay)));
+        grip.turns ||= Math.abs(grip.turn) * (grip.least / 2) > twist;
+        if (grip.turns) this.goal.turn += turn;
         this.pan(dx / 2, dy / 2);
         this.pull = 12;
       }

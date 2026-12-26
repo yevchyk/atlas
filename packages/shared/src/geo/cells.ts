@@ -77,6 +77,13 @@ export function cellsWithinRadius(point: LatLng, radiusMeters: number, resolutio
   return withDistance.map(({ cell }) => cell);
 }
 
+/** About how far one walks to be so many cells away, for words on a card: to a hundred metres. */
+export function walkMeters(steps: number, resolution = WORLD_CELL_RESOLUTION): number {
+  // The nearer side of the last cell is enough.
+  const way = getHexagonEdgeLengthAvg(resolution, "m") * Math.sqrt(3) * (steps - 0.25);
+  return Math.max(1, Math.round(way / 100)) * 100;
+}
+
 /** Average edge length of a cell at `resolution`, in meters. */
 export function cellEdgeMeters(resolution = WORLD_CELL_RESOLUTION): number {
   return getHexagonEdgeLengthAvg(resolution, "m");

@@ -16,6 +16,7 @@ import { type FieldGame, playedHere, WatchedFieldGame } from "../game";
 import { HallHead, type Page } from "../HallHead";
 import { Icon } from "../icons";
 import { FirstBattle } from "../school/FirstBattle";
+import { learned } from "../school/learned";
 import { server } from "./api";
 import { CastleSiege } from "./CastleSiege";
 import { DuelPage } from "./DuelPage";
@@ -117,7 +118,12 @@ export function OnlineHall({
     async (reply: FieldBattleReply) => {
       const { map, stage } = await stageFor(reply);
       const game = new RemoteFieldGame(map, stage, known.context, reply);
-      game.onSeen = (tick) => setSeenTick(reply.id, game.phase === "over" ? null : tick);
+      game.onSeen = (tick) => {
+        const over = game.phase === "over";
+        setSeenTick(reply.id, over ? null : tick);
+        // Whoever has led a real battle to its end has nothing to learn in the first one.
+        if (over && reply.mine) learned.set();
+      };
       // The address becomes that of the battle: a page that is loaded again comes back to it.
       window.history.replaceState(null, "", `#/battles/${reply.id}`);
       const friendly = reply.kind === "duel";
@@ -190,7 +196,7 @@ export function OnlineHall({
       <FirstBattle
         known={known}
         street={server.street}
-        next={homeless ? "Обрати фракцію" : "До битв"}
+        next={homeless ? "Обрати сторону" : "До битв"}
         onGift={captainsGift}
         onLeave={() => {
           window.location.hash = homeless ? "#/battles/army" : "#/battles";

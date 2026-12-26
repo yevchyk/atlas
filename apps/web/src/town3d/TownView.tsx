@@ -269,6 +269,7 @@ export function TownView(p: {
       if (!words) return;
       setSaid({ by: somebody, ...words, at: performance.now() });
     };
+    if (import.meta.env.DEV) Object.assign(window, { atlasTown: s });
     if (live.current.camera) live.current.camera.current = (w, h) => scene.current?.snap(w, h) ?? null;
     s.onTags = (list) => place(list, box.clientWidth, box.clientHeight);
     s.onBorn = (id) => {
@@ -352,7 +353,10 @@ export function TownView(p: {
   }, [presents, ready]);
   useEffect(() => {
     if (!said) return;
-    const t = setTimeout(() => setSaid(null), 4200);
+    const t = setTimeout(() => {
+      setSaid(null);
+      scene.current?.camera.back();
+    }, 4200);
     return () => clearTimeout(t);
   }, [said]);
 
@@ -451,7 +455,7 @@ export function TownView(p: {
       const edge = t.x < 8 ? "left" : t.x > right - 8 ? "right" : null;
       if (edge) {
         // Beyond the edge only what is worth turning to is pointed at.
-        if (!mark || chosen || names || (mark.is === "build" && !mark.named)) continue;
+        if (!mark || chosen || (mark.is === "build" ? !mark.named : names)) continue;
         beyond.set(t.id, edge);
       }
       const named = mark?.is === "build" && mark.named ? 5e3 : 0;
@@ -504,7 +508,7 @@ export function TownView(p: {
                 else labels.current.delete(h.id);
               }}
               type="button"
-              className={`town-label off ${names ? "is-name" : `is-${h.mark?.is ?? "none"}`}`}
+              className={`town-label off ${names && h.mark?.is !== "build" ? "is-name" : `is-${h.mark?.is ?? "none"}`}`}
               aria-label={h.says ? `${h.name}: ${h.says}` : h.name}
               onClick={(e) => {
                 if (!names && (h.mark?.is === "gold" || h.mark?.is === "men")) p.onTake(h.id, e.currentTarget);
@@ -512,7 +516,10 @@ export function TownView(p: {
               }}
             >
               <span className="town-label-full">
-                {names || !h.mark ? (
+                {names && h.mark?.is === "build" ? (
+                  // What there is enough for keeps its hammer among the names.
+                  <Face mark={{ ...h.mark, named: true }} name={h.name} />
+                ) : names || !h.mark ? (
                   <>
                     <b>{h.name}</b>
                     <Levels level={h.level} most={h.most} />
@@ -530,7 +537,7 @@ export function TownView(p: {
           {p.title}
         </h1>
       )}
-      {said && !arranging && (
+      {said && (!arranging || typeof said.by !== "number") && (
         <div ref={bubble} className="yd-said" key={said.at} role="status">
           <p className="ui-panel">
             <b>{said.name}</b>

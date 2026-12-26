@@ -196,7 +196,7 @@ export function Assault(p: {
             </div>
           )}
           {army.nation === null ? (
-            <p className="fb-hint">Обери фракцію, і перші бійці твої.</p>
+            <p className="fb-hint">Обери, за кого ти, і перші бійці твої.</p>
           ) : (
             <>
               {few && (
@@ -251,7 +251,7 @@ export function Assault(p: {
               if (army.nation === null) wish.back = window.location.hash;
             }}
           >
-            {army.nation === null ? "Обрати фракцію" : "До війська"}
+            {army.nation === null ? "Обрати сторону" : "До війська"}
           </a>
         )}
       </footer>

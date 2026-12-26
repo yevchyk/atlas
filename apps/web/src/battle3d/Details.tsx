@@ -93,7 +93,7 @@ function Line({ squad: s, roster, most }: { squad: Squad; roster: Roster; most: 
 }
 
 const growth = ({ level, learned }: LeaderGrowth) =>
-  learned ? `${level}, вивчено «${rules.spells[learned]?.name}»` : `${level}, дар і мана зросли`;
+  learned ? `${level}, вивчено «${rules.spells[learned]?.name}»` : `${level}, дар і снага зросли`;
 
 /** What the battle has brought (`prize`), on a plate of its own, or what it has cost and taught. */
 function Spoils({ spoils, roster, prize = false }: { spoils: FieldResult; roster: Roster; prize?: boolean }) {

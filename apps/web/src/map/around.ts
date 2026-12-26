@@ -8,6 +8,7 @@ import {
   type WalletChanges,
   type WildView,
 } from "@atlas/shared";
+import { compass } from "./edge";
 import { placeName } from "./places";
 import { inCircle } from "./reach";
 
@@ -23,6 +24,8 @@ export interface Around {
   picture: { card: string } | { building: string } | { place: string };
   at: LatLng;
   metres: number;
+  /** The way to it by the compass: radians by the clock from the north. */
+  toward: number;
   /** How many fighters wait, or how strong the lair is. */
   mark: string;
   /** The beast of the day: worth a long walk. */
@@ -138,7 +141,8 @@ export function around(
   castles: readonly PublicCastleView[],
   { outposts, site, opened, emptied }: Spotted = nothing,
 ): Around[] {
-  const bands = (wild?.bands ?? []).map<Around>((b) => ({
+  type Found = Omit<Around, "toward">;
+  const bands = (wild?.bands ?? []).map<Found>((b) => ({
     key: `band:${b.cell}`,
     kind: "band",
     title: b.name,
@@ -154,7 +158,7 @@ export function around(
   }));
   const lairs = objects
     .filter((o) => o.kind === "lair")
-    .map<Around>((o) => ({
+    .map<Found>((o) => ({
       key: `lair:${o.id}`,
       kind: "lair",
       title: o.name ?? "Лігво",
@@ -169,7 +173,7 @@ export function around(
       band: null,
       spot: null,
     }));
-  const keeps = castles.map<Around>((c) => ({
+  const keeps = castles.map<Found>((c) => ({
     key: `castle:${c.id}`,
     kind: "castle",
     title: c.name,
@@ -187,7 +191,7 @@ export function around(
   }));
   const things = objects
     .filter((o) => o.kind !== "lair" && !opened.has(o.id))
-    .map<Around>((o) => {
+    .map<Found>((o) => {
       const chest = o.kind === "chest";
       const handful = emptied.has(o.id) ? null : (o.handful ?? null);
       return {
@@ -206,7 +210,7 @@ export function around(
         spot: { id: o.id, object: o.kind, level: o.level },
       };
     });
-  const posts = outposts.map<Around>((o) => ({
+  const posts = outposts.map<Found>((o) => ({
     key: `outpost:${o.id}`,
     kind: "outpost",
     title: placeName("outpost"),
@@ -221,7 +225,7 @@ export function around(
     spot: { id: o.id, object: "outpost", level: 1 },
   }));
   // A free place is offered only where an outpost would bring something.
-  const free: Around[] =
+  const free: Found[] =
     site && site.problem === null && Object.keys(site.rates).length > 0
       ? [
           {
@@ -240,7 +244,7 @@ export function around(
           },
         ]
       : [];
-  return [...bands, ...lairs, ...keeps, ...things, ...posts, ...free].sort(
-    (a, b) => rank(b) - rank(a) || a.metres - b.metres,
-  );
+  return [...bands, ...lairs, ...keeps, ...things, ...posts, ...free]
+    .map((a) => ({ ...a, toward: compass(position, a.at) }))
+    .sort((a, b) => rank(b) - rank(a) || a.metres - b.metres);
 }

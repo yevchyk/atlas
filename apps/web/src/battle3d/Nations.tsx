@@ -6,6 +6,7 @@ import { Ring } from "../ui/Ring";
 import { Tabs } from "../ui/Tabs";
 import { leaderRules, type Roster } from "./data";
 import { Icon } from "./icons";
+import { Host } from "./online/Host";
 import { giftBy } from "./online/Skills";
 import { portraitOf } from "./portraits";
 import { nations } from "./words";
@@ -42,7 +43,9 @@ export function Nations(p: {
   const captain = leaderRules.captains[pick];
   const gift = giftBy(captain?.gift);
   const own = faces[pick].filter((id) => portraitOf(id)).slice(0, ROW);
-  const worn = face && own.includes(face) ? face : own[0];
+  /** Touched by the player: whoever has not chosen wears the first one. */
+  const touched = face && own.includes(face) ? face : null;
+  const worn = touched ?? own[0];
   const turn = (by: number) => setPick(all[(all.indexOf(pick) + by + all.length) % all.length] as PlayerNation);
   return (
     <>
@@ -51,6 +54,8 @@ export function Nations(p: {
         {all.map((nation) => (
           <img key={nation} src={sceneOf(`nation-${nation}`) ?? ""} alt="" className={nation === pick ? "on" : ""} />
         ))}
+        {/* The face that has just been touched, as large as life. */}
+        {touched && <Host key={touched} id={touched} known={p.known} place={null} />}
       </div>
       <div
         className="fb-hall-body nt"
@@ -65,7 +70,7 @@ export function Nations(p: {
       >
         <div key={pick} className="nt-name">
           <h2>{names[pick]}</h2>
-          {captain && <p className="nt-lead">Веде {captain.name}</p>}
+          {captain && !touched && <p className="nt-lead">Веде {captain.name}</p>}
           <p>{about[pick].say}</p>
         </div>
         <div className="ui-panel nt-panel">

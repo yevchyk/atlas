@@ -51,8 +51,10 @@ import { Settings } from "./Settings";
 import { SightPlate } from "./SightPlate";
 import { Spot } from "./Spot";
 import { StepList, Steps, useSteps } from "./Steps";
+import { useTurned } from "./Toward";
 import { Treasure } from "./Treasure";
 import { useLandmarks } from "./useLandmarks";
+import { useLooking } from "./useLooking";
 import { useSpots } from "./useSpots";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
@@ -64,12 +66,12 @@ const kyiv: LatLng = { lat: 50.4501, lng: 30.5234 };
 /** What the plates over and under the map take of the screen: the player stands in the middle of the rest. */
 const margins = () => (innerHeight < 520 ? { top: 56, bottom: 100 } : { top: 112, bottom: 190 });
 
-/** The way into the first battle: Yarema waits on the player's own street. */
-const firstBattle = (
+/** The way into the first battle: Yarema waits on the player's own street. A captain of others is lent his cossacks. */
+const firstBattle = (lent: boolean) => (
   <Plate
     art={<img src={portraitOf("kharakternyk") ?? ""} alt="" />}
     title="Перший бій"
-    sub="Три хвилини на твоїй вулиці"
+    sub={lent ? "Ярема дає своїх козаків" : "Три хвилини на твоїй вулиці"}
   >
     <a className="fb-main" href="#/battles/first">
       Почати
@@ -257,6 +259,8 @@ export function HomeMap({
 
   // Whatever lies at the bottom, the map's own signs stand above it.
   const screen = useRef<HTMLElement>(null);
+  useTurned(map, screen);
+  useLooking(map, screen);
   const low = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const watch = new ResizeObserver(([box]) =>
@@ -300,7 +304,7 @@ export function HomeMap({
   const lost = mode !== "simulator" && !position && status.kind !== "active";
   const lead = [
     ...(morning ? [{ key: "morning", plate: <Morning last={morning} /> }] : []),
-    ...(beginner ? [{ key: "first", plate: firstBattle }] : []),
+    ...(beginner ? [{ key: "first", plate: firstBattle(face.nation !== null && face.nation !== "volnytsia") }] : []),
   ];
   return (
     <main className="fb gh" ref={screen}>
@@ -357,7 +361,7 @@ export function HomeMap({
       ) : null}
       <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
       <Homeward map={map} home={home} onGo={() => home && show(home)} />
-      <Gains map={map} list={list} emptied={poured} onTake={atSpot} />
+      <Gains map={map} here={position} list={list} emptied={poured} onTake={atSpot} />
       <div className="gh-bottom" ref={low}>
         <button type="button" className="gh-book" aria-label="Щоденник мандрівника" onClick={toDiary}>
           <img src={signOf("book") ?? ""} alt="" />
@@ -425,6 +429,7 @@ export function HomeMap({
             picked={picked}
             busy={wild.busy || spots.busy}
             restUntil={wild.restUntil}
+            restWalk={wild.view?.restWalk ?? 0}
             enough={wild.view?.enough ?? false}
             asked={reports > 0}
             onLook={(item) => {

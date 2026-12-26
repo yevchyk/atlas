@@ -150,7 +150,7 @@ export function PlaceCastle({
         )}
         {nation === null ? (
           <a className="fb-main" href="#/battles/army">
-            Спершу обери фракцію
+            Спершу обери, за кого ти
           </a>
         ) : (
           said && (

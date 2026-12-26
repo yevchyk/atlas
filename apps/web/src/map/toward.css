@@ -1,0 +1,8 @@
+.to-way {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.3em;
+  vertical-align: -0.1em;
+  fill: #ffd98a;
+  rotate: calc(var(--by, 0rad) + var(--turned, 0deg));
+}

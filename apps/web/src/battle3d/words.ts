@@ -6,7 +6,7 @@ import type { NationId, ResourceId, Terrain, TroopClassId, TroopTraitId } from "
 export const problems: Record<OrderProblem, string> = {
   "battle-over": "Битву скінчено",
   "no-points": "Бракує наказів, зачекай",
-  "no-mana": "Бракує мани",
+  "no-mana": "Бракує снаги",
   "no-squad": "Спершу вибери загін",
   "not-yours": "Це не твій загін",
   fleeing: "Загін тікає й не чує наказів",

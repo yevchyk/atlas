@@ -20,7 +20,7 @@ import { createEarth, type Earth } from "./ground";
 import type { Hour } from "./hour";
 import { LampLight } from "./lamps";
 import { createLand, type Land, pondLevel } from "./land";
-import { Life, type Somebody } from "./life";
+import { Life, plainToSee, type Somebody, speck } from "./life";
 import { nationMakers } from "./nations";
 import { housePlaces, treesOf } from "./nature";
 import { type Cut, drop, Paints, Stuff } from "./paints";
@@ -95,6 +95,8 @@ interface House {
 const makers = { ...commonMakers, ...nationMakers };
 /** A finger covers so much of the ground, metres for every metre of distance. */
 const finger = 0.02;
+/** The eye comes so near to a speck that has been called: they become as tall as this, pixels. */
+const closer = 46;
 /** Buildings this town knows how to draw. */
 export const canDraw = (id: string): boolean => plotOf[id] !== undefined && makers[id] !== undefined;
 
@@ -591,13 +593,25 @@ export class TownScene {
   private tap(x: number, y: number): void {
     const place = this.green.hit(this.camera.rayAt(x, y), finger);
     if (place !== null) this.onPlace?.(place);
-    else if (this.arranging) return;
-    else if (this.presents.hit(this.camera.rayAt(x, y), finger)) this.onTable?.();
+    else if (!this.arranging && this.presents.hit(this.camera.rayAt(x, y), finger)) this.onTable?.();
     else {
-      const somebody = this.life.touch(this.camera.rayAt(x, y), finger, (far) => this.wallBefore(x, y, far));
-      if (somebody) this.onSomebody?.(somebody);
-      else this.onPick?.(this.pick(x, y));
+      const near = this.call(x, y, finger, plainToSee);
+      if (near) this.onSomebody?.(near);
+      else this.tapFar(x, y, this.arranging ? null : this.pick(x, y));
     }
+  }
+
+  /** Nobody stands plainly under the finger: a house is meant, or somebody who is only a speck on the road. */
+  private tapFar(x: number, y: number, house: string | null): void {
+    const far = house === null ? this.call(x, y, finger * 1.7, speck) : null;
+    if (far) {
+      if (!this.arranging) this.camera.peek(far.at.x, far.at.z, (far.at.tall ?? speck) / closer);
+      this.onSomebody?.(far);
+    } else if (!this.arranging) this.onPick?.(house);
+  }
+
+  private call(x: number, y: number, thick: number, least: number): Somebody | null {
+    return this.life.touch(this.camera.rayAt(x, y), thick, least, (far) => this.wallBefore(x, y, far));
   }
 
   /** Whether a house stands between the eye and a place so many metres away under a finger. */

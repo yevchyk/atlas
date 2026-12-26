@@ -95,7 +95,7 @@ export function BoardHead(p: {
       )}
       {fight && hero && (
         <button type="button" className="fb-stock mana" onClick={() => p.onHero(hero.id)}>
-          <small>Мана</small>
+          <small>Снага</small>
           <b>
             <i />
             {view.sides[side].mana}

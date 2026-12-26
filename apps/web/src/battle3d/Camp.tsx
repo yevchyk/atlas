@@ -94,7 +94,7 @@ export function Camp(p: {
       )}
       {p.onOther && (
         <p className="cp-note">
-          Твоя фракція: <b>{nations[p.nation]}</b>. Доки нічого не збудовано, можна{" "}
+          Твоя сторона: <b>{nations[p.nation]}</b>. Доки нічого не збудовано, можна{" "}
           <button type="button" disabled={p.busy} onClick={p.onOther}>
             обрати іншу
           </button>

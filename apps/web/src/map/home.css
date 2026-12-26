@@ -76,6 +76,12 @@
   border-bottom: 0;
   filter: drop-shadow(0 2px 1px rgb(0 0 0 / 60%));
 }
+/* Before a face is chosen: a plain drop with a light in it. */
+.gh .player-marker:not(.faced) {
+  width: 32px;
+  height: 32px;
+  background: radial-gradient(#fff3dc 0 5px, #1a1816 6.5px);
+}
 /* The circle: whatever the light lies on can be taken. */
 .gh .player-ground {
   width: var(--reach, 300px);
@@ -510,6 +516,22 @@
   .fb .gh-book {
     bottom: 82px;
   }
+}
+/* A finger looks round the city: the plates step aside until it stands still. */
+.gh-bottom > :not(.ui-nav, .gh-book),
+.gh-row {
+  transition:
+    opacity 0.22s,
+    translate 0.22s;
+}
+.gh[data-looking] .gh-bottom > :not(.ui-nav, .gh-book) {
+  opacity: 0;
+  translate: 0 26px;
+  pointer-events: none;
+}
+/* What goes on makes room for the news that hangs down from the purse. */
+.gh-top:has(.ui-herald) .gh-row {
+  translate: 0 48px;
 }
 /* While a place is open, it has the lower half of the screen to itself. */
 .gh-bottom:has(.sp) .gh-book {

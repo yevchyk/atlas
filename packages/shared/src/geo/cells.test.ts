@@ -10,6 +10,7 @@ import {
   isCell,
   REGION_CELL_RESOLUTION,
   WORLD_CELL_RESOLUTION,
+  walkMeters,
 } from "./cells";
 import { distanceMeters, offsetMeters } from "./geo";
 
@@ -103,6 +104,21 @@ describe("cellsWithinRadius", () => {
 
   it("rejects a negative radius", () => {
     expect(() => cellsWithinRadius(kyiv, -1)).toThrow(RangeError);
+  });
+});
+
+describe("walkMeters", () => {
+  it("is a round number that really leads so many cells away, whichever way one goes", () => {
+    const from = cellCenter(cellOf(kyiv));
+    for (const steps of [1, 2, 3]) {
+      const walk = walkMeters(steps);
+      expect(walk % 100).toBe(0);
+      for (let bearing = 0; bearing < 360; bearing += 30) {
+        const to = offsetMeters(from, walk, bearing);
+        expect(cellSteps(cellOf(from), cellOf(to))).toBeGreaterThanOrEqual(steps);
+      }
+    }
+    expect(walkMeters(2)).toBe(600);
   });
 });
 

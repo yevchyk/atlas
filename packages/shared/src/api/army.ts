@@ -95,6 +95,8 @@ export interface WildView {
   }> | null;
   /** When the player can meet the next band; null when now. */
   restUntil: string | null;
+  /** Or so far must one walk for it, metres. */
+  restWalk: number;
   /** Enough have been called today: a walk does not help until the day ends. */
   enough: boolean;
 }

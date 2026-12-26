@@ -40,6 +40,17 @@ describe("what is around the player", () => {
     expect(list.at(-1)).toMatchObject({ title: "Засідка: Щуролов", mark: "III", href: "#/battles/lair/a" });
   });
 
+  it("knows which way to go, by the compass", () => {
+    const [north, east, south] = [0.01, 0, -0.01].map((d, i) => ({
+      ...lair(String(i), d),
+      lng: here.lng + (d === 0 ? 0.01 : 0),
+    })) as [NearbyObjectView, NearbyObjectView, NearbyObjectView];
+    const ways = Object.fromEntries(around(here, null, [north, east, south], []).map((a) => [a.key, a.toward]));
+    expect(ways["lair:0"]).toBeCloseTo(0, 1);
+    expect(ways["lair:1"]).toBeCloseTo(Math.PI / 2, 1);
+    expect(Math.abs(ways["lair:2"] ?? 0)).toBeCloseTo(Math.PI, 1);
+  });
+
   it("shows the beast of the day from afar, by its own name", () => {
     const beast = { ...lair("z", 0.015, 4), name: "Триголовий Змій", face: "zmii", beast: true as const };
     expect(around(here, null, [beast], [])[0]).toMatchObject({

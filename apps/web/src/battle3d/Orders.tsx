@@ -60,7 +60,7 @@ export function Orders(p: {
             className={`fb-spell ${aim === id ? "on" : ""} ${guide === id ? "guide" : ""}`}
             disabled={own.mana < mana}
             onClick={() => p.onAim(id)}
-            aria-label={`${name}, ${mana} мани`}
+            aria-label={`${name}, ${mana} снаги`}
             title={name}
           >
             <Icon name={id} size={26} />

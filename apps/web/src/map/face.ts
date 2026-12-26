@@ -37,6 +37,8 @@ export function facesOf(army: Pick<ArmyView, "nation" | "bestiary">): string[] {
 export const wearFace = (id: string): void => write(faceKey, id);
 
 export interface Face {
+  /** Whose captain the player is; null before the choice. */
+  nation: PlayerNation | null;
   url: string | null;
   id: string;
   /** Whose faces can be worn; empty until the server has told. */
@@ -62,8 +64,10 @@ export function useFace(): Face {
   const own = (faces[nation ?? "volnytsia"] ?? faces.volnytsia)[0] as string;
   const id = worn && portraitOf(worn) ? worn : own;
   return {
+    nation,
     id,
-    url: portraitOf(id),
+    // Before the choice nobody is shown: a stranger's face on the map is not the player.
+    url: nation || worn ? portraitOf(id) : null,
     among,
     wear: (next) => {
       write(faceKey, next);

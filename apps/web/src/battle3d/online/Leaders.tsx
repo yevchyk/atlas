@@ -42,7 +42,7 @@ export function LeadersView(p: {
   }
   return (
     <section className="ld">
-      <p className="fb-hint">Кожен веде одну битву. З кожною сильнішає його дар, більшає мани й чарів.</p>
+      <p className="fb-hint">Кожен веде одну битву. З кожною сильнішає його дар, більшає снаги й чарів.</p>
       <ul>
         {p.leaders.map((l) => (
           <li key={l.id} className="ui-slot">

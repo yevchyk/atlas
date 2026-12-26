@@ -134,7 +134,7 @@ export function NewBattle(p: {
           </button>
         ))}
       </div>
-      {nation === null && <p className="fb-hint">Обери фракцію у «Війську», і матимеш своїх бійців.</p>}
+      {nation === null && <p className="fb-hint">Обери у «Війську», за кого ти, і матимеш своїх бійців.</p>}
       {own ? (
         <>
           {squads.length > 0 && <Weigh own={worth} foe={foeWorth} foeName="Їхня сила близько" />}

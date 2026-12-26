@@ -10,7 +10,8 @@ import { Price } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
 import { far } from "../ui/words";
 import type { Around } from "./around";
-import { way } from "./reach";
+import { inCircle, way } from "./reach";
+import { Toward } from "./Toward";
 import "../battle3d/battle3d.css";
 import "./steps.css";
 
@@ -82,7 +83,7 @@ export function Steps(p: {
     return (
       <button type="button" className="st ready" disabled={p.busy} onClick={() => p.onClaim(next.id)}>
         <Icon name="check" size={20} />
-        <b>{next.name}</b>
+        <b>{next.told}</b>
         <Price of={next.reward} />
       </button>
     );
@@ -100,7 +101,10 @@ export function Steps(p: {
   return (
     <button type="button" className="st" onClick={() => (goal ? p.onGoal(goal) : p.onAll())}>
       {words}
-      <em>{!goal ? "Як?" : goal.kind === "site" ? "Тут" : way(goal.metres)}</em>
+      <em>
+        {goal && !inCircle(goal.metres) && <Toward by={goal.toward} />}
+        {!goal ? "Як?" : goal.kind === "site" ? "Тут" : way(goal.metres)}
+      </em>
     </button>
   );
 }
@@ -123,7 +127,7 @@ export function StepList(p: { view: StepsView; busy: boolean; said: string | nul
       <ol>
         {left.map((s) => (
           <li key={s.id} className={s.done ? "ready" : undefined}>
-            <b>{s.name}</b>
+            <b>{s.done ? s.told : s.name}</b>
             {s.done ? (
               <button type="button" className="fb-main" disabled={p.busy} onClick={() => p.onClaim(s.id)}>
                 <Price of={s.reward} />
@@ -135,7 +139,7 @@ export function StepList(p: { view: StepsView; busy: boolean; said: string | nul
           </li>
         ))}
       </ol>
-      <p>Далі місто живе щодня: новий звір уранці, облоги чужих замків, нічні орди під твоїми мурами.</p>
+      <p>Далі місто живе щодня: уранці новий звір, удень гості у дворі, увечері варта на мурах.</p>
     </section>
   );
 }

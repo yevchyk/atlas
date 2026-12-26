@@ -215,7 +215,7 @@ async function factionOf(pool: Pool, playerId: string): Promise<string> {
   const { rows } = await pool.query<{ nation: PlayerNation }>("SELECT nation FROM army_players WHERE player_id = $1", [
     playerId,
   ]);
-  if (!rows[0]) throw new CastleError("no_nation", "Спершу обери фракцію.");
+  if (!rows[0]) throw new CastleError("no_nation", "Спершу обери, за кого ти.");
   return loadCastleRules().nations[rows[0].nation];
 }
 
@@ -234,7 +234,7 @@ export async function placeCastle(
   const rules = loadCastleRules();
   const faction = wanted ?? (await factionOf(pool, playerId));
   if (!rules.factions.includes(faction)) {
-    throw new CastleError("unknown_faction", "Такої фракції немає.", { factions: rules.factions });
+    throw new CastleError("unknown_faction", "Такої сторони немає.", { factions: rules.factions });
   }
   if (await getCastle(pool, playerId)) throw new CastleError("castle_exists", "У тебе вже є замок.");
   const cell = await (site ? checkPresence : checkSpot)(pool, playerId, point);

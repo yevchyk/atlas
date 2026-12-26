@@ -43,6 +43,7 @@ const item = (kind: Around["kind"], object: string, title = placeName(object)): 
   picture: { place: object },
   at: here,
   metres: kind === "site" ? 0 : 60,
+  toward: 0,
   mark: "II",
   open: true,
   mine: kind === "outpost",

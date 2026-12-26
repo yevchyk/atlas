@@ -95,7 +95,13 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
 
   const load = useCallback(async () => {
     await claimDone().then(
-      (gains) => gains && tell({ sign: <img src={placeOf("chest") ?? ""} alt="" />, say: "За перші кроки", gains }),
+      (claimed) => {
+        const sign = <img src={placeOf("chest") ?? ""} alt="" />;
+        // Coins say what they are for.
+        for (const { step, way } of claimed) {
+          tell({ sign, say: step.told, about: `Перші кроки: ${way}`, gains: step.reward });
+        }
+      },
       () => undefined,
     );
     const mine = await api<{ castle: CastleView | null; factions: string[] }>("/castle");

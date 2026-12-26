@@ -107,8 +107,10 @@ export interface Person {
   talk?: { left: number; yaw: number; work: ClipName };
 }
 
-/** The smallest figure a finger can mean, pixels. */
-const plainToSee = 17;
+/** The smallest figure a finger means before the house behind it, pixels. */
+export const plainToSee = 17;
+/** Those who are only a speck on the road answer too, where no house is meant. */
+export const speck = 5;
 /** Somebody who is spoken to stands so long, seconds. */
 const talking = 4.4;
 /** Whoever flies answers to nobody, and a dog is not as tall as its master. */
@@ -604,13 +606,14 @@ export class Life {
 
   /**
    * Whoever is under a finger: people on the roads, at work and at their drill, not the birds. They stop and look at
-   * the one who has called them. `hidden` tells whether something stands before that place.
+   * the one who has called them. Nobody smaller than `least` pixels is meant; `hidden` tells whether something stands
+   * before that place.
    */
-  touch(ray: Raycaster, thick: number, hidden: (far: number) => boolean): Somebody | null {
+  touch(ray: Raycaster, thick: number, least: number, hidden: (far: number) => boolean): Somebody | null {
     let best: { p: Person; off: number; far: number } | null = null;
     const { origin } = ray.ray;
     for (const p of [...this.people, ...this.walkers]) {
-      if ((p.tall ?? 0) < plainToSee) continue;
+      if ((p.tall ?? 0) < least) continue;
       const head = heights[p.who] ?? 1.7;
       const off = Math.sqrt(
         ray.ray.distanceSqToSegment(new Vector3(p.x, p.y + 0.2, p.z), new Vector3(p.x, p.y + head, p.z)),

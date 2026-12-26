@@ -8,7 +8,8 @@ import { type Around, verbs } from "./around";
 import { PlaceSign } from "./PlaceSign";
 import { Plate } from "./Plate";
 import { placeColor } from "./places";
-import { way } from "./reach";
+import { inCircle, way } from "./reach";
+import { Toward } from "./Toward";
 
 interface Props {
   /** Plates that come before the things around: news of the night, the first battle. */
@@ -17,8 +18,9 @@ interface Props {
   /** The mark a player looks at, on the map and here. */
   picked: string | null;
   busy: boolean;
-  /** Newcomers are resting: nobody else can be called until then. */
+  /** Newcomers are resting: nobody else can be called until then, or so many metres from here. */
   restUntil: string | null;
+  restWalk: number;
   /** Enough have been called today. */
   enough: boolean;
   /** The server already knows where the player is. */
@@ -144,7 +146,7 @@ function saying(a: Around, p: Props): string {
     if (!a.open) return `${where}, і підуть з тобою`;
     if (p.restUntil === null) return "Підуть з тобою";
     if (p.enough) return "На сьогодні людей досить";
-    return `Наступні підуть з тобою о ${clock(p.restUntil)}. Або пройди кілька кварталів`;
+    return `Наступні підуть з тобою о ${clock(p.restUntil)}. Або пройди ${far(p.restWalk)}`;
   }
   if (a.kind === "place" && a.open) return "По жмені щодня";
   if (a.beast) return `Звір дня. ${where}`;
@@ -178,7 +180,12 @@ function Encounter(p: Props & { item: Around }) {
       }
       mark={a.beast ? "★" : a.mark}
       title={a.title}
-      sub={saying(a, p)}
+      sub={
+        <>
+          {!inCircle(a.metres) && <Toward by={a.toward} />}
+          {saying(a, p)}
+        </>
+      }
       onWords={() => (a.spot ? p.onAbout(a) : p.onShow(a))}
     >
       {tired ? null : (a.kind === "place" || a.kind === "outpost") && !a.open ? (

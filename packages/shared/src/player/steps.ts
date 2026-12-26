@@ -20,6 +20,8 @@ export const firstStepsSchema = z
             id: idSchema,
             check: z.enum(stepChecks),
             name: z.string().min(1),
+            /** The same as news, when it is done: "Замок стоїть". */
+            told: z.string().min(1),
             about: z.string().min(1),
             go: z.enum(stepPlaces),
             reward: z
