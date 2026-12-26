@@ -9,6 +9,7 @@ import {
   type Guard,
   type GuardChange,
   guardAt,
+  guardCall,
   guarded,
   guardSeen,
   type PlayerNation,
@@ -230,6 +231,7 @@ export async function lookAtSight(
     name: sight.name,
     guard,
     nation: player.nation,
+    call: guard && guardCall(sight, guard, player.nation, now, rules),
     foe: army && {
       name: army.name,
       squads: army.squads.map(({ troop, count }) => ({ troop, count: count ?? troops[troop]?.count ?? 1 })),

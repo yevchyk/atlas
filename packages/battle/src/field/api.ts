@@ -202,6 +202,8 @@ export interface GuardPreview {
   guard: Guard | null;
   /** For whom the player stands. */
   nation: PlayerNation;
+  /** What those who stand there say to the player. */
+  call: string | null;
   /** Somebody else's guard, when there is one: who would come out. */
   foe: {
     name: string;

@@ -1,5 +1,5 @@
 {
-  "note": "«Варта»: at a theatre, a museum, a castle or another sight of the city stands a guard of one nation, and neighbours change it. `on` false switches the whole thing off. Only `kinds` of content/world/landmarks.json have a guard: never a monument, a memorial or a work of art in the street, and no place with one of the words `never` in its name (temples, the army, the war, places of grief): a word of five letters or more is a beginning, a shorter one the whole word. `statue`: endings of a first word that say to whom a statue stands («Тарасу Шевченку»). Until players touch a place, `nobody` percent of them are free and the rest are held by a nation with a strength from `seeded`, drawn anew every week. A battle for a place is friendly: nobody falls. `worth` is the strength of the guard by its level; a lost battle that has cost the guard `wear` percent of its strength takes one level off, so neighbours can wear a strong one down together. What a player has changed holds `keepDays` days after the last visit. Others hear of a change with the next news of the city, every `newsHours` and not sooner than `hideMinutes` after it, and nobody ever learns whose it was: the map must not tell where somebody is standing now or was an hour ago. `perDay`: how many times a day one player can stand guard or strengthen their own.",
+  "note": "«Варта»: at a theatre, a museum, a castle or another sight of the city stands a guard of one nation, and neighbours change it. `on` false switches the whole thing off. Only `kinds` of content/world/landmarks.json have a guard: never a monument, a memorial or a work of art in the street, and no place with one of the words `never` in its name (temples, the army, the war, places of grief): a word of five letters or more is a beginning, a shorter one the whole word. `statue`: endings of a first word that say to whom a statue stands («Тарасу Шевченку»). Until players touch a place, `nobody` percent of them are free and the rest are held by a nation with a strength from `seeded`, drawn anew every week. A battle for a place is friendly: nobody falls. `worth` is the strength of the guard by its level; a lost battle that has cost the guard `wear` percent of its strength takes one level off, so neighbours can wear a strong one down together. What a player has changed holds `keepDays` days after the last visit. Others hear of a change with the next news of the city, every `newsHours` and not sooner than `hideMinutes` after it, and nobody ever learns whose it was: the map must not tell where somebody is standing now or was an hour ago. `perDay`: how many times a day one player can stand guard or strengthen their own. `calls`: what those who stand at a place of a kind say to a stranger and to their own; a new one every day.",
   "on": true,
   "kinds": ["theatre", "museum", "castle", "sight"],
   "never": [
@@ -98,6 +98,28 @@
   "raise": { "gold": 100 },
   "win": { "gold": 120 },
   "xp": { "stand": 10, "win": 30 },
+  "calls": {
+    "theatre": {
+      "foe": ["Квитки є? Ні? Тоді до бою", "Перший ряд наш. Другий теж", "Вистава почнеться, щойно підійдеш"],
+      "own": ["Бачили вже всю виставу. Тричі", "Тихо тут. Самі репетиції", "Гардероб під охороною"]
+    },
+    "museum": {
+      "foe": [
+        "Експонати руками не чіпати. І нас теж",
+        "Музей зачинено. Приходь із військом",
+        "Ми тут найновіший експонат"
+      ],
+      "own": ["Усе на місці. Перелічили двічі", "Тепло, сухо, і ніхто не кричить", "Екскурсію вже знаємо напам'ять"]
+    },
+    "castle": {
+      "foe": ["Мури старі, зате ми свіжі", "Міст піднято. Жартуємо, моста нема", "Хто на вежі, того й краєвид"],
+      "own": ["З вежі видно пів світу. Гарно", "Протяги тут княжі", "Мури стоять. Ми теж"]
+    },
+    "sight": {
+      "foe": ["Фото можна. Далі ні", "Гарне місце. І вже зайняте", "Проходь, не затримуйся"],
+      "own": ["Гарне місце нам дісталось", "Туристи питають дорогу. Показуємо", "Усе спокійно. Голуби й ті наші"]
+    }
+  },
   "names": { "volnytsia": "Варта Вольниці", "kniazivstvo": "Варта Князівства", "zona": "Варта Зони" },
   "armies": {
     "volnytsia": [

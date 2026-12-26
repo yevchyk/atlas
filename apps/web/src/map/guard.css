@@ -23,6 +23,12 @@
   font: 500 14.5px / 1.15 var(--sans);
   text-wrap: balance;
 }
+.gd q {
+  color: #eadcc3;
+  font: 500 15px / 1.15 var(--sans);
+  quotes: "«" "»";
+  text-wrap: balance;
+}
 .gd-sign {
   flex: none;
   justify-self: center;

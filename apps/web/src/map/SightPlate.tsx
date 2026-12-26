@@ -40,10 +40,11 @@ export function SightPlate(p: {
       <button type="button" className="fb-round" aria-label="Закрити" onClick={p.onClose}>
         <Icon name="close" size={18} />
       </button>
+      {/* The key of the guard stays under the thumb, whatever the book has to tell. */}
+      <Tale place={place} quiet={guard !== undefined} />
       {guard !== undefined && side && (
-        <GuardLine key={place.id} id={place.id} guard={guard} own={side} near={near} onMet={guards.meet} />
+        <GuardLine key={place.id} place={place} guard={guard} own={side} near={near} onMet={guards.meet} />
       )}
-      <Tale place={place} />
     </Plate>
   );
 }

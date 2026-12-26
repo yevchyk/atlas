@@ -1,5 +1,6 @@
 import {
   type Guard,
+  guardCall,
   guarded,
   type PlayerNation,
   playerNationSchema,
@@ -76,7 +77,14 @@ export function GuardModule() {
         <div className="fb">
           <div className="gh-bottom">
             <Plate art={<SealSign kind={kind} own size={62} />} title={name} sub="Печатка вже в щоденнику">
-              <GuardRow guard={guard} own={own} near={near} left={left} onAct={act} />
+              <GuardRow
+                guard={guard}
+                own={own}
+                near={near}
+                left={left}
+                call={guard && near ? guardCall({ id: name, kind }, guard, own, Date.now(), guardRules) : null}
+                onAct={act}
+              />
             </Plate>
           </div>
         </div>

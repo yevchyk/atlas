@@ -239,12 +239,14 @@
   height: 32px;
   font-size: 18px;
 }
+/* The time stands by the last line of the name: a long one reaches up to the faces. */
 .as > header > div > span {
   display: flex;
   flex: none;
   align-items: center;
+  align-self: end;
   gap: 5px;
-  margin-left: auto;
+  margin: 0 0 6px auto;
   font: 700 16px / 1 var(--serif);
 }
 .fb .as > header > p {

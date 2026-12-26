@@ -21,7 +21,7 @@ export function GuardBattle(p: { id: string; known: Roster; onStarted: (reply: F
   const { id, known } = p;
   const look = useCallback(async (): Promise<Target> => {
     await tellWhere();
-    const { name, guard, nation, foe, problem } = await server.sight(id);
+    const { name, guard, nation, call, foe, problem } = await server.sight(id);
     if (!problem) meetGuard(id, guard);
     if (!foe || !guard) {
       // Somebody has been faster, or an old link: there is nobody to fight.
@@ -33,7 +33,7 @@ export function GuardBattle(p: { id: string; known: Roster; onStarted: (reply: F
     for (const { troop, count } of foe.squads) kinds.set(troop, (kinds.get(troop) ?? 0) + count);
     return {
       name,
-      hint: `Переможеш, і тут стане ${nations[nation]}. Виб'єш третину, і варта ослабне: решту доб'ють сусіди.`,
+      ...(call ? { hint: `«${call}»` } : {}),
       foeName: foe.name,
       worth: foe.worth,
       format: foe.format,
@@ -43,6 +43,11 @@ export function GuardBattle(p: { id: string; known: Roster; onStarted: (reply: F
         ? { art: <Host key={first.troop} id={first.troop} known={known} place={<Land of={guard.nation} />} /> }
         : {}),
       ...(Object.keys(foe.loot).length > 0 ? { loot: foe.loot } : {}),
+      about: (
+        <p className="fb-hint">
+          Переможеш, і тут стане {nations[nation]}. Виб'єш третину, і варта ослабне: решту доб'ють сусіди.
+        </p>
+      ),
       cost: "Ніхто не гине: після бою всі встають і йдуть додому.",
     };
   }, [id, known]);

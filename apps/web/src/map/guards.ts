@@ -99,8 +99,8 @@ export function guardWords(
   const say = guard ? (guardRules.names[guard.nation] ?? "Варта") : "Варти немає";
   const strength = guard ? `сила ${guard.strength} з ${MOST_STRENGTH}` : "";
   if (guard && guard.nation !== own) {
-    const about = near ? "Після бою всі встають" : "Дійди, і зміниш її на свою";
-    return { say, about: `${strength[0]?.toUpperCase()}${strength.slice(1)}. ${about}`, act: near ? "change" : null };
+    const about = `${strength[0]?.toUpperCase()}${strength.slice(1)}`;
+    return near ? { say, about, act: "change" } : { say, about: `${about}. Дійди, і зміниш її на свою`, act: null };
   }
   if (guard && guard.strength >= MOST_STRENGTH) return { say, about: "Твоя сторона. Міцнішої не буває", act: null };
   const mine = guard ? `Твоя сторона, ${strength}` : "";

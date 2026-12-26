@@ -1,4 +1,4 @@
-import type { Guard, PlayerNation } from "@atlas/shared";
+import { type Guard, guardCall, type PlayerNation } from "@atlas/shared";
 import { useCallback, useEffect, useState } from "react";
 import { server } from "../battle3d/online/api";
 import { refreshWallet } from "../economy/wallet";
@@ -8,13 +8,13 @@ import { Price } from "../ui/Resource";
 import { troubleText } from "../ui/trouble";
 import { GuardSign } from "./GuardSign";
 import { type GuardAct, guardRules, guardWords } from "./guards";
+import type { Landmark } from "./landmarks";
 import "./guard.css";
 
 const keys: Record<GuardAct, string> = { change: "Змінити", stand: "Поставити", raise: "Підсилити" };
 
 interface Props {
-  /** The id of the sight. */
-  id: string;
+  place: Landmark;
   /** Who stands there, as the map knows it. */
   guard: Guard | null;
   own: PlayerNation;
@@ -24,7 +24,8 @@ interface Props {
 }
 
 /** Who stands guard at a sight, and the key to change it. */
-export function GuardLine({ id, guard, own, near, onMet }: Props) {
+export function GuardLine({ place, guard, own, near, onMet }: Props) {
+  const { id } = place;
   /** Times to stand today; null until the server has told how it is there. */
   const [left, setLeft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +71,7 @@ export function GuardLine({ id, guard, own, near, onMet }: Props) {
   return (
     <GuardRow
       {...{ guard, own, near, said }}
+      call={guard && near ? guardCall(place, guard, own, Date.now(), guardRules) : null}
       left={left ?? 1}
       busy={busy || left === null}
       href={`#/battles/guard/${encodeURIComponent(id)}`}
@@ -85,6 +87,8 @@ export function GuardRow(p: {
   near: boolean;
   left: number;
   said?: string | null;
+  /** What those who stand there say to whoever has come. */
+  call?: string | null;
   busy?: boolean;
   href?: string;
   onAct: (act: GuardAct) => void;
@@ -102,6 +106,7 @@ export function GuardRow(p: {
       <p>
         <b>{say}</b>
         <small role={said ? "alert" : undefined}>{said ?? about}</small>
+        {p.call && !said && <q>{p.call}</q>}
       </p>
       {act === "change" && href ? (
         <a className="fb-main" href={href}>

@@ -122,6 +122,7 @@ describe.skipIf(!hasTestDatabase)("guards at the sights of the city", () => {
     await put(id, here, null);
     const near = await player("volnytsia", here);
     expect(await near.look(id)).toMatchObject({ sight: id, name: "Музей 0", guard: null, foe: null, problem: null });
+    expect((await near.look(id)).call).toBeNull();
     for (const wrong of ["Музей 99|50.620|26.250", "Музей війни|50.620|26.250", "Пекарня|50.620|26.250", "Музей 0"]) {
       expect((await near.stand(wrong)).body.error).toMatch(/not_found/);
     }

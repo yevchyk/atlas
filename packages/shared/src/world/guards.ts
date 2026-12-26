@@ -10,6 +10,7 @@ import type { Sight } from "./sights";
 const percent = z.number().int().min(0).max(100);
 const treasure = z.record(resourceIdSchema, z.number().int().min(0));
 const level = z.number().int().min(1).max(9);
+const call = z.string().min(3).max(48);
 
 /** content/world/guards.json */
 export const guardRulesSchema = z
@@ -40,6 +41,8 @@ export const guardRulesSchema = z
     raise: treasure,
     win: treasure,
     xp: z.object({ stand: z.number().int().min(0), win: z.number().int().min(0) }).strict(),
+    /** By the kind of the place: what a guard says to a stranger and to its own. */
+    calls: z.record(idSchema, z.object({ foe: z.array(call).min(1), own: z.array(call).min(1) }).strict()),
     names: z.record(playerNationSchema, z.string().min(1)),
     armies: z.record(
       playerNationSchema,
@@ -50,7 +53,8 @@ export const guardRulesSchema = z
   .refine((r) => r.seeded[1] <= r.worth.length, { message: "a seeded guard is stronger than there can be" })
   .refine((r) => playerNationSchema.options.every((n) => r.armies[n] && r.names[n]), {
     message: "a nation is missing",
-  });
+  })
+  .refine((r) => r.kinds.every((k) => r.calls[k]), { message: "a kind of places has nothing to say" });
 export type GuardRules = z.infer<typeof guardRulesSchema>;
 
 export interface Guard {
@@ -91,6 +95,20 @@ export function seededGuard(id: string, now: number, rules: GuardRules): Guard |
   const nations = playerNationSchema.options;
   const nation = nations[rng.int(0, nations.length - 1)] as PlayerNation;
   return { nation, strength: rng.int(...rules.seeded) };
+}
+
+/** What the guard says to somebody of a nation who has come: the same words all day, others tomorrow. */
+export function guardCall(
+  sight: Pick<Sight, "id" | "kind">,
+  guard: Guard,
+  to: PlayerNation,
+  now: number,
+  rules: GuardRules,
+): string | null {
+  const said = rules.calls[sight.kind]?.[guard.nation === to ? "own" : "foe"];
+  if (!said) return null;
+  const rng = createRng(seedFromString(`call:${sight.id}:${Math.floor(now / DAY)}`));
+  return said[rng.int(0, said.length - 1)] ?? null;
 }
 
 const holds = (change: GuardChange, now: number, rules: GuardRules) => now < change.at + rules.keepDays * DAY;

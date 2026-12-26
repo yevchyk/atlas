@@ -235,7 +235,7 @@
 /* Over the map: what one has, the battle that goes on, and who comes at night. */
 .gh-top {
   position: absolute;
-  z-index: 2;
+  z-index: 4;
   inset: 0 0 auto;
   display: grid;
   gap: 6px;
@@ -435,8 +435,8 @@
 
 .gh-bottom {
   position: absolute;
-  /* Over the portrait that marks the player on the map. */
-  z-index: 2;
+  /* Over everything that stands on the map: the portrait of the player, goods over the mills. */
+  z-index: 4;
   inset: auto 0 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);

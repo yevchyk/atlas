@@ -6,6 +6,7 @@ import {
   type Guard,
   type GuardChange,
   guardAt,
+  guardCall,
   guarded,
   guardRulesSchema,
   guardSeen,
@@ -123,5 +124,19 @@ describe("sights of the map", () => {
     expect(readSightId(theatre?.id ?? "")).toEqual({ name: "Драмтеатр", at: { lat: 50.62, lng: 26.25 } });
     for (const id of ["", "Театр", "Театр|50.6", "Театр|a|b", "Театр|95.000|26.000", "|50.620|26.250"])
       expect(readSightId(id)).toBeNull();
+  });
+
+  it("has a word for a stranger and for its own, the same all day", () => {
+    for (const kind of rules.kinds) {
+      const at = { id: `Місце|50.62|26.25`, kind };
+      const said = (to: "zona" | "volnytsia", now: number) =>
+        guardCall(at, { nation: "zona", strength: 2 }, to, now, rules);
+      expect(rules.calls[kind]?.own).toContain(said("zona", monday));
+      expect(rules.calls[kind]?.foe).toContain(said("volnytsia", monday));
+      expect(said("zona", monday)).toBe(said("zona", monday + 60 * MINUTE));
+      const week = new Set(Array.from({ length: 14 }, (_, i) => said("volnytsia", monday + i * DAY)));
+      expect(week.size).toBeGreaterThan(1);
+    }
+    expect(guardCall({ id: "a", kind: "art" }, { nation: "zona", strength: 1 }, "zona", monday, rules)).toBeNull();
   });
 });
