@@ -58,6 +58,9 @@ class Snapshot {
   readonly wallAt = new Map<number, number>();
   /** Squares near enemies, by the side that should keep away from them. */
   private danger: Record<FieldSide, Uint8Array>;
+  /** How many squads of a side are going over a square, and which squares each of them has taken. */
+  private lanes: Record<FieldSide, Uint8Array>;
+  private taken = new Map<Squad, Set<number>>();
   private touching = new Map<string, boolean>();
   private leaders: GiftedLeaders;
 
@@ -107,6 +110,22 @@ class Snapshot {
         at[c] = 1;
       });
     }
+    this.lanes = { attacker: new Uint8Array(n * n), defender: new Uint8Array(n * n) };
+    for (const s of battle.squads) this.takeLane(s);
+  }
+
+  /** The way a squad goes now is taken: friends look for another one beside it. */
+  takeLane(s: Squad): void {
+    const lanes = this.lanes[s.side];
+    for (const c of this.taken.get(s) ?? []) (lanes[c] as number)--;
+    this.taken.delete(s);
+    if (!inLine(s) || this.troop(s).traits.includes("flies")) return;
+    const cells = new Set<number>();
+    const { reach, held } = this.context.rules.move.lane;
+    const line = [s, ...(s.fighting || s.way.length === 0 ? [s] : s.way)].flatMap((p) => [p.x, p.y]);
+    alongLine(this.grid.n, line, s.fighting ? held : reach, (c) => cells.add(c));
+    for (const c of cells) (lanes[c] as number)++;
+    this.taken.set(s, cells);
   }
 
   troop(s: Squad): Troop {
@@ -152,6 +171,9 @@ class Snapshot {
   cost(s: Squad, target: Squad | null): (cell: number) => number {
     const { grid, blocks, moat } = this;
     const danger = this.danger[s.side];
+    const { lane } = this.context.rules.move;
+    const lanes = this.lanes[s.side];
+    const own = this.taken.get(s);
     const goalCell = target ? cellAt(grid, target) : -1;
     const [gx, gy] = [goalCell % grid.n, div(goalCell, grid.n)];
     return (c) => {
@@ -161,6 +183,8 @@ class Snapshot {
       let price = kind === ground.street || kind === ground.bridge ? 80 : kind === ground.park ? 133 : 100;
       if (room === 1) price += kind === ground.bridge ? 0 : 70;
       else if (room === 2) price += kind === ground.bridge ? 0 : 20;
+      const friends = (lanes[c] as number) - (own?.has(c) ? 1 : 0);
+      if (friends > 0) price += lane.price * Math.min(friends, lane.most);
       if (moat[c]) price += 100;
       if (blocks[c] && this.enemyWall(c, s.side))
         price += blocks[c] === barrier.attackerWall || blocks[c] === barrier.defenderWall ? 1100 : 700;
@@ -875,6 +899,7 @@ function route(s: Squad, goal: Goal, troop: Troop, view: Snapshot): void {
   else s.way = (aim && findWay(view.grid, s, aim, view.cost(s, goal.target))) || [];
   s.wayTo = { x: to.x, y: to.y };
   s.wayTick = tick;
+  view.takeLane(s);
 }
 
 /** Friends in the way: pass a marching one slowly, queue behind a fighting one, never overtake on a bridge. */

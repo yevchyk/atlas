@@ -336,6 +336,31 @@ describe("the ground", () => {
     expect(Math.abs((crossedAt ?? 0) - 6000)).toBeLessThan(700);
   });
 
+  it("is taken on a broad front: friends go round a house on both sides, not in one file", () => {
+    // A house a little off the straight line: the south side is the shorter one for everybody.
+    const house = {
+      outline: [15000, 14200, 17000, 14200, 17000, 17000, 15000, 17000],
+      height: 120,
+      kind: "house" as const,
+    };
+    const map: FieldMap = { ...meadow, buildings: [house] };
+    const north = (price: number): number => {
+      const lane = { ...context.rules.move.lane, price };
+      const rules = { ...context.rules, move: { ...context.rules.move, lane } };
+      const own = [0, 1, 2, 3].map((i) => ({ troop: "kozak", at: { x: 8000 - i * 1400, y: 16000 } }));
+      const { battle, grid } = battleOf(own, [{ troop: "stone-giant", at: { x: 24000, y: 16000 } }], map);
+      const over = new Set<string>();
+      for (let i = 0; i < 40; i++) {
+        stepField(battle, grid, { ...context, rules });
+        for (const s of battle.squads)
+          if (s.side === "attacker" && s.y < 14200 && s.x > 15000 && s.x < 17000) over.add(s.id);
+      }
+      return over.size;
+    };
+    expect(north(0)).toBe(0);
+    expect(north(context.rules.move.lane.price)).toBeGreaterThan(0);
+  });
+
   it("does not stop those who fly", () => {
     const { battle, grid } = battleOf([{ troop: "vidma", at: { x: 13000, y: 16000 } }], [{ troop: "kozak" }], river);
     giveOrder(battle, "attacker", { type: "move", squads: ["a1"], path: [{ x: 19000, y: 16000 }] }, context);

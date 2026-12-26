@@ -35,7 +35,8 @@
     "crowd": 60,
     "turn": 4,
     "wait": 45,
-    "early": { "lead": 2500, "free": 4500, "pace": 40 }
+    "early": { "lead": 2500, "free": 4500, "pace": 40 },
+    "lane": { "reach": 500, "held": 1000, "price": 40, "most": 3 }
   },
   "body": { "contact": 900, "gap": 1050 },
   "damage": {

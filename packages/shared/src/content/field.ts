@@ -210,6 +210,11 @@ export const fieldRulesSchema = z
         wait: whole,
         /** Who is `lead` closer to the enemy than the middle of its army slows to `pace`, until `free` is left. */
         early: z.object({ lead: whole, free: whole, pace: percent }).strict(),
+        /**
+         * An army goes on a broad front: a square on the way of a friend, `reach` to either side of it, costs `price`
+         * more for everybody else, for no more than `most` friends. A friend who fights is given `held` round them.
+         */
+        lane: z.object({ reach: whole, held: whole, price: whole, most: whole }).strict(),
       })
       .strict(),
     body: z
