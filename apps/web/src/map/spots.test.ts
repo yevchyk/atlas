@@ -5,7 +5,7 @@ import { signOf, thingOf } from "../ui/art";
 import { around, cardsOf, signsOf } from "./around";
 import { findRules } from "./finds";
 import { placeColor, placeName, placeSign } from "./places";
-import { REACH, way } from "./reach";
+import { mottoHigh, REACH, way } from "./reach";
 import { nextStep } from "./Steps";
 
 const here = { lat: 50.62, lng: 26.25 };
@@ -53,6 +53,14 @@ describe("places on the map", () => {
     expect(list[0]?.spot).toEqual({ id: "a", object: "chest", level: 2 });
     expect([way(REACH), way(REACH + 90)]).toEqual(["У твоєму колі", "Іти 90 м"]);
     expect([way(REACH, true), way(REACH + 90, true)]).toEqual(["У твоєму колі", "Іти 90 м, на той берег"]);
+  });
+
+  it("lays the words of the circle where no sight has its name", () => {
+    const at = (north: number, east: number) => ({ lat: here.lat + north / 111_320, lng: here.lng + east / 70_700 });
+    expect(mottoHigh(here, [])).toBe(false);
+    expect(mottoHigh(here, [at(-REACH * 0.9, 20)])).toBe(true);
+    expect(mottoHigh(here, [at(-REACH * 0.9, 20), at(REACH * 0.8, -40)])).toBe(false);
+    expect(mottoHigh(here, [at(-REACH * 2, 20), at(-20, 0), at(-REACH * 0.9, REACH * 2)])).toBe(false);
   });
 
   it("a mill that has given its handful only tells about itself", () => {

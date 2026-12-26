@@ -30,6 +30,8 @@ export interface GameMapProps {
   reach?: number;
   /** Words along the edge of that light. */
   motto?: string | null;
+  /** They lie along the upper half of it: the lower one is taken. */
+  mottoHigh?: boolean;
   /** A touch on the player. */
   onPlayer?: () => void;
   /**
@@ -47,15 +49,15 @@ const EQUATOR = 40_075_016.686;
 /** How much ground one pixel of the map shows: its tiles are 512 pixels wide. */
 const metresPerPixel = (lat: number, zoom: number) => (EQUATOR * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
 
-/** Words along the lower half of the circle, inside of its edge. */
-const round = (words: string): string => `<svg viewBox="0 0 300 300" aria-hidden="true">
-  <path id="gh-round" d="M12 150a138 138 0 0 0 276 0" fill="none"/>
+/** Words along the lower half of the circle or the upper one, inside of its edge. */
+const round = (words: string, high: boolean): string => `<svg viewBox="0 0 300 300" aria-hidden="true">
+  <path id="gh-round" d="${high ? "M28 150a122 122 0 0 1 244 0" : "M12 150a138 138 0 0 0 276 0"}" fill="none"/>
   <text text-anchor="middle"><textPath href="#gh-round" startOffset="50%">${words}</textPath></text>
 </svg>`;
 
 export function GameMap(p: GameMapProps) {
   const { center, zoom = 15, onReady, height = 480, player, face = null, follow = false, pitch = 0 } = p;
-  const { reach = REACH, motto = null } = p;
+  const { reach = REACH, motto = null, mottoHigh = false } = p;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const marker = useRef<Marker | null>(null);
@@ -192,8 +194,8 @@ export function GameMap(p: GameMapProps) {
   useEffect(() => {
     const light = ground.current?.getElement();
     if (!light || !here) return;
-    light.innerHTML = motto ? round(motto) : "";
-  }, [here, motto]);
+    light.innerHTML = motto ? round(motto, mottoHigh) : "";
+  }, [here, motto, mottoHigh]);
 
   if (failed) {
     return (

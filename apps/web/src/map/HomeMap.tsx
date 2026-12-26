@@ -48,6 +48,7 @@ import { Morning, useMorning } from "./Morning";
 import { addMedallions, reveal, setMedallions, setWay, showBoth } from "./medallions";
 import { NewStamp } from "./NewStamp";
 import { Plate } from "./Plate";
+import { mottoHigh } from "./reach";
 import { SealSign } from "./SealSign";
 import { Settings } from "./Settings";
 import { SightPlate } from "./SightPlate";
@@ -371,6 +372,7 @@ export function HomeMap({
         face={face.url}
         onPlayer={toDiary}
         motto={circleSkill.known() ? null : "Що в колі, те можна взяти"}
+        mottoHigh={position !== null && mottoHigh(position, sights.boards)}
         follow
         height="100%"
         zoom={15.6}

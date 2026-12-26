@@ -13,6 +13,7 @@ import {
   setLandmarks,
   stamp,
   underFinger,
+  worded,
 } from "./landmarks";
 import { useGuards } from "./useGuards";
 
@@ -105,5 +106,6 @@ export function useLandmarks(
     if (map) setLandmarks(map, list, stamps, named, new Set(glowing.split("\n")), guards.codes);
   }, [map, list, stamps, named, glowing, guards.codes]);
 
-  return { list, stamps, next, goal, setGoal, guards };
+  const boards = useMemo(() => list.filter((l) => worded(l, named)).map((l) => l.at), [list, named]);
+  return { list, stamps, next, goal, setGoal, guards, boards };
 }

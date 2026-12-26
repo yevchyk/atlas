@@ -131,6 +131,9 @@ const sizes = [0.74, 0.94, 1.12, 1.62];
 /** Words on a little board are short: the end of a long name is on the plate. */
 const boardOf = (name: string) => (name.length <= 24 ? name : `${name.slice(0, 22).replace(/[\s,.«(-]+\S*$/, "")}…`);
 
+/** Sights that carry words on the map: castles their own names, the one that is `named` what it is. */
+export const worded = (l: Landmark, named: string | null): boolean => rankOf(l.kind) > 2 || l.id === named;
+
 /**
  * Seals over the real sights: plain ones wait, those in the circle (`near`) glow, red ones are already in the diary.
  * Castles carry their own names, `named` says what it is, and the small stuff makes room for the rest.
