@@ -10,18 +10,17 @@ import {
   startScenario,
   viewField,
 } from "@atlas/battle/field";
-import { type BandView, fieldMapSchema } from "@atlas/shared";
+import { fieldMapSchema } from "@atlas/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
 import { roster, scenarios } from "../data";
-import { leftAtHome, strongest } from "../squads";
 import { type BattleServer, RemoteFieldGame } from "./remote";
 
 const scenario = scenarios.find((s) => s.id === "rynok-streets") as (typeof scenarios)[number];
 const map = fieldMapSchema.parse(
   JSON.parse(readFileSync(new URL("../../../../../content/battle/fields/rynok.json", import.meta.url), "utf8")),
 );
-const { context, troops } = roster([], []);
+const { context } = roster([], []);
 
 /** A server in a box: the same engine, a clock of its own and a wire that can break. */
 function box() {
@@ -258,42 +257,5 @@ describe("a battle on the server, seen from the phone", () => {
     expect(game.place("d1", { x: zone.x, y: zone.y })).toBe(false);
     expect(game.place("a1", { x: zone.x + zone.w * 3, y: zone.y })).toBe(false);
     expect(game.place("a1", { x: zone.x, y: zone.y })).toBe(true);
-  });
-});
-
-describe("choosing squads", () => {
-  it("sends full squads first and never more fighters than there are", () => {
-    const army = { kozak: 100, strilets: 20, nobody: 5 };
-    const squads = strongest(army, troops);
-    expect(squads[0]).toEqual({ troop: "kozak", count: 40 });
-    expect(squads.filter((s) => s.troop === "kozak").map((s) => s.count)).toEqual([40, 40, 20]);
-    expect(leftAtHome(army, squads)).toEqual({ kozak: 0, strilets: 0, nobody: 5 });
-    expect(strongest({ kozak: 4000 }, troops)).toHaveLength(12);
-  });
-
-  it("fills squads with a name up with recruits first, and leaves out those who are away", () => {
-    const band = (id: string, more: Partial<BandView> = {}): BandView => ({
-      id,
-      troop: "kozak",
-      name: id,
-      count: 30,
-      battles: 2,
-      wins: 1,
-      kills: 9,
-      scars: 0,
-      traits: [],
-      battleId: null,
-      ...more,
-    });
-    const bands = [band("a"), band("b"), band("c", { battleId: "x" })];
-    const army = { kozak: 25 };
-    const squads = strongest(army, troops, bands);
-    expect(squads).toEqual([
-      { troop: "kozak", band: "a", count: 40 },
-      { troop: "kozak", band: "b", count: 40 },
-      { troop: "kozak", count: 5 },
-    ]);
-    expect(leftAtHome(army, squads, bands)).toEqual({ kozak: 0 });
-    expect(leftAtHome(army, squads.slice(1), bands)).toEqual({ kozak: 10 });
   });
 });

@@ -1,4 +1,4 @@
-import type { Army, BandView, FallenBand, LeaderView, PlayerNation } from "@atlas/shared";
+import type { Army, BandView, FallenBand, LeaderView, Places, PlayerNation, SlotSquad } from "@atlas/shared";
 import { type ReactNode, useMemo, useState } from "react";
 import { Ring } from "../ui/Ring";
 import { Sheet } from "../ui/Sheet";
@@ -9,19 +9,19 @@ import { type Roster, veterans } from "./data";
 import { Icon } from "./icons";
 import { byTheFire, type Standing } from "./muster";
 import { portraitOf } from "./portraits";
+import { SlotBoard, type Standings } from "./slots/SlotBoard";
 import { nations } from "./words";
 import "./battle3d.css";
 import "./camp.css";
 
-/** The army at home: who leads it, squads with names by the fire, the rest in their rows. */
+/** The army at home: who leads it, squads with names by the fire, and everybody in their places. */
 export function Camp(p: {
   known: Roster;
   nation: PlayerNation;
-  /** The captain first. */
-  leaders: readonly LeaderView[];
-  /** Nameless fighters: those at home and those at battles. */
+  /** Nameless fighters at home. */
   army: Army;
-  away: Army;
+  /** Who stands where; the captain is the first of the leaders. */
+  standings: Standings;
   bands: readonly BandView[];
   fallen: readonly FallenBand[];
   busy?: boolean | undefined;
@@ -29,25 +29,24 @@ export function Camp(p: {
   heroes?: ReactNode;
   /** A fighter's card, among those it lies with. */
   onOpen: (troop: string, among: readonly string[]) => void;
+  onPlaces: (places: Places) => void;
+  onRelease: (squad: SlotSquad & { holder: string }) => void;
   onBreakUp?: ((id: string) => void) | undefined;
   /** The way to another nation, while it is open. */
   onOther?: (() => void) | undefined;
 }) {
-  const { known, bands, fallen } = p;
+  const { known, bands, fallen, standings } = p;
   const [open, setOpen] = useState<string | null>(null);
   const [leading, setLeading] = useState(false);
-  const standing = useMemo(() => byTheFire(bands, p.army, known), [bands, p.army, known]);
+  const fire = useMemo(() => byTheFire(bands, p.army, known), [bands, p.army, known]);
   const shown = bands.find((b) => b.id === open);
-  const [captain, ...others] = p.leaders;
-  const rows = [
-    ...Object.entries(p.army).map(([id, n]) => ({ id, n, fights: false })),
-    ...Object.entries(p.away).map(([id, n]) => ({ id, n, fights: true })),
-  ].filter(({ id, n }) => n > 0 && known.troops[id]);
-  const among = rows.map((r) => r.id).filter((id, i, all) => all.indexOf(id) === i);
+  const [captain, ...others] = standings.leaders;
+  const all = [...standings.gate, ...standings.holders.flatMap((h) => [...h.here, ...h.away])];
+  const among = [...new Set(all.map((s) => s.troop))].filter((id) => known.troops[id]);
   return (
     <div className="cp">
       {captain && <Captain of={captain} others={others} {...(p.heroes ? { onHeroes: () => setLeading(true) } : {})} />}
-      {standing.length > 0 && (
+      {fire.length > 0 && (
         <section className="cp-fire">
           <h2 className="cp-line">
             <span>
@@ -58,7 +57,7 @@ export function Camp(p: {
             </span>
           </h2>
           <ul>
-            {standing.map((s) => (
+            {fire.map((s) => (
               <li key={s.key}>
                 <Squad of={s} known={known} onOpen={() => (s.band ? setOpen(s.key) : p.onOpen(s.troop, among))} />
               </li>
@@ -66,22 +65,21 @@ export function Camp(p: {
           </ul>
         </section>
       )}
-      {rows.length > 0 ? (
-        <section>
-          <h2 className="cp-line">
-            <span>Казарма</span>
-          </h2>
-          <ul className="cp-rows">
-            {rows.map((r) => (
-              <li key={`${r.id}-${r.fights}`}>
-                <Fighter id={r.id} known={known} n={r.n} fights={r.fights} onOpen={(id) => p.onOpen(id, among)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : (
-        bands.length === 0 && <p className="cp-none">Тут ще тихо. Бійці приходять із будівель і стають до табору.</p>
-      )}
+      <section>
+        <h2 className="cp-line">
+          <span>Хто де стоїть</span>
+        </h2>
+        {all.length === 0 && <p className="cp-none">Тут ще тихо. Бійці приходять із будівель і стають до табору.</p>}
+        <SlotBoard
+          army={standings}
+          bands={bands}
+          known={known}
+          busy={p.busy}
+          onPlaces={p.onPlaces}
+          onRelease={p.onRelease}
+          onOpen={(s) => (s.band ? setOpen(s.band) : p.onOpen(s.troop, among))}
+        />
+      </section>
       {fallen.length > 0 && (
         <p className="cp-note">
           <b>Полягли до останнього.</b>{" "}

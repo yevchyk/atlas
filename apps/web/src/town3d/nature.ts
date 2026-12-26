@@ -96,7 +96,7 @@ export function housePlaces(
   land: Land,
   count: number,
 ): Array<{ x: number; z: number; y: number; yaw: number; size: number }> {
-  const rng = createRng(4127);
+  const rng = createRng(4134);
   const r = () => rng.next();
   const found: Array<{ x: number; z: number; y: number; yaw: number; size: number }> = [];
   const pond = plots["kin-4"];

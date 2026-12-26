@@ -10,10 +10,10 @@ import { BigCard } from "../BigCard";
 import { type Roster, rules } from "../data";
 import { Icon } from "../icons";
 import { worthOf } from "../SquadPicker";
-import { type OwnSquad, strongest, within } from "../squads";
+import { type OwnSquad, within } from "../squads";
 import { Weigh } from "../Weigh";
 import { server } from "./api";
-import { leaderFor, NoLeader, OwnArmy } from "./OwnArmy";
+import { NoLeader, OwnArmy, useMarch } from "./OwnArmy";
 import { wish } from "./wish";
 import "../battle3d.css";
 import "../march.css";
@@ -91,8 +91,6 @@ export function Assault(p: {
   const { known, look } = p;
   const [found, setTarget] = useState<Target | null>(null);
   const [army, setArmy] = useState<ArmyView | null>(null);
-  const [chosen, setChosen] = useState<OwnSquad[] | null>(null);
-  const [leader, setLeader] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -111,7 +109,7 @@ export function Assault(p: {
     void load();
   }, [load]);
 
-  const all = useMemo(() => strongest(army?.army ?? {}, known.troops, army?.bands), [army, known]);
+  const { leads, lead, march, all, chosen, choose } = useMarch(army, known);
   /** Their strength, where fewer squads carry more away. */
   const match = found?.bold && typeof found.worth === "number" ? found.worth : null;
   const limit = found?.bold?.worth;
@@ -142,7 +140,6 @@ export function Assault(p: {
     setBusy(true);
     setSaid(null);
     try {
-      const leads = leaderFor(army.leaders, leader);
       await p.onStarted(await p.attack({ squads: [...squads], ...(leads ? { leader: leads.id } : {}) }));
     } catch (error) {
       setSaid(troubleText(error));
@@ -188,7 +185,7 @@ export function Assault(p: {
           {worth + theirs > 0 && (
             <Weigh own={worth} foe={theirs} foeName={target.foeName ?? "Їхня сила"} safe={target.cost !== undefined} />
           )}
-          {squads.length > 0 && !leaderFor(army.leaders, leader) && <NoLeader leaders={army.leaders} />}
+          {squads.length > 0 && !leads && <NoLeader leaders={army.leaders} />}
           {target.about}
           {loot && (
             <div className="as-loot">
@@ -215,7 +212,7 @@ export function Assault(p: {
                       role="radio"
                       aria-checked={small === isBold}
                       className={small === isBold ? "on" : ""}
-                      onClick={() => setChosen(small ? few : all)}
+                      onClick={() => choose(small ? few : all)}
                     >
                       {small ? "Малий загін" : "Усі"}
                       <small>{small ? "здобич більша" : "так певніше"}</small>
@@ -224,14 +221,13 @@ export function Assault(p: {
                 </div>
               )}
               <OwnArmy
-                home={army.army}
-                bands={army.bands}
+                army={army}
                 known={known}
+                march={march}
                 squads={squads}
-                onSquads={setChosen}
-                leaders={army.leaders}
-                leader={leader}
-                onLeader={setLeader}
+                onSquads={choose}
+                leads={leads}
+                onLeader={lead}
               />
             </>
           )}

@@ -19,6 +19,7 @@
 | `apps/web/src/town3d/plan.ts` | Місця для будівель, дороги, річка, брама, кольори націй |
 | `apps/web/src/town3d/land.ts`, `ground.ts` | Висота землі й те, чим вона вкрита |
 | `apps/web/src/town3d/kit.ts` | Деталі: стріха, зруб, вікна, вежі, бані, ятки |
+| `apps/web/src/town3d/barracks.ts` | Казарма, п'ять рівнів |
 | `apps/web/src/town3d/common.ts` | Ратуша, сховище, ринок, лазарет, мулярня, житло карток, хати |
 | `apps/web/src/town3d/nations.ts` | Десять будівель трьох націй |
 | `apps/web/src/town3d/walls.ts`, `works.ts` | Мури, брама, міст; порожнє місце, риштування, руїна, млин |

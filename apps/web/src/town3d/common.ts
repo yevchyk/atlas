@@ -1,5 +1,6 @@
 import { createRng, type Rng } from "@atlas/shared";
 import { type Box, band, chimney, cornersOf, feastHall, round, turret } from "../battle3d/town";
+import { barracks } from "./barracks";
 import {
   across,
   awning,
@@ -869,6 +870,7 @@ export const commonMakers: Record<string, Maker> = {
   "grove-dwelling-1": grove,
   "iron-workshop-1": workshop,
   masonry,
+  barracks,
 };
 
 /** Houses of townspeople: white houses under straw, log houses under slate, huts of whatever was found. */

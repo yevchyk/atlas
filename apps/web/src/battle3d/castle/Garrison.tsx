@@ -1,39 +1,30 @@
 import { type FortPlan, type FortView, strategyIds } from "@atlas/battle/field";
-import type { Army } from "@atlas/shared";
+import type { ReactNode } from "react";
 import { Sheet } from "../../ui/Sheet";
-import { many } from "../../ui/words";
-import { type Roster, fortRules as rules } from "../data";
+import type { Roster } from "../data";
 import { Faces } from "../Faces";
-import { SquadPicker } from "../SquadPicker";
 import { doctrines } from "../words";
 
 /** Who stands on the walls while the owner sleeps, and how they fight. */
 export function Garrison(p: {
   fort: FortView;
   known: Roster;
-  home: Army;
-  garrison: FortPlan["garrison"];
+  garrison: FortView["garrison"];
+  /** Where the squads are moved between heroes and the castle. */
+  board?: ReactNode;
   doctrine: FortPlan["doctrine"];
-  onChange: (change: Partial<Pick<FortPlan, "garrison" | "doctrine">>) => void;
+  onChange: (change: Pick<FortPlan, "doctrine">) => void;
   onClose: () => void;
 }) {
-  const { fort, known, home, garrison, doctrine } = p;
+  const { fort, known, garrison, doctrine } = p;
   const militia = fort.militia.map((m) => `${known.troops[m.troop]?.name ?? m.troop} ${m.count}`);
   return (
     <Sheet title="Залога" onClose={p.onClose}>
       <section className="fb-army">
-        <SquadPicker
-          title="На стіни"
-          say="Торкнись загону, щоб поставити його на стіни"
-          home={home}
-          known={known}
-          squads={garrison}
-          most={rules.garrison.most}
-          onSquads={(squads) => p.onChange({ garrison: squads })}
-        />
+        {p.board ?? <Faces squads={garrison} known={known} side="own" />}
         <p className="fb-hint">
-          На стінах місце для {many(rules.garrison.most, ["загону", "загонів", "загонів"])}, решта спить. Містяни
-          стануть самі: {militia.join(", ")}.
+          В облогу на стіни стають загони замку. Хто з героєм, той не боронить. Містяни стануть самі:{" "}
+          {militia.join(", ")}.
         </p>
       </section>
       {fort.bands.length > 0 && (

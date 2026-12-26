@@ -9,7 +9,7 @@ import { loadFieldContent } from "../field/content";
 import { type FieldBattleRow, lookAtFieldBattle } from "../field/service";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { CAPTAIN } from "./leaders";
-import { chooseNation, getArmy } from "./service";
+import { chooseNation, getArmy, nightWatch } from "./service";
 
 const HOUR = 3_600_000;
 
@@ -67,6 +67,7 @@ describe.skipIf(!hasTestDatabase)("places for squads (needs TEST_DATABASE_URL)",
     ]);
     expect(at(army, CAPTAIN).here).toHaveLength(6);
     expect(at(army, CASTLE).here).toEqual([]);
+    expect(army.barracks).toBe(0);
     expect(army.gate).toEqual([]);
     for (const [troop, count] of Object.entries(army.army)) expect(total(army, troop)).toBe(count);
   });
@@ -168,6 +169,27 @@ describe.skipIf(!hasTestDatabase)("places for squads (needs TEST_DATABASE_URL)",
     expect(at(after, CAPTAIN).here.map((s) => s.troop)).toEqual(expect.arrayContaining(["kozak", "vershnyk"]));
   });
 
+  it("leaves even a squad with a name at the gate when all places are taken, and nobody counts on them at night", async () => {
+    const { id, call } = await player();
+    const add = (name: string) =>
+      db.pool.query(
+        `INSERT INTO army_bands (id, player_id, troop, name, fighters, battles, traits)
+         VALUES (gen_random_uuid(), $1, 'wolf', $2, 5, 2, '[]')`,
+        [id, name],
+      );
+    await add("Сірі");
+    await give(id, { kozak: 40 * 13 });
+    await call("PUT", "/army/slots", { places: {} });
+    await add("Пізні");
+    const { gate, bands } = await getArmy(db.pool, id);
+    const late = bands.find((b) => b.name === "Пізні");
+    expect(gate).toEqual([{ troop: "wolf", count: 5, band: late?.id }]);
+    expect((await nightWatch(db.pool, id)).map((s) => s.band.name)).toEqual(["Сірі"]);
+    const gone = await call("POST", "/army/slots/release", { holder: GATE, ...gate[0] });
+    expect(gone.body).toMatchObject({ gate: [], bands: [{ name: "Сірі" }] });
+    expect(gone.body.army.wolf).toBe(undefined);
+  });
+
   it("takes from a building as many as find a place, and the others go on waiting", async () => {
     const { id, call } = await player();
     await db.pool.query("INSERT INTO army_dwellings (player_id, dwelling, level, since) VALUES ($1, 'kurin', 1, $2)", [
@@ -201,6 +223,8 @@ describe.skipIf(!hasTestDatabase)("places for squads (needs TEST_DATABASE_URL)",
       [id],
     );
     const { hero, castle } = loadFieldContent().slots.levels[2] as { hero: number; castle: number };
-    expect((await getArmy(db.pool, id)).holders.map((h) => h.most)).toEqual([hero, castle]);
+    const army = await getArmy(db.pool, id);
+    expect(army.barracks).toBe(3);
+    expect(army.holders.map((h) => h.most)).toEqual([hero, castle]);
   });
 });

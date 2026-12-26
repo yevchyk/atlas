@@ -1,4 +1,4 @@
-import type { OwnSquads } from "@atlas/battle/field";
+import type { NamedSquads, OwnSquads } from "@atlas/battle/field";
 import {
   type Army,
   type ArmyView,
@@ -12,9 +12,7 @@ import {
   dwellingCost,
   dwellingStock,
   GATE,
-  type Holding,
   type Holdings,
-  isLocked,
   type LatLng,
   type Muster,
   nearbyCells,
@@ -24,6 +22,7 @@ import {
   type Places,
   type PlayerNation,
   raiseDwelling,
+  regroup,
   roomFor,
   type Settled,
   type SlotSquad,
@@ -55,7 +54,7 @@ import { loadReach } from "../location/reach";
 import { getPlayerCell } from "../location/store";
 import { placeInCell } from "../world/forbidden";
 import { getCellTerrain } from "../world/terrain";
-import { breakUp, listBands } from "./bands";
+import { bandsAtHome, breakUp, listBands } from "./bands";
 import { ArmyError } from "./errors";
 import { gameSources } from "./forge";
 import { listLeaders } from "./leaders";
@@ -109,7 +108,7 @@ async function musterOf(
   army: Army,
   { begun, ended }: Change = {},
   now = gameNow(),
-): Promise<Muster> {
+): Promise<Muster & { barracks: number }> {
   const { slots: rules } = loadFieldContent();
   // One after another: inside a transaction there is only one connection.
   const { troops } = await gameSources(db);
@@ -120,11 +119,13 @@ async function musterOf(
     "SELECT id FROM field_battles WHERE (player_id = $1 OR owner_id = $1) AND status = 'active'",
     [playerId],
   );
-  const { hero, castle } = slotsAt(rules, levels[rules.building] ?? 1);
+  const barracks = levels[rules.building] ?? 0;
+  const { hero, castle } = slotsAt(rules, barracks);
   const battles = new Set(rows.map((r) => r.id));
   if (begun) battles.add(begun);
   if (ended) battles.delete(ended);
   return {
+    barracks,
     army,
     bands: bands.filter((b) => b.battleId === null || b.battleId === ended),
     most: { ...Object.fromEntries(leaders.map((l) => [l.id, hero])), [CASTLE]: castle },
@@ -138,7 +139,7 @@ export async function standing(
   db: Pool | PoolClient,
   { player_id, army, slots }: Pick<ArmyRow, "player_id" | "army" | "slots">,
   now = gameNow(),
-): Promise<Settled & { muster: Muster }> {
+): Promise<Settled & { muster: Awaited<ReturnType<typeof musterOf>> }> {
   const muster = await musterOf(db, player_id, army, {}, now);
   return { ...settle(slots, muster), muster };
 }
@@ -167,28 +168,21 @@ export async function castleSquads(db: Pool | PoolClient, playerId: string): Pro
   return squadsOnField(nameless, (await gameSources(db)).troops);
 }
 
+/** Squads with a name who stand on the walls at night: all who are at home, whoever leads them, but not at the gate. */
+export async function nightWatch(db: Pool | PoolClient, playerId: string): Promise<NamedSquads> {
+  const bands = await bandsAtHome(db, playerId);
+  const row = bands.length > 0 ? await findArmy(db, playerId, false) : null;
+  if (!row) return bands;
+  const out = new Set((await standing(db, row)).gate.map((s) => s.band));
+  return bands.filter((b) => !out.has(b.band.id));
+}
+
 /** The player has put the squads where they want them. Whoever is left out finds a place, or waits at the gate. */
 export async function placeSquads(pool: Pool, playerId: string, places: Places): Promise<ArmyView> {
   await withTransaction(pool, async (client) => {
     const row = await lockArmy(client, playerId);
     const { holdings } = await standing(client, row);
-    const slots = Object.fromEntries(
-      Object.entries(holdings).map(([id, h]): [string, Holding] => {
-        const wanted = places[id];
-        if (!wanted) return [id, h];
-        // A hero at a battle may give somebody away, but gets nobody.
-        const were = h.here.map((s) => JSON.stringify([s.troop, s.count, s.band]));
-        const here = isLocked(id, h)
-          ? wanted.filter((s) => {
-              const at = were.indexOf(JSON.stringify([s.troop, s.count, s.band]));
-              if (at >= 0) were.splice(at, 1);
-              return at >= 0;
-            })
-          : wanted;
-        return [id, { ...h, here }];
-      }),
-    );
-    await saveArmy(client, playerId, row.army, { slots });
+    await saveArmy(client, playerId, row.army, { slots: regroup(holdings, places) });
   });
   return getArmy(pool, playerId);
 }
@@ -299,6 +293,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
       bands: [],
       holders: [],
       gate: [],
+      barracks: 0,
       fallen: [],
       bestiary: {},
       next: nextBattle(campaign, 0),
@@ -339,6 +334,7 @@ export async function getArmy(pool: Pool, playerId: string, now = gameNow()): Pr
       away: holdings[id]?.away?.squads ?? [],
     })),
     gate,
+    barracks: muster.barracks,
     fallen,
     bestiary: row.bestiary,
     next: nextBattle(campaign, fought, rescued),

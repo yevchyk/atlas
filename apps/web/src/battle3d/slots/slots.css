@@ -1,0 +1,170 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: a place by its states, one after another */
+/* Places for squads: heroes, the castle and the gate, one under another. */
+.sl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.sl-row {
+  display: grid;
+  gap: 5px;
+}
+.fb .sl-row > h3 {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  margin: 0;
+  padding: 0 4px;
+  font: 700 17px / 1.1 var(--serif);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 9px #000;
+}
+.sl-row .ui-ring {
+  width: 38px;
+}
+.sl-row small {
+  display: block;
+  color: var(--dim);
+  font: 500 13.5px / 1.2 var(--sans);
+}
+.sl-row.gate h3 b,
+.sl-row.gate small {
+  color: #ffb59f;
+}
+.fb .sl ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fb .sl li {
+  padding: 0;
+  border: 0;
+}
+.fb .sl-one,
+.fb .sl-free {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 70px;
+  color: var(--ink);
+}
+.sl-one > img:not(.ui-sign) {
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+.sl-one::before,
+.sl-free::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 0 solid transparent;
+  border-image: var(--f-card-1) 70 / 9px stretch;
+}
+.sl-one > b {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  padding: 13px 6px 5px;
+  background: linear-gradient(transparent, rgb(14 12 10 / 82%));
+  font: 700 15.5px / 1 var(--serif);
+  text-align: right;
+}
+.sl-one .fb-stripes {
+  z-index: 2;
+  top: 6px;
+  right: 5px;
+  width: 10px;
+}
+.sl-one.away > img:not(.ui-sign) {
+  filter: grayscale(0.6) brightness(0.5);
+}
+.sl-one.away > .ui-sign {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  left: calc(50% - 8px);
+}
+.sl-one.away > b {
+  color: var(--dim);
+}
+.fb .sl-free {
+  background: rgb(14 12 10 / 46%);
+}
+.fb .sl-free:disabled {
+  opacity: 0.62;
+}
+/* A squad in the hand, and where it may stand. */
+.sl-one.on,
+.sl-one.goal,
+.sl-free.goal {
+  z-index: 1;
+  border-radius: 7px;
+}
+.sl-one.on {
+  scroll-margin-bottom: 150px;
+  outline: 2px solid var(--gold);
+  box-shadow: 0 0 14px var(--gold);
+}
+.sl-free.goal {
+  outline: 2px dashed color-mix(in srgb, var(--gold) 75%, transparent);
+  outline-offset: -4px;
+}
+.sl-one.goal {
+  outline: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  outline-offset: -2px;
+}
+.fb .sl > .fb-hint {
+  margin: 0;
+  text-align: center;
+}
+/* What can be done with them stays under the thumb. */
+.sl-held {
+  position: sticky;
+  z-index: 3;
+  bottom: 4px;
+  display: grid;
+  gap: 6px;
+  padding: 11px 14px 12px;
+}
+.fb .sl-held p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+}
+.sl-held b {
+  font: 700 17px / 1.1 var(--serif);
+}
+.sl-held p span,
+.sl-held small {
+  color: var(--dim);
+  font: 500 14px / 1.2 var(--sans);
+}
+.sl-held > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sl-held > div > span {
+  flex: 1;
+  font: 500 15px / 1.2 var(--sans);
+}
+.fb .sl-held .fb-quiet {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.fb .sl-held > div > span ~ .fb-quiet {
+  flex: 0 0 auto;
+}

@@ -10,11 +10,11 @@ import {
 import { useMemo, useState } from "react";
 import campaignJson from "../../../../content/battle/campaign.json";
 import duelJson from "../../../../content/battle/duel.json";
-import { fortRules, leaderRules, loadMap, roster, sources } from "../battle3d/data";
+import { fortRules, leaderRules, loadMap, roster, slotRules, sources } from "../battle3d/data";
 import { FieldBattle } from "../battle3d/FieldBattle";
 import { type LocalFieldGame, playedHere } from "../battle3d/game";
 import { worthOf } from "../battle3d/SquadPicker";
-import { strongest } from "../battle3d/squads";
+import { everybody, strongest } from "../battle3d/squads";
 import { nations } from "../battle3d/words";
 import { Visit } from "../castle/Visit";
 import { InFrame } from "./InFrame";
@@ -50,7 +50,7 @@ async function duelAt({ nation, owner, levels }: YardView): Promise<Duel> {
   const ground = castleGround(map, { x: map.size / 2, y: map.size / 2 }, fortRules);
   if (!ground) throw new Error("no ground for a castle");
   const { troops } = known.context;
-  const squads = strongest(starter.volnytsia ?? {}, troops);
+  const squads = strongest(everybody(starter.volnytsia ?? {}, troops), troops, slotRules.levels[0]?.hero ?? 1);
   const made = duelScenario(
     map,
     {

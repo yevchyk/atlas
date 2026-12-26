@@ -32,6 +32,7 @@ import { WorldObjectsModule } from "./WorldObjectsModule";
 const FieldBattleModule = lazy(() => import("./FieldBattleModule").then((m) => ({ default: m.FieldBattleModule })));
 const TownModule = lazy(() => import("./TownModule").then((m) => ({ default: m.TownModule })));
 const YardModule = lazy(() => import("./YardModule").then((m) => ({ default: m.YardModule })));
+const SlotsModule = lazy(() => import("./SlotsModule").then((m) => ({ default: m.SlotsModule })));
 const VisitModule = lazy(() => import("./VisitModule").then((m) => ({ default: m.VisitModule })));
 const PointsModule = lazy(() => import("./PointsModule").then((m) => ({ default: m.PointsModule })));
 const LivingCardsModule = lazy(() => import("./LivingCardsModule").then((m) => ({ default: m.LivingCardsModule })));
@@ -205,6 +206,17 @@ export const labModules: LabModule[] = [
     render: () => (
       <Suspense>
         <TownModule />
+      </Suspense>
+    ),
+  },
+  {
+    id: "slots",
+    name: "Комірки загонів",
+    description: "Місця для загонів у героїв і в замку: переставити, з'єднати, поділити, відпустити; хто за брамою.",
+    status: "ready",
+    render: () => (
+      <Suspense fallback={<p>Завантажуємо…</p>}>
+        <SlotsModule />
       </Suspense>
     ),
   },

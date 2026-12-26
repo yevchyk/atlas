@@ -1,30 +1,7 @@
-import type { Army, BandView, Troop } from "@atlas/shared";
-import { troopWorth } from "@atlas/shared";
+import { type Army, type ArmyView, CASTLE, type SlotSquad, squadsOnField, type Troop, troopWorth } from "@atlas/shared";
 
-export interface OwnSquad {
-  troop: string;
-  count: number;
-  /** Id of a squad with a name; fighters over its own number are recruits from home. */
-  band?: string;
-}
-
-export const mostSquads = 12;
-
-/** Nameless fighters who are at home and in none of the chosen squads. */
-export function leftAtHome(army: Army, squads: readonly OwnSquad[], bands: readonly BandView[] = []): Army {
-  const left = { ...army };
-  for (const s of squads) {
-    const own = bands.find((b) => b.id === s.band)?.count ?? 0;
-    left[s.troop] = Math.max(0, (left[s.troop] ?? 0) - Math.max(0, s.count - own));
-  }
-  return left;
-}
-
-/** A band ready for a battle: recruits of its kind fill it up while there are any. */
-export function filled(band: BandView, left: Army, troops: Record<string, Troop>): OwnSquad {
-  const room = Math.max(0, (troops[band.troop]?.count ?? band.count) - band.count);
-  return { troop: band.troop, band: band.id, count: band.count + Math.min(room, left[band.troop] ?? 0) };
-}
+/** A squad as it goes to a field. */
+export type OwnSquad = SlotSquad;
 
 /** With so many different squads there is something to lead. */
 const VARIED = 3;
@@ -86,45 +63,77 @@ export function within(
   return squads.flatMap((s) => best.list.get(s) ?? []);
 }
 
-/**
- * Everybody who can be sent, squad by squad, the strongest first: full squads, then small remainders. Squads with
- * a name take recruits before anybody else and are worth more than their number.
- */
-export function everybody(army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] {
-  const named: Array<OwnSquad & { worth: number }> = [];
-  for (const band of bands) {
-    const troop = troops[band.troop];
-    if (!troop || band.battleId !== null || band.count === 0) continue;
-    const squad = filled(band, leftAtHome(army, named, bands), troops);
-    named.push({ ...squad, worth: troopWorth(troop, squad.count) * 1.2 });
-  }
-  const nameless = Object.entries(leftAtHome(army, named, bands)).flatMap(([id, n]) => {
-    const troop = troops[id];
-    if (!troop) return [];
-    const squads: Array<OwnSquad & { worth: number }> = [];
-    for (let left = n; left > 0; left -= troop.count) {
-      const count = Math.min(left, troop.count);
-      squads.push({ troop: id, count, worth: troopWorth(troop, count) });
-    }
-    return squads;
-  });
-  return [...named, ...nameless]
-    .sort((a, b) => b.worth - a.worth || a.troop.localeCompare(b.troop))
-    .map(({ worth: _, ...squad }) => squad);
+/** The strongest first; a squad with a name is worth more than its number. */
+function ranked(squads: readonly OwnSquad[], troops: Record<string, Troop>): OwnSquad[] {
+  const worth = (s: OwnSquad) => {
+    const troop = troops[s.troop];
+    return troop ? troopWorth(troop, s.count) * (s.band ? 1.2 : 1) : 0;
+  };
+  return squads
+    .filter((s) => troops[s.troop] && s.count > 0)
+    .sort((a, b) => worth(b) - worth(a) || a.troop.localeCompare(b.troop));
 }
+
+/** An army squad by squad, the strongest first: full squads, then small remainders. */
+export const everybody = (army: Army, troops: Record<string, Troop>): OwnSquad[] =>
+  ranked(
+    squadsOnField(
+      Object.entries(army).map(([troop, count]) => ({ troop, count })),
+      troops,
+    ),
+    troops,
+  );
 
 /** Less than this share of a full squad is a handful, percent. */
 const handful = 35;
 
 /**
- * The strongest army that can be sent at once. A handful waits at home until the player asks for it: on a field a
+ * The strongest of them that can be sent at once. A handful waits at home until the player asks for it: on a field a
  * few fighters who have only just come would die first. A very small army goes as it is.
  */
-export function strongest(army: Army, troops: Record<string, Troop>, bands: readonly BandView[] = []): OwnSquad[] {
-  const all = everybody(army, troops, bands);
-  const firm = all.filter((s) => s.count * 100 >= (troops[s.troop]?.count ?? 0) * handful);
-  return (firm.length > 2 ? firm : all).slice(0, mostSquads);
+export function strongest(squads: readonly OwnSquad[], troops: Record<string, Troop>, most: number): OwnSquad[] {
+  const firm = squads.filter((s) => s.count * 100 >= (troops[s.troop]?.count ?? 0) * handful);
+  return (firm.length > 2 ? firm : squads).slice(0, most);
 }
+
+/** Who may go to a battle with a hero. */
+export interface March {
+  /** The squads of the hero. */
+  own: OwnSquad[];
+  /** Those who may be handed over just before: of the castle and of heroes who are recovering. */
+  lent: OwnSquad[];
+  /** How many the hero has places for. */
+  most: number;
+}
+
+/** When nobody can lead, everybody at home may go. */
+export function marchOf(
+  army: Pick<ArmyView, "holders" | "leaders">,
+  leader: string | null,
+  troops: Record<string, Troop>,
+): March {
+  const { holders, leaders } = army;
+  const here = (ids: readonly string[]) =>
+    ranked(
+      squadsOnField(
+        holders.filter((h) => ids.includes(h.id)).flatMap((h) => h.here),
+        troops,
+      ),
+      troops,
+    );
+  const resting = leaders.filter((l) => l.outUntil !== null).map((l) => l.id);
+  const home = holders.filter((h) => h.id === CASTLE || h.away.length === 0).map((h) => h.id);
+  const lenders = leader === null ? home : [CASTLE, ...resting].filter((id) => id !== leader);
+  return {
+    own: leader === null ? [] : here([leader]),
+    lent: here(lenders),
+    most: holders.find((h) => h.id === (leader ?? leaders[0]?.id))?.most ?? 0,
+  };
+}
+
+/** Who goes if the player says nothing: the army of the hero, or the best of the others when there is none. */
+export const usualMarch = ({ own, lent, most }: March, troops: Record<string, Troop>): OwnSquad[] =>
+  strongest(own.length > 0 ? own : lent, troops, most);
 
 /**
  * All squads in their places, with a mark on the chosen ones: a place never moves while others are called or left.

@@ -35,11 +35,12 @@ const speed = 60;
 const longest = 40;
 
 const starts = {
-  hamlet: { "town-hall": 1, masonry: 1 },
-  town: { "town-hall": 2, masonry: 2, storage: 1, market: 1, infirmary: 1 },
+  hamlet: { "town-hall": 1, masonry: 1, barracks: 1 },
+  town: { "town-hall": 2, masonry: 2, barracks: 2, storage: 1, market: 1, infirmary: 1 },
   city: {
     "town-hall": 3,
     masonry: 3,
+    barracks: 4,
     storage: 3,
     market: 3,
     infirmary: 2,

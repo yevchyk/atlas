@@ -34,9 +34,8 @@ import {
   troopWorth,
   type WalletChanges,
 } from "@atlas/shared";
-import { bandsAtHome } from "../army/bands";
 import { gameSources } from "../army/forge";
-import { castleSquads } from "../army/service";
+import { castleSquads, nightWatch } from "../army/service";
 import { castleLevels, isBesieged } from "../battles/service";
 import { yardMetres } from "../castle/yard";
 import { gameNow } from "../clock";
@@ -251,7 +250,7 @@ export async function getFort(
     pieces: fort.pieces,
     ready: readyFort(grid, castle, walkersFrom(hold), rules, masonry),
     garrison: fort.garrison,
-    bands: await bandsAtHome(pool, playerId),
+    bands: await nightWatch(pool, playerId),
     militia: militiaOf(nation, townHall, rules, (await gameSources(pool)).troops, shutByWater(ways, side)),
     doctrine: fort.doctrine,
     besieged: await isBesieged(pool, hold.row.id),

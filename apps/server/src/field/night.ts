@@ -30,8 +30,8 @@ import {
   type WalletChanges,
   whoStays,
 } from "@atlas/shared";
-import { bandsAtHome, honourNight } from "../army/bands";
-import { lockArmy, saveArmy } from "../army/service";
+import { honourNight } from "../army/bands";
+import { lockArmy, nightWatch, saveArmy } from "../army/service";
 import { isBesieged } from "../battles/service";
 import { gameNow } from "../clock";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
@@ -100,7 +100,7 @@ async function scenarioFor(
   const hold = await holdOf(pool, tiles, castle, log);
   const stronghold = {
     ...(await strongholdOf(pool, hold, hold.fort)),
-    bands: await bandsAtHome(pool, castle.owner_id),
+    bands: await nightWatch(pool, castle.owner_id),
   };
   const crowd = crowdOf(night, wave, rules, context.troops);
   return { hold, horde: hordeOf(night, rules), scenario: nightScenario(stronghold, crowd, rules.format, fort) };

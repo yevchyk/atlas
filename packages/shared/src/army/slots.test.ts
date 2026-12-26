@@ -7,7 +7,9 @@ import {
   type Holdings,
   type Muster,
   moveSquad,
+  type PlaceRules,
   type Places,
+  regroup,
   roomFor,
   sendOff,
   settle,
@@ -197,29 +199,62 @@ describe("the player's hands", () => {
     ],
     [GATE]: [{ troop: "bear", count: 3 }],
   };
-  const free = (id: string) => 3 - (places[id]?.length ?? 0);
+  const rules: PlaceRules = { free: (id) => 3 - (places[id]?.length ?? 0), locked: () => false, size };
 
   it("moves to a free place, joins those of a kind, swaps the others", () => {
-    const moved = moveSquad(places, { holder: "castle", at: 1 }, { holder: "captain", at: 1 }, free, size);
+    const moved = moveSquad(places, { holder: "castle", at: 1 }, { holder: "captain", at: 1 }, rules);
     expect(moved?.captain).toHaveLength(2);
     expect(moved?.castle).toHaveLength(1);
-    const joined = moveSquad(places, { holder: "castle", at: 0 }, { holder: "captain", at: 0 }, free, size);
+    const joined = moveSquad(places, { holder: "castle", at: 0 }, { holder: "captain", at: 0 }, rules);
     expect(joined?.captain).toEqual([{ troop: "kozak", count: 40, band: "b1" }]);
     expect(joined?.castle?.[0]).toEqual({ troop: "kozak", count: 15 });
-    const swapped = moveSquad(places, { holder: GATE, at: 0 }, { holder: "castle", at: 1 }, free, size);
+    const swapped = moveSquad(places, { holder: GATE, at: 0 }, { holder: "castle", at: 1 }, rules);
     expect(swapped?.castle?.[1]).toEqual({ troop: "bear", count: 3 });
     expect(swapped?.[GATE]).toEqual([{ troop: "wolf", count: 9 }]);
   });
 
   it("does not move where there is no room, nor to the gate", () => {
-    expect(moveSquad(places, { holder: "castle", at: 1 }, { holder: "captain", at: 1 }, () => 0, size)).toBeNull();
-    expect(moveSquad(places, { holder: "castle", at: 1 }, { holder: GATE, at: 1 }, free, size)).toBeNull();
-    expect(moveSquad(places, { holder: "castle", at: 1 }, { holder: "castle", at: 1 }, free, size)).toBeNull();
+    expect(
+      moveSquad(places, { holder: "castle", at: 1 }, { holder: "captain", at: 1 }, { ...rules, free: () => 0 }),
+    ).toBeNull();
+    expect(moveSquad(places, { holder: "castle", at: 1 }, { holder: GATE, at: 1 }, rules)).toBeNull();
+    expect(moveSquad(places, { holder: "castle", at: 1 }, { holder: "castle", at: 1 }, rules)).toBeNull();
+  });
+
+  it("does not send a full squad to the gate for a few of the same kind", () => {
+    const crowd: Places = { castle: [{ troop: "kozak", count: 40 }], [GATE]: [{ troop: "kozak", count: 2 }] };
+    expect(moveSquad(crowd, { holder: GATE, at: 0 }, { holder: "castle", at: 0 }, rules)).toBeNull();
   });
 
   it("divides a nameless squad when there is a free place", () => {
-    expect(splitSquad(places, { holder: "castle", at: 1 }, free)?.castle?.map((s) => s.count)).toEqual([25, 5, 4]);
-    expect(splitSquad(places, { holder: "castle", at: 0 }, free)).toBeNull();
-    expect(splitSquad(places, { holder: "castle", at: 1 }, () => 0)).toBeNull();
+    expect(splitSquad(places, { holder: "castle", at: 1 }, rules)?.castle?.map((s) => s.count)).toEqual([25, 5, 4]);
+    expect(splitSquad(places, { holder: "castle", at: 0 }, rules)).toBeNull();
+    expect(splitSquad(places, { holder: "castle", at: 1 }, { ...rules, free: () => 0 })).toBeNull();
+  });
+
+  it("takes from a hero who is away and gives them nobody", () => {
+    const away: PlaceRules = { ...rules, locked: (id) => id === "captain" };
+    const [captain, castle] = [
+      { holder: "captain", at: 0 },
+      { holder: "castle", at: 1 },
+    ];
+    expect(moveSquad(places, castle, captain, away)).toBeNull();
+    expect(moveSquad(places, captain, castle, away)).toBeNull();
+    expect(moveSquad(places, captain, { holder: "castle", at: 2 }, away)?.castle).toHaveLength(3);
+    expect(splitSquad(places, captain, away)).toBeNull();
+    const kept: Holdings = {
+      captain: { here: [{ troop: "kozak", count: 30 }], away: { battle: "x", squads: [] } },
+      castle: { here: [] },
+    };
+    const wanted = [
+      { troop: "bear", count: 3 },
+      { troop: "kozak", count: 5 },
+      { troop: "kozak", count: 5 },
+    ];
+    const next = regroup(kept, { captain: wanted, castle: wanted });
+    expect(next.captain?.here).toEqual([{ troop: "kozak", count: 5 }]);
+    expect(next.captain?.away?.battle).toBe("x");
+    expect(next.castle?.here).toEqual(wanted);
+    expect(regroup(kept, {})).toEqual(kept);
   });
 });

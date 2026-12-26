@@ -89,6 +89,8 @@ export interface ArmyView {
   holders: HolderView[];
   /** Those who have found no place. */
   gate: SlotSquad[];
+  /** Level of the building that gives places; 0 without a castle. */
+  barracks: number;
   fallen: FallenBand[];
   /** Whom the player has met, by troop. */
   bestiary: Bestiary;

@@ -115,6 +115,7 @@ describe("the yard of a castle", () => {
       "market",
       "infirmary",
       "masonry",
+      "barracks",
       "grove-dwelling-1",
       "iron-workshop-1",
     ]) {

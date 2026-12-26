@@ -10,7 +10,7 @@ import {
   shutByWater,
   walkersFrom,
 } from "@atlas/battle/field";
-import { type Army, crowdOf, type FieldMap, type FieldScenario, hordeOf, nextNight } from "@atlas/shared";
+import { crowdOf, type FieldMap, type FieldScenario, hordeOf, nextNight } from "@atlas/shared";
 import { useEffect, useMemo, useState } from "react";
 import { loadMap, nightRules, type Roster, fortRules as rules } from "../data";
 import { FortEditor } from "./FortEditor";
@@ -19,8 +19,11 @@ const storageKey = "atlas.fort";
 const townHall = 3;
 const masonry = 3;
 const nation = "volnytsia";
-/** Somebody to put on the walls: the demo has no army of its own. */
-const home: Army = { kozak: 80, strilets: 72, vershnyk: 20, kharakternyk: 12, mavka: 12 };
+/** Those on the walls: the demo has no army of its own. */
+const garrison = [
+  { troop: "kozak", count: 40 },
+  { troop: "strilets", count: 36 },
+];
 
 /** Tonight's horde as it would come to a castle that has held a few nights already. */
 function demoNight({ troops }: Roster, wave = 14): NightPlan {
@@ -41,7 +44,7 @@ function demoNight({ troops }: Roster, wave = 14): NightPlan {
 }
 
 function loadPlan(): FortPlan {
-  const blank: FortPlan = { pieces: [], garrison: [{ troop: "kozak", count: 40 }], doctrine: "defensive" };
+  const blank: FortPlan = { pieces: [], doctrine: "defensive" };
   try {
     return { ...blank, ...(JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Partial<FortPlan>) };
   } catch {
@@ -77,6 +80,7 @@ export function DemoCastle({
           ready: readyFort(grid, ground.castle, walkersFrom(ground), rules, masonry),
           militia: militiaOf(nation, townHall, rules, known.troops, shutByWater(ground.ways, ground.side)),
           bands: [],
+          garrison,
           besieged: false,
           ...loadPlan(),
         });
@@ -103,7 +107,7 @@ export function DemoCastle({
     <FortEditor
       fort={fort}
       known={known}
-      home={home}
+      garrison={garrison}
       busy={false}
       said={null}
       money={false}

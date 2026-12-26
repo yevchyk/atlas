@@ -9,7 +9,6 @@ import {
   walledIn,
 } from "@atlas/battle/field";
 import {
-  type Army,
   type Balances,
   type CastleSide,
   type FieldScenario,
@@ -18,7 +17,7 @@ import {
   type ResourceId,
   type StructureKind,
 } from "@atlas/shared";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { lacking, Price } from "../../ui/Resource";
 import { clock } from "../../ui/words";
 import { type Roster, fortRules as rules } from "../data";
@@ -68,7 +67,10 @@ const some = (bill: Partial<Record<ResourceId, number>>) => Object.keys(bill).le
 export function FortEditor(p: {
   fort: FortView;
   known: Roster;
-  home: Army;
+  /** Those who stand in the castle: they meet a siege. */
+  garrison: FortView["garrison"];
+  /** Where they are changed. */
+  board?: ReactNode;
   busy: boolean;
   said: string | null;
   /** Without it nothing is paid for and saved at once: the demo. */
@@ -83,7 +85,7 @@ export function FortEditor(p: {
   /** Back to the yard. */
   onBack?: () => void;
 }) {
-  const { fort, known, busy, home } = p;
+  const { fort, known, busy, garrison } = p;
   const [drawn, setDrawn] = useState(() => ({ fort, ...drawingOf(fort) }));
   const [steps, setSteps] = useState<FortPiece[][]>([]);
   const [tool, setTool] = useState<Tool>("fence");
@@ -95,9 +97,9 @@ export function FortEditor(p: {
   /** The side the walls are tried from: the night comes by the usual one, a neighbour chooses. */
   const [from, setFrom] = useState(fort.side);
   // A saved or mended fort comes back from the server.
-  const { pieces, garrison, doctrine } = drawn.fort === fort ? drawn : drawingOf(fort);
-  const draw = (change: Partial<Pick<FortPlan, "pieces" | "garrison" | "doctrine">>) => {
-    const drawing = { pieces, garrison, doctrine, ...change };
+  const { pieces, doctrine } = drawn.fort === fort ? drawn : drawingOf(fort);
+  const draw = (change: Partial<Pick<FortPlan, "pieces" | "doctrine">>) => {
+    const drawing = { pieces, doctrine, ...change };
     keepDrawing(fort, drawing);
     setDrawn({ fort, ...drawing });
   };
@@ -122,15 +124,12 @@ export function FortEditor(p: {
 
   const ground = useMemo(() => groundOf(fort), [fort]);
   const limits = fortLimits(rules, fort.masonry);
-  const plan: FortPlan = { pieces: pieces.map(({ broken: _, ...piece }) => piece), garrison, doctrine };
+  const plan: FortPlan = { pieces: pieces.map(({ broken: _, ...piece }) => piece), doctrine };
   const { pay, pieces: standing } = useMemo(() => redrawFort(fort.pieces, pieces, rules), [fort, pieces]);
   const [cost, back] = [part(pay, -1), part(pay, 1)];
   const short = p.money ? lacking(p.purse, cost) : [];
   const broken = fort.pieces.filter((x) => x.broken).length;
-  const dirty =
-    !sameFort(fort.pieces, pieces) ||
-    doctrine !== fort.doctrine ||
-    JSON.stringify(garrison) !== JSON.stringify(fort.garrison);
+  const dirty = !sameFort(fort.pieces, pieces) || doctrine !== fort.doctrine;
   const locked = busy || fort.besieged;
 
   const walled = useMemo(
@@ -143,7 +142,7 @@ export function FortEditor(p: {
   );
   const left = (kind: StructureKind) => limits[kind] - standing.filter((x) => x.kind === kind).length;
   const night = from === fort.side ? (p.night ?? null) : null;
-  const around = { known, home, night, from };
+  const around = { known, garrison, night, from };
   const standingPlan = { ...plan, pieces: standing };
   const watch = useWatchman({
     map: fort.map,
@@ -340,8 +339,8 @@ export function FortEditor(p: {
         <Garrison
           fort={fort}
           known={known}
-          home={home}
           garrison={garrison}
+          board={p.board}
           doctrine={doctrine}
           onChange={draw}
           onClose={() => setPeople(false)}

@@ -232,17 +232,20 @@ export interface SlotSpot {
 /** How everybody stands as the player sees it and moves them about. The gate is a holder like others here. */
 export type Places = Record<string, SlotSquad[]>;
 
-/** What a touch on a second place would do with a squad that is held. */
-export function moveSquad(
-  places: Places,
-  from: SlotSpot,
-  to: SlotSpot,
-  free: (holder: string) => number,
-  size: (troop: string) => number,
-): Places | null {
-  const [a, b] = [places[from.holder], places[to.holder]];
-  const held = a?.[from.at];
-  if (!a || !b || !held || (from.holder === to.holder && from.at === to.at)) return null;
+/** What the hands have to know about the places of a holder and about a kind of fighters. */
+export interface PlaceRules {
+  free: (holder: string) => number;
+  /** Their hero is at a battle: squads may leave, and nobody comes. */
+  locked: (holder: string) => boolean;
+  size: (troop: string) => number;
+}
+
+/** What a touch on a second place would do with a squad that is held; null: nothing. */
+export function moveSquad(places: Places, from: SlotSpot, to: SlotSpot, rules: PlaceRules): Places | null {
+  const { free, locked, size } = rules;
+  const held = places[from.holder]?.[from.at];
+  if (!held || !places[to.holder] || locked(to.holder)) return null;
+  if (from.holder === to.holder && from.at === to.at) return null;
   const next: Places = Object.fromEntries(
     Object.entries(places).map(([id, squads]) => [id, squads.map((s) => ({ ...s }))]),
   );
@@ -258,22 +261,48 @@ export function moveSquad(
   const room = size(other.troop) - other.count;
   if (other.troop === held.troop && !(other.band && held.band) && room > 0) {
     const both = other.count + held.count;
+    const count = Math.min(both, size(held.troop));
     const band = other.band ?? held.band;
-    into[to.at] = { troop: held.troop, count: Math.min(both, size(held.troop)), ...(band ? { band } : {}) };
-    const rest = both - Math.min(both, size(held.troop));
-    if (rest > 0) out[from.at] = { troop: held.troop, count: rest };
+    into[to.at] = { troop: held.troop, count, ...(band ? { band } : {}) };
+    if (both > count) out[from.at] = { troop: held.troop, count: both - count };
     else out.splice(from.at, 1);
     return next;
   }
+  if (locked(from.holder)) return null;
+  // Whoever comes from the gate would only fill up the place of those they have sent there.
+  if (from.holder === GATE && other.troop === held.troop && !other.band && !held.band) return null;
   out[from.at] = { ...other };
   into[to.at] = { ...held };
   return next;
 }
 
+/** Holdings as the player wants them. A hero at a battle gives somebody away, but gets nobody. */
+export function regroup(holdings: Holdings, places: Places): Holdings {
+  return Object.fromEntries(
+    Object.entries(holdings).map(([id, h]): [string, Holding] => {
+      const wanted = places[id];
+      if (!wanted) return [id, h];
+      if (!isLocked(id, h)) return [id, { ...h, here: wanted }];
+      const were = [...h.here];
+      const here = wanted.filter((s) => {
+        const at = were.findIndex((w) => w.troop === s.troop && w.band === s.band && w.count >= s.count);
+        if (at >= 0) were.splice(at, 1);
+        return at >= 0;
+      });
+      return [id, { ...h, here }];
+    }),
+  );
+}
+
 /** A half goes to a free place beside; null when there is none or nobody to divide. */
-export function splitSquad(places: Places, { holder, at }: SlotSpot, free: (holder: string) => number): Places | null {
+export function splitSquad(
+  places: Places,
+  { holder, at }: SlotSpot,
+  { free, locked }: Pick<PlaceRules, "free" | "locked">,
+): Places | null {
   const squad = places[holder]?.[at];
-  if (!squad || squad.band !== undefined || squad.count < 2 || holder === GATE || free(holder) <= 0) return null;
+  if (!squad || squad.band !== undefined || squad.count < 2 || holder === GATE) return null;
+  if (locked(holder) || free(holder) <= 0) return null;
   const half = Math.floor(squad.count / 2);
   const list = (places[holder] as SlotSquad[]).map((s, i) => (i === at ? { ...s, count: s.count - half } : s));
   return { ...places, [holder]: [...list, { troop: squad.troop, count: half }] };

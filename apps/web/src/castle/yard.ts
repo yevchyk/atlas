@@ -8,10 +8,12 @@ import {
   fortLimits,
   fortRulesSchema,
   type ResourceId,
+  slotRulesSchema,
   type TroopDwelling,
   type TroopSources,
 } from "@atlas/shared";
 import fortJson from "../../../../content/battle/fort.json";
+import slotsJson from "../../../../content/battle/slots.json";
 import buildingsJson from "../../../../content/buildings.json";
 import castleRules from "../../../../content/castle/rules.json";
 import type { Roster } from "../battle3d/data";
@@ -24,6 +26,7 @@ import { many } from "../ui/words";
 const content = new Map(buildingsJson.map((b): [string, Building] => [b.id, buildingSchema.parse(b)]));
 
 const fort = fortRulesSchema.parse(fortJson);
+const slots = slotRulesSchema.parse(slotsJson);
 
 export type Cost = Partial<Record<ResourceId, number>>;
 
@@ -76,6 +79,8 @@ export interface YardHouse {
   work: Work | null;
 }
 
+const squads = ["загону", "загони", "загонів"] as const;
+
 const n = (x: number) => x.toLocaleString("uk-UA");
 
 /** What a house of the castle gives at one level. */
@@ -91,6 +96,11 @@ export function givesAt(id: string, level: number): string | null {
     const { yard, ...most } = fortLimits(fort, level);
     const towers = most["archer-tower"] + most.cannon;
     return `двір ${(yard * fort.step) / 100} м завширшки, ${many(towers, ["вежа", "вежі", "веж"])}`;
+  }
+  const places = id === slots.building && slots.levels[level - 1];
+  if (places) {
+    const { hero, castle } = places;
+    return hero === castle ? `по ${many(hero, squads)} герою й замку` : `${many(hero, squads)} герою, ${castle} замку`;
   }
   return null;
 }

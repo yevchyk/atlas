@@ -18,7 +18,18 @@ import type {
   NightView,
   SiegeAttack,
 } from "@atlas/battle/field";
-import type { Army, ArmyView, FieldMap, Guard, NoteView, PlayerNation, WalletChanges, WildView } from "@atlas/shared";
+import type {
+  Army,
+  ArmyView,
+  FieldMap,
+  Guard,
+  NoteView,
+  Places,
+  PlayerNation,
+  SlotSquad,
+  WalletChanges,
+  WildView,
+} from "@atlas/shared";
 import { api } from "../../api";
 import type { OwnFighter } from "../data";
 
@@ -35,6 +46,8 @@ export const server = {
   chooseNation: (nation: PlayerNation) => api<ArmyView>("/army/nation", { method: "PUT", body: { nation } }),
   raise: (id: string, level: number) => post<ArmyView>(`/army/dwellings/${id}/raise`, { level }),
   take: (id: string) => post<Taken>(`/army/dwellings/${id}/take`),
+  places: (places: Places) => api<ArmyView>("/army/slots", { method: "PUT", body: { places } }),
+  release: (squad: SlotSquad & { holder: string }) => post<ArmyView>("/army/slots/release", squad),
   breakUp: (id: string) => api<ArmyView>(`/army/bands/${id}`, { method: "DELETE" }),
   wild: () => api<WildView>("/army/wild"),
   meet: (cell: string) => post<Taken>("/army/wild", { cell }),

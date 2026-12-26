@@ -12,6 +12,7 @@ import {
   modelRecipeSchema,
   nightRulesSchema,
   type ResourceId,
+  slotRulesSchema,
   type Troop,
   type TroopDwelling,
   type TroopSources,
@@ -28,6 +29,7 @@ import rulesJson from "../../../../content/battle/field.json";
 import firstJson from "../../../../content/battle/first.json";
 import fortJson from "../../../../content/battle/fort.json";
 import nightJson from "../../../../content/battle/night.json";
+import slotsJson from "../../../../content/battle/slots.json";
 import troopsJson from "../../../../content/battle/troops.json";
 import veteransJson from "../../../../content/battle/veterans.json";
 import wildsJson from "../../../../content/battle/wilds.json";
@@ -59,6 +61,7 @@ const firstWin = campaignSchema.shape.firstWin.parse(campaignJson.firstWin);
 export const firstPay = (kinds: number): Partial<Record<ResourceId, number>> =>
   Object.fromEntries(Object.entries(firstWin).map(([id, n]) => [id, (n ?? 0) * kinds]));
 export const veterans = veteranRulesSchema.parse(veteransJson);
+export const slotRules = slotRulesSchema.parse(slotsJson);
 export const troopList: Troop[] = troopListSchema.parse(troopsJson);
 export const dwellings: TroopDwelling[] = troopDwellingListSchema.parse(dwellingsJson);
 export const wilds: TroopWilds = troopWildsSchema.parse(wildsJson);

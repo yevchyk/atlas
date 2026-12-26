@@ -9,10 +9,11 @@ import {
   dwellingStock,
   emptyBalances,
   type FallenBand,
-  type LeaderView,
   newDwelling,
+  type Places,
   type PlayerNation,
   raiseDwelling,
+  type SlotSquad,
   type TroopSources,
   takeFromDwelling,
 } from "@atlas/shared";
@@ -28,6 +29,8 @@ import { Camp } from "./Camp";
 import { loadFighters, type Roster, sources } from "./data";
 import { Nations } from "./Nations";
 import { sampleBands, sampleFallen, sampleLeaders } from "./sample";
+import { type Camped, placeHere, releaseHere, standingsHere } from "./slots/here";
+import type { Standings } from "./slots/SlotBoard";
 
 const storageKey = "atlas.barracks";
 const hour = 3_600_000;
@@ -35,8 +38,9 @@ const hour = 3_600_000;
 interface Saved {
   nation: PlayerNation;
   built: Record<string, DwellingState>;
-  /** Fighters who live in the barracks, by troop. */
+  /** Fighters at home, by troop, and where they stand. */
   own: Army;
+  holdings: Camped["holdings"];
   /** Time skipped for the try-out, milliseconds. */
   ahead: number;
 }
@@ -44,7 +48,7 @@ interface Saved {
 /** Nothing costs anything here. */
 const free = emptyBalances();
 
-const blank: Saved = { nation: "volnytsia", built: {}, own: {}, ahead: 0 };
+const blank: Saved = { nation: "volnytsia", built: {}, own: {}, holdings: {}, ahead: 0 };
 
 function load(): Saved {
   try {
@@ -60,11 +64,10 @@ interface BarracksProps {
   nation: PlayerNation | null;
   /** The nation can still be changed. */
   canChange: boolean;
-  /** Who can lead, the captain first. */
-  leaders: readonly LeaderView[];
+  /** Nameless fighters at home. */
   army: Army;
-  /** Fighters who are at battles now. */
-  away?: Army;
+  /** Who can lead, the captain first, and who stands where. */
+  standings: Standings;
   dwellings: readonly DwellingView[];
   /** Squads with a name, and those that are no more. */
   bands: readonly BandView[];
@@ -73,6 +76,9 @@ interface BarracksProps {
   met?: Beasts;
   /** What is open first. */
   tab?: string | undefined;
+  onPlaces: (places: Places) => void;
+  /** A squad goes for good. */
+  onRelease: (squad: SlotSquad & { holder: string }) => void;
   onBreakUp?: (id: string) => void;
   /** A request is on its way. */
   busy?: boolean;
@@ -151,14 +157,15 @@ export function BarracksView(p: BarracksProps) {
           <Camp
             known={known}
             nation={p.nation}
-            leaders={p.leaders}
             army={p.army}
-            away={p.away ?? {}}
+            standings={p.standings}
             bands={p.bands}
             fallen={p.fallen}
             busy={p.busy}
             heroes={p.heroes}
             onOpen={(id, among) => setOpen({ id, among })}
+            onPlaces={p.onPlaces}
+            onRelease={p.onRelease}
             onBreakUp={p.onBreakUp}
             onOther={p.canChange ? () => setChoosing(true) : undefined}
           />
@@ -262,7 +269,14 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
     const { state: next, taken } = takeFromDwelling(d, built, now);
     setState((s) => ({ ...s, own: addToArmy(s.own, taken), built: { ...s.built, [id]: next } }));
   };
-  const leaders = useMemo(() => sampleLeaders(state.nation), [state.nation]);
+  const { own, holdings } = state;
+  const bands = sampleBands[state.nation];
+  const about = useMemo(
+    () => ({ known, leaders: sampleLeaders(state.nation), bands: sampleBands[state.nation], barracks: 0 }),
+    [known, state.nation],
+  );
+  const standings = useMemo(() => standingsHere({ army: own, holdings }, about), [own, holdings, about]);
+  const camp = ({ army, holdings }: Camped) => setState((s) => ({ ...s, own: army, holdings }));
 
   return (
     <BarracksView
@@ -270,8 +284,8 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
       from={from}
       nation={state.nation}
       canChange
-      leaders={leaders}
-      army={state.own}
+      army={own}
+      standings={standings}
       purse={free}
       dwellings={mine.map((d) => {
         const built = state.built[d.id];
@@ -284,7 +298,7 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
           stock: dwellingStock(d, built ?? { level: 1, since: {} }, now),
         };
       })}
-      bands={sampleBands[state.nation]}
+      bands={bands}
       fallen={sampleFallen}
       tool={
         <button
@@ -295,6 +309,8 @@ export function Barracks({ known, onBattles }: { known: Roster; onBattles: () =>
           Проба: +6 годин
         </button>
       }
+      onPlaces={(places) => camp(placeHere({ army: own, holdings }, places, about))}
+      onRelease={(squad) => camp(releaseHere({ army: own, holdings }, squad, about))}
       onNation={(nation) => setState((s) => ({ ...s, nation }))}
       onRaise={raise}
       onTake={(ids) => ids.forEach(take)}
