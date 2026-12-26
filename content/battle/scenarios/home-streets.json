@@ -1,0 +1,86 @@
+{
+  "id": "home-streets",
+  "name": "Під твоїм замком",
+  "where": "Твоя вулиця",
+  "about": "Козаки Вольниці вийшли на твою вулицю, а боронить її Зона. Це вправа: мурам нічого не станеться.",
+  "ground": "Ворог іде твоєю вулицею просто до замку. Це вправа: мурам нічого не станеться.",
+  "map": "rynok",
+  "home": true,
+  "format": "quick",
+  "foeShare": 85,
+  "player": "defender",
+  "attacker": {
+    "name": "Вольниця",
+    "doctrine": "aggressive",
+    "squads": [
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "strilets"
+      },
+      {
+        "troop": "vershnyk"
+      },
+      {
+        "troop": "kharakternyk",
+        "hero": {
+          "id": "yarema",
+          "name": "Ярема Сивий",
+          "model": "kharakternyk",
+          "gift": "char-fire",
+          "spells": ["fire-rain", "fog", "regrowth"]
+        }
+      },
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "vidma"
+      },
+      {
+        "troop": "strilchynia"
+      },
+      {
+        "troop": "vershnyk"
+      }
+    ]
+  },
+  "defender": {
+    "name": "Зона",
+    "doctrine": "defensive",
+    "squads": [
+      {
+        "troop": "stalker"
+      },
+      {
+        "troop": "shukachka"
+      },
+      {
+        "troop": "pes"
+      },
+      {
+        "troop": "stalker",
+        "hero": {
+          "id": "lys",
+          "name": "Провідник Лис",
+          "model": "stalker",
+          "gift": "fox-trails",
+          "spells": ["fog", "thorn-wall", "fire-rain"]
+        }
+      },
+      {
+        "troop": "vepr"
+      },
+      {
+        "troop": "kruky"
+      },
+      {
+        "troop": "pes"
+      },
+      {
+        "troop": "shukachka"
+      }
+    ]
+  }
+}

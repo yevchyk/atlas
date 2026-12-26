@@ -37,7 +37,7 @@ export function KeepOffer({
       id: "keep",
       sign: <Icon name="chest" size={34} />,
       say: "Збережи гру",
-      about: "Поки що замок живе лише в цьому телефоні.",
+      about: "Пошта й пароль, і замок відкриється на будь-якому телефоні.",
       open: () => setOpen(true),
     });
   }, [due]);

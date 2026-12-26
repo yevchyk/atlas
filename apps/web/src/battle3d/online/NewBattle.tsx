@@ -55,6 +55,8 @@ function Stakes(p: { format: BattleFormatId; at: string; onPick: (id: string) =>
 /** One field chosen on the table, and with whom to fight on it. */
 export function NewBattle(p: {
   scenario: FieldScenario;
+  /** The street it is on, when it is the player's own. */
+  place?: string;
   known: Roster;
   home: Army;
   bands: readonly BandView[];
@@ -117,7 +119,10 @@ export function NewBattle(p: {
       }
       onClose={p.onClose}
     >
-      <p>{told.about}</p>
+      <p>
+        {p.place && <b>{p.place}. </b>}
+        {told.about}
+      </p>
       <div className="fb-segment" role="radiogroup" aria-label="Чиє військо">
         {[true, false].map((yours) => (
           // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label

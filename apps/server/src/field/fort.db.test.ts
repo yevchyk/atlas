@@ -1,4 +1,11 @@
-import type { CastlePreview, FieldBattleReply, FieldStageReply, FortPlan, FortView } from "@atlas/battle/field";
+import type {
+  CastlePreview,
+  FieldBattleReply,
+  FieldStageReply,
+  FortPlan,
+  FortView,
+  HomeField,
+} from "@atlas/battle/field";
 import { type ArmyView, cellOf, type FortPiece, type LatLng, type NoteView } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -120,6 +127,34 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
     // The same plan once more costs nothing.
     await owner.call("PUT", "/field/fort", planOf(fort));
     expect(await getBalances(db.pool, owner.id)).toEqual(after);
+  });
+
+  it("lets the owner practise on the streets by their own castle, and nobody without one", async () => {
+    const start = { scenario: "home-streets", army: "own", squads };
+    const homeless = await player();
+    expect((await homeless.call<{ home: null }>("GET", "/field/home")).body).toEqual({ home: null });
+    expect((await homeless.call("POST", "/field/battles", start)).body.error).toBe("no_castle");
+
+    const owner = await lord();
+    const { home } = (await owner.call<{ home: HomeField }>("GET", "/field/home")).body;
+    expect(home.map.city).toBe("Дослідне");
+    const began = await owner.call<{ battle: FieldBattleReply }>("POST", "/field/battles", start);
+    expect(began.code).toBe(201);
+    const { battle } = began.body;
+    expect(battle).toMatchObject({ kind: "scenario", scenario: "home-streets", side: "defender" });
+    // Only those who were sent, none of the fighters whom the exercise lends.
+    const mine = battle.view.squads.filter((s) => s.side === "defender");
+    expect(mine.map((s) => s.troop).sort()).toEqual(squads.map((s) => s.troop).sort());
+    // Nobody meets their own nation, and the castle that looks on is the owner's.
+    const { map, stage } = (await owner.call<FieldStageReply>("GET", `/field/battles/${battle.id}/stage`)).body;
+    expect(map.id).toBe(home.map.id);
+    expect(stage.castle).toMatchObject({ ...home.castle, nation: "volnytsia", hall: 1, aside: true });
+    expect([stage.attacker.name, stage.defender.name]).toEqual(["Зона", "Вольниця"]);
+
+    // It pays like any other practice battle, and those who live come home.
+    const before = await getBalances(db.pool, owner.id);
+    await end(owner.id, battle.id, "defender");
+    expect((await getBalances(db.pool, owner.id)).gold).toBeGreaterThan(before.gold);
   });
 
   it("refuses what cannot stand and what cannot be paid for", async () => {

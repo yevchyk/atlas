@@ -8,7 +8,7 @@ import { troubleText } from "../../ui/trouble";
 import { type Roster, rules, scenarios } from "../data";
 import { Icon } from "../icons";
 import { FirstCard } from "../school/FirstCard";
-import { Fields, Head, nextField } from "../Table";
+import { Fields, Head, type Home, hasGround, nextField, streetOf } from "../Table";
 import { facesOf } from "../Versus";
 import { Beam } from "../Weigh";
 import { server } from "./api";
@@ -33,9 +33,16 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
   /** What the army is now is known: before that a new battle would be offered to nobody. */
   const [met, setMet] = useState(false);
   const [leaders, setLeaders] = useState<LeaderView[]>([]);
-  const [ahead, setAhead] = useState<NextBattle>({ returnShare: 50, foeShare: 100, novice: 0 });
+  const [terms, setTerms] = useState<NextBattle>({ returnShare: 50, foeShare: 100, novice: 0 });
   const [said, setSaid] = useState<string | null>(null);
   const [lost, setLost] = useState<string | null>(null);
+  const [street, setStreet] = useState<Home>("asked");
+  useEffect(() => {
+    server.home().then(
+      (found) => setStreet(found ?? "none"),
+      () => setStreet("lost"),
+    );
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -45,7 +52,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       setBands(army.bands);
       setNation(army.nation);
       setLeaders(army.leaders);
-      setAhead(army.next);
+      setTerms(army.next);
       setNotes(news);
       setLost(null);
       setMet(true);
@@ -59,11 +66,17 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
     return () => clearInterval(t);
   }, [load]);
 
+  const finished = battles.filter((b) => b.status === "finished");
+  const won = finished.filter((b) => b.winner === b.side).map((b) => b.scenario);
+  const next = street === "asked" ? undefined : nextField(won, street);
+  /** Without a castle there is no street of one's own to fight on. */
+  const wished = scenarios.find((s) => s.id === wish.scenario);
+  const ahead = wished?.home && !hasGround(street) ? next : wished;
   useEffect(() => {
-    if (!met || !wish.scenario) return;
-    setPick(wish.scenario);
+    if (!met || street === "asked" || !ahead) return;
+    setPick(ahead.id);
     wish.scenario = null;
-  }, [met]);
+  }, [met, street, ahead]);
 
   const push = usePush(load);
 
@@ -78,9 +91,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
 
   const picked = scenarios.find((f) => f.id === pick);
   const active = battles.filter((b) => b.status === "active").sort((a, b) => urgency(a) - urgency(b));
-  const finished = battles.filter((b) => b.status === "finished");
   const unread = notes.filter((n) => !n.read);
-  const next = nextField(finished.filter((b) => b.winner === b.side).map((b) => b.scenario));
   /** Battles lie on the table one beside another: this one is in sight, and the key is about it. */
   const deck = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
@@ -118,7 +129,7 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
             ))}
           </nav>
         )}
-        <Fields onPick={setPick}>
+        <Fields onPick={setPick} home={street}>
           {/* Whoever has been in a real one has nothing to learn there. */}
           {met && battles.length === 0 && (
             <FirstCard
@@ -201,12 +212,13 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
       {picked && (
         <NewBattle
           scenario={picked}
+          {...(picked.home && hasGround(street) ? { place: streetOf(street) } : {})}
           known={known}
           home={home}
           bands={bands}
           nation={nation}
           leaders={leaders}
-          next={ahead}
+          next={terms}
           onStarted={onStarted}
           onRefused={load}
           onClose={() => setPick(null)}

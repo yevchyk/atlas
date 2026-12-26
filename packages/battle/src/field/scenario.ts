@@ -1,4 +1,4 @@
-import type { FieldMap, FieldScenario } from "@atlas/shared";
+import type { FieldMap, FieldScenario, PlayerNation } from "@atlas/shared";
 import { type FieldGrid, prepareField } from "./grid";
 import { createFieldBattle } from "./setup";
 import type { FieldBattle, FieldContext, FieldSide } from "./types";
@@ -42,6 +42,19 @@ export function visited(scenario: FieldScenario, nation: string): FieldScenario 
       ? { ...enemy, name: lent.name, squads: lent.squads.map(({ at: _, ...squad }) => squad) }
       : enemy;
   return { ...scenario, about: scenario.ground ?? scenario.about, [player]: { ...lent, name: nation }, [foe]: against };
+}
+
+/**
+ * A ready battle on the streets by the player's own castle: they stand before it and the enemy comes from the edge of
+ * the field. It is an exercise, so the castle only looks on.
+ */
+export function atHome(
+  scenario: FieldScenario,
+  map: FieldMap,
+  { castle, zones }: { castle: { x: number; y: number; size: number }; zones: FieldMap["zones"] },
+  owner: { nation: PlayerNation; hall: number },
+): FieldScenario {
+  return { ...scenario, map: map.id, castle: { ...castle, ...owner, aside: true }, zones };
 }
 
 /** Whether somebody's walls or keep are fought for; a castle that only stands beside the field is no siege. */

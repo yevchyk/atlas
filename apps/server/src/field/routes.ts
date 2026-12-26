@@ -6,6 +6,7 @@ import type { Pool } from "../db/pool";
 import { previewDuel, startDuel } from "./duel";
 import { FieldError, fieldStatusOf } from "./errors";
 import { getFort, repairFort, saveFort } from "./fort";
+import { homeField } from "./home";
 import { giveLesson } from "./lesson";
 import { claimNight, getNight, planNight, replayNight } from "./night";
 import { listNotes, readNotes } from "./notes";
@@ -121,6 +122,7 @@ const MOST_HURRY = 3;
 
 /**
  * POST /field/battles {scenario, army, format?, squads} — call my squads to the field.
+ * GET /field/home — the streets by my own castle, for a practice battle there; null before it stands.
  * GET /field/first — the streets around me, for the first battle; POST the same when I have won it.
  * GET /field/lairs/:id — who sits in a lair on the map.
  * POST /field/lairs/:id {squads, leader?} — a battle on the real streets around it; I must stand near.
@@ -151,8 +153,17 @@ export function registerFieldRoutes(app: FastifyInstance, pool: Pool, tiles: Til
     const body = startSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send(invalid("Битву не почати: перевір загони."));
     try {
-      const row = await startFieldBattle(pool, request.player.id, body.data as FieldStart);
+      const row = await startFieldBattle(pool, tiles, request.player.id, body.data as FieldStart, log);
       return reply.code(201).send({ battle: replyOf(row) });
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.get("/field/home", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    try {
+      return { home: await homeField(pool, tiles, request.player.id, log) };
     } catch (error) {
       return sendError(reply, error);
     }

@@ -11,7 +11,7 @@ import { nightRules, type Roster, fortRules as rules, scenarios } from "../data"
 
 /** Those who come to try the walls when no night is near. */
 const horde = (): FieldScenario["attacker"] => {
-  const siege = scenarios.find((s) => s.player === "defender");
+  const siege = scenarios.find((s) => s.player === "defender" && s.castle);
   if (!siege) throw new Error("no siege among the scenarios");
   return siege.attacker;
 };

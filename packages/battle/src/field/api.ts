@@ -31,6 +31,11 @@ export interface FieldStart {
   /** With my own fighters: how strong an enemy I ask for, by id of a stake of the campaign. */
   stake?: string;
 }
+/** GET /field/home: the streets by the player's own castle and where on them it stands. */
+export interface HomeField {
+  map: FieldMap;
+  castle: { x: number; y: number };
+}
 export type OwnSquads = Array<{ troop: string; count: number }>;
 /** With `band` it is a squad with a name; those in `count` it does not have yet are recruits from home. */
 export type SentSquads = Array<{ troop: string; count: number; band?: string }>;

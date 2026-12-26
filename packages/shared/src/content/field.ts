@@ -403,6 +403,8 @@ export const fieldScenarioSchema = z
     ground: z.string().min(1).optional(),
     /** Field in content/battle/fields. */
     map: idSchema,
+    /** It is fought on the streets by the player's own castle; `map` is for the Lab, where nobody has one. */
+    home: z.literal(true).optional(),
     format: z.enum(battleFormatIds).default("quick"),
     /** Strength of the enemy against the player's own army, percent: walls and streets change what is even. */
     foeShare: whole.min(20).max(400).default(100),

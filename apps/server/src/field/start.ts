@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import {
   ambush,
+  atHome,
   type CastlePreview,
   castleScenario,
   type FieldContext,
@@ -54,6 +55,7 @@ import { getLair, type LairView } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
 import { findCastle, type Hold, holdOf, scout, strongholdOf } from "./fort";
+import { homeGround } from "./home";
 import { carryNote, saveNote } from "./notes";
 import { fieldAt } from "./place";
 import type { FieldBattleRow } from "./service";
@@ -235,9 +237,18 @@ export async function launch(
 export const newSeed = () => randomInt(1, 2_147_483_647);
 
 /** A ready scenario of the content. With the player's own fighters the enemy is about as strong as they are. */
-export async function startFieldBattle(pool: Pool, playerId: string, start: FieldStart): Promise<FieldBattleRow> {
+export async function startFieldBattle(
+  pool: Pool,
+  tiles: TileSource,
+  playerId: string,
+  start: FieldStart,
+  log?: (msg: string) => void,
+): Promise<FieldBattleRow> {
   const { campaign, maps } = loadFieldContent();
-  const base = scenarioOf({ scenario: start.scenario, plan: null });
+  const ready = scenarioOf({ scenario: start.scenario, plan: null });
+  const home = ready.home ? await homeGround(pool, tiles, playerId, log) : null;
+  if (ready.home && !home) throw new FieldError("no_castle", "Спершу заклади замок: бій іде на його вулиці.");
+  const base = home ? atHome(ready, home.map, home, home.owner) : ready;
   const context = await contextOf(pool);
   const seed = newSeed();
   const stake = stakeOf(campaign, start.stake);
@@ -255,15 +266,17 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
     scenario = {
       ...scenario,
       [foe]: { ...scenario[foe], squads: enemyOfWorth(scenario[foe].squads, context.troops, worth) },
+      // Whoever is lent to a scenario made for its place would come as helpers of the player's own army.
+      ...(home ? { [scenario.player]: { ...scenario[scenario.player], squads: [] } } : {}),
     };
   }
   return launch(pool, playerId, context, {
     kind: "scenario",
     target: null,
     scenario,
-    made: false,
-    map: maps.get(scenario.map) as FieldMap,
-    placeId: null,
+    made: home !== null,
+    map: home?.map ?? (maps.get(scenario.map) as FieldMap),
+    placeId: home?.placeId ?? null,
     seed,
     own: start.army === "own" ? { squads: start.squads, leader: start.leader } : null,
     stake: start.army === "own" ? stake.id : null,

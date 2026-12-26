@@ -40,7 +40,12 @@ describe.skipIf(!hasTestDatabase)("squads with a name", () => {
     return id;
   };
   const start = (id: string, squads: SentSquads) =>
-    startFieldBattle(db.pool, id, { scenario: "rynok-streets", army: "own", format: "quick", squads });
+    startFieldBattle(db.pool, async () => null, id, {
+      scenario: "rynok-streets",
+      army: "own",
+      format: "quick",
+      squads,
+    });
   const band = async (player: string, more: Partial<BandView> = {}) => {
     const b = {
       id: randomUUID(),
@@ -173,7 +178,7 @@ describe.skipIf(!hasTestDatabase)("squads with a name", () => {
     await chooseNation(db.pool, id, "kniazivstvo");
     const { army } = await getArmy(db.pool, id);
     const squads = Object.entries(army).map(([troop, n]) => ({ troop, count: Math.min(n ?? 0, 12) }));
-    const battle = await startFieldBattle(db.pool, id, {
+    const battle = await startFieldBattle(db.pool, async () => null, id, {
       scenario: "basiv-kut-meadow",
       army: "own",
       format: "quick",

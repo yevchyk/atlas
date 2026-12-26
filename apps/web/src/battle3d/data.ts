@@ -66,7 +66,8 @@ export const recipeList: ModelRecipe[] = Object.values(recipeFiles).map((r) => m
 export const recipes = byId(recipeList);
 export const scenarios: FieldScenario[] = Object.values(scenarioFiles)
   .map((s) => fieldScenarioSchema.parse(s))
-  .sort((a, b) => a.id.localeCompare(b.id));
+  // One's own street comes first.
+  .sort((a, b) => Number(b.home ?? false) - Number(a.home ?? false) || a.id.localeCompare(b.id));
 
 /** The lesson every new player starts with; not in the list of ready battles. */
 export const firstBattle: FieldScenario = fieldScenarioSchema.parse(firstJson);

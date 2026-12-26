@@ -26,8 +26,11 @@ import { startFieldBattle as callToField } from "./start";
 const MINUTE = 60_000;
 
 /** Calls the squads and starts the clock at once, as somebody does who does not care who stands where. */
+/** Ready fields ask no map service for anything. */
+const silent = async () => null;
+
 async function startFieldBattle(pool: Pool, player: string, start: FieldStart, now = Date.now()) {
-  const { id } = await callToField(pool, player, start);
+  const { id } = await callToField(pool, silent, player, start);
   return beginFieldBattle(pool, player, id, { doctrine: "aggressive", places: [] }, now) as Promise<
     FieldBattleRow & { clock_from: Date }
   >;
@@ -188,7 +191,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     const foes = (row: FieldBattleRow) =>
       row.state.squads.filter((s) => s.side !== row.side).reduce((hp, s) => hp + s.maxHp, 0);
     const meet = async (stake?: string) => {
-      const row = await callToField(db.pool, id, { ...own, ...(stake ? { stake } : {}) });
+      const row = await callToField(db.pool, silent, id, { ...own, ...(stake ? { stake } : {}) });
       const met = await rowOf(row.id);
       await db.pool.query("DELETE FROM field_battles WHERE id = $1", [row.id]);
       await db.pool.query("UPDATE army_players SET army = $2, captain_battle = NULL WHERE player_id = $1", [
@@ -202,7 +205,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     // The strength of an enemy differs by ten percent from battle to battle, and beasts have more life than men.
     expect(foes(hard)).toBeGreaterThan(foes(usual));
 
-    const row = await callToField(db.pool, id, { ...own, stake: grim?.id ?? "" });
+    const row = await callToField(db.pool, silent, id, { ...own, stake: grim?.id ?? "" });
     const now = Date.now();
     await beginFieldBattle(db.pool, id, row.id, { doctrine: "aggressive", places: [] }, now);
     // The enemy is on their last legs: a victory for certain.
@@ -280,7 +283,7 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
       loadFieldContent().scenarios.get("basiv-kut-meadow") as Parameters<typeof scenarioMap>[1],
     );
     const zone = zones.attacker;
-    const called = await callToField(db.pool, id, tryout);
+    const called = await callToField(db.pool, silent, id, tryout);
     expect(called).toMatchObject({ state: { phase: "deploy", tick: 0 }, clock_from: null });
     expect(await nextLook(db.pool, called.id)).toBeNull();
     // The clock stands while the squads take their places.
