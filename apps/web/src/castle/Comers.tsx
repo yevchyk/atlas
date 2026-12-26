@@ -18,9 +18,9 @@ export function Comers(p: {
   return (
     <div className={`hp-comers ${p.state.level === 0 ? "named" : ""}`}>
       {p.state.stock.map((s) => {
-        const from = (p.about.fighters.find((f) => f.troop === s.troop)?.perDay.findIndex((n) => n > 0) ?? 0) + 1;
+        const from = (p.about.fighters.find((f) => f.troop === s.troop)?.perWeek.findIndex((n) => n > 0) ?? 0) + 1;
         const name = p.known.troops[s.troop]?.name ?? s.troop;
-        const later = s.perDay === 0;
+        const later = s.perWeek === 0;
         return (
           <button
             key={s.troop}
@@ -36,7 +36,7 @@ export function Comers(p: {
               {later
                 ? `з ${from} рівня`
                 : p.state.level === 0
-                  ? `${s.perDay} на день`
+                  ? `${s.perWeek} на тиждень`
                   : s.next === null
                     ? "повно"
                     : `+1 за ${roughly(s.next)}`}

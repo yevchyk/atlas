@@ -6,7 +6,6 @@ import {
   type FieldScenario,
   type PlayerNation,
   type Troop,
-  troopWorth,
 } from "@atlas/shared";
 import type { FieldScenarioSquads, NamedSquads } from "./api";
 import { findZones } from "./ground";
@@ -18,10 +17,10 @@ export const duelId = "duel";
 
 /**
  * Who comes out, in this order: squads with a name, then one squad of every other kind the neighbour has at home;
- * the strongest kinds first. How many fighters are in each is up to the strength of the guest.
+ * the kinds whose one fighter is worth most first. How many fighters are in each is up to the strength of the guest.
  */
 export function champions(army: Army, bands: NamedSquads, troops: Record<string, Troop>): FieldScenarioSquads {
-  const worth = (id: string): number => (troops[id] ? troopWorth(troops[id]) : 0);
+  const worth = (id: string): number => (troops[id] ? troops[id].points / troops[id].count : 0);
   const strongest = (a: { troop: string }, b: { troop: string }) =>
     worth(b.troop) - worth(a.troop) || (a.troop < b.troop ? -1 : 1);
   const named = bands.filter((b) => troops[b.troop]).sort(strongest);

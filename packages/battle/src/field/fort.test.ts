@@ -317,7 +317,7 @@ describe("a drill at one's own walls", () => {
           militia: militiaOf("volnytsia", 1, rules, troops, 0),
           doctrine: "defensive",
         },
-        { name: "Орда", doctrine: "aggressive", squads: [{ troop: "vepr", count }] },
+        { name: "Орда", doctrine: "aggressive", squads: Array.from({ length: count }, () => ({ troop: "vepr" })) },
         "quick",
         rules,
       );
@@ -327,7 +327,7 @@ describe("a drill at one's own walls", () => {
       return { held: step.value, steps };
     };
     expect(run(rehearse(map, night(1), context, 3)).held).toBe(3);
-    const [patient, sure] = [run(rehearse(map, night(60), context, 3)), run(rehearse(map, night(60), context, 3, 1))];
+    const [patient, sure] = [run(rehearse(map, night(9), context, 3)), run(rehearse(map, night(9), context, 3, 1))];
     expect([patient.held, sure.held]).toEqual([0, 0]);
     expect(sure.steps).toBeLessThan(patient.steps);
   });

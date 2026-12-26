@@ -26,8 +26,10 @@ export const troopDwellingSchema = z
         z
           .object({
             troop: idSchema,
-            /** Fighters a day, by level of the building. */
-            perDay: z.array(z.number().int().min(0).max(200)).min(1).max(5),
+            /** What part of the points of a level (`week` in points.json) goes to them, percent, by level. */
+            share: z.array(z.number().int().min(0).max(100)).min(1).max(5),
+            /** Fighters a week, by level. Follows from the share and the price: `pnpm balance write` counts it. */
+            perWeek: z.array(z.number().int().min(0).max(1000)).min(1).max(5),
           })
           .strict(),
       )
@@ -36,10 +38,10 @@ export const troopDwellingSchema = z
     holdsDays: z.number().int().min(1).max(30),
   })
   .strict()
-  .refine((d) => new Set(d.fighters.map((f) => f.perDay.length)).size === 1, {
+  .refine((d) => new Set(d.fighters.flatMap((f) => [f.perWeek.length, f.share.length])).size === 1, {
     message: "every fighter of a building needs a number for each of its levels",
   })
-  .refine((d) => d.fighters.every((f) => f.perDay.length === d.cost.length), {
+  .refine((d) => d.fighters.every((f) => f.perWeek.length === d.cost.length), {
     message: "every level of a building needs a price",
   });
 export type TroopDwelling = z.infer<typeof troopDwellingSchema>;

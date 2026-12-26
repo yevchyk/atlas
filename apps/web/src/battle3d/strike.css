@@ -81,6 +81,19 @@
   font: 700 13.5px / 1.2 var(--sans);
   font-variant-numeric: tabular-nums;
 }
+/* Beside a skill there is less room: the words go in two lines, the fire is smaller. */
+.fb-skill ~ .fb-lit {
+  grid-template-columns: auto minmax(0, auto);
+  column-gap: 2px;
+}
+.fb-skill ~ .fb-lit b {
+  font-size: 16px;
+}
+.fb-skill ~ .fb-lit small {
+  white-space: normal;
+  font-size: 12.5px;
+  line-height: 1;
+}
 .fb-lit.rests {
   color: #d9cdb8;
 }
@@ -123,6 +136,11 @@
   margin: -6px 0 0 -6px;
   background: url("./art/puffs.webp") 0 0 / 400% 400% no-repeat;
   animation: fb-flame 0.72s step-end infinite;
+}
+.fb-skill ~ .fb-lit .fb-flame {
+  width: 26px;
+  height: 32px;
+  margin: 0;
 }
 @keyframes fb-flame {
   12.5% {

@@ -263,10 +263,10 @@ export function withForged(game: TroopSources, forged: readonly ForgedFighter[])
     if (source?.kind === "building") {
       dwellings = dwellings.map((d) => {
         if (d.id !== source.dwelling || d.fighters.some((f) => f.troop === recipe.id)) return d;
-        const levels = d.fighters[0]?.perDay.length ?? 1;
-        // Every level brings half of the first one more.
-        const perDay = Array.from({ length: levels }, (_, i) => Math.round((source.perDay * (2 + i)) / 2));
-        return { ...d, fighters: [...d.fighters, { troop: recipe.id, perDay }] };
+        const levels = d.fighters[0]?.perWeek.length ?? 1;
+        // Every level brings half of the first one more. The admin has named the number, so there is no share.
+        const perWeek = Array.from({ length: levels }, (_, i) => Math.round((source.perDay * 7 * (2 + i)) / 2));
+        return { ...d, fighters: [...d.fighters, { troop: recipe.id, share: perWeek.map(() => 0), perWeek }] };
       });
     } else if (source) {
       const most = Math.max(1, Math.round(model.count * 0.4));

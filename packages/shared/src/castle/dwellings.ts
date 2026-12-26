@@ -1,8 +1,12 @@
 import type { TroopDwelling } from "../content/dwellings";
 
 const day = 24 * 60 * 60 * 1000;
-/** The first ones come with the last nail: whoever has just got a place to come to waits at the door as if for a day. */
-const welcome = day;
+const week = 7 * day;
+/**
+ * The first ones come with the last nail: whoever has just got a place to come to waits at the door as if for a day,
+ * and of those who are few there is one.
+ */
+const welcome = (perWeek: number): number => Math.max(day, Math.ceil(week / perWeek));
 
 /** What a building of fighters remembers: its level and, for every fighter, since when they have been gathering. */
 export interface DwellingState {
@@ -13,7 +17,7 @@ export interface DwellingState {
 
 export interface DwellingStock {
   troop: string;
-  perDay: number;
+  perWeek: number;
   /** Fighters ready to be taken now. */
   ready: number;
   most: number;
@@ -22,18 +26,18 @@ export interface DwellingStock {
 }
 
 function rateOf(dwelling: TroopDwelling, troop: string, level: number): number {
-  return dwelling.fighters.find((f) => f.troop === troop)?.perDay[level - 1] ?? 0;
+  return dwelling.fighters.find((f) => f.troop === troop)?.perWeek[level - 1] ?? 0;
 }
 
 /** Fighters come by themselves: their number follows from the time that has passed, nothing ticks. */
 export function dwellingStock(dwelling: TroopDwelling, state: DwellingState, now: number): DwellingStock[] {
   return dwelling.fighters.map(({ troop }) => {
-    const perDay = rateOf(dwelling, troop, state.level);
-    const most = perDay * dwelling.holdsDays;
+    const perWeek = rateOf(dwelling, troop, state.level);
+    const most = Math.ceil((perWeek * dwelling.holdsDays) / 7);
     const passed = Math.max(0, now - (state.since[troop] ?? now));
-    const ready = Math.min(most, Math.floor((passed * perDay) / day));
-    const next = perDay === 0 || ready >= most ? null : Math.ceil(((ready + 1) * day) / perDay - passed);
-    return { troop, perDay, ready, most, next };
+    const ready = Math.min(most, Math.floor((passed * perWeek) / week));
+    const next = perWeek === 0 || ready >= most ? null : Math.ceil(((ready + 1) * week) / perWeek - passed);
+    return { troop, perWeek, ready, most, next };
   });
 }
 
@@ -53,10 +57,10 @@ export function dwellingCost(
 
 /** A house that has just been built. */
 export function newDwelling(dwelling: TroopDwelling, now: number): DwellingState {
-  const comes = (troop: string) => rateOf(dwelling, troop, 1) > 0;
+  const from = (rate: number) => (rate > 0 ? now - welcome(rate) : now);
   return {
     level: 1,
-    since: Object.fromEntries(dwelling.fighters.map(({ troop }) => [troop, comes(troop) ? now - welcome : now])),
+    since: Object.fromEntries(dwelling.fighters.map(({ troop }) => [troop, from(rateOf(dwelling, troop, 1))])),
   };
 }
 
@@ -72,21 +76,21 @@ export function takeFromDwelling(
     if (stock.ready === 0) continue;
     taken[stock.troop] = stock.ready;
     since[stock.troop] =
-      stock.next === null ? now : (state.since[stock.troop] ?? now) + Math.ceil((stock.ready * day) / stock.perDay);
+      stock.next === null ? now : (state.since[stock.troop] ?? now) + Math.ceil((stock.ready * week) / stock.perWeek);
   }
   return { state: { ...state, since }, taken };
 }
 
 /** A new level counts from now on: what has gathered at the old speed is kept as time at the new one. Newcomers come at once. */
 export function raiseDwelling(dwelling: TroopDwelling, state: DwellingState, now: number): DwellingState {
-  const level = Math.min(state.level + 1, dwelling.fighters[0]?.perDay.length ?? 1);
+  const level = Math.min(state.level + 1, dwelling.fighters[0]?.perWeek.length ?? 1);
   if (level === state.level) return state;
   const since: Record<string, number> = {};
   for (const { troop } of dwelling.fighters) {
     const old = rateOf(dwelling, troop, state.level);
     const fresh = rateOf(dwelling, troop, level);
     const passed = Math.min(Math.max(0, now - (state.since[troop] ?? now)), dwelling.holdsDays * day);
-    since[troop] = fresh === 0 ? now : old === 0 ? now - welcome : now - Math.floor((passed * old) / fresh);
+    since[troop] = fresh === 0 ? now : old === 0 ? now - welcome(fresh) : now - Math.floor((passed * old) / fresh);
   }
   return { level, since };
 }

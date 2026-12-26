@@ -1,0 +1,32 @@
+{
+  "id": "kozhumiaka",
+  "name": "Кожум'яка",
+  "nation": "kniazivstvo",
+  "kind": "hero",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 2.9,
+      "bulk": 1.75,
+      "shoulders": 1.5,
+      "arms": 1.2,
+      "hands": 1.5
+    },
+    "parts": {
+      "hair": "short",
+      "beard": "beard",
+      "torso": "shirt",
+      "legs": "trousers",
+      "feet": "boots",
+      "shoulders": "fur",
+      "main": "club"
+    }
+  },
+  "palette": {
+    "cloth": "#c9b591",
+    "cloth2": "#5c4230",
+    "trim": "#8f2f22",
+    "leather": "#6b4528",
+    "hair": "#5a3a22"
+  }
+}

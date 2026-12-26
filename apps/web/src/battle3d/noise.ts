@@ -135,10 +135,23 @@ export class BattleNoise {
         const weapon = b.crowd.model.recipe.human?.parts.main;
         if (weapon === "musket" || weapon === "rifle") some(Math.min(7, 2 + Math.round(b.count / 6)), "shot", way);
         else some(3, "arrows", way);
+      } else if (e.how === "gun") {
+        if (b.troop.shot?.walls === 0) some(4, "arrows", way);
+        else sound.play("cannon", way);
+      } else if (e.how === "skill") {
+        some(3, "blow", way);
       } else if (e.how === "magic") sound.play("magic", { ...way, volume: way.volume * 0.7, rate: 0.8 });
       else if (e.how === "fire") sound.play("fire", way);
       else sound.play("breach", { ...way, volume: way.volume * 0.5, rate: 1.5 });
       return 0;
+    }
+    if (e.type === "shell" || e.type === "skill") {
+      const b = this.at(e.type === "shell" ? e.from : e.squad);
+      if (!b) return 0;
+      const way = this.ear(b.x, b.z);
+      if (e.type === "shell") sound.play("cannon", way);
+      else sound.play("magic", { ...way, volume: way.volume * 0.6, rate: 1.25 });
+      return e.type === "skill" && b.side === this.side ? 20 : 0;
     }
     if (e.type === "breach") {
       const s = battle.structures.find((x) => x.id === e.structure);

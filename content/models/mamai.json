@@ -1,0 +1,30 @@
+{
+  "id": "mamai",
+  "name": "Козак Мамай",
+  "nation": "volnytsia",
+  "kind": "hero",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 2.35,
+      "bulk": 1.35,
+      "shoulders": 1.25
+    },
+    "parts": {
+      "hair": "oseledets",
+      "beard": "long-moustache",
+      "torso": "zhupan",
+      "legs": "sharovary",
+      "feet": "boots",
+      "cloak": "long-cape",
+      "main": "sabre",
+      "off": "pistol"
+    }
+  },
+  "palette": {
+    "cloth": "#7a1f1c",
+    "cloth2": "#1f3b4d",
+    "trim": "#c79a3f",
+    "hair": "#1c1512"
+  }
+}

@@ -20,6 +20,9 @@ export const problems: Record<OrderProblem, string> = {
   "unknown-spell": "Герой не знає цих чарів",
   "not-fleeing": "Загін і так тримається",
   "bad-aim": "Сюди не можна",
+  "no-skill": "Цей загін такого не вміє",
+  resting: "Ще не відпочили після минулого разу",
+  "nobody-near": "Поруч немає ворога",
 };
 
 export const doctrines: Record<StrategyId, { name: string; about: string }> = {
@@ -56,10 +59,22 @@ export const classes: Record<TroopClassId, string> = {
   monster: "Чудовисько",
   swarm: "Зграя",
   support: "Підмога",
+  artillery: "Гармати",
 };
 
 export const traits: Record<TroopTraitId, { name: string; about: string }> = {
   brace: { name: "Стіна щитів", about: "Навала спереду розбивається об них." },
+  "anti-large": { name: "Проти великих", about: "Кінноту, велетнів і грифонів б'ють у півтора раза сильніше." },
+  "anti-infantry": {
+    name: "Проти піхоти",
+    about: "Тих, хто на двох ногах, і дрібні зграї б'ють у півтора раза сильніше.",
+  },
+  "anti-air": { name: "Проти летючих", about: "Летючих б'ють у 1,7 раза сильніше й шукають їх першими." },
+  "armour-piercing": { name: "Пробивають лати", about: "Більша частина чужого захисту не рахується." },
+  shielded: { name: "За щитами", about: "Стріли й кулі спереду шкодять на третину менше." },
+  swims: { name: "Плавають", about: "Переходять воду без мосту. Повільно, і у воді їх легше поранити." },
+  regrows: { name: "Рани гояться", about: "Самі потроху одужують, навіть у бою." },
+  expendable: { name: "Не шкода", about: "Коли вони тікають чи гинуть, інші духу не втрачають." },
   charge: { name: "Навала", about: "Перший удар з розгону вдвічі сильніший." },
   flies: { name: "Летить", about: "Дахи, річки й стіни не перешкода." },
   fear: { name: "Жах", about: "Вороги поруч втрачають дух." },
@@ -68,6 +83,12 @@ export const traits: Record<TroopTraitId, { name: string; about: string }> = {
   mender: { name: "Цілителі", about: "Лікують найбільше пораненого поруч." },
   breaker: { name: "Стінолом", about: "Паркани й брами ламає вдвічі швидше." },
   fearless: { name: "Безстрашні", about: "Ніколи не тікають." },
+};
+
+/** Somebody who is a squad of one. */
+export const alone = {
+  name: "Сам за загін",
+  about: "Одинак: у війську такий лише один. Дужчий за загін, та слабший за військо.",
 };
 
 export interface News {
@@ -83,6 +104,7 @@ export function newsOf(
   view: FieldView,
   side: FieldSide,
   spells: Record<string, { name: string }>,
+  skills: Record<string, { name: string }> = {},
 ): News | null {
   const of = (id: string) => view.squads.find((s) => s.id === id);
   const about = (id: string, own: string, foe: string, ownTone: News["tone"], foeTone: News["tone"]): News | null => {
@@ -120,6 +142,14 @@ export function newsOf(
       return event.side === side
         ? null
         : { text: `Ворог: ${spells[event.spell]?.name ?? event.spell}`, tone: "bad", squad: event.squad };
+    case "skill": {
+      // What friends do is seen on the field; an enemy's skill is news when it is one of ours who feels it.
+      const by = of(event.squad);
+      const felt = event.foe ? of(event.foe) : undefined;
+      return by && by.side !== side && felt
+        ? { text: `${by.name}: ${skills[event.skill]?.name ?? event.skill}`, tone: "bad", squad: felt.id }
+        : null;
+    }
     case "condition":
       return about(
         event.squad,

@@ -19,8 +19,8 @@ const kurin: TroopDwelling = {
   cost: [{ gold: 1000 }, { gold: 2500 }],
   holdsDays: 3,
   fighters: [
-    { troop: "kozak", perDay: [8, 12] },
-    { troop: "kharakternyk", perDay: [0, 2] },
+    { troop: "kozak", share: [100, 80], perWeek: [56, 84] },
+    { troop: "kharakternyk", share: [0, 20], perWeek: [0, 14] },
   ],
 };
 const start = 1_800_000_000_000;
@@ -46,7 +46,7 @@ describe("fighters of a faction building", () => {
   });
 
   it("do not come to a building of a level too low", () => {
-    expect(of(fresh, start + 99 * hour, "kharakternyk")).toMatchObject({ ready: 0, perDay: 0, next: null });
+    expect(of(fresh, start + 99 * hour, "kharakternyk")).toMatchObject({ ready: 0, perWeek: 0, next: null });
   });
 
   it("keep the one on the way when the ready ones are taken", () => {
@@ -67,10 +67,16 @@ describe("fighters of a faction building", () => {
 
   it("wait at the door of a house that has just been built, a day of them", () => {
     const built = newDwelling(kurin, start);
-    expect(of(built, start)).toMatchObject({ ready: 8, perDay: 8 });
+    expect(of(built, start)).toMatchObject({ ready: 8, perWeek: 56 });
     expect(of(built, start, "kharakternyk").ready).toBe(0);
     const { taken } = takeFromDwelling(kurin, built, start);
     expect(taken).toEqual({ kozak: 8 });
+  });
+
+  it("have one at the door even when only a few come in a week", () => {
+    const few = { ...kurin, fighters: [{ troop: "gryphon", share: [30, 30], perWeek: [2, 3] }] };
+    const built = newDwelling(few, start);
+    expect(dwellingStock(few, built, start)).toEqual([{ troop: "gryphon", perWeek: 2, ready: 1, most: 1, next: null }]);
   });
 
   it("get their very first house for nothing, whichever it is, but not one that needs a card", () => {

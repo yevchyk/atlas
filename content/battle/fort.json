@@ -57,6 +57,6 @@
     "crossShare": 50,
     "engines": [{ "troop": "taran", "count": 2 }],
     "drillFormat": "quick",
-    "drillWorth": [900, 1500, 2100]
+    "drillWorth": [1050, 1750, 2450]
   }
 }

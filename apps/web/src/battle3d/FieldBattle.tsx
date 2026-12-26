@@ -460,6 +460,7 @@ export function FieldBattle(props: Props) {
         troops,
         recipes: roster.recipes,
         skins: roster.skins,
+        skills: roster.context.rules.skills,
         side,
         plain: weak(),
         night,
@@ -607,7 +608,7 @@ export function FieldBattle(props: Props) {
             : LOOKED_S,
         );
       const fresh = events.flatMap((e) => {
-        const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
+        const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>, rules.skills);
         return n ? [{ ...n, key: Math.random() }] : [];
       });
       // Sent after somebody who ran away before the blow: they stand and wait, and that has to be said.
@@ -1215,7 +1216,13 @@ function Missed(p: {
   onClose: () => void;
 }) {
   const told = p.lines.flatMap(({ tick, event }, i) => {
-    const news = newsOf(event, p.view, p.side, p.roster.context.rules.spells as Record<string, { name: string }>);
+    const news = newsOf(
+      event,
+      p.view,
+      p.side,
+      p.roster.context.rules.spells as Record<string, { name: string }>,
+      p.roster.context.rules.skills,
+    );
     return news ? [{ ...news, tick, key: i }] : [];
   });
   if (told.length === 0) return null;

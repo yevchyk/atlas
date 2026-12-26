@@ -1,4 +1,14 @@
-import { type BattleFormatId, createRng, type FieldRules, type GiftKind, type Rng, type Troop } from "@atlas/shared";
+import {
+  type BattleFormatId,
+  createRng,
+  type FieldRules,
+  type GiftKind,
+  isLarge,
+  isSoft,
+  type Rng,
+  shootsAfar,
+  type Troop,
+} from "@atlas/shared";
 import { feltGift, type GiftedLeaders, giftedLeaders, knowsSpell } from "./gifts";
 import {
   alongLine,
@@ -15,6 +25,7 @@ import {
 } from "./grid";
 import { ahead, clamp, compass, distance, div, facing, facingGap, type Point, pct, turnTo } from "./math";
 import { applyOrder, inLine } from "./orders";
+import { effectOf, effectPower, useSkill } from "./skills";
 import {
   type FieldBattle,
   type FieldContext,
@@ -132,6 +143,15 @@ class Snapshot {
     return this.context.troops[s.troop] as Troop;
   }
 
+  swims(s: Squad): boolean {
+    return this.troop(s).traits.includes("swims");
+  }
+
+  /** In the water: only those who swim ever are. */
+  wet(s: Squad): boolean {
+    return this.swims(s) && this.grid.ground[cellAt(this.grid, s)] === ground.water;
+  }
+
   /** What the gifts of heroes nearby give this squad, 0 for nothing. */
   gift(s: Squad, kind: GiftKind): number {
     return feltGift(this.leaders, s, kind, this.context);
@@ -164,7 +184,7 @@ class Snapshot {
   }
 
   walkable(cell: number, s: Squad): boolean {
-    return !solid(this.grid, cell) && !this.shut(cell, s.side);
+    return !solid(this.grid, cell, this.swims(s)) && !this.shut(cell, s.side);
   }
 
   /** Price of a square for the way-finder: streets are quick, parks slow, enemies and walls dear. */
@@ -174,15 +194,18 @@ class Snapshot {
     const { lane } = this.context.rules.move;
     const lanes = this.lanes[s.side];
     const own = this.taken.get(s);
+    const room = this.swims(s) ? grid.swim : grid.room;
+    const water = div(10000, this.context.rules.move.water);
     const goalCell = target ? cellAt(grid, target) : -1;
     const [gx, gy] = [goalCell % grid.n, div(goalCell, grid.n)];
     return (c) => {
-      const room = grid.room[c] as number;
-      if (room === 0 || this.shut(c, s.side)) return Infinity;
+      const space = room[c] as number;
+      if (space === 0 || this.shut(c, s.side)) return Infinity;
       const kind = grid.ground[c] as number;
       let price = kind === ground.street || kind === ground.bridge ? 80 : kind === ground.park ? 133 : 100;
-      if (room === 1) price += kind === ground.bridge ? 0 : 70;
-      else if (room === 2) price += kind === ground.bridge ? 0 : 20;
+      if (kind === ground.water) price = water;
+      if (space === 1) price += kind === ground.bridge ? 0 : 70;
+      else if (space === 2) price += kind === ground.bridge ? 0 : 20;
       const friends = (lanes[c] as number) - (own?.has(c) ? 1 : 0);
       if (friends > 0) price += lane.price * Math.min(friends, lane.most);
       if (moat[c]) price += 100;
@@ -214,7 +237,8 @@ class Snapshot {
     const key = a.id < b.id ? `${a.id} ${b.id}` : `${b.id} ${a.id}`;
     const known = this.touching.get(key);
     if (known !== undefined) return known;
-    const free = lineIsFree(this.grid, a, b, (c) => !solid(this.grid, c) && !this.blocks[c]);
+    const swims = this.swims(a) || this.swims(b);
+    const free = lineIsFree(this.grid, a, b, (c) => !solid(this.grid, c, swims) && !this.blocks[c]);
     this.touching.set(key, free);
     return free;
   }
@@ -266,8 +290,6 @@ export function matchup(power: number, defense: number, rules: FieldRules): numb
     : Math.max(d.minMultiplier, 100 + gap * d.penaltyPerPoint);
 }
 
-const effectOf = (s: Squad, kind: Squad["effects"][number]["kind"]) => s.effects.find((e) => e.kind === kind);
-
 /** Plays one tick. Changes the battle in place and tells what happened. */
 export function stepField(battle: FieldBattle, grid: FieldGrid, context: FieldContext): FieldEvent[] {
   if (battle.phase === "over") return [];
@@ -279,9 +301,9 @@ export function stepField(battle: FieldBattle, grid: FieldGrid, context: FieldCo
   const now = battle.tick;
 
   // 1. Orders given before this tick begin to work.
-  const casts = battle.waiting.filter((w) => w.order.type === "cast");
+  const casts = battle.waiting.filter((w) => w.order.type === "cast" || w.order.type === "skill");
   for (const { order } of battle.waiting) {
-    if (order.type === "cast") continue;
+    if (order.type === "cast" || order.type === "skill") continue;
     applyOrder(battle, order, rules);
     if (order.type === "rally") for (const id of order.squads) events.push({ type: "rallied", squad: id });
   }
@@ -293,9 +315,33 @@ export function stepField(battle: FieldBattle, grid: FieldGrid, context: FieldCo
   }
 
   // 2. Spells, auras and lasting effects.
-  for (const { side, order } of casts) if (order.type === "cast") castSpell(battle, side, order, rules, events);
   const wounds = new Map<Squad, number>();
   const hurt = (s: Squad, amount: number) => wounds.set(s, (wounds.get(s) ?? 0) + amount);
+  const shock = new Map<Squad, number>();
+  const shake = (s: Squad, amount: number) => shock.set(s, (shock.get(s) ?? 0) + amount);
+  /** Blows that skills strike in this tick, by squad: whom, and how hard. */
+  const blows: SkillBlow[] = [];
+  for (const { side, order } of casts) {
+    if (order.type === "cast") castSpell(battle, side, order, rules, events);
+    else if (order.type === "skill")
+      for (const id of order.squads) {
+        const used = useSkill(battle, id, order.target, context);
+        if (!used) continue;
+        const { squad, skill, foes, foe } = used;
+        events.push({
+          type: "skill",
+          squad: id,
+          skill: context.troops[squad.troop]?.skill ?? "",
+          foe: foe?.id ?? null,
+        });
+        if (skill.mend) heal(squad, context.troops[squad.troop] as Troop, pct(squad.maxHp, skill.mend));
+        for (const f of foes) {
+          if (skill.blow) blows.push({ from: squad, to: f, percent: skill.blow });
+          if (skill.fright && !(context.troops[f.troop] as Troop).traits.includes("fearless"))
+            shake(f, skill.fright * 100);
+        }
+      }
+  }
   lasting(battle, grid, context, events, hurt);
   battle.zones = battle.zones.filter((z) => z.until >= now);
 
@@ -316,9 +362,7 @@ export function stepField(battle: FieldBattle, grid: FieldGrid, context: FieldCo
   }
 
   // 5. Blows and shots, all counted before anyone falls.
-  const shock = new Map<Squad, number>();
-  const shake = (s: Squad, amount: number) => shock.set(s, (shock.get(s) ?? 0) + amount);
-  fight(battle, view, rng, wasFighting, hurt, shake, events);
+  fight(battle, view, rng, wasFighting, blows, hurt, shake, events);
 
   // 6. Losses, spirit, flight.
   spirit(battle, view, wounds, shock, events);
@@ -392,6 +436,8 @@ function lasting(
     s.effects = s.effects.filter((e) => e.until >= battle.tick);
     const mend = effectOf(s, "regrowth");
     if (mend) heal(s, troops[s.troop] as Troop, pct(s.maxHp, mend.power));
+    if ((troops[s.troop] as Troop).traits.includes("regrows"))
+      heal(s, troops[s.troop] as Troop, div(s.maxHp * rules.damage.regrows, 1000));
   }
   for (const z of battle.zones) {
     if (z.kind !== "fire-rain" || z.until < battle.tick) continue;
@@ -454,6 +500,13 @@ function conditions(battle: FieldBattle, view: Snapshot, events: FieldEvent[]): 
     s.wayTo = null;
     events.push({ type: "condition", squad: s.id, when: c.when });
   }
+}
+
+/** A blow of a skill that lands in this tick. */
+interface SkillBlow {
+  from: Squad;
+  to: Squad;
+  percent: number;
 }
 
 interface Goal {
@@ -523,11 +576,12 @@ function decide(battle: FieldBattle, view: Snapshot): Map<Squad, Goal> {
       wanted = battle.squads.find((e) => e.id === id && onField(e)) ?? null;
       if (!wanted) done(s);
     }
-    const shoots = troop.attack === "ranged" || troop.attack === "magic-area";
-    const reach = troop.attack === "magic-area" ? rules.range.magic : rules.range.bow;
-    const high = troop.traits.includes("flies");
+    const shoots = shootsAfar(troop);
+    const reach = reachOf(troop, rules);
     if (shoots && s.stance !== "hold-fire") {
-      goal.shoot = pickShot(s, wanted, battle, view, reach, high);
+      goal.shoot = pickShot(s, wanted, battle, view);
+      // Guns that have a wall or a tower before them stand and shoot.
+      if (!s.fighting && !wanted && pickWall(s, battle, view)) continue;
     }
     if (s.fighting) {
       goal.target = battle.squads.find((e) => e.id === s.fighting) ?? null;
@@ -595,8 +649,7 @@ function boldEnough(s: Squad, bow: Squad, line: readonly Squad[]): boolean {
 
 /** A place straight away from a shooter, a little further than it shoots; null when there is nowhere to go. */
 function outOfReach(s: Squad, bow: Squad, view: Snapshot): Point | null {
-  const { bow: far, magic } = view.context.rules.range;
-  const reach = (view.troop(bow).attack === "magic-area" ? magic : far) + 800;
+  const reach = reachOf(view.troop(bow), view.context.rules) + 800;
   const gone = distance(s, bow);
   if (gone === 0) return null;
   const { size } = view.grid.map;
@@ -683,27 +736,71 @@ function exitOf(grid: FieldGrid, s: Squad): Point {
   return { x: clamp(p.x, 100, grid.map.size - 100), y: clamp(p.y, 100, grid.map.size - 100) };
 }
 
-function pickShot(
-  s: Squad,
-  wanted: Squad | null,
-  battle: FieldBattle,
-  view: Snapshot,
-  reach: number,
-  high: boolean,
-): Squad | null {
-  const ok = (e: Squad) => distance(s, e) <= reach && !view.hidden(e, s) && view.clearShot(s, e, high);
+/** How far a squad shoots, centimetres. */
+export const reachOf = (troop: Troop, rules: FieldRules): number =>
+  troop.shot?.range ?? (troop.attack === "magic-area" ? rules.range.magic : rules.range.bow);
+
+function pickShot(s: Squad, wanted: Squad | null, battle: FieldBattle, view: Snapshot): Squad | null {
+  const troop = view.troop(s);
+  const { traits, shot } = troop;
+  const reach = reachOf(troop, view.context.rules);
+  const high = traits.includes("flies") || (shot?.high ?? false);
+  const ok = (e: Squad) => {
+    const d = distance(s, e);
+    return d <= reach && d >= (shot?.least ?? 0) && !view.hidden(e, s) && view.clearShot(s, e, high);
+  };
   if (wanted && ok(wanted)) return wanted;
   let best: Squad | null = null;
   let least = Infinity;
   const focus = battle.sides[s.side].doctrine === "focus-strongest";
   for (const e of battle.squads) {
     if (e.side === s.side || !inLine(e)) continue;
-    let score = distance(s, e) + view.troop(e).defense * 150;
+    const other = view.troop(e);
+    let score = distance(s, e) + (traits.includes("armour-piercing") ? 0 : other.defense * 150);
     if (e.id === s.shooting) score -= 900;
-    if (focus) score -= threatOf(e, view.troop(e)) * 12;
+    if (focus) score -= threatOf(e, other) * 12;
+    score -= suits(troop, other) * 2000;
+    // A shot that falls on a crowd is meant for a crowd.
+    if (shot?.radius)
+      score -=
+        battle.squads.filter((o) => o !== e && o.side === e.side && inLine(o) && distance(o, e) <= shot.radius).length *
+        2500;
     if (score < least && ok(e)) {
       least = score;
       best = e;
+    }
+  }
+  return best;
+}
+
+/** Whether somebody is made to fight such an enemy: 1 for yes, 0 for no. */
+export const suits = ({ traits }: Troop, foe: Troop): number =>
+  (traits.includes("anti-large") && isLarge(foe)) ||
+  (traits.includes("anti-air") && foe.traits.includes("flies")) ||
+  (traits.includes("anti-infantry") && !isLarge(foe) && !foe.traits.includes("flies"))
+    ? 1
+    : 0;
+
+/**
+ * What guns shoot at before a castle: towers that could answer, then a gate or a fence until there is a breach.
+ * Null when they have nothing to do with walls.
+ */
+function pickWall(s: Squad, battle: FieldBattle, view: Snapshot): FieldStructure | null {
+  const { shot } = view.troop(s);
+  if (!shot || shot.walls === 0) return null;
+  const theirs = battle.structures.filter((t) => t.side !== s.side);
+  const breach = theirs.some((t) => isWall(t) && !standing(t));
+  let best: FieldStructure | null = null;
+  let least = Infinity;
+  for (const t of theirs) {
+    if (!standing(t) || t.kind === "moat" || t.kind === "trap" || (isWall(t) && breach)) continue;
+    const at = closestOn(t, s);
+    const d = distance(s, at);
+    if (d > shot.range || d < shot.least || !(shot.high || sees(view.grid, s, at))) continue;
+    const score = d + (t.kind === "gate" ? 6000 : t.kind === "fence" ? 9000 : 0) - (t.id === s.shelling ? 3000 : 0);
+    if (score < least) {
+      least = score;
+      best = t;
     }
   }
   return best;
@@ -725,10 +822,10 @@ function pickFoe(
     if (view.hidden(e, s)) continue;
     const other = view.troop(e);
     let score = distance(s, e) + (chased.get(e.id) ?? 0) * 1600;
-    if (quick && (other.class === "ranged" || other.class === "support")) score -= 3500;
+    if (quick && isSoft(other)) score -= 3500;
     if (quick && other.traits.includes("brace")) score += 3000;
     if (quick && e.fighting) score -= 2500;
-    if (troop.traits.includes("brace") && (other.class === "cavalry" || other.class === "monster")) score -= 1500;
+    score -= suits(troop, other) * 1500;
     if (other.traits.includes("flies") && !troop.traits.includes("flies") && !e.fighting) score += 2500;
     if (doctrine === "focus-strongest") score -= threatOf(e, other) * 14;
     if (score < least) {
@@ -793,6 +890,7 @@ function march(
     if (s.status === "fleeing") pace = pct(pace, rules.move.fleeing);
     else if (goal.early) pace = pct(pace, rules.move.early.pace);
     if (s.status === "line") pace = pct(pace, 100 + view.gift(s, "faster"));
+    pace = pct(pct(pace, 100 + effectPower(s, "faster")), 100 - Math.min(100, effectPower(s, "slower")));
     speed.set(s, pace);
     if (goal.to) route(s, goal, troop, view);
     else s.way = [];
@@ -820,6 +918,7 @@ function march(
       if (!flies) {
         if (kind === ground.street || kind === ground.bridge) length = pct(length, rules.move.street);
         else if (kind === ground.park) length = pct(length, rules.move.park);
+        else if (kind === ground.water) length = pct(length, rules.move.water);
         if (view.moat[here]) length = pct(length, rules.move.moat);
       }
       const to = s.way[0] as Point;
@@ -992,6 +1091,7 @@ function fight(
   view: Snapshot,
   rng: Rng,
   wasFighting: ReadonlyMap<Squad, string | null>,
+  skillBlows: readonly SkillBlow[],
   hurt: (s: Squad, amount: number) => void,
   shake: (s: Squad, amount: number) => void,
   events: FieldEvent[],
@@ -1031,7 +1131,8 @@ function fight(
     const b = view.troop(to);
     const skin = effectOf(to, "stone-skin");
     const call = effectOf(from, "rally-call");
-    const defense = b.defense + (to.band?.drill.defense ?? 0) + (skin ? Math.max(2, pct(b.defense, skin.power)) : 0);
+    const worn = b.defense + (to.band?.drill.defense ?? 0) + (skin ? Math.max(2, pct(b.defense, skin.power)) : 0);
+    const defense = a.traits.includes("armour-piercing") ? pct(worn, 100 - d.piercing) : worn;
     let amount = fighters * a.power * matchup(a.power, defense, rules);
     amount = pct(pct(amount, d.scale), percent);
     if (from.band?.drill.power) amount = pct(amount, 100 + from.band.drill.power);
@@ -1039,10 +1140,38 @@ function fight(
     if (from.zeal && from.zeal.blows > 0) amount = pct(amount, 100 + rules.command.zeal.percent);
     if (skin) amount = div(amount * 100, 100 + skin.power);
     amount = pct(pct(amount, 100 + view.gift(from, "harder")), 100 - view.gift(to, "tougher"));
+    if (from.effects.length > 0)
+      amount = pct(pct(amount, 100 + effectPower(from, "harder")), 100 - Math.min(90, effectPower(from, "weaker")));
+    if (to.effects.length > 0)
+      amount = pct(pct(amount, 100 - Math.min(90, effectPower(to, "tougher"))), 100 + effectPower(to, "softer"));
+    if (a.traits.includes("anti-large") && isLarge(b)) amount = pct(amount, d.antiLarge);
+    if (a.traits.includes("anti-air") && b.traits.includes("flies")) amount = pct(amount, d.antiAir);
+    if (a.traits.includes("anti-infantry") && !isLarge(b) && !b.traits.includes("flies"))
+      amount = pct(amount, d.antiInfantry);
+    if (view.wet(to)) amount = pct(amount, d.inWater);
     return pct(amount, roll());
+  };
+  /** What shields and charms leave of a shot. */
+  const shotAt = (to: Squad, from: Point, percent: number): number => {
+    let left = pct(percent, 100 - Math.min(100, effectPower(to, "shotproof")));
+    if (view.troop(to).traits.includes("shielded") && sideOfBlow(to, from) === "front") left = pct(left, d.shielded);
+    return left;
   };
   const kills = (to: Squad, amount: number) =>
     div(amount + ((to.maxHp - to.hp) % (view.troop(to).hp * 100)), view.troop(to).hp * 100);
+
+  for (const { from, to, percent } of skillBlows) {
+    if (!inLine(from) || !onField(to)) continue;
+    const [troop, other] = [view.troop(from), view.troop(to)];
+    const alive = fightersOf(from, troop);
+    const reach = troop.traits.includes("sweep") || shootsAfar(troop) ? alive : Math.min(alive, d.frontRanks);
+    const amount = strike(from, to, reach, percent);
+    hurt(to, amount);
+    const fell = Math.min(fightersOf(to, other), kills(to, amount));
+    from.kills += fell;
+    if (from.deeds && other.class === "monster") from.deeds.monsters += fell;
+    events.push({ type: "hit", from: from.id, to: to.id, how: "skill", kills: fell });
+  }
 
   // Turns happen after the blows: whoever is counted first must not gain from it.
   const turned = new Map<Squad, number>();
@@ -1053,16 +1182,14 @@ function fight(
     if (foe) {
       const side = foe.status === "fleeing" ? "rear" : sideOfBlow(foe, s);
       const other = view.troop(foe);
-      const large = other.class === "cavalry" || other.class === "monster";
       const fresh = wasFighting.get(s) !== foe.id;
       const charges = fresh && troop.traits.includes("charge") && s.runUp >= rules.range.charge;
       const braced = charges && side === "front" && other.traits.includes("brace");
-      let percent = troop.attack === "ranged" || troop.attack === "magic-area" ? d.rangedClose : 100;
+      let percent = shootsAfar(troop) ? d.rangedClose : 100;
       if (side === "flank") percent = pct(percent, d.flank);
       if (side === "rear") percent = pct(percent, d.rear);
       if (side !== "front" && troop.attack === "assassin") percent = pct(percent, d.assassinFlank);
       if (charges && !braced) percent = pct(percent, d.charge);
-      if (troop.traits.includes("brace") && large) percent = pct(percent, d.braceVsLarge);
       const reach = troop.traits.includes("sweep") ? alive : Math.min(alive, d.frontRanks);
       const amount = strike(s, foe, reach, percent);
       struck.add(s);
@@ -1115,34 +1242,52 @@ function fight(
       }
       continue;
     }
-    const ready = (troop.attack === "ranged" || troop.attack === "magic-area") && s.status === "line";
+    if (s.shelling) s.shelling = null;
+    const ready = shootsAfar(troop) && s.status === "line";
     if (!ready || s.stance === "hold-fire" || s.moving) {
       s.shooting = null;
       continue;
     }
     const magic = troop.attack === "magic-area";
-    const reach = magic ? rules.range.magic : rules.range.bow;
+    const { shot } = troop;
+    /** Guns are loaded for a while; meanwhile they stay with whom they aim at. */
+    const loaded = !shot || battle.tick - (s.shotAt ?? -shot.every) >= shot.every;
     const wanted = s.order.kind === "attack" ? s.order.target : null;
-    const target = pickShot(
-      s,
-      battle.squads.find((e) => e.id === wanted && onField(e)) ?? null,
-      battle,
-      view,
-      reach,
-      troop.traits.includes("flies"),
-    );
+    const prey = battle.squads.find((e) => e.id === wanted && onField(e)) ?? null;
+    const wall = prey ? null : pickWall(s, battle, view);
+    if (wall) {
+      s.shooting = null;
+      s.shelling = wall.id;
+      const at = closestOn(wall, s);
+      turned.set(s, turnTo(s.dir, facing(at.x - s.x, at.y - s.y), rules.move.turn));
+      if (!loaded) continue;
+      s.shotAt = battle.tick;
+      wall.hp = Math.max(0, wall.hp - pct(pct(alive * troop.power * 100, d.scale), shot?.walls ?? 0));
+      events.push({ type: "shell", from: s.id, structure: wall.id });
+      if (wall.hp === 0) {
+        if (s.deeds) s.deeds.breaches += 1;
+        events.push({ type: "breach", structure: wall.id });
+      }
+      continue;
+    }
+    const target = pickShot(s, prey, battle, view);
     s.shooting = target ? target.id : null;
     if (!target) continue;
     turned.set(s, turnTo(s.dir, facing(target.x - s.x, target.y - s.y), rules.move.turn));
-    const victims = magic
-      ? battle.squads.filter((e) => e.side !== s.side && onField(e) && distance(e, target) <= rules.range.magicRadius)
-      : [target];
+    if (!loaded) continue;
+    if (shot) s.shotAt = battle.tick;
+    const radius = shot ? shot.radius : magic ? rules.range.magicRadius : 0;
+    const victims =
+      radius > 0
+        ? battle.squads.filter((e) => e.side !== s.side && onField(e) && distance(e, target) <= radius)
+        : [target];
     for (const e of victims) {
       let percent = e === target ? 100 : 60;
       const spot = cellAt(view.grid, e);
       const up = view.troop(e).traits.includes("flies");
       if (!magic && !up && view.grid.ground[spot] === ground.park) percent = pct(percent, d.rangedPark);
       if (!up && behindWall(e, s, battle)) percent = pct(percent, d.rangedCover);
+      if (!magic) percent = shotAt(e, s, percent);
       const amount = strike(s, e, alive, percent);
       struck.add(s);
       hurt(e, amount);
@@ -1152,7 +1297,7 @@ function fight(
         s.deeds.shot += fell;
         if (view.troop(e).class === "monster") s.deeds.monsters += fell;
       }
-      events.push({ type: "hit", from: s.id, to: e.id, how: magic ? "magic" : "ranged", kills: fell });
+      events.push({ type: "hit", from: s.id, to: e.id, how: magic ? "magic" : shot ? "gun" : "ranged", kills: fell });
     }
   }
   for (const [s, dir] of turned) s.dir = dir;
@@ -1255,7 +1400,10 @@ function spirit(
       continue;
     }
     const fright = div(div(wound * 10000, s.maxHp) * m.perLoss, 100) + (shock.get(s) ?? 0);
-    s.morale -= pct(pct(fright, 100 - (s.band?.drill.steady ?? 0)), 100 - view.gift(s, "steady"));
+    s.morale -= pct(
+      pct(pct(fright, 100 - (s.band?.drill.steady ?? 0)), 100 - view.gift(s, "steady")),
+      100 - Math.min(100, effectPower(s, "steady")),
+    );
     if (!s.fighting) heal(s, troop, div(s.maxHp * view.gift(s, "mending"), 1000));
     const led = battle.squads.some((h) => h.side === s.side && h.hero && inLine(h) && distance(h, s) <= m.heroReach);
     if (!s.fighting && wound === 0) s.morale += led ? m.heroRest : m.rest;
@@ -1285,6 +1433,7 @@ function spirit(
   const fled = battle.squads.filter((s) => inLine(s) && s.morale <= 0);
   for (const s of fled) run(s);
   for (const gone of [...broke, ...fled]) {
+    if (view.troop(gone).traits.includes("expendable")) continue;
     for (const s of battle.squads) {
       if (s.side !== gone.side || !inLine(s) || view.troop(s).traits.includes("fearless")) continue;
       if (distance(s, gone) <= m.friendReach) s.morale = Math.max(1, s.morale - m.friendFlees * 100);

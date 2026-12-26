@@ -115,8 +115,8 @@ const dwellings: DwellingView[] = [
     open: true,
     cost: { gold: 2500, wood: 25 },
     stock: [
-      { troop: "kozak", perDay: 8, ready: 11, most: 24, next: 2 * HOUR },
-      { troop: "kharakternyk", perDay: 0, ready: 0, most: 0, next: null },
+      { troop: "kozak", perWeek: 60, ready: 11, most: 24, next: 2 * HOUR },
+      { troop: "kharakternyk", perWeek: 0, ready: 0, most: 0, next: null },
     ],
   },
   {
@@ -124,7 +124,7 @@ const dwellings: DwellingView[] = [
     level: 0,
     open: true,
     cost: { gold: 1800, wood: 12, ore: 4 },
-    stock: [{ troop: "vershnyk", perDay: 3, ready: 0, most: 9, next: null }],
+    stock: [{ troop: "vershnyk", perWeek: 30, ready: 0, most: 9, next: null }],
   },
 ];
 

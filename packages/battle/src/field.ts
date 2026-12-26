@@ -14,6 +14,7 @@ export * from "./field/math";
 export * from "./field/orders";
 export * from "./field/scenario";
 export * from "./field/setup";
+export * from "./field/skills";
 export * from "./field/types";
 export * from "./field/watch";
 export { type StrategyId, strategyIds } from "./strategies";

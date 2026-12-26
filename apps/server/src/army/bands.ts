@@ -226,7 +226,8 @@ export async function settleBands(
 
   const kept = rows.length - news.filter((n) => n.what === "fallen").length;
   const best = tales
-    .filter(({ squad, tale }) => !squad.band && squad.status === "line" && tale.back > 0)
+    // Those who go alone have a name of their own already.
+    .filter(({ squad, troop, tale }) => !troop.lone && !squad.band && squad.status === "line" && tale.back > 0)
     .map((t) => ({ ...t, glory: glory(rules, t.tale) }))
     .sort((a, b) => b.glory - a.glory)[0];
   if (best && best.glory > 0 && kept < rules.most) {

@@ -10,20 +10,20 @@ describe("a small army", () => {
     squads.reduce((sum, s) => sum + troopWorth(troops[s.troop] as (typeof troops)[string], s.count), 0);
 
   it("is never stronger than it may be, and has no room for anybody else", () => {
-    const few = within(all, troops, 700);
+    const few = within(all, troops, 640);
     expect(few.length).toBeGreaterThan(0);
     expect(few.length).toBeLessThan(all.length);
-    expect(worth(few)).toBeLessThanOrEqual(700);
-    expect(worth(few)).toBeGreaterThan(650);
+    expect(worth(few)).toBeLessThanOrEqual(640);
+    expect(worth(few)).toBeGreaterThan(590);
     const left = all.filter((s) => !few.includes(s));
-    for (const s of left) expect(worth([...few, s])).toBeGreaterThan(700);
+    for (const s of left) expect(worth([...few, s])).toBeGreaterThan(640);
   });
 
   it("leaves some fighters of one squad at home when three whole ones are too many, but never most of them", () => {
-    const knights = strongest({ druzhynnyk: 80, polianytsia: 24, vytiaz: 16, luchnytsia: 68 }, troops);
-    const few = within(knights, troops, 770);
+    const knights = strongest({ druzhynnyk: 80, polianytsia: 16, vytiaz: 12, luchnytsia: 68 }, troops);
+    const few = within(knights, troops, 800);
     expect(new Set(few.map((s) => troops[s.troop]?.class)).size).toBe(3);
-    expect(worth(few)).toBeLessThanOrEqual(770);
+    expect(worth(few)).toBeLessThanOrEqual(800);
     const cut = few.filter((s) => s.count < (troops[s.troop]?.count ?? 0));
     expect(cut).toHaveLength(1);
     for (const s of cut) expect(s.count * 2).toBeGreaterThanOrEqual(troops[s.troop]?.count ?? 0);
@@ -31,8 +31,8 @@ describe("a small army", () => {
 
   it("takes a squad with a name whole or not at all", () => {
     const squads: OwnSquad[] = [
-      { troop: "vytiaz", count: 16, band: "a" },
-      { troop: "polianytsia", count: 24, band: "b" },
+      { troop: "vytiaz", count: 12, band: "a" },
+      { troop: "polianytsia", count: 16, band: "b" },
       { troop: "luchnytsia", count: 34, band: "c" },
     ];
     for (const limit of [400, 600, 770]) {

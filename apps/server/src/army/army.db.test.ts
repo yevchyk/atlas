@@ -1,15 +1,17 @@
-import { cellCenter, cellOf, cellSteps, type LatLng, nearbyCells } from "@atlas/shared";
+import { cellCenter, cellOf, cellSteps, type LatLng, nearbyCells, type Terrain, wildBandAt } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { setRoleByEmail } from "../auth/roles";
 import { createSession, SESSION_COOKIE } from "../auth/sessions";
 import { loadConfig } from "../config";
+import { withTransaction } from "../db/pool";
 import { changeWallet, getBalances } from "../economy/wallet";
 import { loadFieldContent } from "../field/content";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
-import { chooseNation, getArmy, meetWild, raiseOwnDwelling, takeFighters, wildAround } from "./service";
+import { getCellTerrain } from "../world/terrain";
+import { chooseNation, getArmy, meetWild, raiseOwnDwelling, saveArmy, takeFighters, wildAround } from "./service";
 
 const DAY = 86_400_000;
 const place: LatLng = { lat: 50.6199, lng: 26.2516 };
@@ -101,14 +103,14 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     await chooseNation(db.pool, id, "volnytsia");
     const now = Date.now();
     await raiseOwnDwelling(db.pool, id, "kurin", 1, now);
-    // The first eight come with the last nail, then eight a day; two taps at the same moment share them.
+    // The first eight come with the last nail, then sixty a week; two taps at the same moment share them.
     expect((await takeFighters(db.pool, id, "kurin", now)).taken).toEqual({ kozak: 8 });
     expect((await takeFighters(db.pool, id, "kurin", now)).taken).toEqual({});
     const both = await Promise.all([1, 2].map(() => takeFighters(db.pool, id, "kurin", now + DAY)));
-    expect(both.map((r) => r.taken.kozak ?? 0).sort()).toEqual([0, 8]);
-    expect((await getArmy(db.pool, id, now + DAY)).army.kozak).toBe(96);
+    expect(both.map((r) => r.taken.kozak ?? 0).sort()).toEqual([0, 9]);
+    expect((await getArmy(db.pool, id, now + DAY)).army.kozak).toBe(97);
     // The building holds three days of recruits.
-    expect((await takeFighters(db.pool, id, "kurin", now + 30 * DAY)).taken.kozak).toBe(24);
+    expect((await takeFighters(db.pool, id, "kurin", now + 30 * DAY)).taken.kozak).toBe(26);
     await expect(takeFighters(db.pool, id, "strilets-yard", now)).rejects.toMatchObject({ code: "not_built" });
   });
 
@@ -154,6 +156,30 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
     expect((await meetWild(db.pool, id, next.cell, now)).taken).toEqual({ [next.troop]: next.count });
   });
 
+  it("meets somebody who goes alone only once, wherever the first one is", async () => {
+    const { id } = await player();
+    await chooseNation(db.pool, id, "volnytsia");
+    await savePlayerCell(db.pool, id, place, "gps");
+    const { troops, wilds, campaign } = loadFieldContent();
+    const { terrain } = await getCellTerrain(db.pool, cellOf(place));
+    // Such a meeting is rare: look for the day when it comes.
+    let now = Date.now();
+    const here = () => wildBandAt(cellOf(place), terrain as Terrain, now, wilds, campaign.wild);
+    for (let i = 0; i < 5000 && !troops[here()?.troop ?? ""]?.lone; i++) now += DAY;
+    const troop = here()?.troop as string;
+    expect(troops[troop]?.lone).toBe(true);
+    expect((await wildAround(db.pool, id, now)).bands?.some((b) => b.troop === troop)).toBe(true);
+    await db.pool.query("UPDATE army_players SET army = army || $2::jsonb WHERE player_id = $1", [
+      id,
+      JSON.stringify({ [troop]: 1 }),
+    ]);
+    expect((await wildAround(db.pool, id, now)).bands?.some((b) => b.troop === troop)).toBe(false);
+    await expect(meetWild(db.pool, id, cellOf(place), now)).rejects.toMatchObject({ code: "nobody_here" });
+    // Whatever else brings a second one, there is one in the army.
+    await withTransaction(db.pool, (client) => saveArmy(client, id, { [troop]: 2, kozak: 5 }));
+    expect((await getArmy(db.pool, id)).army).toEqual({ [troop]: 1, kozak: 5 });
+  });
+
   it("forgets where a player was after a few minutes", async () => {
     const { id } = await player();
     await savePlayerCell(db.pool, id, place, "gps");
@@ -196,11 +222,11 @@ describe.skipIf(!hasTestDatabase)("the army of a player", () => {
       expect((await admin.call("PUT", "/admin/fighters/nichnyi", made)).statusCode).toBe(200);
       expect((await call("GET", "/fighters")).json().fighters[0].fighter.recipe.name).toBe("Нічний козак");
       // He starts to gather when the owner first comes, not from the day the house was built.
-      expect((await takeFighters(db.pool, id, "kurin", now)).taken).toEqual({ kozak: 8 });
+      expect((await takeFighters(db.pool, id, "kurin", now)).taken).toEqual({ kozak: 9 });
       expect((await takeFighters(db.pool, id, "kurin", now + DAY)).taken).toMatchObject({ nichnyi: 24 });
 
       expect((await admin.call("DELETE", "/admin/fighters/nichnyi")).statusCode).toBe(200);
-      expect((await takeFighters(db.pool, id, "kurin", now + 2 * DAY)).taken).toEqual({ kozak: 8 });
+      expect((await takeFighters(db.pool, id, "kurin", now + 2 * DAY)).taken).toEqual({ kozak: 9 });
       const { fighters } = (await call("GET", "/fighters")).json();
       expect(fighters[0]).toMatchObject({ retired: true });
       expect((await getArmy(db.pool, id)).army.nichnyi).toBe(24);

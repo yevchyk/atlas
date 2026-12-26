@@ -4,16 +4,31 @@
     "name": "Курінь",
     "nation": "volnytsia",
     "about": "Довга хата, казан на вогні й шаблі на стіні. Сюди приходять ті, кому тісно вдома.",
-    "cost": [{ "gold": 1000, "wood": 10 }, { "gold": 2500, "wood": 25 }, { "gold": 5000, "wood": 50 }],
+    "cost": [
+      {
+        "gold": 1000,
+        "wood": 10
+      },
+      {
+        "gold": 2500,
+        "wood": 25
+      },
+      {
+        "gold": 5000,
+        "wood": 50
+      }
+    ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "kozak",
-        "perDay": [8, 12, 18]
+        "share": [100, 75, 65],
+        "perWeek": [60, 75, 104]
       },
       {
         "troop": "kharakternyk",
-        "perDay": [0, 2, 4]
+        "share": [0, 25, 35],
+        "perWeek": [0, 15, 33]
       }
     ]
   },
@@ -23,19 +38,38 @@
     "nation": "volnytsia",
     "about": "Мішені на плоту, запах пороху. Хто влучить тричі, той лишається.",
     "cost": [
-      { "gold": 1200, "wood": 8, "ore": 4 },
-      { "gold": 3000, "wood": 20, "ore": 10 },
-      { "gold": 6000, "wood": 40, "ore": 20 }
+      {
+        "gold": 1200,
+        "wood": 8,
+        "ore": 4
+      },
+      {
+        "gold": 3000,
+        "wood": 20,
+        "ore": 10
+      },
+      {
+        "gold": 6000,
+        "wood": 40,
+        "ore": 20
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "strilets",
-        "perDay": [6, 9, 13]
+        "share": [65, 50, 45],
+        "perWeek": [35, 45, 64]
       },
       {
         "troop": "strilchynia",
-        "perDay": [4, 6, 9]
+        "share": [35, 30, 30],
+        "perWeek": [6, 9, 14]
+      },
+      {
+        "troop": "harmata",
+        "share": [0, 20, 25],
+        "perWeek": [0, 2, 3]
       }
     ]
   },
@@ -45,15 +79,28 @@
     "nation": "volnytsia",
     "about": "Коні тут вибирають вершників, а не навпаки.",
     "cost": [
-      { "gold": 1800, "wood": 12, "ore": 4 },
-      { "gold": 4500, "wood": 30, "ore": 10 },
-      { "gold": 9000, "wood": 60, "ore": 20 }
+      {
+        "gold": 1800,
+        "wood": 12,
+        "ore": 4
+      },
+      {
+        "gold": 4500,
+        "wood": 30,
+        "ore": 10
+      },
+      {
+        "gold": 9000,
+        "wood": 60,
+        "ore": 20
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "vershnyk",
-        "perDay": [3, 5, 7]
+        "share": [100, 100, 100],
+        "perWeek": [30, 50, 80]
       }
     ]
   },
@@ -64,19 +111,33 @@
     "about": "Стара верба, під якою вода не замерзає. Обклади джерело каменем, і мавки знайдуть дорогу.",
     "needsCard": true,
     "cost": [
-      { "gold": 2500, "wood": 10, "crystal": 2 },
-      { "gold": 6250, "wood": 25, "crystal": 5 },
-      { "gold": 12500, "wood": 50, "crystal": 10 }
+      {
+        "gold": 2500,
+        "wood": 10,
+        "crystal": 2
+      },
+      {
+        "gold": 6250,
+        "wood": 25,
+        "crystal": 5
+      },
+      {
+        "gold": 12500,
+        "wood": 50,
+        "crystal": 10
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "mavka",
-        "perDay": [2, 3, 4]
+        "share": [60, 55, 55],
+        "perWeek": [14, 22, 35]
       },
       {
         "troop": "vidma",
-        "perDay": [1, 2, 2]
+        "share": [40, 45, 45],
+        "perWeek": [7, 14, 22]
       }
     ]
   },
@@ -86,19 +147,33 @@
     "nation": "kniazivstvo",
     "about": "Зала з довгими столами. Щити висять за старшинством.",
     "cost": [
-      { "gold": 1000, "wood": 6, "ore": 6 },
-      { "gold": 2500, "wood": 15, "ore": 15 },
-      { "gold": 5000, "wood": 30, "ore": 30 }
+      {
+        "gold": 1000,
+        "wood": 6,
+        "ore": 6
+      },
+      {
+        "gold": 2500,
+        "wood": 15,
+        "ore": 15
+      },
+      {
+        "gold": 5000,
+        "wood": 30,
+        "ore": 30
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "druzhynnyk",
-        "perDay": [8, 12, 18]
+        "share": [80, 70, 65],
+        "perWeek": [48, 70, 104]
       },
       {
         "troop": "polianytsia",
-        "perDay": [2, 4, 6]
+        "share": [20, 30, 35],
+        "perWeek": [5, 12, 22]
       }
     ]
   },
@@ -108,15 +183,33 @@
     "nation": "kniazivstvo",
     "about": "Критий хід уздовж муру. Стріли тут рахують поштучно.",
     "cost": [
-      { "gold": 1200, "wood": 10, "ore": 2 },
-      { "gold": 3000, "wood": 25, "ore": 5 },
-      { "gold": 6000, "wood": 50, "ore": 10 }
+      {
+        "gold": 1200,
+        "wood": 10,
+        "ore": 2
+      },
+      {
+        "gold": 3000,
+        "wood": 25,
+        "ore": 5
+      },
+      {
+        "gold": 6000,
+        "wood": 50,
+        "ore": 10
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "luchnytsia",
-        "perDay": [6, 9, 13]
+        "share": [100, 75, 70],
+        "perWeek": [51, 63, 95]
+      },
+      {
+        "troop": "strilomet",
+        "share": [0, 25, 30],
+        "perWeek": [0, 2, 4]
       }
     ]
   },
@@ -126,19 +219,33 @@
     "nation": "kniazivstvo",
     "about": "Ковалі працюють уночі, щоб удосвіта полк виїхав цілим.",
     "cost": [
-      { "gold": 2000, "wood": 8, "ore": 10 },
-      { "gold": 5000, "wood": 20, "ore": 25 },
-      { "gold": 10000, "wood": 40, "ore": 50 }
+      {
+        "gold": 2000,
+        "wood": 8,
+        "ore": 10
+      },
+      {
+        "gold": 5000,
+        "wood": 20,
+        "ore": 25
+      },
+      {
+        "gold": 10000,
+        "wood": 40,
+        "ore": 50
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "vytiaz",
-        "perDay": [2, 4, 5]
+        "share": [100, 75, 65],
+        "perWeek": [18, 22, 31]
       },
       {
         "troop": "voievodynia",
-        "perDay": [0, 1, 2]
+        "share": [0, 25, 35],
+        "perWeek": [0, 6, 13]
       }
     ]
   },
@@ -149,19 +256,33 @@
     "about": "Найвищий дах міста. Двері відчиняються лише назовні.",
     "needsCard": true,
     "cost": [
-      { "gold": 2500, "ore": 10, "crystal": 2 },
-      { "gold": 6250, "ore": 25, "crystal": 5 },
-      { "gold": 12500, "ore": 50, "crystal": 10 }
+      {
+        "gold": 2500,
+        "ore": 10,
+        "crystal": 2
+      },
+      {
+        "gold": 6250,
+        "ore": 25,
+        "crystal": 5
+      },
+      {
+        "gold": 12500,
+        "ore": 50,
+        "crystal": 10
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "litavytsia",
-        "perDay": [2, 3, 4]
+        "share": [100, 70, 65],
+        "perWeek": [21, 25, 36]
       },
       {
         "troop": "gryphon",
-        "perDay": [0, 1, 1]
+        "share": [0, 30, 35],
+        "perWeek": [0, 2, 4]
       }
     ]
   },
@@ -171,19 +292,38 @@
     "nation": "zona",
     "about": "Підвал без адреси. Знають його ті, кому треба.",
     "cost": [
-      { "gold": 1100, "wood": 4, "ore": 8 },
-      { "gold": 2750, "wood": 10, "ore": 20 },
-      { "gold": 5500, "wood": 20, "ore": 40 }
+      {
+        "gold": 1100,
+        "wood": 4,
+        "ore": 8
+      },
+      {
+        "gold": 2750,
+        "wood": 10,
+        "ore": 20
+      },
+      {
+        "gold": 5500,
+        "wood": 20,
+        "ore": 40
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "stalker",
-        "perDay": [6, 9, 13]
+        "share": [60, 50, 45],
+        "perWeek": [25, 35, 50]
       },
       {
         "troop": "shukachka",
-        "perDay": [4, 6, 8]
+        "share": [40, 30, 30],
+        "perWeek": [16, 19, 31]
+      },
+      {
+        "troop": "mortyra",
+        "share": [0, 20, 25],
+        "perWeek": [0, 2, 3]
       }
     ]
   },
@@ -193,19 +333,33 @@
     "nation": "zona",
     "about": "Ланцюги тут тримають хазяїв, не псів.",
     "cost": [
-      { "gold": 1000, "wood": 6, "ore": 6 },
-      { "gold": 2500, "wood": 15, "ore": 15 },
-      { "gold": 5000, "wood": 30, "ore": 30 }
+      {
+        "gold": 1000,
+        "wood": 6,
+        "ore": 6
+      },
+      {
+        "gold": 2500,
+        "wood": 15,
+        "ore": 15
+      },
+      {
+        "gold": 5000,
+        "wood": 30,
+        "ore": 30
+      }
     ],
     "holdsDays": 3,
     "fighters": [
       {
         "troop": "pes",
-        "perDay": [7, 10, 14]
+        "share": [100, 70, 65],
+        "perWeek": [60, 70, 104]
       },
       {
         "troop": "vepr",
-        "perDay": [0, 1, 1]
+        "share": [0, 30, 35],
+        "perWeek": [0, 2, 4]
       }
     ]
   }

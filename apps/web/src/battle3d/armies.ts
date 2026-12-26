@@ -21,7 +21,7 @@ import {
   paletteOf,
   pixelsTall,
 } from "@atlas/models";
-import type { ModelRecipe, NationId, Troop } from "@atlas/shared";
+import { type ModelRecipe, type NationId, type Skill, shootsAfar, type Troop } from "@atlas/shared";
 import {
   type Camera,
   CanvasTexture,
@@ -157,6 +157,7 @@ const widths: Record<Troop["class"], number> = {
   monster: 1,
   swarm: 1.5,
   support: 2.2,
+  artillery: 3,
 };
 
 const maxFallen = 320;
@@ -194,6 +195,8 @@ export interface ArmiesOptions {
   side: FieldSide;
   puffs: Puffs;
   shots: Shots;
+  /** What squads can do once in a while, by id. */
+  skills: Record<string, Skill>;
   /** Phones draw plainer figures sooner. */
   plain: boolean;
 }
@@ -592,6 +595,38 @@ export class Armies {
         const v = to.soldiers[Math.floor(Math.random() * to.soldiers.length)];
         shots.add("arrow", [x, 7.4, z], v ? [v.x, 0.9, v.z] : [to.to.x, 0.9, to.to.z], Math.random() * this.span * 0.7);
       }
+    } else if ((e.type === "hit" && e.how === "gun") || e.type === "shell") {
+      const from = this.bodies.get(e.from);
+      const wall = e.type === "shell" ? battle.structures.find((s) => s.id === e.structure) : undefined;
+      const to = e.type === "hit" ? this.bodies.get(e.to)?.to : undefined;
+      if (!from || !(wall || to)) return;
+      const [x, z] = wall
+        ? this.at({ x: (wall.a.x + (wall.b?.x ?? wall.a.x)) / 2, y: (wall.a.y + (wall.b?.y ?? wall.a.y)) / 2 })
+        : [to?.x ?? 0, to?.z ?? 0];
+      for (const s of from.soldiers.filter((g) => g.state === "alive" && !g.hero)) {
+        const wait = Math.random() * this.span * 0.5;
+        const [px, pz] = [s.x + Math.sin(s.yaw), s.z + Math.cos(s.yaw)];
+        const spot = [x + (Math.random() - 0.5) * 3, 0.4, z + (Math.random() - 0.5) * 3] as const;
+        // Engines throw bolts, guns throw balls and smoke.
+        if (from.troop.shot?.walls === 0) {
+          for (let i = 0; i < 4; i++) shots.add("arrow", [px, 1.6, pz], spot, wait + i * 0.05);
+          continue;
+        }
+        puffs.burst("powder", 5, px, 1.5, pz, 2, 1.5);
+        shots.add("cannonball", [px, 1.5, pz], spot, wait, () => {
+          puffs.burst("dust", 7, spot[0], 0.3, spot[2], 4, 1.5);
+          if (from.troop.shot?.radius) puffs.burst("fire", 6, spot[0], 0.5, spot[2], 4, 1.2);
+        });
+      }
+    } else if (e.type === "skill") {
+      const b = this.bodies.get(e.squad);
+      if (!b) return;
+      this.cheer(b);
+      const skill = this.o.skills[e.skill];
+      const at = (e.foe && this.bodies.get(e.foe)?.to) || b.to;
+      if (skill?.mend) puffs.burst("heal", 14, b.to.x, 1, b.to.z, 5, 1.4);
+      if (skill?.blow) puffs.burst("dust", 14, at.x, 0.5, at.z, 5, 1.7);
+      else if (skill?.foes) puffs.burst("magic", 14, at.x, 1, at.z, 5, 1.4);
     } else if (e.type === "breach") {
       const s = battle.structures.find((x) => x.id === e.structure);
       if (!s) return;
@@ -667,7 +702,8 @@ export class Armies {
       if (s?.state === "alive")
         this.o.puffs.add("ember", s.x, s.y + height * (0.5 + Math.random() * 0.6), s.z, [0, 0.8, 0], 1);
     }
-    const ranged = b.troop.attack === "ranged" || b.troop.attack === "magic-area";
+    // Guns are loaded for a while: they shoot when the battle says so, not each at its own time.
+    const ranged = shootsAfar(b.troop) && !b.troop.shot;
     const front = b.foe
       ? b.foe.soldiers.filter(
           (s) => s.state === "alive" && s.slot >= 0 && s.slot < Math.max(4, (b.foe as Body).columns),

@@ -1,0 +1,29 @@
+{
+  "id": "chaikar",
+  "name": "Чайкар",
+  "nation": "volnytsia",
+  "kind": "infantry",
+  "human": {
+    "build": {
+      "sex": "male",
+      "height": 1.8,
+      "bulk": 1.08,
+      "shoulders": 1.12
+    },
+    "parts": {
+      "hair": ["oseledets", "short", "none"],
+      "beard": ["long-moustache", "moustache", "beard"],
+      "hat": ["none", "scarf", "none"],
+      "torso": ["bare", "shirt", "bare"],
+      "legs": "sharovary",
+      "feet": ["bare", "boots"],
+      "main": ["sabre", "axe", "sabre"],
+      "off": ["pistol", "dagger", "pistol"]
+    }
+  },
+  "palette": {
+    "cloth": "#25495a",
+    "cloth2": "#c9b48a",
+    "trim": "#8f3a2b"
+  }
+}

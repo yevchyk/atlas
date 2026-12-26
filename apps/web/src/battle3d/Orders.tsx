@@ -1,8 +1,9 @@
 import { type FieldOrder, type FieldView, formatOf, type Squad, type Stance, spellCost } from "@atlas/battle/field";
-import type { SpellId } from "@atlas/shared";
+import { type SpellId, shootsAfar, type Troop } from "@atlas/shared";
 import type { Roster } from "./data";
 import { Icon } from "./icons";
 import { Cost, Strike } from "./Strike";
+import { SkillKey } from "./skills";
 import { span } from "./time";
 
 /**
@@ -49,7 +50,9 @@ export function Orders(p: {
   const all = (stance: Stance) => squads.every((s) => s.stance === stance);
   /** The same touch puts a stance on and takes it off. */
   const stand = (stance: Stance) => p.onOrder({ type: "stance", squads: ids, stance: all(stance) ? "attack" : stance });
-  const shoots = squads.some((s) => troops[s.troop]?.attack === "ranged" || troops[s.troop]?.attack === "magic-area");
+  const moving = squads.some((s) => s.moving);
+  // Nobody shoots on the move: there is nothing to forbid, and the place is taken by "stop".
+  const shoots = (squads.length > 1 || !moving) && squads.some((s) => shootsAfar(troops[s.troop] as Troop));
   return (
     <div className="fb-acts">
       {spells.map((id) => {
@@ -75,16 +78,17 @@ export function Orders(p: {
       })}
       {!hero && !p.plain && (
         <>
-          <Slot
-            icon="spears"
-            name="Стій"
-            off={!squads.some((s) => s.moving)}
-            onTap={() => p.onOrder({ type: "hold", squads: ids })}
-          />
+          {/* Those who stand need no word to stand: the place is for what else they can do. */}
+          {(squads.length > 1 || moving) && (
+            <Slot icon="spears" name="Стій" onTap={() => p.onOrder({ type: "hold", squads: ids })} />
+          )}
           <Slot icon="hold" name="Оборона" on={all("defend")} onTap={() => stand("defend")} />
           {shoots && <Slot icon="quiet" name="Тихо" on={all("hold-fire")} onTap={() => stand("hold-fire")} />}
           <Slot icon="group" name="Разом" on={group} onTap={p.onGroup} />
         </>
+      )}
+      {!spell && !p.plain && squads.length === 1 && (
+        <SkillKey squad={first} view={view} roster={roster} onOrder={p.onOrder} />
       )}
       {spell ? (
         <p className="fb-tells" role="status">

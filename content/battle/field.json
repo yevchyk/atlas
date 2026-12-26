@@ -19,7 +19,8 @@
       "disengage": 2,
       "rally": 2,
       "cast": 1,
-      "condition": 1
+      "condition": 1,
+      "skill": 1
     },
     "groupMax": 4,
     "groupReach": 6000,
@@ -31,6 +32,7 @@
     "street": 125,
     "park": 75,
     "moat": 50,
+    "water": 45,
     "fleeing": 130,
     "crowd": 60,
     "turn": 4,
@@ -55,7 +57,13 @@
     "rangedMoving": 0,
     "charge": 200,
     "braceReturn": 200,
-    "braceVsLarge": 150,
+    "antiLarge": 150,
+    "antiInfantry": 150,
+    "antiAir": 170,
+    "piercing": 70,
+    "shielded": 65,
+    "inWater": 130,
+    "regrows": 6,
     "assassinFlank": 140,
     "sweep": 100
   },
@@ -200,6 +208,244 @@
       "power": 40,
       "perLevel": 3,
       "reach": 4500
+    }
+  },
+  "skills": {
+    "song": {
+      "name": "Пісня перед боєм",
+      "about": "Ідуть швидше й менше бояться {t}.",
+      "when": "run",
+      "ticks": 7,
+      "rest": 14,
+      "own": { "faster": 25, "steady": 40 }
+    },
+    "volley": {
+      "name": "Дощ стріл",
+      "about": "Стріляють удвічі частіше {t}.",
+      "when": "shoot",
+      "ticks": 3,
+      "rest": 12,
+      "own": { "harder": 80 }
+    },
+    "marksman": {
+      "name": "Точно в серце",
+      "about": "Один влучний залп на додачу до звичайного.",
+      "when": "shoot",
+      "ticks": 0,
+      "rest": 12,
+      "blow": 200
+    },
+    "onrush": {
+      "name": "Наскок",
+      "about": "Мчать швидше й б'ють сильніше {t}.",
+      "when": "run",
+      "ticks": 4,
+      "rest": 12,
+      "own": { "faster": 35, "harder": 35 }
+    },
+    "charmed": {
+      "name": "Заговорені",
+      "about": "Стріли й кулі їх майже не беруть {t}.",
+      "when": "shot-at",
+      "ticks": 6,
+      "rest": 12,
+      "own": { "shotproof": 80 }
+    },
+    "lullaby": {
+      "name": "Колискова",
+      "about": "Ворог сонний {t}: б'є слабше й ледве йде.",
+      "when": "shoot",
+      "ticks": 5,
+      "rest": 12,
+      "foes": { "weaker": 35, "slower": 40 }
+    },
+    "evil-eye": {
+      "name": "Пристріт",
+      "about": "Ворог дістає більше шкоди від усіх {t}.",
+      "when": "shoot",
+      "ticks": 6,
+      "rest": 12,
+      "foes": { "softer": 35 }
+    },
+    "smoke": {
+      "name": "Димова шашка",
+      "about": "У своїх поруч важко влучити {t}.",
+      "when": "shot-at",
+      "ticks": 5,
+      "rest": 14,
+      "reach": 2500,
+      "friends": { "shotproof": 60 }
+    },
+    "vanish": {
+      "name": "Піти в тінь",
+      "about": "Ворог здебільшого б'є по порожньому {t}.",
+      "when": "hurt",
+      "ticks": 4,
+      "rest": 14,
+      "own": { "tougher": 50 }
+    },
+    "shield-wall": {
+      "name": "Щит до щита",
+      "about": "Ледве йдуть, зате дістають менше шкоди {t}.",
+      "when": "fight",
+      "ticks": 6,
+      "rest": 12,
+      "own": { "tougher": 35, "steady": 30, "slower": 50 }
+    },
+    "pin": {
+      "name": "Прицвяхувати",
+      "about": "Ворог під стрілами ледве йде {t}.",
+      "when": "shoot",
+      "ticks": 5,
+      "rest": 12,
+      "blow": 50,
+      "foes": { "slower": 50 }
+    },
+    "great-circle": {
+      "name": "Велике коло",
+      "about": "Удар по всіх ворогах довкола.",
+      "when": "fight",
+      "ticks": 0,
+      "rest": 12,
+      "reach": 1300,
+      "blow": 110
+    },
+    "wedge": {
+      "name": "Клин",
+      "about": "Б'ють набагато сильніше {t}.",
+      "when": "fight",
+      "ticks": 3,
+      "rest": 12,
+      "own": { "harder": 70 }
+    },
+    "follow-me": {
+      "name": "За мною!",
+      "about": "Свої поруч б'ють сильніше й менше бояться {t}.",
+      "when": "fight",
+      "ticks": 6,
+      "rest": 14,
+      "reach": 3000,
+      "friends": { "harder": 20, "steady": 30 }
+    },
+    "howl": {
+      "name": "Виття",
+      "about": "Усі вороги поруч втрачають дух.",
+      "when": "fight",
+      "ticks": 0,
+      "rest": 15,
+      "reach": 2500,
+      "fright": 9
+    },
+    "fury": {
+      "name": "Лють",
+      "about": "Поранені б'ють набагато сильніше {t}.",
+      "when": "hurt",
+      "ticks": 6,
+      "rest": 15,
+      "own": { "harder": 60 }
+    },
+    "stardust": {
+      "name": "Зоряний пил",
+      "about": "Ворог засліплений і б'є слабше {t}.",
+      "when": "fight",
+      "ticks": 5,
+      "rest": 12,
+      "foes": { "weaker": 35 }
+    },
+    "stoop": {
+      "name": "Каменем униз",
+      "about": "Злітають і падають на ворога ще раз.",
+      "when": "fight",
+      "ticks": 0,
+      "rest": 12,
+      "blow": 160
+    },
+    "three-fires": {
+      "name": "Три полум'я",
+      "about": "Палить усіх ворогів довкола.",
+      "when": "fight",
+      "ticks": 0,
+      "rest": 14,
+      "reach": 2500,
+      "blow": 180
+    },
+    "take-root": {
+      "name": "Вкорінитись",
+      "about": "Стоять на місці, гоять рани й дістають менше шкоди {t}.",
+      "when": "hurt",
+      "ticks": 6,
+      "rest": 16,
+      "own": { "tougher": 35, "slower": 100 },
+      "mend": 10
+    },
+    "quake": {
+      "name": "Землетрус",
+      "about": "Удар по всіх довкола, і {t} вони ледве йдуть.",
+      "when": "fight",
+      "ticks": 3,
+      "rest": 14,
+      "reach": 2000,
+      "blow": 80,
+      "foes": { "slower": 60 }
+    },
+    "pistols": {
+      "name": "З пістолів!",
+      "about": "Залп упритул на додачу до шабель.",
+      "when": "fight",
+      "ticks": 0,
+      "rest": 14,
+      "blow": 130
+    },
+    "grapeshot": {
+      "name": "Картеч",
+      "about": "Постріл упритул по тих, хто добіг до гармат.",
+      "when": "fight",
+      "ticks": 0,
+      "rest": 14,
+      "blow": 120
+    },
+    "fire-shells": {
+      "name": "Запальні ядра",
+      "about": "Стріляють сильніше {t}.",
+      "when": "shoot",
+      "ticks": 5,
+      "rest": 14,
+      "own": { "harder": 60 }
+    },
+    "all-bolts": {
+      "name": "Усі жолоби разом",
+      "about": "Стріляють набагато сильніше {t}.",
+      "when": "shoot",
+      "ticks": 3,
+      "rest": 12,
+      "own": { "harder": 90 }
+    },
+    "kobza": {
+      "name": "Заграти на кобзі",
+      "about": "Гоїть рани, а свої поруч тримаються міцніше {t}.",
+      "when": "hurt",
+      "ticks": 8,
+      "rest": 16,
+      "reach": 3500,
+      "friends": { "steady": 40, "harder": 15 },
+      "mend": 15
+    },
+    "taming": {
+      "name": "Приборкати",
+      "about": "Страшний удар, після якого ворог {t} слабкий і повільний.",
+      "when": "fight",
+      "ticks": 4,
+      "rest": 14,
+      "blow": 180,
+      "foes": { "weaker": 40, "slower": 50 }
+    },
+    "turning": {
+      "name": "Перекинутись",
+      "about": "Стає звіром {t}: б'є сильніше, дістає менше шкоди.",
+      "when": "fight",
+      "ticks": 6,
+      "rest": 14,
+      "own": { "harder": 50, "tougher": 25 }
     }
   },
   "conditions": { "enemyNear": 5000, "moraleLow": 30 },

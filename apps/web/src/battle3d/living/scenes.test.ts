@@ -6,11 +6,21 @@ import { most } from "./shader";
 
 const art = new URL("../art/", import.meta.url);
 
+/** Those who still wait for a painting: until then the card shows their rough 3D figure. */
+const waiting = readdirSync(new URL("cards-rough/", art)).map((file) => file.replace(".webp", ""));
+
 describe("living cards", () => {
-  it("has a picture and a life of its own for every troop of the game", () => {
-    for (const { id } of troopList) {
+  it("has a picture for every troop of the game, and a life of its own for every painting", () => {
+    for (const { id } of troopList.filter((t) => !waiting.includes(t.id))) {
       expect(existsSync(new URL(`cards/${id}.webp`, art)), id).toBe(true);
       expect(scenes[id], id).toBeDefined();
+    }
+  });
+
+  it("keeps no rough figure for a troop that has been painted", () => {
+    for (const id of waiting) {
+      expect(troopList.some((t) => t.id === id)).toBe(true);
+      expect(existsSync(new URL(`cards/${id}.webp`, art)), id).toBe(false);
     }
   });
 

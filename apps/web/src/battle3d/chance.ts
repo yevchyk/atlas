@@ -6,12 +6,16 @@ import {
   inLine,
   orderProblem,
   type Squad,
+  said,
   sideOfBlow,
+  skillMoment,
+  skillOf,
   zealReady,
 } from "@atlas/battle/field";
+import { isSoft, shootsAfar, type Troop } from "@atlas/shared";
 import { marksOf, soon } from "./aim";
 
-export type CallKind = "rally" | "save" | "fire" | "ride" | "hunt" | "press" | "zeal";
+export type CallKind = "rally" | "save" | "fire" | "ride" | "hunt" | "press" | "skill" | "zeal";
 
 /** A good moment on the field: what one touch would do right now, and who asks for it. */
 export interface Chance {
@@ -63,10 +67,12 @@ export function chancesOf(
     found.push({ key, by: by.id, who, ...chance });
   };
   const classOf = (s: Squad) => context.troops[s.troop]?.class ?? "";
-  const attackOf = (s: Squad) => context.troops[s.troop]?.attack ?? "";
-  const shoots = (s: Squad) => attackOf(s) === "ranged" || attackOf(s) === "magic-area";
+  const is = (s: Squad, what: (troop: Troop) => boolean) => {
+    const troop = context.troops[s.troop];
+    return troop !== undefined && what(troop);
+  };
   /** Those who are not made for a hand-to-hand fight. */
-  const soft = (s: Squad) => shoots(s) || classOf(s) === "support";
+  const soft = (s: Squad) => is(s, (t) => shootsAfar(t) || isSoft(t));
   const strike = (kind: CallKind, by: Squad, foe: Squad, text: string) =>
     add(by, foe.id, { kind, text, order: { type: "attack", squads: [by.id], target: foe.id }, at: foe });
 
@@ -127,6 +133,12 @@ export function chancesOf(
   for (const s of ready) {
     const foe = foes.find((f) => f.id === s.fighting);
     if (foe && foe.morale < SHAKY) strike("press", s, foe, "Ще удар, і ворог побіжить!");
+  }
+  // What a squad can do once in a while, when its moment has come.
+  for (const s of own.filter((o) => more.soft || (more.seen?.(o.id) ?? true)).sort(order)) {
+    const skill = skillOf(context.troops[s.troop], context.rules);
+    if (skill && !said(view, s.id) && skillMoment(view, s, skill, context))
+      add(s, "", { kind: "skill", text: skill.name, order: { type: "skill", squads: [s.id] }, at: s });
   }
   if (more.zeal)
     for (const s of ready.filter((r) => more.soft || (more.seen?.(r.id) ?? true))) {
