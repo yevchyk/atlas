@@ -35,8 +35,6 @@ export function Top(p: {
   /** The hour of this battle is in the player's hands. */
   const halts = fight && game.canHurry && !teaching;
   const leads = fight && !game.watching && !teaching;
-  /** The armies only walk: the way to the next blow may be shortened. */
-  const walks = halts && !paused && !view.squads.some((s) => s.fighting || s.shooting || s.breaking);
   return (
     <>
       <div ref={p.box} className="fb-top">
@@ -88,13 +86,13 @@ export function Top(p: {
         {halts && paused && <Leave onLeave={p.onLeave} />}
       </div>
       {halts && !paused && (
-        // It keeps its place in a fight as well: a finger on its way to it must not land on the field.
+        // The way to the next blow is shortened; a long fight goes on faster, until something bad happens.
         <button
           type="button"
           className={`fb-round fb-skip ${rush ? "on" : ""}`}
-          disabled={!walks && !rush}
           onClick={p.onRush}
-          aria-label="До важливої події"
+          aria-pressed={rush}
+          aria-label="Швидше"
         >
           <Icon name="skip" size={20} />
         </button>

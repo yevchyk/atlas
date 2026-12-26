@@ -20,7 +20,7 @@ function attend(seed: number, obedient = true, field = map, plan = scenario) {
   let aim: Desk["aim"] = null;
   let course = beginning;
   const heard: string[] = [];
-  const desk = (): Desk => ({ view: game.view, side: game.side, rules, chosen, aim, given });
+  const desk = (): Desk => ({ view: game.view, side: game.side, context, chosen, aim, given });
   const order = (o: FieldOrder) => {
     expect(game.order(o), o.type).toBeNull();
     given.push(o);
@@ -38,6 +38,8 @@ function attend(seed: number, obedient = true, field = map, plan = scenario) {
     const squad = game.view.squads.find((s) => s.id === hint.squad);
     if (!squad) throw new Error(`nobody called ${hint.squad}`);
     if (aim) {
+      // Two giants would only get warm: the fire is shown on a crowd.
+      expect(squad.maxHp / (context.troops[squad.troop]?.hp ?? 1) / 100, squad.name).toBeGreaterThan(8);
       order({ type: "cast", spell: aim, at: { x: squad.x, y: squad.y } });
       aim = null;
     } else if (squad.side === game.side) chosen = [squad.id];
@@ -89,7 +91,7 @@ describe("the first battle", () => {
   it("does not stand still when there is nothing left to order with", () => {
     const game = new LocalFieldGame(map, scenario, context, 3);
     game.start();
-    const desk: Desk = { view: game.view, side: game.side, rules, chosen: [], aim: null, given: [] };
+    const desk: Desk = { view: game.view, side: game.side, context, chosen: [], aim: null, given: [] };
     const course = follow(beginning, desk);
     expect(lessonNow(course, desk)).toMatchObject({ id: "choose", hold: true });
     game.view.sides[game.side].points = 0;

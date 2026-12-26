@@ -69,6 +69,8 @@ const FINALE_MS = 3_000;
 const ROW = 58;
 /** Which of several news is told. */
 const weight: Record<News["tone"], number> = { bad: 2, good: 1, plain: 0 };
+/** Haste: over an empty field, and while somebody fights, when it must still be possible to follow. */
+const HASTE = { walk: 9, fight: 3 };
 /** Seconds: a tick of a replay, and the whole of it at most. */
 const SHOT = 0.55;
 const REPLAY = 12;
@@ -164,10 +166,11 @@ export function FieldBattle(props: Props) {
   const [course, setCourse] = useState(school ? beginning : { at: lessons.length, since: null });
   const [given, setGiven] = useState<readonly FieldOrder[]>([]);
   const teaching = course.at < lessons.length && view.phase !== "over";
-  const lesson = teaching ? lessonNow(course, { view, side, rules, chosen, aim, given }) : null;
+  const { context } = roster;
+  const lesson = teaching ? lessonNow(course, { view, side, context, chosen, aim, given }) : null;
   useEffect(() => {
-    if (teaching) setCourse((now) => follow(now, { view, side, rules, chosen, aim, given }));
-  }, [teaching, view, side, rules, chosen, aim, given]);
+    if (teaching) setCourse((now) => follow(now, { view, side, context, chosen, aim, given }));
+  }, [teaching, view, side, context, chosen, aim, given]);
 
   // Things the frame loop and the finger handlers read: always the latest, never a reason to redraw.
   const live = useRef({
@@ -181,11 +184,13 @@ export function FieldBattle(props: Props) {
     waits,
     hold: false,
     walks: false,
+    blood: false,
     asked: false,
   });
   live.current = {
     ...{ chosen, group, aim, speed, paused, rush, teaching, waits },
     ...{ walks: live.current.walks, asked: live.current.asked },
+    blood: view.squads.some((s) => s.fighting || s.shooting || s.breaking),
     hold: lesson?.hold ?? false,
   };
 
@@ -241,7 +246,7 @@ export function FieldBattle(props: Props) {
   /** Own squads on their way to a blow. */
   const sent = useRef(new Map<string, true>());
   /** Enemies fallen in the fire that still burns. */
-  const burned = useRef(0);
+  const burned = useRef<number | null>(null);
   /** Whether the armies have met. */
   const met = useRef(false);
 
@@ -506,9 +511,10 @@ export function FieldBattle(props: Props) {
       frame = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const { speed: chosenSpeed, paused: still, rush: hurry, waits: slow, walks } = live.current;
+      const { speed: chosenSpeed, paused: still, rush: hurry, waits: slow, walks, blood } = live.current;
       const usual = walks ? Math.max(WALK, chosenSpeed) : chosenSpeed;
-      const pace = game.phase !== "fight" || !game.canHurry ? 1 : still ? 0 : slow ? 1 : hurry ? 9 : usual;
+      const haste = blood ? Math.max(HASTE.fight, chosenSpeed) : HASTE.walk;
+      const pace = game.phase !== "fight" || !game.canHurry ? 1 : still ? 0 : slow ? 1 : hurry ? haste : usual;
       game.pace = pace;
       // While a lesson waits for the player only the hour stands still, not the men and the grass.
       if (game.phase === "fight" && pace > 0 && !live.current.hold) game.advance(dt * pace);
@@ -603,16 +609,17 @@ export function FieldBattle(props: Props) {
       // What the fire has done is told once, when it goes out.
       for (const e of events) {
         if (e.type === "hit" && e.how === "fire" && now.squads.some((s) => s.id === e.to && s.side !== side))
-          burned.current += e.kills;
+          burned.current = (burned.current ?? 0) + e.kills;
       }
-      if (burned.current > 0 && !now.zones.some((z) => z.kind === "fire-rain" && z.side === side)) {
+      if (burned.current !== null && !now.zones.some((z) => z.kind === "fire-rain" && z.side === side)) {
         fresh.push({
-          text: `У вогні полягло ${burned.current}`,
-          tone: "good",
+          // A few giants are not a crowd: the player hears why nobody fell.
+          text: burned.current > 0 ? `У вогні полягло ${burned.current}` : "Вогонь лише обпік їх: він для юрби",
+          tone: burned.current > 0 ? "good" : "plain",
           squad: null,
           key: Math.random(),
         });
-        burned.current = 0;
+        burned.current = null;
       }
       // One word at a time: what goes wrong first.
       const [said] = fresh.sort((a, b) => weight[b.tone] - weight[a.tone]);
@@ -876,11 +883,11 @@ export function FieldBattle(props: Props) {
   // Six faces in a row are still faces; a bigger army stands in two.
   const rows = Math.ceil(mine.length / (mine.length > 12 ? 8 : 6));
   const columns = Math.ceil(mine.length / Math.max(1, rows));
-  /** Strong blows still in a squad, or it stands in a fight and only waits for a word. */
+  /** In a fight: strong blows still in a squad, or it only waits for a word. Flames on whoever walks say nothing. */
   const zealSign = (s: Squad): "lit" | "ready" | null => {
-    if (view.phase !== "fight" || s.status !== "line") return null;
+    if (view.phase !== "fight" || s.status !== "line" || !(s.fighting || s.shooting)) return null;
     if (zealOf(told, s).blows > 0) return "lit";
-    return leads && own.points > 0 && (s.fighting || s.shooting) && zealReady(told, s) ? "ready" : null;
+    return leads && own.points > 0 && zealReady(told, s) ? "ready" : null;
   };
 
   if (failed) {

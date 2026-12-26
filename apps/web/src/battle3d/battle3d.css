@@ -112,6 +112,22 @@
   padding-top: 5px;
   background: var(--f-pennant-own) center / 100% 100% no-repeat;
 }
+/* The cloth burns down from above with the squad: what is lost is dark. */
+.fb-tag-cloth {
+  position: relative;
+  isolation: isolate;
+}
+.fb-tag-cloth::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: var(--spent, 0%);
+  background: rgb(12 9 7 / 76%);
+  -webkit-mask: var(--f-pennant-own) 0 0 / 38px 50px no-repeat;
+  mask: var(--f-pennant-own) 0 0 / 38px 50px no-repeat;
+  transition: height 0.4s;
+}
 /* The signs are painted for a card in the hand; here they are seen from afar. */
 .fb-tag-cloth img {
   margin-bottom: -2px;
@@ -293,10 +309,12 @@
   }
 }
 .fb-tag-morale {
-  width: 21px;
-  height: 3px;
-  margin-top: 2px;
-  background: rgb(0 0 0 / 40%);
+  box-sizing: border-box;
+  width: 28px;
+  height: 6px;
+  margin-top: 1px;
+  padding: 1px;
+  background: rgb(12 9 7 / 72%);
 }
 .fb-tag-morale i {
   display: block;
@@ -442,8 +460,9 @@
   height: 2px;
   background: var(--own);
 }
-.fb .fb-card[data-mood="fighting"] {
-  box-shadow: 0 0 9px 1px rgb(220 70 50 / 75%);
+/* Red is for trouble: these are about to run. */
+.fb .fb-card[data-mood="shaken"] {
+  box-shadow: 0 0 9px 2px rgb(220 70 50 / 85%);
 }
 .fb .fb-card.chosen[data-mood] {
   box-shadow: 0 0 14px 2px rgb(240 190 100 / 85%);

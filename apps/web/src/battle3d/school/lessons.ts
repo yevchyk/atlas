@@ -1,11 +1,19 @@
-import { type FieldOrder, type FieldSide, type FieldView, type Squad, zealReady } from "@atlas/battle/field";
-import type { FieldRules, SpellId } from "@atlas/shared";
+import {
+  type FieldContext,
+  type FieldOrder,
+  type FieldSide,
+  type FieldView,
+  fightersOf,
+  type Squad,
+  zealReady,
+} from "@atlas/battle/field";
+import type { SpellId } from "@atlas/shared";
 
 /** What the pupil has in front of them. */
 export interface Desk {
   view: FieldView;
   side: FieldSide;
-  rules: FieldRules;
+  context: FieldContext;
   chosen: readonly string[];
   aim: SpellId | null;
   /** Orders the game has taken since the battle began. */
@@ -40,16 +48,24 @@ function front(d: Desk, to: Squad | undefined): Squad | undefined {
   return to && [...foes(d)].sort((a, b) => far(a, to) - far(b, to))[0];
 }
 
-/** An enemy the leader can reach with the fire and no friend stands next to: fire burns everybody. */
+/** Fire hurts every one of a crowd; two giants in it only get warm, and the pupil sees nothing happen. */
+const CROWD = 8;
+
+/** A crowd the leader can reach with the fire and no friend stands next to: fire burns everybody. */
 export function lonely(d: Desk): Squad | undefined {
   const hero = leader(d);
   if (!hero) return undefined;
-  const burns = (d.rules.spells["fire-rain"]?.size ?? 2000) + 1200;
+  const { rules, troops } = d.context;
+  const burns = (rules.spells["fire-rain"]?.size ?? 2000) + 1200;
+  const men = (s: Squad) => {
+    const troop = troops[s.troop];
+    return troop ? fightersOf(s, troop) : 0;
+  };
   // Both sides keep moving, so the very edge is no place to aim at.
-  const near = foes(d).filter((f) => far(hero, f) < d.rules.mana.reach * 0.92);
+  const near = foes(d).filter((f) => far(hero, f) < rules.mana.reach * 0.92 && men(f) >= CROWD);
   const safe = near.filter((f) => own(d).every((s) => far(s, f) > burns));
   // The largest crowd burns best.
-  return safe.sort((a, b) => b.hp - a.hp)[0];
+  return safe.sort((a, b) => men(b) - men(a))[0];
 }
 
 const attacks = (d: Desk, squad: Squad | undefined) =>
@@ -103,7 +119,7 @@ export const lessons: readonly Lesson[] = [
     // On a long street the armies walk for a while before anybody can be reached.
     when: (d) => lonely(d) !== undefined || !leader(d) || own(d).some((s) => s.fighting),
     say: "Поки йдемо, підпалимо їх. Обери мене, торкни вогонь, тоді ворога.",
-    pointless: (d) => !leader(d) || !lonely(d) || d.view.sides[d.side].mana < (d.rules.spells[fire]?.mana ?? 0),
+    pointless: (d) => !leader(d) || !lonely(d) || d.view.sides[d.side].mana < (d.context.rules.spells[fire]?.mana ?? 0),
     until: (d) => d.given.some((o) => o.type === "cast"),
     touch: (d) => {
       const [hero, foe] = [leader(d), lonely(d)];

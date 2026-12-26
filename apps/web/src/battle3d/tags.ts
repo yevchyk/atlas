@@ -126,13 +126,17 @@ export class Tags {
       this.strike(tag, i);
       const mood =
         squad.status === "fleeing" ? "fleeing" : squad.morale < 3000 ? "shaken" : squad.fighting ? "fighting" : "calm";
-      const lit = squad.status === "line" && zealOf(battle, squad).blows > 0;
+      const busy = Boolean(squad.fighting || squad.shooting);
+      const lit = squad.status === "line" && busy && zealOf(battle, squad).blows > 0;
       const aim = this.aims.get(squad.id);
-      const text = `${i.count}|${Math.round(squad.morale / 200)}|${mood}|${lit}|${this.chosen.has(squad.id)}|${this.guide === squad.id}|${aim?.text}|${aim?.tone}`;
+      const left = Math.round((50 * squad.hp) / squad.maxHp) * 2;
+      const text = `${i.count}|${left}|${Math.round(squad.morale / 200)}|${mood}|${lit}|${this.chosen.has(squad.id)}|${this.guide === squad.id}|${aim?.text}|${aim?.tone}`;
       if (text === tag.text) continue;
       tag.text = text;
       tag.count.textContent = String(i.count);
       tag.morale.style.width = `${Math.max(3, squad.morale / 100)}%`;
+      // The cloth says it even where the number stays: one giant can be half dead.
+      tag.root.style.setProperty("--spent", `${100 - left}%`);
       tag.root.dataset.mood = mood;
       tag.root.classList.toggle("chosen", this.chosen.has(squad.id));
       tag.root.classList.toggle("guide", this.guide === squad.id);
