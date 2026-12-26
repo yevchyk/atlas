@@ -238,6 +238,7 @@ export function SampleTown({
         invitation={inviteTo("lab", window.location)}
         title={title}
         onName={setTitle}
+        words={["Парк Шевченка", "Краєзнавчий музей Рівненської області", "Лебединка", "Пам'ятник букві Ї", "Театр"]}
         onPut={(thing, place) =>
           setDecor((d) => ({ ...d, places: arrange(d.places, decorRules.places, thing, place) }))
         }

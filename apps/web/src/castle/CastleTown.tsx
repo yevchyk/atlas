@@ -45,6 +45,8 @@ export interface CastleTownProps extends Household, Doings {
   /** Things of the green; without them nobody can place anything. */
   decor?: DecorView | null;
   onPut?: (thing: string, place: number | null) => void;
+  /** Places the owner has been to: they are written on the arrows of the signpost. */
+  words?: readonly string[];
   /** Whose name stands on a postcard of the yard. */
   owner?: string;
   /** Goes along with a postcard of the yard: the way in for a friend. */
@@ -203,6 +205,7 @@ export function CastleTown(p: CastleTownProps) {
       hour={p.hour}
       flight={p.flight}
       things={decor?.places ?? nothing}
+      words={p.words}
       place={decor ? place : null}
       onPlace={setPlace}
       onTouched={wordsOf}

@@ -1,5 +1,5 @@
 {
-  "note": "Things that stand on the common of a castle town and remember what its owner has done. `for` is what earns a thing: `home` comes with the castle, `beast`/`won` are battles won over a kind of beasts, `nights` are nights the walls have held, `sieges` are castles taken, `shelf` is a full shelf of content/world/finds.json, `from`/`to` are days of the year (month-day). `hint` hangs under a thing that is not earned yet and must be short, `how` tells the same in full, `memory` is said of an earned one, `says` are lines for a touch in the town. The models are in apps/web/src/town3d/things.ts, the pictures in apps/web/src/ui/art/decor, by id.",
+  "note": "Things that stand on the common of a castle town and remember what its owner has done. `for` is what earns a thing: `home` comes with the castle, `beast`/`won` are battles won over a kind of beasts, `nights` are nights the walls have held, `sieges` are castles taken, `stamps` are stamps of sights (the server knows only how many), `shelf` is a full shelf of content/world/finds.json, `from`/`to` are days of the year (month-day). `hint` hangs under a thing that is not earned yet and must be short, `how` tells the same in full, `memory` is said of an earned one, `says` are lines for a touch in the town. The models are in apps/web/src/town3d/things.ts, the pictures in apps/web/src/ui/art/decor, by id.",
   "places": 6,
   "things": [
     {
@@ -90,6 +90,19 @@
       "memory": "Вузлик розв'язано, казан лишився.",
       "says": ["Бульк. Краще не питати.", "Пахне м'ятою і трохи грозою.", "Кипить без вогню. Уже звикли."],
       "for": { "shelf": "witch" }
+    },
+    {
+      "id": "waymark",
+      "name": "Дороговказ",
+      "hint": "10 печаток",
+      "how": "Збери 10 печаток свого міста, пішки.",
+      "memory": "На стрілках місця, де вже є твій слід.",
+      "says": [
+        "Усі стрілки ведуть туди, де вже було добре.",
+        "Гість цих назв не бачить: їх знає лише твій телефон.",
+        "Скрипить, але показує правильно."
+      ],
+      "for": { "stamps": 10 }
     },
     {
       "id": "star",

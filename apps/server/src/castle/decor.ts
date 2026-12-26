@@ -50,19 +50,21 @@ async function castleOf(db: Pool | PoolClient, playerId: string, lock = false): 
 
 /** What the player has done, counted from what the game remembers anyway. */
 async function deedsOf(db: Pool | PoolClient, playerId: string, castleId: string): Promise<Merits> {
-  const { rows } = await db.query<{ bestiary: Bestiary | null; nights: number; sieges: number }>(
+  const { rows } = await db.query<{ bestiary: Bestiary | null; nights: number; sieges: number; stamps: number }>(
     `SELECT (SELECT bestiary FROM army_players WHERE player_id = $1) AS bestiary,
             (SELECT count(*)::int FROM castle_nights WHERE castle_id = $2 AND held > 0) AS nights,
             (SELECT count(*)::int FROM field_battles
-             WHERE player_id = $1 AND kind = 'siege' AND status = 'finished' AND winner = side) AS sieges`,
+             WHERE player_id = $1 AND kind = 'siege' AND status = 'finished' AND winner = side) AS sieges,
+            (SELECT stamps FROM players WHERE id = $1) AS stamps`,
     [playerId, castleId],
   );
-  const { bestiary, nights, sieges } = rows[0] as (typeof rows)[number];
+  const { bestiary, nights, sieges, stamps } = rows[0] as (typeof rows)[number];
   const found = await getFinds(db, playerId);
   return {
     beasts: Object.fromEntries(Object.entries(bestiary ?? {}).map(([troop, note]) => [troop, note.won])),
     nights,
     sieges,
+    stamps,
     shelves: Object.fromEntries(
       loadFindRules().shelves.map((s) => [s.id, { have: onShelf(s, found), of: s.finds.length }]),
     ),
@@ -73,6 +75,12 @@ export async function getDecor(db: Pool | PoolClient, playerId: string, now = ga
   const castle = await castleOf(db, playerId);
   const view = commonOf(loadDecorRules(), castle.decor, await deedsOf(db, playerId, castle.id), dayOfYear(now));
   return { ...view, guests: await guestsOf(db, castle.id, now) };
+}
+
+/** A device tells how many stamps it has. Which ones is nobody's business, and a new device takes none away. */
+export async function countStamps(pool: Pool, playerId: string, count: number): Promise<DecorView> {
+  await pool.query("UPDATE players SET stamps = GREATEST(stamps, $2) WHERE id = $1", [playerId, count]);
+  return getDecor(pool, playerId);
 }
 
 /** What stands on the green of any castle today. */

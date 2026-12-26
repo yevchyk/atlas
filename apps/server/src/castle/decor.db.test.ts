@@ -7,7 +7,7 @@ import { loadConfig } from "../config";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
 import { loadFindRules } from "../world/finds";
-import { getDecor, loadDecorRules, putDecor } from "./decor";
+import { countStamps, getDecor, loadDecorRules, putDecor } from "./decor";
 import { placeCastle } from "./service";
 
 const summer = Date.parse("2027-06-01T12:00:00Z");
@@ -48,6 +48,14 @@ describe.skipIf(!hasTestDatabase)("things on the common of a castle town (needs 
     expect(places).toEqual([null, null, null, null, null, "hives"]);
     expect((await getDecor(db.pool, id, summer)).places).toEqual(places);
     expect((await putDecor(db.pool, id, { thing: "hives", place: null }, summer)).places[5]).toBeNull();
+  });
+
+  it("hears from the device how many stamps there are, and forgets none of them", async () => {
+    const { id } = await newPlayer();
+    expect((await countStamps(db.pool, id, 7)).things.waymark).toEqual({ have: 7, of: 10 });
+    expect((await countStamps(db.pool, id, 2)).things.waymark).toEqual({ have: 7, of: 10 });
+    await countStamps(db.pool, id, 14);
+    expect(await earned(id)).toContain("waymark");
   });
 
   it("deeds earn the rest: wolves, a night, a castle taken, a full shelf", async () => {

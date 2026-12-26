@@ -29,6 +29,17 @@ export function shelf(view: DecorView): string[] {
   return decorRules.things.map((t) => t.id).sort((a, b) => near(b) - near(a));
 }
 
+/** Whether the server has heard of fewer stamps than this device has, as far as the things ask for them. */
+export const untold = (view: DecorView, stamps: number): boolean =>
+  decorRules.things.some((t) => {
+    const p = view.things[t.id];
+    return "stamps" in t.for && p !== undefined && p.have < Math.min(stamps, p.of);
+  });
+
+/** Where the player has been, the latest first: names for the arrows of the signpost. */
+export const beenTo = (stamps: ReadonlyArray<{ name: string }>): string[] =>
+  [...new Set(stamps.map((s) => s.name))].slice(-5).reverse();
+
 /** Earned things that lie on the shelf while there is room for them. */
 export function waiting(view: DecorView): string[] {
   if (!view.places.includes(null)) return [];

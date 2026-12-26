@@ -128,6 +128,8 @@ export function TownView(p: {
   flight?: boolean | undefined;
   /** What stands on the green, by place. */
   things: ReadonlyArray<string | null>;
+  /** Places the owner has been to, for the signpost. A guest does not get them. */
+  words?: readonly string[] | undefined;
   /** The place of the green that is being furnished; `null` when nobody is at it. */
   place: number | null;
   onPlace: (place: number) => void;
@@ -278,6 +280,7 @@ export function TownView(p: {
       live.current.onBorn?.(h);
     };
     s.onTable = () => live.current.onTable?.();
+    s.write(live.current.words ?? []);
     s.prepare(before, live.current.things, live.current.presents ?? [], (x) => !gone && setShare(x))
       .then(() => {
         if (gone) return;

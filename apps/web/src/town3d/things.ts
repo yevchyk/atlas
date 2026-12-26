@@ -2,6 +2,7 @@ import { createRng } from "@atlas/shared";
 import type { Shape, Vec } from "../battle3d/shape";
 import { Stuff } from "./paints";
 import type { Style } from "./plan";
+import type { Board } from "./writing";
 
 /**
  * Things of the green, content/castle/decor.json: each stands around 0, 0, looks south (+z) and is a little bigger
@@ -24,6 +25,8 @@ export interface Thing {
   tall: number;
   /** Where its front looks when it stands on the left side of the path. */
   yaw: number;
+  /** Boards on its limbs that wait for the names of places. */
+  boards?: readonly Board[];
   /** Something rises from here all the time. */
   steam?: Vec;
   bees?: boolean;
@@ -822,6 +825,111 @@ function star(): Thing {
   };
 }
 
+/** Arrows on a post. Where they point to is written on them, for those who have been there. */
+function waymark(style: Style): Thing {
+  const s = new Stuff();
+  s.logs.dye(wood).rod([0, -0.3, 0], [0.04, 3.2, 0], 0.13, 0.1, 9);
+  s.shingle.dye("#cbb79c").turned(
+    0.04,
+    3.12,
+    0,
+    [
+      [0.44, 0],
+      [0.02, 0.36],
+    ],
+    8,
+  );
+  for (const [a, r, h] of [
+    [0.4, 0.34, 0.3],
+    [1.7, 0.36, 0.22],
+    [2.9, 0.33, 0.34],
+    [4.1, 0.37, 0.24],
+    [5.3, 0.35, 0.28],
+  ] as const)
+    s.stone.dye("#b5aa97").box(Math.sin(a) * r, -0.1, Math.cos(a) * r, 0.42, h, 0.36, a, 0.78);
+  // Somebody has left a stick and a bundle: they are resting not far from here.
+  s.logs.dye("#8a6d4e").rod([0.82, -0.05, 0.6], [0.1, 0.98, 0.14], 0.04, 0.032, 6);
+  s.cloth.dye(style.cloth).turned(
+    0.98,
+    -0.04,
+    0.5,
+    [
+      [0.2, 0],
+      [0.29, 0.12],
+      [0.27, 0.26],
+      [0.09, 0.42],
+      [0.06, 0.47],
+      [0.15, 0.58],
+    ],
+    9,
+  );
+  s.logs.dye("#cbb27e").turned(
+    0.98,
+    0.36,
+    0.5,
+    [
+      [0.1, 0],
+      [0.1, 0.07],
+    ],
+    8,
+  );
+  const arrows = [
+    [2.78, 0.26, "#f2dfb8"],
+    [2.38, Math.PI - 0.24, "#dcc194"],
+    [1.98, -0.3, "#ead3a6"],
+    [1.58, Math.PI + 0.32, "#f0dcb4"],
+    [1.18, 0.1, "#d8bc8e"],
+  ] as const;
+  // Every board is nailed to the side of the post one comes from.
+  const side = (turn: number) => (Math.cos(turn) > 0 ? 0.16 : -0.16);
+  const flat = (points: ReadonlyArray<readonly [number, number]>, z: number) => points.map(([x, y]): Vec => [x, y, z]);
+  return {
+    body: s,
+    limbs: arrows.map(([y, turn, paint], i): Limb => {
+      const b = new Stuff();
+      const z = side(turn);
+      const [tail, neck, tip, half] = [-0.5, 1.2, 1.5, 0.17];
+      board(
+        b.planks.dye(paint),
+        flat(
+          [
+            [tail, -half],
+            [neck, -half],
+            [tip, 0],
+            [neck, half],
+            [tail, half],
+          ],
+          z + 0.04,
+        ),
+        [0, 0, -0.08],
+      );
+      board(
+        b.cloth.dye(style.cloth),
+        flat(
+          [
+            [neck, -half - 0.004],
+            [tip + 0.01, 0],
+            [neck, half + 0.004],
+            [neck + 0.06, 0],
+          ],
+          z + 0.046,
+        ),
+        [0, 0, -0.092],
+      );
+      b.metal.dye("#4c4439").box(0, -0.03, z, 0.06, 0.06, 0.11);
+      return {
+        stuff: b,
+        at: [0.02, y, 0],
+        // One after another, as if a wind had gone down the post.
+        pose: (_, since) => ({ turn: [0, turn + 0.3 * fading(Math.max(0, since - i * 0.08), 8, 1.5), 0] }),
+      };
+    }),
+    boards: arrows.map(([, turn], limb) => ({ limb, at: [0.38, 0, side(turn)], wide: 1.44, high: 0.27, half: 0.04 })),
+    tall: 3.5,
+    yaw: 0.24,
+  };
+}
+
 export const things: Record<string, (style: Style) => Thing> = {
   hives,
   skull,
@@ -831,5 +939,6 @@ export const things: Record<string, (style: Style) => Thing> = {
   stork,
   baba,
   cauldron,
+  waymark,
   star,
 };

@@ -16,7 +16,7 @@ import {
   tradeAtMarket,
 } from "./buildings";
 import { loadCastleRules } from "./config";
-import { getDecor, putDecor } from "./decor";
+import { countStamps, getDecor, putDecor } from "./decor";
 import { getGarrison, setGarrison } from "./garrison";
 import { nameCastle } from "./names";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
@@ -74,6 +74,7 @@ const decorSchema = z.object({
   place: z.number().int().min(0).max(11).nullable(),
 });
 
+const stampsSchema = z.object({ count: z.number().int().min(0).max(5000) });
 const presentSchema = z.object({ present: decorSchema.shape.thing });
 
 const buildingParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) });
@@ -107,6 +108,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle/recruit {creature} — recruit one permanent card from the castle's dwellings.
  * POST /castle/market {give, amount, take, requestId?} — exchange resources at the castle market.
  * GET /castle/decor, PUT /castle/decor {thing, place} — things on the common of the town and what earns them.
+ * PUT /castle/stamps {count} — how many stamps of sights the player's device has; the same answer as above.
  * PUT /castle/name {name} — a name made of the words in content/castle/names.json.
  * GET /castle/garrison, PUT /castle/garrison {slots} — the cards that defend the castle (issue C8).
  * POST /castle/buildings/:id/repair — repair a building damaged in a siege (issue C9).
@@ -169,6 +171,17 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні річ і місце." });
     try {
       return await putDecor(pool, request.player.id, parsed.data);
+    } catch (error) {
+      return sendError(reply, error);
+    }
+  });
+
+  app.put("/castle/stamps", async (request, reply) => {
+    if (!request.player) return reply.code(401).send({ error: "unauthorized", message: "Потрібно увійти." });
+    const parsed = stampsSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібне число печаток." });
+    try {
+      return await countStamps(pool, request.player.id, parsed.data.count);
     } catch (error) {
       return sendError(reply, error);
     }

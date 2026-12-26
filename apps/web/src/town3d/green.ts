@@ -19,6 +19,7 @@ import type { Land } from "./land";
 import { drop, type Extras, type Paints, Stuff } from "./paints";
 import { green, greenPlaces, heights, type Style, stairs } from "./plan";
 import { type Limb, type Thing, things } from "./things";
+import { Writing } from "./writing";
 
 /** Stones in the ring around one place. */
 const stonesEach = 15;
@@ -35,6 +36,7 @@ interface Stand {
   thing: Thing;
   body: Group;
   limbs: Array<{ limb: Limb; group: Group }>;
+  writing: Writing | null;
   at: Vector3;
   /** Seconds since it was put here and since it was touched. */
   age: number;
@@ -67,6 +69,9 @@ const answers: Record<string, (puffs: Puffs, at: (x: number, y: number, z: numbe
     puffs.burst("spark", 9, mouth.x, mouth.y, mouth.z, 3.4, 1);
   },
   bunchuk: () => sound.play("hooves", { volume: 0.35 }),
+  waymark: () => {
+    for (let i = 0; i < 5; i++) sound.play("peg", { volume: 0.35, rate: 0.7 + i * 0.09, wait: i * 0.08 });
+  },
   stork: () => {
     for (let i = 0; i < 9; i++) sound.play("peg", { volume: 0.4, rate: 1.7 + (i % 2) * 0.2, wait: 0.25 + i * 0.11 });
   },
@@ -101,6 +106,8 @@ export class Green {
   /** The rings are drawn anew only while something changes. */
   private stirs = true;
   private readonly places: Vector3[];
+  /** Names of places for the arrows of the signpost. Only the owner's own device has them. */
+  words: readonly string[] = [];
   /** A thing has come to its place: its shadow can be drawn. */
   onSettled: (() => void) | null = null;
 
@@ -207,6 +214,7 @@ export class Green {
       const id = ids[i] ?? null;
       const old = this.stands[i] ?? null;
       if ((old?.id ?? null) === id) return;
+      old?.writing?.dispose();
       if (old) drop(old.body);
       this.stands[i] = null;
       changed = true;
@@ -224,10 +232,18 @@ export class Green {
         body.add(group);
         return { limb, group };
       });
+      const writing =
+        thing.boards && this.words.length > 0
+          ? new Writing(
+              this.words,
+              thing.boards,
+              limbs.map((l) => l.group),
+            )
+          : null;
       body.position.copy(at);
       body.rotation.y = this.yawOf(i, thing);
       this.group.add(body);
-      this.stands[i] = { id, thing, body, limbs, at, age: live ? 0 : longAgo, touched: longAgo, next: 0 };
+      this.stands[i] = { id, thing, body, limbs, writing, at, age: live ? 0 : longAgo, touched: longAgo, next: 0 };
     });
     this.stirs = this.stirs || changed;
     return changed;
@@ -261,8 +277,9 @@ export class Green {
     this.stirs = true;
   }
 
-  /** Only the things, as on a postcard. Call again with `false` to have the rings back. */
+  /** Only the things, as on a postcard, and no names of places. Call again with `false` to have the rest back. */
   bare(on: boolean): void {
+    for (const stand of this.stands) stand?.writing?.show(!on);
     if (!on) {
       this.stirs = true;
       this.draw(1);
@@ -300,6 +317,11 @@ export class Green {
   /** What stands on a place. */
   at(place: number): string | null {
     return this.stands[place]?.id ?? null;
+  }
+
+  /** Whether there is something to read there. */
+  written(place: number): boolean {
+    return this.stands[place]?.writing != null;
   }
 
   /** Over the head of the thing, or over the middle of an empty ring. */
@@ -410,7 +432,10 @@ export class Green {
   }
 
   dispose(): void {
-    for (const s of this.stands) if (s) drop(s.body);
+    for (const s of this.stands) {
+      s?.writing?.dispose();
+      if (s) drop(s.body);
+    }
     this.stones.geometry.dispose();
     this.stones.material.dispose();
     this.stones.dispose();

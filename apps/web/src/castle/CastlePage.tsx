@@ -15,6 +15,7 @@ import { Icon } from "../battle3d/icons";
 import { server } from "../battle3d/online/api";
 import { refreshWallet, useWallet } from "../economy/wallet";
 import { claimDone } from "../map/claims";
+import { getStamps } from "../map/landmarks";
 import { useHour } from "../town3d/hour";
 import { Alarm } from "../ui/Alarm";
 import { placeOf } from "../ui/art";
@@ -26,6 +27,7 @@ import { creatureName } from "./creatures";
 import { inviteTo } from "./invite";
 import { type Hired, NewHero } from "./NewHero";
 import { PlaceCastle } from "./PlaceCastle";
+import { beenTo, untold } from "./shelf";
 import { TownWait } from "./TownWait";
 
 /** The town brings the 3D engine with it: loaded only for those who look at it. */
@@ -60,6 +62,13 @@ const toWalls = () => {
   window.location.hash = "#/battles/fort";
 };
 
+/** What stands on the green. Stamps of sights live on this device, and the server is told only how many there are. */
+async function myThings(): Promise<DecorView> {
+  const view = await api<DecorView>("/castle/decor");
+  const count = getStamps().length;
+  return untold(view, count) ? api<DecorView>("/castle/stamps", { method: "PUT", body: { count } }) : view;
+}
+
 /** #/castle: the household of the player's castle, or placing one where they stand. */
 export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) {
   const balances = useWallet();
@@ -68,6 +77,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [hired, setHired] = useState<Hired | null>(null);
+  const [words] = useState(() => beenTo(getStamps()));
   const [asList, setAsList] = useState(likesList);
   const [hour, setHour] = useHour();
   /** The town was opened for a flight round it. */
@@ -92,7 +102,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
           api<CastleBuildingsView>("/castle/buildings"),
           server.army(),
           // The town stands without them too.
-          api<DecorView>("/castle/decor").catch(() => null),
+          myThings().catch(() => null),
         ])
       : [null, null, null];
     setDecor(things);
@@ -223,6 +233,7 @@ export function CastlePage({ admin, owner }: { admin: boolean; owner: string }) 
             flight={flight}
             {...doings}
             decor={decor}
+            words={words}
             onPut={put}
             owner={owner}
             invitation={inviteTo(castle.id, window.location)}

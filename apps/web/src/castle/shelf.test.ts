@@ -1,6 +1,6 @@
 import { arrange, type DecorView } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
-import { decorRules, onwards, shelf, waiting } from "./shelf";
+import { beenTo, decorRules, onwards, shelf, untold, waiting } from "./shelf";
 
 const ids = decorRules.things.map((t) => t.id);
 const view = (earned: string[], places: Array<string | null> = []): DecorView => ({
@@ -32,5 +32,23 @@ describe("the shelf of things", () => {
     expect(onwards({ ...v, places: arrange(v.places, decorRules.places, "hives", 5) }, "hives", 5).place).toBe(0);
     // Nothing waits: the hand stays where it is.
     expect(onwards(view(["hives"], ["hives"]), "hives", 0)).toEqual({ thing: "hives", place: 0 });
+  });
+});
+
+describe("stamps of the city", () => {
+  const view = (have: number) => ({ places: [], things: { waymark: { have, of: 10 } } });
+
+  it("are told to the server by their number, until the signpost is earned", () => {
+    expect([untold(view(0), 0), untold(view(0), 3), untold(view(3), 3), untold(view(10), 25)]).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("give the last five places to the arrows, each of them once", () => {
+    const stamps = ["А", "Б", "В", "Б", "Г", "Ґ", "Д"].map((name) => ({ name }));
+    expect(beenTo(stamps)).toEqual(["Д", "Ґ", "Г", "В", "Б"]);
   });
 });

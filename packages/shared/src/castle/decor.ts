@@ -15,6 +15,8 @@ export const deedSchema = z.union([
   z.object({ nights: times }).strict(),
   /** Castles of others taken. */
   z.object({ sieges: times }).strict(),
+  /** Stamps of the city's sights. They live on the player's device: the server is told only how many there are. */
+  z.object({ stamps: times }).strict(),
   /** A full shelf of old things, content/world/finds.json. */
   z.object({ shelf: idSchema }).strict(),
   /** Some days of the year, the first and the last one. The new year may lie between them. */
@@ -63,6 +65,7 @@ export interface Merits {
   beasts: Readonly<Record<string, number>>;
   nights: number;
   sieges: number;
+  stamps: number;
   /** Things found, by shelf. */
   shelves: Readonly<Record<string, Progress>>;
 }
@@ -76,6 +79,7 @@ export function progressOf(deed: Deed, deeds: Merits, today: string): Progress {
   if ("beast" in deed) return upTo(deeds.beasts[deed.beast] ?? 0, deed.won);
   if ("nights" in deed) return upTo(deeds.nights, deed.nights);
   if ("sieges" in deed) return upTo(deeds.sieges, deed.sieges);
+  if ("stamps" in deed) return upTo(deeds.stamps, deed.stamps);
   if ("shelf" in deed) return deeds.shelves[deed.shelf] ?? { have: 0, of: 1 };
   if ("from" in deed) return { have: within(today, deed.from, deed.to) ? 1 : 0, of: 1 };
   return { have: 1, of: 1 };

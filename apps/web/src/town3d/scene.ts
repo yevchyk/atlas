@@ -138,6 +138,7 @@ export class TownScene {
   private paints!: Paints;
   private life!: Life;
   private green!: Green;
+  private words: readonly string[] = [];
   private presents!: Presents;
   /** The things of the green are being placed now. */
   private arranging = false;
@@ -198,6 +199,7 @@ export class TownScene {
     this.life.onPlanted = () => this.shadows();
     this.scene.add(this.life.group);
     this.green = new Green(this.land, this.paints, styles[nation]);
+    this.green.words = this.words;
     this.green.onSettled = () => this.shadows();
     this.scene.add(this.green.group);
     this.presents = new Presents(this.land, this.paints);
@@ -270,6 +272,11 @@ export class TownScene {
     return born;
   }
 
+  /** What to write on the arrows of the signpost; said before the town is prepared. */
+  write(words: readonly string[]): void {
+    this.words = words;
+  }
+
   /** What the owner has put on the green, by place. */
   setThings(things: ReadonlyArray<string | null>): void {
     if (!this.stand(things, true)) return;
@@ -314,8 +321,11 @@ export class TownScene {
   visit(place: number): void {
     if (this.green.at(place) === null) return;
     const [x, z] = this.green.where(place);
-    if (this.camera.distance > 40) {
-      this.camera.look(x, z, { far: this.tall ? 25 : 21, turn: x < green.x ? 0.3 : -0.3, lean: 0.3 }, false, 1.8);
+    const turn = x < green.x ? 0.3 : -0.3;
+    // Names have to be read, the rest is only looked at.
+    if (this.green.written(place)) this.camera.look(x, z, { far: this.tall ? 13 : 11, turn, lean: 0.16 }, false, 1.5);
+    else if (this.camera.distance > 40) {
+      this.camera.look(x, z, { far: this.tall ? 25 : 21, turn, lean: 0.3 }, false, 1.8);
     }
     this.green.touch(place, this.life.puffs);
   }
