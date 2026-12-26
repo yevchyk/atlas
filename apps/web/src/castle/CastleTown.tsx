@@ -4,7 +4,7 @@ import { Icon } from "../battle3d/icons";
 import { buildingOf } from "../battle3d/portraits";
 import { nations } from "../battle3d/words";
 import type { Hour } from "../town3d/hour";
-import { type Mark, type TownHouse, TownView } from "../town3d/TownView";
+import { type Mark, type Photographer, type Said, type TownHouse, TownView } from "../town3d/TownView";
 import { decorOf, signOf } from "../ui/art";
 import { Letter } from "../ui/Letter";
 import { tell } from "../ui/news";
@@ -117,7 +117,7 @@ export function CastleTown(p: CastleTownProps) {
   const { decor, onPut, owner } = p;
   /** The place of the green that is being furnished. */
   const [place, setPlace] = useState<number | null>(null);
-  const camera = useRef<((width: number, height: number) => HTMLCanvasElement | null) | null>(null);
+  const camera = useRef<Photographer | null>(null);
   const [letter, setLetter] = useState<Postcard | null>(null);
   const [naming, setNaming] = useState(false);
   const openDecor = useCallback(() => {
@@ -166,15 +166,22 @@ export function CastleTown(p: CastleTownProps) {
       open: () => setAtTable(true),
     });
   }, [guests, owner, stands]);
-  const send = () => {
-    const picture = camera.current?.(letterSize.width, letterSize.height);
+  /** A picture of the yard, or of somebody of the town with what they have just said. */
+  const send = (said?: Said) => {
+    const picture = camera.current?.(letterSize.width, letterSize.height, said?.by);
     if (!picture) return;
+    const art = picture.toDataURL("image/jpeg", 0.92);
+    const land = nations[p.nation];
     const hall = view.levels["town-hall"] ?? 1;
-    setLetter({
-      art: picture.toDataURL("image/jpeg", 0.92),
-      title: p.title ?? owner ?? nations[p.nation],
-      lines: [`${owner && p.title ? owner : "Мій двір"}. ${nations[p.nation]}, ратуша ${hall} рівня.`],
-    });
+    setLetter(
+      said
+        ? { art, says: said.line, title: said.name, lines: [[p.title ?? owner, land].filter(Boolean).join(". ")] }
+        : {
+            art,
+            title: p.title ?? owner ?? land,
+            lines: [`${owner && p.title ? owner : "Мій двір"}. ${land}, ратуша ${hall} рівня.`],
+          },
+    );
   };
 
   return (
@@ -217,6 +224,7 @@ export function CastleTown(p: CastleTownProps) {
       onGuests={guests && (() => setAtTable(true))}
       waits={decor && place === null ? fresh(decor, "seen").length : 0}
       camera={camera}
+      onCard={send}
     >
       {house && (
         <ChosenHouse
@@ -247,12 +255,14 @@ export function CastleTown(p: CastleTownProps) {
           place={place}
           onPlace={setPlace}
           onPut={onPut}
-          onLetter={send}
+          onLetter={() => send()}
           onClose={() => setPlace(null)}
         />
       )}
       {letter && <Letter card={letter} words={p.invitation} onClose={() => setLetter(null)} />}
-      {atTable && guests && !letter && <GuestList guests={guests} onInvite={send} onClose={() => setAtTable(false)} />}
+      {atTable && guests && !letter && (
+        <GuestList guests={guests} onInvite={() => send()} onClose={() => setAtTable(false)} />
+      )}
       {p.message && (
         <p className="town-said ui-panel" role="status">
           {p.message}

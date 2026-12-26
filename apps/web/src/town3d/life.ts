@@ -111,10 +111,8 @@ export interface Person {
 export const plainToSee = 17;
 /** Those who are only a speck on the road answer too, where no house is meant. */
 export const speck = 5;
-/** Somebody who is spoken to stands so long, seconds. */
-const talking = 4.4;
-/** Whoever flies answers to nobody, and a dog is not as tall as its master. */
-const heights: Record<string, number> = { pes: 0.8, vepr: 1.1, vershnyk: 2.4, vytiaz: 2.4 };
+/** Somebody who is spoken to stands so long, seconds: their words hang no longer. */
+const talking = 6.4;
 
 /** Who has been touched, and the figure to follow with the eye. */
 export interface Somebody {
@@ -540,7 +538,7 @@ export class Life {
     this.baking = false;
   }
 
-  update(dt: number, seconds: number, camera: TownCamera, screenHeight: number): void {
+  update(dt: number, seconds: number, camera: Pick<TownCamera, "camera">, screenHeight: number): void {
     const { land, plain } = this.o;
     const { hour } = this;
     this.flags.update(seconds);
@@ -606,15 +604,15 @@ export class Life {
 
   /**
    * Whoever is under a finger: people on the roads, at work and at their drill, not the birds. They stop and look at
-   * the one who has called them. Nobody smaller than `least` pixels is meant; `hidden` tells whether something stands
-   * before that place.
+   * the one who has called them; whoever flies answers to nobody. Nobody smaller than `least` pixels is meant;
+   * `hidden` tells whether something stands before that place.
    */
   touch(ray: Raycaster, thick: number, least: number, hidden: (far: number) => boolean): Somebody | null {
     let best: { p: Person; off: number; far: number } | null = null;
     const { origin } = ray.ray;
     for (const p of [...this.people, ...this.walkers]) {
       if ((p.tall ?? 0) < least) continue;
-      const head = heights[p.who] ?? 1.7;
+      const head = this.tallOf(p) * 0.95;
       const off = Math.sqrt(
         ray.ray.distanceSqToSegment(new Vector3(p.x, p.y + 0.2, p.z), new Vector3(p.x, p.y + head, p.z)),
       );
@@ -632,9 +630,42 @@ export class Life {
     return { who: p.who, at: p };
   }
 
+  /** Metres from the ground to the top of the head: a dog is not as tall as its master, a rider is taller. */
+  tallOf(p: Person): number {
+    return (this.crowds.get(p.model)?.model.height ?? 1.76) * p.scale;
+  }
+
   /** Where the words of somebody belong: over the head, wherever they are now. */
   headOf(at: Person, into: Vector3): Vector3 {
-    return into.set(at.x, at.y + (heights[at.who] ?? 1.7) + 0.7, at.z);
+    return into.set(at.x, at.y + this.tallOf(at) + 0.6, at.z);
+  }
+
+  /**
+   * Whether somebody else stands between an eye and that place, or anywhere in the near half of what it sees.
+   * Neighbours at the side belong to the picture.
+   */
+  between(eye: Vector3, place: Vector3, but: Person | null): boolean {
+    const [dx, dz] = [place.x - eye.x, place.z - eye.z];
+    const long = Math.hypot(dx, dz) || 1;
+    return [...this.people, ...this.walkers].some((p) => {
+      if (p === but) return false;
+      const along = ((p.x - eye.x) * dx + (p.z - eye.z) * dz) / long;
+      const aside = Math.abs((p.x - eye.x) * dz - (p.z - eye.z) * dx) / long;
+      const wide = Math.max(0.5, this.tallOf(p) * 0.45);
+      return along > -1 && along < long - 0.3 && aside < wide + (along < long / 2 ? Math.max(0, along) * 0.36 : 0);
+    });
+  }
+
+  /** Trees of the yards and branches of the willow: they hide whoever stands behind them. */
+  get leaves(): Group[] {
+    return this.oaks ? [this.oaks.group, this.strands.group] : [this.strands.group];
+  }
+
+  /** Somebody stands still for a picture and looks that way. The answer lets them go back to what they were at. */
+  pose(at: Person, yaw: number): () => void {
+    const { yaw: was, clip, time } = at;
+    Object.assign(at, { yaw, clip: "idle", time: 0.4 } satisfies Partial<Person>);
+    return () => Object.assign(at, { yaw: was, clip, time } satisfies Partial<Person>);
   }
 
   /** Somebody who is spoken to turns round and waits; afterwards the work goes on. */

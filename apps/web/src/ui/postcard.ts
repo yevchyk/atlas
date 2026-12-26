@@ -3,6 +3,8 @@ export interface Postcard {
   art: string;
   /** What is cut away when the painting is taller than the card: 0 keeps its top, 1 its bottom. */
   cut?: number;
+  /** Words of somebody in the picture: they stand large over the title, which then tells who has said them. */
+  says?: string;
   title: string;
   lines: readonly string[];
   /** Round faces in a row over the words. */
@@ -24,6 +26,17 @@ export function wrap(text: string, most: number, wide: (line: string) => number)
     const last = lines.at(-1);
     if (last !== undefined && wide(`${last} ${word}`) <= most) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
+  }
+  return lines;
+}
+
+/** The same number of lines, but no lonely word in the last one. */
+export function even(text: string, most: number, wide: (line: string) => number): string[] {
+  let lines = wrap(text, most, wide);
+  for (let narrow = most * 0.96; narrow > most / 3; narrow *= 0.96) {
+    const next = wrap(text, narrow, wide);
+    if (next.length > lines.length) break;
+    lines = next;
   }
   return lines;
 }
@@ -63,15 +76,24 @@ export async function paint(card: Postcard): Promise<Blob> {
   // From the bottom up: the name of the game, the words, the title, the faces.
   g.font = say;
   const lines = card.lines.flatMap((line) => wrap(line, inner, (t) => g.measureText(t).width));
-  let px = 132;
+  let px = card.says ? 64 : 132;
   do {
     px -= 4;
     g.font = title(px);
-  } while (px > 60 && g.measureText(card.title).width > inner);
+  } while (px > 48 && g.measureText(card.title).width > inner);
+  // What somebody says is as large as leaves the one who says it in sight.
+  let large = 92;
+  let said: string[] = [];
+  do {
+    large -= 4;
+    g.font = title(large);
+    said = card.says ? even(`«${card.says}»`, inner, (t) => g.measureText(t).width) : [];
+  } while (large > 52 && said.length * large > 232);
   const base = height - EDGE * 2 - 58;
   const words = base - lines.length * 58;
   const name = words - 30;
-  const top = name - px - (faces.length > 0 ? FACE + 30 : 0);
+  const speech = name - px - (said.length > 0 ? 22 : 0);
+  const top = speech - said.length * large * 1.06 - (faces.length > 0 ? FACE + 30 : 0);
 
   // It grows dark just over the words: what is painted above them stays in the light.
   const dusk = g.createLinearGradient(0, top - 200, 0, height);
@@ -93,8 +115,10 @@ export async function paint(card: Postcard): Promise<Blob> {
   g.font = title(px);
   g.fillStyle = brass;
   g.fillText(card.title, middle, name);
-  g.font = say;
   g.fillStyle = "#fff3dc";
+  g.font = title(large);
+  for (const [i, line] of said.entries()) g.fillText(line, middle, speech - (said.length - 1 - i) * large * 1.06);
+  g.font = say;
   for (const [i, line] of lines.entries()) g.fillText(line, middle, words + 58 * (i + 0.72));
   g.font = title(42);
   g.fillStyle = "#eac17f";

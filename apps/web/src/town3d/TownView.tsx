@@ -1,6 +1,5 @@
 import type { PlayerNation } from "@atlas/shared";
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Vector3 } from "three";
 import { Icon } from "../battle3d/icons";
 import { TownWait } from "../castle/TownWait";
 import { sound } from "../sound/player";
@@ -9,9 +8,8 @@ import { Levels } from "../ui/Levels";
 import { now as heard } from "../ui/news";
 import { folkSays } from "./folk";
 import { type Hour, hourOf } from "./hour";
-import type { Somebody } from "./life";
 import { layPlates, type Plate } from "./plates";
-import { canDraw, type HouseState, type TagPlace, TownScene } from "./scene";
+import { canDraw, type HouseState, type Speaker, type TagPlace, TownScene } from "./scene";
 import "../battle3d/battle3d.css";
 import "../ui/ui.css";
 import "./town.css";
@@ -46,8 +44,17 @@ const purse = 62;
 const strip = 58;
 const menu = 74;
 const keys = 58;
-/** Whose words hang over the town: a thing of the green by its place, a person, or a house by its roof. */
-type Speaker = number | Somebody | Vector3;
+/** Words hang over somebody for so long; with a key beside them a little longer. */
+const speaking = 4200;
+const inviting = 6200;
+/** What somebody of the town has said, and who it was. */
+export interface Said {
+  by: Speaker;
+  name: string;
+  line: string;
+}
+/** Takes a picture of the green, or of somebody who speaks. */
+export type Photographer = (width: number, height: number, of?: Speaker) => HTMLCanvasElement | null;
 /** A touch on the bare ground names everything for so long. */
 const naming = 4500;
 
@@ -149,8 +156,10 @@ export function TownView(p: {
   /** Opens the things of the green. `waits`: so many of them the player has not seen yet. */
   onDecor?: (() => void) | undefined;
   waits?: number | undefined;
-  /** Gets a way to photograph the green for a postcard. */
-  camera?: RefObject<((width: number, height: number) => HTMLCanvasElement | null) | null> | undefined;
+  /** Gets a way to photograph the town for a postcard. */
+  camera?: RefObject<Photographer | null> | undefined;
+  /** Makes a postcard of somebody and their words. */
+  onCard?: ((said: Said) => void) | undefined;
   /** A house has just grown before the player's eyes. */
   onBorn?: ((house: TownHouse) => void) | undefined;
   /** This device cannot draw the town. */
@@ -179,7 +188,7 @@ export function TownView(p: {
   /** The house that has just grown: the eye rests on it for a while. */
   const [news, setNews] = useState<{ of: string } | null>(null);
   /** Words over a thing of the green (`by` is its place), over the head of somebody who has been touched or over a roof. */
-  const [said, setSaid] = useState<{ by: Speaker; name: string; line: string; at: number } | null>(null);
+  const [said, setSaid] = useState<(Said & { at: number }) | null>(null);
   const speaks = useRef<Speaker | null>(null);
   speaks.current = said?.by ?? null;
   const bubble = useRef<HTMLDivElement>(null);
@@ -234,7 +243,8 @@ export function TownView(p: {
       const over = by === null ? null : typeof by === "number" ? s.over(by) : s.overHead(by);
       const paper = bubble.current?.firstElementChild;
       if (over && bubble.current && paper) {
-        const half = paper.clientWidth / 2 + 6;
+        // The key of the postcard hangs over the corner.
+        const half = paper.clientWidth / 2 + (live.current.onCard ? 20 : 6);
         const x = Math.max(half, Math.min(box.clientWidth - half, over.x));
         // The words hang under the purse and the strip of news, however tall they are.
         const y = Math.max(purse + (heard() ? strip : 0) + paper.clientHeight + 14, over.y);
@@ -250,6 +260,7 @@ export function TownView(p: {
       return old !== undefined && old < h.level ? { ...h, level: old, works: null } : h;
     });
     s.onPick = (id) => {
+      setSaid(null);
       // The bare ground answers too: back to the whole town, and what is what.
       if (!id && !live.current.chosen) {
         s.focus(null);
@@ -281,7 +292,9 @@ export function TownView(p: {
       setSaid({ by: roof, ...words, at: performance.now() });
     };
     if (import.meta.env.DEV) Object.assign(window, { atlasTown: s });
-    if (live.current.camera) live.current.camera.current = (w, h) => scene.current?.snap(w, h) ?? null;
+    if (live.current.camera)
+      live.current.camera.current = (w, h, of) =>
+        (of === undefined ? scene.current?.snap(w, h) : scene.current?.portrait(of, w, h)) ?? null;
     s.onTags = (list) => place(list, box.clientWidth, box.clientHeight);
     s.onBorn = (id) => {
       const h = live.current.houses.find((x) => x.id === id);
@@ -362,14 +375,15 @@ export function TownView(p: {
   useEffect(() => {
     if (ready) scene.current?.setPresents(presents ? presents.split(",") : []);
   }, [presents, ready]);
+  const talk = p.onCard ? inviting : speaking;
   useEffect(() => {
     if (!said) return;
     const t = setTimeout(() => {
       setSaid(null);
       scene.current?.camera.back();
-    }, 4200);
+    }, talk);
     return () => clearTimeout(t);
-  }, [said]);
+  }, [said, talk]);
 
   // The panel covers a part of the picture: the chosen building moves into what is left.
   useEffect(() => {
@@ -554,6 +568,16 @@ export function TownView(p: {
           <p className="ui-panel">
             <b>{said.name}</b>
             <span>{said.line}</span>
+            {p.onCard && (
+              <button
+                type="button"
+                className="fb-round"
+                aria-label="Листівка з цими словами"
+                onClick={() => p.onCard?.(said)}
+              >
+                <img src={decorOf("postcard") ?? ""} alt="" height={22} />
+              </button>
+            )}
           </p>
         </div>
       )}

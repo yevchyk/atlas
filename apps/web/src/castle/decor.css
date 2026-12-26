@@ -213,6 +213,15 @@
     transform: translateY(10px) scale(0.92);
   }
 }
+/* The key of the postcard sits on the corner of the words, like a seal. */
+.fb .yd-said button {
+  position: absolute;
+  right: -20px;
+  bottom: -20px;
+  width: 46px;
+  height: 46px;
+  pointer-events: auto;
+}
 .yd-said b {
   color: var(--gold);
   font: 700 15px / 1.1 var(--sans);

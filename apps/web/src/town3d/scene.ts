@@ -5,6 +5,7 @@ import {
   type Mesh,
   PCFShadowMap,
   PerspectiveCamera,
+  Raycaster,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -41,6 +42,7 @@ import {
   styles,
   table,
 } from "./plan";
+import { eyeFor, portraitEye, type Sitter } from "./portrait";
 import { Presents } from "./presents";
 import { createSky, type Sky } from "./sky";
 import { buildBridge, buildWalls } from "./walls";
@@ -56,6 +58,9 @@ export interface HouseState {
   /** Broken in a siege. */
   hurt: boolean;
 }
+
+/** Whose words hang over the town: a thing of the green by its place, a person, or a house by its roof. */
+export type Speaker = number | Somebody | Vector3;
 
 export interface TagPlace {
   id: string;
@@ -343,7 +348,7 @@ export class TownScene {
   }
 
   /** The same over the head of somebody, or over a roof. */
-  overHead(who: Somebody | Vector3): { x: number; y: number } | null {
+  overHead(who: Exclude<Speaker, number>): { x: number; y: number } | null {
     const top = who instanceof Vector3 ? this.point.copy(who) : this.life.headOf(who.at, this.point);
     const { x, y, z } = top.project(this.camera.camera);
     return z < 1 ? { x: ((x + 1) / 2) * this.size.w, y: ((1 - y) / 2) * this.size.h } : null;
@@ -356,14 +361,64 @@ export class TownScene {
     eye.position.set(green.x, heights.low + 18, 66);
     eye.rotation.x = -0.39;
     eye.setViewOffset(width, height, 0, 0.06 * height, width, height);
+    return this.photograph(eye, width, height);
+  }
+
+  /** A picture of whoever speaks, from near, with the town behind them. */
+  portrait(of: Speaker, width: number, height: number): HTMLCanvasElement {
+    const sitter = this.sitterOf(of);
+    const bodies = [...this.houses.values()].map((h) => h.body);
+    const solid = [...bodies, this.rest.homes, this.rest.walls, this.trees.group, ...this.life.leaves].filter(
+      (g) => g !== null,
+    );
+    const person = typeof of === "object" && "who" in of ? of.at : null;
+    const open = (from: Vector3, to: Vector3) => {
+      if (this.life.between(to, from, person)) return false;
+      const way = to.clone().sub(from);
+      const long = way.length();
+      return new Raycaster(from, way.normalize(), 0.05, long).intersectObjects(solid, true).length === 0;
+    };
+    const { eye, turn } = eyeFor(sitter, open, this.land.heightAt);
+    const back = person && this.life.pose(person, turn);
+    const picture = this.photograph(portraitEye(sitter, eye, width, height), width, height);
+    back?.();
+    return picture;
+  }
+
+  /** Where they stand and how tall they are. The eye likes to have the hall on the hill behind them. */
+  private sitterOf(of: Speaker): Sitter {
+    const front = (x: number, z: number) => Math.atan2(x - plots.crown.x, z - plots.crown.z);
+    if (typeof of === "number") {
+      const [x, z] = this.green.where(of);
+      const y = this.land.heightAt(x, z);
+      return { x, y, z, tall: Math.max(1, this.green.over(of, this.point).y - y), front: front(x, z), before: 1 };
+    }
+    if (of instanceof Vector3) {
+      const home = this.homes.find((h) => h.x === of.x && h.z === of.z);
+      const { x, z } = of;
+      const y = this.land.heightAt(x, z);
+      // The door and the lit window are what it is about, not the thatch.
+      return { x, y, z, tall: (of.y - y) * 0.55, front: home?.yaw ?? front(x, z), before: 4.6 * (home?.size ?? 1) };
+    }
+    const { x, y, z } = of.at;
+    return { x, y, z, tall: this.life.tallOf(of.at), front: front(x, z) };
+  }
+
+  /** What an eye of its own sees, once: nothing but the town, no marks and no rings of empty places. */
+  private photograph(eye: PerspectiveCamera, width: number, height: number): HTMLCanvasElement {
     const picture = document.createElement("canvas");
     [picture.width, picture.height] = [width, height];
     this.green.bare(true);
+    this.marks.mesh.visible = false;
+    // People are drawn as finely as this eye makes them out.
+    this.life.update(0, this.clock, { camera: eye }, height);
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, eye);
     picture.getContext("2d")?.drawImage(this.renderer.domElement, 0, 0);
     this.green.bare(false);
+    this.marks.mesh.visible = true;
+    this.life.update(0, this.clock, this.camera, this.size.h);
     this.renderer.setPixelRatio(this.sharpness);
     this.renderer.setSize(this.size.w, this.size.h, false);
     this.renderer.render(this.scene, this.camera.camera);
