@@ -1,0 +1,90 @@
+{
+  "id": "river-guns",
+  "name": "Гармати біля річки",
+  "where": "Рівне, Басів Кут",
+  "about": "Гармати й Козак Мамай проти кінноти та Кожум'яки. Чайкарі пливуть через воду, а гармати самі себе не вбережуть.",
+  "ground": "Стережи гармати: здалеку вони страшні, зблизька безпорадні. Чайкарям міст не потрібен.",
+  "map": "basiv-kut",
+  "format": "quick",
+  "foeShare": 110,
+  "player": "attacker",
+  "attacker": {
+    "name": "Вольниця",
+    "doctrine": "defensive",
+    "squads": [
+      {
+        "troop": "harmata"
+      },
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "kharakternyk",
+        "hero": {
+          "id": "yarema",
+          "name": "Ярема Сивий",
+          "model": "kharakternyk",
+          "gift": "char-fire",
+          "spells": ["fire-rain", "fog", "regrowth"]
+        }
+      },
+      {
+        "troop": "mortyra"
+      },
+      {
+        "troop": "chaikar"
+      },
+      {
+        "troop": "strilets"
+      },
+      {
+        "troop": "kozak"
+      },
+      {
+        "troop": "mamai",
+        "temporary": true
+      }
+    ]
+  },
+  "defender": {
+    "name": "Князівство",
+    "doctrine": "defensive",
+    "squads": [
+      {
+        "troop": "vytiaz"
+      },
+      {
+        "troop": "druzhynnyk"
+      },
+      {
+        "troop": "voievodynia",
+        "hero": {
+          "id": "olha",
+          "name": "Воєводиня Ольга",
+          "model": "voievodynia",
+          "gift": "princely-banner",
+          "spells": ["rally-call", "stone-skin", "fire-rain"]
+        }
+      },
+      {
+        "troop": "strilomet"
+      },
+      {
+        "troop": "luchnytsia"
+      },
+      {
+        "troop": "litavytsia"
+      },
+      {
+        "troop": "polianytsia"
+      },
+      {
+        "troop": "vytiaz"
+      },
+      {
+        "troop": "kozhumiaka",
+        "temporary": true
+      }
+    ]
+  }
+}

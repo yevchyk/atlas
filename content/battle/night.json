@@ -7,7 +7,7 @@
   "awakeDays": 3,
   "format": "quick",
   "rehearsals": 5,
-  "worth": { "first": 350, "step": 80, "most": 4800 },
+  "worth": { "first": 350, "step": 95, "most": 5600 },
   "keepShare": 50,
   "loot": { "gold": 100, "wood": 1, "ore": 1 },
   "lootStep": { "gold": 15 },

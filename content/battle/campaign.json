@@ -83,7 +83,7 @@
     "xpLost": 25
   },
   "lair": {
-    "note": "Lairs on the map, by level. All of them are quick: somebody on a walk has minutes, not hours. `xp` is what a victory teaches, `worth` is the strength of the beasts (a starting army is about 1500), give or take `spread` percent. The last level is the beast of the day.",
+    "note": "Lairs on the map, by level. All of them are quick: somebody on a walk has minutes, not hours. `xp` is what a victory teaches, `worth` is the strength of the beasts (a starting army is about 1600), give or take `spread` percent. The last level is the beast of the day.",
     "spread": 10,
     "bold": {
       "note": "Whoever comes with at most `share` percent of the strength of the beasts carries `more` percent of the treasure on top.",
@@ -147,12 +147,12 @@
       ]
     },
     "levels": [
-      { "name": "Мале лігво", "format": "quick", "worth": 700, "xp": 40, "loot": { "gold": 200, "wood": 2, "ore": 2 } },
-      { "name": "Лігво", "format": "quick", "worth": 1200, "xp": 80, "loot": { "gold": 600, "wood": 4, "ore": 4 } },
+      { "name": "Мале лігво", "format": "quick", "worth": 800, "xp": 40, "loot": { "gold": 200, "wood": 2, "ore": 2 } },
+      { "name": "Лігво", "format": "quick", "worth": 1400, "xp": 80, "loot": { "gold": 600, "wood": 4, "ore": 4 } },
       {
         "name": "Велике лігво",
         "format": "quick",
-        "worth": 1800,
+        "worth": 2100,
         "xp": 140,
         "boss": true,
         "loot": { "gold": 1100, "wood": 6, "ore": 6, "crystal": 2 }
@@ -160,7 +160,7 @@
       {
         "name": "Звір дня",
         "format": "quick",
-        "worth": 1900,
+        "worth": 2250,
         "xp": 200,
         "loot": { "gold": 1500, "wood": 8, "ore": 8, "crystal": 2, "gems": 2 }
       }

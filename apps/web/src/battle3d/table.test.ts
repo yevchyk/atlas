@@ -16,7 +16,7 @@ describe("the next field on the table", () => {
   it("is never a street that nobody has", () => {
     expect(nextField([], "none")?.id).toBe("basiv-kut-meadow");
     expect(nextField([], "lost")?.id).toBe("basiv-kut-meadow");
-    const all = ["basiv-kut-meadow", "basiv-kut-siege", "rynok-streets"];
+    const all = ["basiv-kut-meadow", "basiv-kut-siege", "river-guns", "rynok-streets"];
     expect(all).toContain(nextField(all, "none")?.id);
   });
 });
