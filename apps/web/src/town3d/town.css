@@ -259,8 +259,16 @@
     grid-template-columns: 96px minmax(0, 1fr) 46px 46px;
   }
   .fb .town-keys .fb-quiet {
-    gap: 5px;
+    gap: 4px;
+    padding-inline: 5px 8px;
+    font-size: 17px;
+  }
+  .fb .town-keys > :nth-child(n + 3) {
     padding-inline: 5px;
+  }
+  .town-keys > :nth-child(-n + 2) > :is(svg, img) {
+    width: auto;
+    height: 25px;
   }
 }
 .town-keys .town-waits {
