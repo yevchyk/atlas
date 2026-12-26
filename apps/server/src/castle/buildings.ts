@@ -150,17 +150,26 @@ export async function grantStartingBuildings(client: PoolClient, castleId: strin
   }
 }
 
-function recruitOffers(run: CastleTimeline): RecruitOffer[] {
+const WEEK_MS = 7 * 24 * 3_600_000;
+/** When a creature that is not there yet comes, at the pace of today. */
+function nextAt(have: number, perWeek: number, now: number): string | null {
+  if (have >= 1 || perWeek <= 0) return null;
+  return new Date(now + ((1 - have) / perWeek) * WEEK_MS).toISOString();
+}
+
+function recruitOffers(run: CastleTimeline, now: number): RecruitOffer[] {
   const { creatureById } = loadContent();
   const { cost } = loadCastleRules().recruit;
   return Object.entries(run.recruitRates).map(([id, perWeek]) => {
     const creature = creatureById.get(id);
     const rarity = creature?.rarity ?? "common";
+    const have = (run.recruits[id] ?? 0) + 1e-9;
     return {
       creature: id,
       name: creature?.name ?? id,
       rarity,
-      available: Math.floor((run.recruits[id] ?? 0) + 1e-9),
+      available: Math.floor(have),
+      next: nextAt(have, perWeek, now),
       perWeek,
       cap: run.recruitCaps[id] ?? 0,
       cost: { ...(cost[rarity] ?? {}) },
@@ -190,7 +199,7 @@ function toView(castle: CastleRow, run: CastleTimeline, now: number): CastleBuil
       caps: run.caps,
       fullAt: run.fullAt === null ? null : new Date(run.fullAt).toISOString(),
     },
-    recruits: recruitOffers(run),
+    recruits: recruitOffers(run, now),
     market: { rate: marketRate(loadContent().buildings, run.working), values: loadCastleRules().market.values },
     siege: {
       debuffUntil:

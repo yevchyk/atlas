@@ -3,7 +3,13 @@ import { useEffect, useState } from "react";
 import resourcesJson from "../../../../content/resources.json";
 import { api } from "../api";
 
-export const resources = resourcesJson as Array<{ id: ResourceId; name: string; tier: "base" | "rare" }>;
+export const resources = resourcesJson as Array<{
+  id: ResourceId;
+  name: string;
+  tier: "base" | "rare";
+  uses: string;
+  found: string;
+}>;
 
 type Listener = (balances: Balances | null) => void;
 let current: Balances | null = null;

@@ -41,6 +41,20 @@ describe("game content in /content", () => {
     }
   });
 
+  it("spends every resource on something: nothing is gathered for no reason", () => {
+    const spent = new Set<string>();
+    const look = (node: unknown, price: boolean): void => {
+      if (typeof node !== "object" || node === null) return;
+      for (const [key, value] of Object.entries(node)) {
+        if (price && typeof value === "number") spent.add(key);
+        look(value, price || key.startsWith("cost"));
+      }
+    };
+    for (const file of ["buildings.json", "castle/rules.json", "battle/fort.json"])
+      look(readJson(join(contentDir, file)), false);
+    expect((result.bundle?.resources ?? []).map((r) => r.id).filter((id) => !spent.has(id))).toEqual([]);
+  });
+
   it("points every manifest entry at a file that exists", () => {
     const missing = (result.bundle?.manifest.assets ?? []).filter((asset) => !existsSync(join(repoRoot, asset.path)));
     expect(missing.map((a) => a.path)).toEqual([]);

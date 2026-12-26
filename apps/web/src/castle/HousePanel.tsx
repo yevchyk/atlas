@@ -4,7 +4,7 @@ import { Icon } from "../battle3d/icons";
 import { useBack, useEscape } from "../ui/back";
 import { Levels } from "../ui/Levels";
 import { Lack, Price, ResourceIcon } from "../ui/Resource";
-import { big, duration, many } from "../ui/words";
+import { big, duration, many, until } from "../ui/words";
 import { menAt, type Work, type YardHouse, yields } from "./yard";
 import "./panel.css";
 
@@ -150,8 +150,11 @@ export function HousePanel(p: {
               <b>
                 {p.onEnter && house.heroes > 0
                   ? many(house.heroes, ["герой чекає", "герої чекають", "героїв чекають"])
-                  : big(house.now)}
+                  : house.hero
+                    ? `Наступний герой ${until(house.hero - now)}`
+                    : big(house.now)}
               </b>
+              {house.hero && <small>{big(house.now)}</small>}
             </p>
             {p.onEnter && (
               <button type="button" className="fb-main" onClick={() => p.onEnter?.(house)}>

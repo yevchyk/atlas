@@ -40,6 +40,7 @@ export function OwnArmy(p: {
 }) {
   const { known } = p;
   const leads = leaderFor(p.leaders, p.leader);
+  const others = p.leaders.filter((l) => isFree(l) && l.id !== leads?.id).slice(0, 3);
   const [open, setOpen] = useState(false);
   const nobody = p.bands.every((b) => b.battleId !== null) && Object.values(p.home).every((n) => n === 0);
   if (nobody) return <p className="fb-hint">Удома нікого. Забери бійців із будівель у «Війську».</p>;
@@ -64,6 +65,14 @@ export function OwnArmy(p: {
               {giftBy(leads.gift) && `, ${giftBy(leads.gift)?.name.toLowerCase()}`}
             </small>
           </span>
+          {others.length > 0 && (
+            <span className="mr-others">
+              <span className="ui-unseen">Можуть вести й інші: {others.map((l) => l.name).join(", ")}</span>
+              {others.map((l) => (
+                <Ring key={l.id} url={known.portraits[l.model]} side="own" />
+              ))}
+            </span>
+          )}
           <i aria-hidden="true" />
         </button>
       ) : null}

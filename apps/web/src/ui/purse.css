@@ -1,0 +1,39 @@
+.fb .pu {
+  display: grid;
+  list-style: none;
+}
+.fb .pu button {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 4px 10px 0;
+  text-align: left;
+}
+.pu li + li {
+  background: linear-gradient(90deg, transparent, #665443 10%, #665443 90%, transparent) top / 100% 1px no-repeat;
+}
+.pu img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.pu b {
+  display: block;
+  font: 700 18px / 1.1 var(--serif);
+}
+.pu .pu-have {
+  align-self: start;
+  padding-top: 2px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.pu small {
+  display: block;
+  margin-top: 3px;
+  font: 500 15px / 1.2 var(--sans);
+}
+.pu .pu-from {
+  margin-top: 1px;
+  color: var(--dim);
+}

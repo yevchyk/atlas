@@ -68,6 +68,8 @@ export interface YardHouse {
   men: ReadonlyArray<{ troop: string; n: number }>;
   /** Heroes who can be hired right now. */
   heroes: number;
+  /** When the next one comes, while there is none. */
+  hero?: number | undefined;
   work: Work | null;
 }
 
@@ -209,12 +211,19 @@ export function yardOf(p: NationYard & { view: CastleBuildingsView }): YardHouse
       gold: b.id === "town-hall" ? (view.income.ready.gold ?? 0) : 0,
       calls: b.id === "town-hall" && goldCalls(view.income),
       men: [],
-      heroes: plotOf[b.id] === "guest" && b.level > 0 ? view.recruits.reduce((sum, r) => sum + r.available, 0) : 0,
+      ...(plotOf[b.id] === "guest" && b.level > 0 ? heroesOf(view.recruits) : { heroes: 0 }),
       work: workOf(b),
     };
   });
 
   return [...castle, ...nationHouses(p)];
+}
+
+/** Those who can be hired in the guest house now; nobody there: when the first of them comes. */
+function heroesOf(offers: CastleBuildingsView["recruits"]): Pick<YardHouse, "heroes" | "hero"> {
+  const heroes = offers.reduce((sum, r) => sum + r.available, 0);
+  const comes = offers.flatMap((r) => (r.next ? [Date.parse(r.next)] : []));
+  return heroes > 0 || comes.length === 0 ? { heroes } : { heroes, hero: Math.min(...comes) };
 }
 
 /** Fighters at the door of a house. */

@@ -399,7 +399,8 @@ export async function attackLair(
   if (!map) throw new Error("no fields in the content");
   const scenario: FieldScenario = {
     id: "lair",
-    name: place ? `${army.name}, ${map.name}` : army.name,
+    // A field nobody has a name for is called after those who live there.
+    name: place && map.name !== army.name ? `${army.name}, ${map.name}` : army.name,
     about: army.hint,
     map: map.id,
     format: level.format,

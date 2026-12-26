@@ -43,12 +43,14 @@ describe("what is around the player", () => {
   it("leads to the closest place that has what a house lacks", () => {
     const mill = (id: string, dLat: number, handful?: object) =>
       ({ ...lair(id, dLat), kind: "sawmill", ...(handful ? { handful } : {}) }) as NearbyObjectView;
-    const chest = { ...lair("chest", 0.001), kind: "chest" } as NearbyObjectView;
+    const box = (id: string, dLat: number, level: number) =>
+      ({ ...lair(id, dLat, level), kind: "chest" }) as NearbyObjectView;
     const list = around(
       here,
       null,
       [
-        chest,
+        box("small", 0.0008, 1),
+        box("good", 0.001, 2),
         lair("den", 0.0005),
         mill("empty", 0.002),
         mill("far", 0.01, { wood: 1 }),
@@ -57,10 +59,13 @@ describe("what is around the player", () => {
       [],
     );
     expect(sourceOf(["wood"], list)?.key).toBe("place:near");
-    // Nobody around hands out crystals: a chest may have them, and when there is none, the loot of a lair.
-    expect(sourceOf(["crystal"], list)?.key).toBe("chest:chest");
+    // Nobody around hands out crystals: a better chest may have them, and when there is none, the loot of a lair.
+    expect(sourceOf(["crystal"], list)?.key).toBe("chest:good");
     expect(sourceOf(["crystal"], around(here, null, [lair("den", 0.0005)], []))?.key).toBe("lair:den");
     expect(sourceOf(["crystal"], [])).toBeNull();
+    // Nobody is sent for what cannot be there.
+    expect(sourceOf(["sulfur"], list)).toBeNull();
+    expect(sourceOf(["sulfur"], around(here, null, [box("rich", 0.004, 3)], []))?.key).toBe("chest:rich");
   });
 
   it("knows which way to go, by the compass", () => {

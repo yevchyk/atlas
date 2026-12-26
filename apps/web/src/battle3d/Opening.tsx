@@ -25,6 +25,8 @@ export function Opening(p: {
   side: Squad["side"];
   roster: Roster;
   name: string;
+  /** What the enemy is called. */
+  foes: string;
   about: string;
   /** 0..1 */
   share: number;
@@ -32,7 +34,7 @@ export function Opening(p: {
 }) {
   const [mine, theirs] = [true, false].map((own) => p.view.squads.filter((s) => (s.side === p.side) === own));
   const own = useFace(mine?.find((s) => s.hero) ?? mine?.[0], p.roster);
-  const boss = bossOf(theirs ?? [], p.roster.troops);
+  const boss = bossOf(theirs ?? [], p.roster.troops, p.foes);
   const foe = useFace(boss, p.roster, !boss?.hero);
   return (
     <div className="fb-opening">

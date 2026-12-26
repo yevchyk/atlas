@@ -9,6 +9,8 @@ import {
   type WalletChanges,
   type WildView,
 } from "@atlas/shared";
+import campaign from "../../../../content/battle/campaign.json";
+import chests from "../../../../content/world/chests.json";
 import { compass } from "./edge";
 import { placeName } from "./places";
 import { inCircle } from "./reach";
@@ -32,6 +34,8 @@ export interface Around {
   toward: number;
   /** How many fighters wait, or how strong the lair is. */
   mark: string;
+  /** Of a lair: its loot goes by it. */
+  level?: number;
   /** The beast of the day: worth a long walk. */
   beast?: boolean | undefined;
   /** Of a castle: its owner. */
@@ -77,16 +81,27 @@ export function goalOf(step: string, list: readonly Around[]): Around | null {
   return all[0] ?? (kind === "site" ? closest("place")[0] : null) ?? null;
 }
 
+/** What may lie in a chest of this level, and what the loot of a lair has for certain, or with luck. */
+const inChest = (level = 1): string[] => {
+  const lies = chests.levels[level - 1];
+  return lies ? ["gold", ...lies.also.map(([what]) => String(what))] : [];
+};
+const inLair = (level = 1): string[] => Object.keys(campaign.lair.levels[level - 1]?.loot ?? {});
+const luck = campaign.lair.extras.flatMap((extra) => Object.keys(extra));
+
 /**
- * Where to look for what a house lacks: the closest mill or mine that still has a handful of it, then a chest, then a
- * lair, whose loot has a little of everything.
+ * Where to look for what a house lacks: the closest mill or mine that still has a handful of it, then a chest or a
+ * lair that may have it. Nothing around has it: then the player is told so, and is not sent for nothing.
  */
 export function sourceOf(wanted: readonly ResourceId[], list: readonly Around[]): Around | null {
   const near = [...list].sort(byWay);
+  const some = (things: readonly string[]) => wanted.some((id) => things.includes(id));
+  const lairs = near.filter((a) => a.kind === "lair" && !a.beast);
   return (
     near.find((a) => a.kind === "place" && wanted.some((id) => (a.handful?.[id] ?? 0) > 0)) ??
-    near.find((a) => a.kind === "chest") ??
-    near.find((a) => a.kind === "lair" && !a.beast) ??
+    near.find((a) => a.kind === "chest" && some(inChest(a.spot?.level))) ??
+    lairs.find((a) => some(inLair(a.level))) ??
+    (some(luck) ? lairs[0] : undefined) ??
     null
   );
 }
@@ -189,6 +204,7 @@ export function around(
       at: { lat: o.lat, lng: o.lng },
       metres: distanceMeters(position, o),
       mark: o.beast ? "Звір дня" : "I".repeat(Math.min(3, o.level)),
+      level: o.level,
       beast: o.beast,
       open: inCircle(distanceMeters(position, o)),
       mine: false,

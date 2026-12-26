@@ -1,4 +1,4 @@
-import type { LatLng, NearbyResponse, PublicCastleView } from "@atlas/shared";
+import type { LatLng, NearbyResponse, PublicCastleView, ResourceId } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../api";
@@ -9,7 +9,7 @@ import { useWild } from "../battle3d/online/useWild";
 import { wish } from "../battle3d/online/wish";
 import { portraitOf } from "../battle3d/portraits";
 import { learned } from "../battle3d/school/learned";
-import { useWallet } from "../economy/wallet";
+import { resources, useWallet } from "../economy/wallet";
 import { getGpsStatus, restartGps, subscribeGpsStatus } from "../location/gps";
 import type { GpsStatus } from "../location/gps-status";
 import { LocationNotice } from "../location/LocationNotice";
@@ -23,10 +23,10 @@ import {
   subscribePosition,
 } from "../location/store";
 import { sound } from "../sound/player";
-import { signOf } from "../ui/art";
+import { placeOf as paintingOf, signOf } from "../ui/art";
 import { GameNav, hrefOf } from "../ui/GameNav";
 import { tell } from "../ui/news";
-import { Price } from "../ui/Resource";
+import { Price, ResourceIcon } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
 import { Wallet } from "../ui/Wallet";
 import { type Around, around, cardsOf, goalOf, signsOf, sourceOf } from "./around";
@@ -45,8 +45,9 @@ import { KeepOffer } from "./KeepOffer";
 import { LevelUp } from "./LevelUp";
 import { type Landmark, placeOf, type Stamp } from "./landmarks";
 import { Morning, useMorning } from "./Morning";
-import { addMedallions, reveal, setMedallions, setWay, showBoth } from "./medallions";
+import { addMedallions, setMedallions, setWay } from "./medallions";
 import { NewStamp } from "./NewStamp";
+import { newDay } from "./newDay";
 import { Plate } from "./Plate";
 import { SealSign } from "./SealSign";
 import { Settings } from "./Settings";
@@ -55,6 +56,7 @@ import { Spot } from "./Spot";
 import { StepList, Steps, useSteps } from "./Steps";
 import { useTurned } from "./Toward";
 import { Treasure } from "./Treasure";
+import { useGlance } from "./useGlance";
 import { type Pressed, useLandmarks } from "./useLandmarks";
 import { useLooking } from "./useLooking";
 import { useSpots } from "./useSpots";
@@ -110,6 +112,7 @@ export function HomeMap({
   const wild = useWild(reports);
   const spots = useSpots(position, reports);
   const walks = useStride(position);
+  const glance = useGlance(map, position, walks);
   const steps = useSteps(
     `${reports} ${wild.said?.text} ${wild.joined?.troop} ${spots.news?.text} ${spots.opened.size}`,
   );
@@ -255,7 +258,7 @@ export function HomeMap({
     setSheet(null);
     setGoal(null);
     const item = list.find((a) => a.key === key);
-    if (item && map && position) reveal(map, position, item.at);
+    if (item && position) glance(position, item.at, "unseen");
   };
   const onReady = useCallback((instance: MapLibreMap) => {
     addMedallions(instance, (key) => look.current(key));
@@ -321,22 +324,39 @@ export function HomeMap({
     if (!post) return;
     setSheet(null);
     setPicked(`outpost:${post.id}`);
-    if (map && position) showBoth(map, position, post);
+    if (position) glance(position, post);
   };
   /** The server has told, and there is no side yet. */
   const undecided = face.nation === null && face.among.length > 0;
   const show = (item: Around) => {
     setPicked(item.key);
-    if (map && position) showBoth(map, position, item.at);
+    if (position) glance(position, item.at);
   };
-  // A house has sent the player here for what it lacks: the way to the closest place that has it.
-  const found = wish.find && nearby && map && position ? sourceOf(wish.find, list) : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as soon as there is something to show
+  /** The way to the closest place that has what is wanted; if there is none around, where such places are. */
+  const find = (wanted: readonly ResourceId[]) => {
+    const source = sourceOf(wanted, list);
+    if (source) return show(source);
+    const what = resources.find((r) => r.id === wanted[0]);
+    if (what) tell({ id: "find", sign: <ResourceIcon id={what.id} />, say: "Поруч немає", about: what.found });
+  };
+  const known = nearby !== null && map !== null && position !== null;
+  // A house has sent the player here for what it lacks.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as soon as it is known what lies around
   useEffect(() => {
-    if (!found) return;
+    if (!known || !wish.find) return;
+    find(wish.find);
     wish.find = null;
-    show(found);
-  }, [found?.key]);
+  }, [known]);
+  // What stood here yesterday stands elsewhere today: whoever comes back in the morning is not left to wonder.
+  useEffect(() => {
+    if (!known || !ready || !newDay()) return;
+    tell({
+      id: "day",
+      sign: <img src={paintingOf("chest") ?? ""} alt="" />,
+      say: "Новий день",
+      about: "Скрині й лігва вже на інших місцях",
+    });
+  }, [known, ready]);
   const toGoal = (goal: Around) => {
     setPicked(goal.key);
     if (goal.open && goal.href) window.location.hash = goal.href;
@@ -349,7 +369,7 @@ export function HomeMap({
     setSheet(null);
     setPicked(null);
     setGoal(place);
-    if (map && position) showBoth(map, position, place.at);
+    if (position) glance(position, place.at);
   };
   /** The seal is in the diary, and somebody stands guard at that sight: the next thing to look at. */
   const leaveSeal = () => {
@@ -381,7 +401,7 @@ export function HomeMap({
         onReady={onReady}
       />
       <header className="gh-top">
-        <Wallet balances={balances} />
+        <Wallet balances={balances} onFind={(id) => find([id])} />
         <div className="gh-row">
           <Fronts battles={fronts} />
           {tonight && worried(tonight) && <HordeSign plan={tonight} />}
@@ -499,7 +519,7 @@ export function HomeMap({
             asked={reports > 0}
             onLook={(item) => {
               setPicked(item?.key ?? null);
-              if (item && map && position) reveal(map, position, item.at);
+              if (item && position) glance(position, item.at, "unseen");
             }}
             onShow={show}
             onAbout={(item) => {

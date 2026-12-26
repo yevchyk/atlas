@@ -60,12 +60,13 @@ export function setWay(map: MapLibreMap, from: LatLng | null, to: LatLng | null)
 const SIDE = 92;
 
 /** Moves the map only when the place is not in sight already. */
-export function reveal(map: MapLibreMap, from: LatLng, to: LatLng): void {
+export function reveal(map: MapLibreMap, from: LatLng, to: LatLng): boolean {
   const { x, y } = map.project([to.lng, to.lat]);
   const { clientWidth, clientHeight } = map.getContainer();
   const { top = 0, bottom = 0 } = map.getPadding();
   const seen = x > SIDE / 2 && x < clientWidth - SIDE / 2 && y > top + 44 && y < clientHeight - bottom;
   if (!seen) showBoth(map, from, to);
+  return !seen;
 }
 
 /** Both ends of the way on the free part of the screen. */

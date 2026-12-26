@@ -228,6 +228,11 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(cards).toHaveLength(cardsBefore + 1);
       expect(cards.filter((c) => c.creatureId === "moss-sentinel" && c.kind === "permanent").length).toBeGreaterThan(0);
       expect(before - (await getBalances(db.pool, player)).gold).toBe(300);
+      // Nobody waits in the house: it says when the next one comes.
+      const after = (await getCastleBuildings(db.pool, player, built)).recruits.find(
+        (o) => o.creature === "moss-sentinel",
+      );
+      expect(after).toMatchObject({ available: 0, next: new Date(built + 7 * 24 * HOUR).toISOString() });
 
       const weekLater = built + 7 * 24 * HOUR;
       const grown = (await getCastleBuildings(db.pool, player, weekLater)).recruits;

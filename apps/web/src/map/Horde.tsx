@@ -7,7 +7,7 @@ import { clock } from "../ui/words";
 
 const HOUR = 3_600_000;
 /** So long before it comes the horde is spoken of, however strong the walls are. */
-const EVENING = 6 * HOUR;
+const EVENING = 10 * HOUR;
 
 /** Who comes to the player's castle tonight. Whoever has no castle has nobody to wait for. */
 export function useTonight(castle: boolean): NightPlan | null {

@@ -33,5 +33,11 @@ export function duration(ms: number): string {
   return `${Math.round(hours / 24)} дн`;
 }
 
+/** How far off something is that nobody waits for by the minute: "за 6 днів", "за 20 год". */
+export function until(ms: number): string {
+  const hours = Math.max(1, Math.round(ms / 3_600_000));
+  return hours < 36 ? `за ${hours} год` : `за ${many(Math.round(hours / 24), ["день", "дні", "днів"])}`;
+}
+
 /** The first letter of a line said by itself. */
 export const big = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);

@@ -21,7 +21,7 @@ export function NewHero({ card, leads, kind, onClose }: Hired & { kind: string; 
   useEffect(() => sound.play("horn"), []);
   return (
     <Moment
-      over="До тебе йде новий герой"
+      over="До тебе прийшов новий герой"
       title={nameOf(card)}
       art={face && <img className="mm-face" src={face} alt="" />}
       onClose={onClose}
@@ -29,7 +29,9 @@ export function NewHero({ card, leads, kind, onClose }: Hired & { kind: string; 
       <p>{kind}</p>
       {gift && <p>{`${gift.name}: ${giftText(gift, 1)}`}</p>}
       <p>
-        {leads ? "Відтепер можна вести ще одну битву водночас." : "Героїв уже досить, змінити їх можна у «Війську»."}
+        {leads
+          ? "Уже у «Війську». Відтепер можна вести ще одну битву водночас."
+          : "Героїв уже досить, змінити їх можна у «Війську»."}
       </p>
     </Moment>
   );

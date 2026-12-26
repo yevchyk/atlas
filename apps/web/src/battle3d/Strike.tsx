@@ -83,7 +83,7 @@ export function Strike(p: {
       <p className="fb-lit" role="status">
         <i className="fb-flame" />
         <b>Завзяті</b>
-        <small>ще {many(blows, ["сильний удар", "сильні удари", "сильних ударів"])}</small>
+        <small>ще {many(blows, ["удар", "удари", "ударів"])}</small>
       </p>
     );
   if (engaged && !ready) {

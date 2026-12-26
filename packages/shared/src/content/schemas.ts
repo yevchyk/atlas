@@ -41,6 +41,9 @@ export const resourceSchema = z.object({
   tier: z.enum(["base", "rare"]),
   bonusTerrain: z.array(terrainSchema),
   icon: idSchema,
+  /** What it is spent on and where it comes from, for the player. */
+  uses: z.string().min(1),
+  found: z.string().min(1),
 });
 export type Resource = z.infer<typeof resourceSchema>;
 

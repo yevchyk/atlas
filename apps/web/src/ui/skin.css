@@ -65,7 +65,7 @@
 }
 
 /* Bars */
-.ui-wallet {
+.ui-purse .ui-wallet {
   border: 0 solid transparent;
   border-image: var(--f-bar-top) 48 56 fill / 14px 16px stretch;
   filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));

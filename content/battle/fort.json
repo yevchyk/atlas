@@ -12,7 +12,7 @@
     "fence": { "wood": 1 },
     "gate": { "wood": 2, "ore": 1 },
     "archer-tower": { "gold": 400, "wood": 4, "ore": 2 },
-    "cannon": { "gold": 800, "ore": 8 },
+    "cannon": { "gold": 500, "ore": 8, "sulfur": 2 },
     "moat": { "gold": 100 },
     "trap": { "gold": 100, "ore": 1 }
   },

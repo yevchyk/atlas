@@ -4,14 +4,15 @@ import { giftBy } from "../battle3d/online/Skills";
 import { portraitOf } from "../battle3d/portraits";
 import { Lack, lacking, Price } from "../ui/Resource";
 import { Ring } from "../ui/Ring";
-import { many } from "../ui/words";
+import { many, until } from "../ui/words";
 import "./household.css";
 
 const week = 7;
 
-/** "за 2 тижні" between two newcomers of one kind. */
+/** "раз на 3 дні" between two newcomers of one kind. */
 function pause(perWeek: number): string {
   const days = Math.round(week / perWeek);
+  if (days === week) return "тиждень";
   return days % week === 0 ? many(days / week, ["тиждень", "тижні", "тижнів"]) : many(days, ["день", "дні", "днів"]);
 }
 
@@ -39,14 +40,20 @@ export function Recruits(p: {
                 {gift && <small>{giftText(gift, 1)}</small>}
               </div>
               <Price of={offer.cost} purse={p.purse} />
-              <button
-                type="button"
-                className="fb-main"
-                disabled={p.busy || offer.available < 1 || lacking(p.purse, offer.cost).length > 0}
-                onClick={() => p.onRecruit(offer.creature)}
-              >
-                {offer.available < 1 ? "Ще в дорозі" : "Найняти"}
-              </button>
+              {offer.available < 1 ? (
+                <small className="hs-next">
+                  {offer.next ? `Наступний ${until(Date.parse(offer.next) - Date.now())}` : "Ще в дорозі"}
+                </small>
+              ) : (
+                <button
+                  type="button"
+                  className="fb-main"
+                  disabled={p.busy || lacking(p.purse, offer.cost).length > 0}
+                  onClick={() => p.onRecruit(offer.creature)}
+                >
+                  Найняти
+                </button>
+              )}
             </li>
           );
         })}

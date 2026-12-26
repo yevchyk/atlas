@@ -524,7 +524,7 @@
 }
 .fb-peek small {
   color: var(--dim);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 /* The curtain: two faces across a cut, the name of the battle on it. */
@@ -808,7 +808,7 @@
 .fb-big-text dt {
   grid-column: 1 / -1;
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
 }
 .fb-big-traits {
@@ -1069,7 +1069,7 @@
 /* Battles, army and news from the server */
 .fb-hint {
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14.5px;
 }
 .fb-hall-body > h2,
 .fb-hall-body > section > h2 {

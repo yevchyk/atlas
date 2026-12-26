@@ -15,7 +15,8 @@ describe("the sign of tonight's horde", () => {
 
   it("comes out only in the evening when the walls are strong", () => {
     expect(worried(plan(5), hours(20))).toBe(false);
-    expect(worried(plan(5), hours(3))).toBe(true);
+    // Whoever plays after work hears of the night while there is time to get ready.
+    expect(worried(plan(5), hours(9))).toBe(true);
   });
 
   it("goes away once the horde has come", () => {

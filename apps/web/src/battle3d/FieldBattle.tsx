@@ -981,6 +981,7 @@ export function FieldBattle(props: Props) {
           side={side}
           roster={roster}
           name={scenario.name}
+          foes={scenario[side === "attacker" ? "defender" : "attacker"].name}
           about={scenario.about}
           share={progress.share}
           doing={progress.what === "city" ? "Будуємо місто" : "Військо шикується"}

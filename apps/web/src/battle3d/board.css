@@ -203,7 +203,7 @@
 }
 .fb-who small {
   color: #d1c5b2;
-  font: 600 13px / 1.2 var(--sans);
+  font: 600 14.5px / 1.2 var(--sans);
 }
 .fb button.fb-who {
   grid-template-columns: minmax(0, auto) auto;
@@ -239,7 +239,7 @@
 }
 .fb-stock small {
   color: #d1c5b2;
-  font: 600 12.5px / 1.1 var(--sans);
+  font: 600 13.5px / 1.1 var(--sans);
   white-space: nowrap;
 }
 .fb-stock b {
@@ -358,7 +358,7 @@
 }
 .fb-doctrine small {
   color: var(--dim);
-  font: 600 12.5px / 1 var(--sans);
+  font: 600 13.5px / 1 var(--sans);
 }
 .fb .fb-tactics {
   position: absolute;

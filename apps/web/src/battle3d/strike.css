@@ -33,7 +33,7 @@
 .fb-strike small {
   overflow: hidden;
   color: #3b2410;
-  font: 600 13px / 1.15 var(--sans);
+  font: 600 14px / 1.15 var(--sans);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -80,6 +80,12 @@
   color: #ffe2b4;
   font: 700 13.5px / 1.2 var(--sans);
   font-variant-numeric: tabular-nums;
+}
+/* The narrowest phones: the words are enough. */
+@media (max-width: 350px) {
+  .fb-lit .fb-flame {
+    display: none;
+  }
 }
 .fb-lit.rests {
   color: #d9cdb8;

@@ -4,18 +4,62 @@
     "name": "Золото",
     "tier": "base",
     "bonusTerrain": ["residential", "center"],
-    "icon": "icon-gold"
+    "icon": "icon-gold",
+    "uses": "На все: будинки, мури, герої",
+    "found": "Ратуша, ярмарки, млини, перемоги"
   },
-  { "id": "wood", "name": "Дерево", "tier": "base", "bonusTerrain": ["forest"], "icon": "icon-wood" },
-  { "id": "ore", "name": "Руда", "tier": "base", "bonusTerrain": ["industrial", "mountains"], "icon": "icon-ore" },
-  { "id": "mercury", "name": "Ртуть", "tier": "rare", "bonusTerrain": ["industrial"], "icon": "icon-mercury" },
+  {
+    "id": "wood",
+    "name": "Дерево",
+    "tier": "base",
+    "bonusTerrain": ["forest"],
+    "icon": "icon-wood",
+    "uses": "На будинки, паркани й аванпости",
+    "found": "Лісопилки, скрині, лігва"
+  },
+  {
+    "id": "ore",
+    "name": "Руда",
+    "tier": "base",
+    "bonusTerrain": ["industrial", "mountains"],
+    "icon": "icon-ore",
+    "uses": "На будинки, вежі, пастки й гармати",
+    "found": "Рудні, скрині, лігва"
+  },
+  {
+    "id": "mercury",
+    "name": "Ртуть",
+    "tier": "rare",
+    "bonusTerrain": ["industrial"],
+    "icon": "icon-mercury",
+    "uses": "На ліки: більший лазарет",
+    "found": "Алхіміки, вітряки, багаті скрині"
+  },
   {
     "id": "sulfur",
     "name": "Сірка",
     "tier": "rare",
     "bonusTerrain": ["mountains", "industrial"],
-    "icon": "icon-sulfur"
+    "icon": "icon-sulfur",
+    "uses": "На порох: без неї не стане гармата",
+    "found": "Сірчані джерела, вітряки, багаті скрині"
   },
-  { "id": "crystal", "name": "Кристали", "tier": "rare", "bonusTerrain": ["mountains"], "icon": "icon-crystal" },
-  { "id": "gems", "name": "Самоцвіти", "tier": "rare", "bonusTerrain": ["water"], "icon": "icon-gems" }
+  {
+    "id": "crystal",
+    "name": "Кристали",
+    "tier": "rare",
+    "bonusTerrain": ["mountains"],
+    "icon": "icon-crystal",
+    "uses": "На рідкісних героїв і найвищу ратушу",
+    "found": "Печери, лігва, вітряки, перші кроки"
+  },
+  {
+    "id": "gems",
+    "name": "Самоцвіти",
+    "tier": "rare",
+    "bonusTerrain": ["water"],
+    "icon": "icon-gems",
+    "uses": "На найславніших героїв і великий ринок",
+    "found": "Мілини біля води, вітряки, сильні лігва"
+  }
 ]

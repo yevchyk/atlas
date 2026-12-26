@@ -34,6 +34,8 @@ export interface RecruitOffer {
   rarity: string;
   /** Whole cards ready to recruit now. */
   available: number;
+  /** When the next one comes, ISO, while there is none. */
+  next: string | null;
   perWeek: number;
   cap: number;
   cost: WalletChanges;
