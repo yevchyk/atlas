@@ -6,9 +6,11 @@ import {
   guardRules,
   guardsOf,
   guardWords,
+  lostOf,
   MOST_STRENGTH,
   meetGuard,
   readCode,
+  taken,
   tallyOf,
 } from "./guards";
 import type { Landmark } from "./landmarks";
@@ -54,13 +56,39 @@ describe("the guard of the city on a phone", () => {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => store.set(k, v),
     });
-    meetGuard("a", zona, now);
-    meetGuard("b", null, now + 1000);
+    meetGuard("a", zona, false, now);
+    meetGuard("b", null, false, now + 1000);
     expect(Object.keys(getMet())).toEqual(["a", "b"]);
-    meetGuard("c", own, toldAt(now + 1000, guardRules) + 1);
+    meetGuard("c", own, false, toldAt(now + 1000, guardRules) + 1);
     expect(Object.keys(getMet())).toEqual(["c"]);
     store.set("atlas.guards", "not a memory");
     expect(getMet()).toEqual({});
+  });
+
+  it("tells once that somebody has changed the guard this player had put", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+    });
+    const [mine, seen, still] = [sight("Музей міста"), sight("Музей скла"), sight("Музей бурштину")];
+    meetGuard(mine.id, own, true, now);
+    meetGuard(seen.id, own, false, now);
+    meetGuard(still.id, own, true, now);
+    const later = new Map([mine, seen].map((s) => [s.id, zona as Guard | null])).set(still.id, own);
+    const lost = lostOf([mine, seen, still], later, "volnytsia");
+    expect(lost).toEqual([{ place: mine, guard: zona }]);
+    expect(lostOf([mine, seen, still], later, "volnytsia")).toEqual([]);
+    expect(lostOf([still], new Map([[still.id, null]]), "volnytsia")).toEqual([{ place: still, guard: null }]);
+  });
+
+  it("knows a sight that has been taken from one that has only been worn", () => {
+    expect(taken({ before: zona, after: own })).toBe(true);
+    expect(taken({ before: null, after: own })).toBe(true);
+    expect(taken({ before: own, after: { ...own, strength: 3 } })).toBe(true);
+    expect(taken({ before: zona, after: { ...zona, strength: 3 } })).toBe(false);
+    expect(taken({ before: zona, after: zona })).toBe(false);
+    expect(taken({ before: { ...zona, strength: 1 }, after: null })).toBe(false);
   });
 
   it("offers one thing to do, and only to whoever is there", () => {

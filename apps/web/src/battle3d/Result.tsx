@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { myName } from "../auth/session";
 import { rematchTo } from "../castle/invite";
+import { taken } from "../map/guards";
 import { sound } from "../sound/player";
 import { sceneOf, signOf } from "../ui/art";
 import { Letter } from "../ui/Letter";
@@ -328,9 +329,7 @@ interface Feat {
 function turnOf({ before, after }: NonNullable<FieldResult["guard"]>): string {
   if (!after) return "Варту знято: місце вільне";
   if (after.nation !== before?.nation) return `Варту змінено: тепер тут ${nations[after.nation]}`;
-  return after.strength > before.strength
-    ? `Варта міцніє: сила ${after.strength}`
-    : `Варта ослабла: сила ${after.strength}`;
+  return taken({ before, after }) ? `Варта міцніє: сила ${after.strength}` : `Варта ослабла: сила ${after.strength}`;
 }
 
 /** What is remembered from this battle, a line each. */

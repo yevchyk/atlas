@@ -36,7 +36,8 @@ import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { Gains } from "./Gains";
 import { GameMap } from "./GameMap";
-import { tallyOf } from "./guards";
+import { GuardSign } from "./GuardSign";
+import { guardRules, guardsAreKnown, guardsAreNew, type Lost, tallyOf } from "./guards";
 import { Homeward } from "./Homeward";
 import { HordeSign, useTonight, worried } from "./Horde";
 import { Joined } from "./Joined";
@@ -141,7 +142,19 @@ export function HomeMap({
       open: () => setSeal({ place, stamps }),
     });
   }, []);
-  const sights = useLandmarks(map, position, ready, onStamp, face.nation, reports);
+  const showSight = useRef<(place: Landmark) => void>(() => undefined);
+  /** A neighbour has been where the player had put a guard. */
+  const onLost = useCallback((lost: readonly Lost[]) => {
+    for (const { place, guard } of lost.slice(0, 2))
+      tell({
+        id: `guard.${place.id}`,
+        sign: guard ? <GuardSign guard={guard} size={34} /> : <SealSign kind={place.kind} own size={42} />,
+        say: place.name,
+        about: guard ? `${guardRules.names[guard.nation]} замість твоєї. Глянь` : "Твоєї варти тут уже немає",
+        open: () => showSight.current(place),
+      });
+  }, []);
+  const sights = useLandmarks(map, position, ready, onStamp, face.nation, reports, onLost);
   const housed = steps.view?.steps.some((s) => s.id === "castle" && s.done) ?? false;
   const tonight = useTonight(housed);
   const onKept = (kept: Player) => {
@@ -209,6 +222,24 @@ export function HomeMap({
 
   const home = useMemo(() => list.find((a) => a.kind === "castle" && a.mine) ?? null, [list]);
   const { setGoal } = sights;
+  showSight.current = setGoal;
+  // The first pennants somebody sees are explained once, after their first seal.
+  const { at: guards, heard } = sights.guards;
+  useEffect(() => {
+    if (!heard || sights.stamps.length === 0 || !guardsAreNew()) return;
+    const held = tallyOf(sights.list, guards, getPosition()).filter((h) => h.nation !== null);
+    const other = held.find((h) => h.nation !== face.nation) ?? held[0];
+    const guard = other && guards.get(other.nearest.id);
+    if (!guard) return;
+    guardsAreKnown();
+    tell({
+      id: "guards",
+      sign: <GuardSign guard={guard} size={34} />,
+      say: "Чиє це місто?",
+      about: "Вимпел каже, чия варта біля печатки. Торкни",
+      open: () => showSight.current(other.nearest),
+    });
+  }, [sights.list, sights.stamps, guards, heard, face.nation]);
   // Whoever comes back from a battle for a sight sees who stands there now.
   useEffect(() => {
     const place = ready && wish.sight && sights.list.find((l) => l.id === wish.sight);

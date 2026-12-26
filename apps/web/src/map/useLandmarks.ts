@@ -1,6 +1,7 @@
 import { distanceMeters, type LatLng, type PlayerNation } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Lost } from "./guards";
 import {
   getStamps,
   joined,
@@ -41,6 +42,7 @@ export function useLandmarks(
   side: PlayerNation | null,
   /** Grows with every report the server has taken. */
   reports: number,
+  onLost: (lost: readonly Lost[]) => void,
 ) {
   const [list, setList] = useState<readonly Landmark[]>([]);
   const [stamps, setStamps] = useState(getStamps);
@@ -61,7 +63,7 @@ export function useLandmarks(
     };
   }, [map]);
 
-  const guards = useGuards(list, ready ? side : null, reports);
+  const guards = useGuards(list, ready ? side : null, reports, onLost);
   const near = useMemo(() => (here ? reached(list, here, stamps) : []), [list, here, stamps]);
   useEffect(() => {
     if (!map) return;

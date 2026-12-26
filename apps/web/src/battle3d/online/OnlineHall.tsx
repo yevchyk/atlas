@@ -3,7 +3,7 @@ import type { FieldMap } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api";
 import { refreshWallet, useWallet } from "../../economy/wallet";
-import { meetGuard } from "../../map/guards";
+import { meetGuard, taken } from "../../map/guards";
 import { Alarm } from "../../ui/Alarm";
 import { hrefOf } from "../../ui/GameNav";
 import { tell } from "../../ui/news";
@@ -128,7 +128,7 @@ export function OnlineHall({
         setSeenTick(reply.id, over ? null : tick);
         const guard = game.result?.guard;
         if (over && guard && reply.sight) {
-          meetGuard(reply.sight, guard.after);
+          meetGuard(reply.sight, guard.after, taken(guard));
           wish.sight = reply.sight;
         }
         // Whoever has led a real battle to its end has nothing to learn in the first one.

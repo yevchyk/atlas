@@ -25,25 +25,65 @@ interface Met {
   guard: Guard | null;
   at: number;
 }
-const key = "atlas.guards";
+const [metKey, putKey, toldKey] = ["atlas.guards", "atlas.guards.put", "atlas.guards.told"];
 
-export function getMet(): Record<string, Met> {
+function read<T>(key: string): Record<string, T> {
   try {
     const known: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
-    return known && typeof known === "object" ? (known as Record<string, Met>) : {};
+    return known && typeof known === "object" ? (known as Record<string, T>) : {};
   } catch {
     return {};
   }
 }
-
-/** Remembers who stands at a sight until the news of the city say the same. */
-export function meetGuard(id: string, guard: Guard | null, now = Date.now()): void {
-  const fresh = Object.entries(getMet()).filter(([, met]) => now < toldAt(met.at, guardRules));
+function write(key: string, known: object): void {
   try {
-    localStorage.setItem(key, JSON.stringify({ ...Object.fromEntries(fresh), [id]: { guard, at: now } }));
+    localStorage.setItem(key, JSON.stringify(known));
   } catch {
     // A private window: the city tells of it a little later.
   }
+}
+
+export const getMet = () => read<Met>(metKey);
+
+/** Remembers who stands at a sight until the news of the city say the same. `put`: the player has put them there. */
+export function meetGuard(id: string, guard: Guard | null, put = false, now = Date.now()): void {
+  const fresh = Object.entries(getMet()).filter(([, met]) => now < toldAt(met.at, guardRules));
+  write(metKey, { ...Object.fromEntries(fresh), [id]: { guard, at: now } });
+  if (put) write(putKey, { ...read(putKey), [id]: now });
+}
+
+/** Pennants are explained to whoever sees them for the first time. */
+export const guardsAreNew = (): boolean => read<boolean>(toldKey).told !== true;
+export const guardsAreKnown = (): void => write(toldKey, { told: true });
+
+/** Whether a battle has put the player's side at a sight. */
+export const taken = ({ before, after }: { before: Guard | null; after: Guard | null }): boolean =>
+  after !== null && (before?.nation !== after.nation || after.strength > before.strength);
+
+export interface Lost {
+  place: Landmark;
+  guard: Guard | null;
+}
+
+/**
+ * Sights where the player has put a guard and where somebody else stands now. Each is told once: the server does not
+ * know whose guard it was, only this phone does.
+ */
+export function lostOf(
+  sights: readonly Landmark[],
+  guards: ReadonlyMap<string, Guard | null>,
+  own: PlayerNation,
+): Lost[] {
+  const put = read<number>(putKey);
+  const lost = sights.flatMap((place) => {
+    const guard = guards.get(place.id);
+    return put[place.id] !== undefined && guard !== undefined && guard?.nation !== own ? [{ place, guard }] : [];
+  });
+  if (lost.length > 0) {
+    const gone = new Set(lost.map((l) => l.place.id));
+    write(putKey, Object.fromEntries(Object.entries(put).filter(([id]) => !gone.has(id))));
+  }
+  return lost;
 }
 
 /** Who stands at each of the sights that have a guard: the eyes of the player come first, then the news, then the week. */

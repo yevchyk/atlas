@@ -9,6 +9,7 @@ import { troubleText } from "../ui/trouble";
 import { GuardSign } from "./GuardSign";
 import { type GuardAct, guardRules, guardWords } from "./guards";
 import type { Landmark } from "./landmarks";
+import type { Guards } from "./useGuards";
 import "./guard.css";
 
 const keys: Record<GuardAct, string> = { change: "Змінити", stand: "Поставити", raise: "Підсилити" };
@@ -20,7 +21,7 @@ interface Props {
   own: PlayerNation;
   /** The player is there: they see it with their own eyes and can do something about it. */
   near: boolean;
-  onMet: (id: string, guard: Guard | null) => void;
+  onMet: Guards["meet"];
 }
 
 /** Who stands guard at a sight, and the key to change it. */
@@ -53,7 +54,7 @@ export function GuardLine({ place, guard, own, near, onMet }: Props) {
       const { after, left: more } = await server.stand(id);
       sound.play("order", { rate: 0.7, volume: 0.7 });
       sound.shake(40);
-      onMet(id, after);
+      onMet(id, after, true);
       setLeft(more);
       setSaid(null);
       void refreshWallet();
