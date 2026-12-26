@@ -150,6 +150,8 @@ describe.skipIf(!hasTestDatabase)("big battles on the server", () => {
     const { campaign, scenarios } = loadFieldContent();
     // The seeds are random and the foe is a little stronger: at least 12 battles, more only while none is won.
     for (let i = 0; i < 12 || (wins === 0 && i < 40); i++) {
+      // Squads that have earned a name would take up all the places in the end.
+      await db.pool.query("DELETE FROM army_bands WHERE player_id = $1", [id]);
       await db.pool.query(
         "UPDATE army_players SET army = $2, cards = '[]', captain_out_until = NULL WHERE player_id = $1",
         [id, JSON.stringify({ kozak: 80, strilets: 72, vershnyk: 20 })],

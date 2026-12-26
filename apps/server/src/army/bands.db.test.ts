@@ -238,7 +238,8 @@ describe.skipIf(!hasTestDatabase)("squads with a name", () => {
     const { most } = loadFieldContent().veterans;
     for (let i = 0; i < most; i++) await band(id, { name: `Загін ${i}` });
     const battle = await start(id, [
-      { troop: "kozak", count: 40 },
+      // Nameless kozaks have filled up the squads with names.
+      { troop: "strilets", count: 36 },
       { troop: "vershnyk", count: 20 },
     ]);
     const done = await endAs(id, battle, (state) => {

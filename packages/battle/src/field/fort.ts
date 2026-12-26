@@ -1,6 +1,4 @@
 import {
-  type Army,
-  addToArmy,
   type BattleFormatId,
   type CastleSide,
   castleSides,
@@ -261,21 +259,6 @@ export function walledIn(
     }
   }
   return true;
-}
-
-/** Squads of the garrison who are really at home, and how many fighters that takes. */
-export function presentGarrison(garrison: OwnSquads, home: Army): { squads: OwnSquads; sent: Army } {
-  const left = { ...home };
-  const squads: OwnSquads = [];
-  let sent: Army = {};
-  for (const { troop, count } of garrison) {
-    const n = Math.min(count, left[troop] ?? 0);
-    if (n <= 0) continue;
-    left[troop] = (left[troop] ?? 0) - n;
-    squads.push({ troop, count: n });
-    sent = addToArmy(sent, { [troop]: n });
-  }
-  return { squads, sent };
 }
 
 /** What is wrong with a whole fort; null when it may be built. */

@@ -1,16 +1,32 @@
-import { forgedFighterSchema, idSchema, isCell, playerNationSchema } from "@atlas/shared";
+import { forgedFighterSchema, idSchema, isCell, type Places, playerNationSchema, type SlotSquad } from "@atlas/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { requireRole } from "../auth/roles";
 import type { Pool } from "../db/pool";
 import { ArmyError, armyStatusOf } from "./errors";
 import { listForged, retireForged, saveForged } from "./forge";
-import { breakUpBand, chooseNation, getArmy, meetWild, raiseOwnDwelling, takeFighters, wildAround } from "./service";
+import {
+  breakUpBand,
+  chooseNation,
+  getArmy,
+  meetWild,
+  placeSquads,
+  raiseOwnDwelling,
+  releaseSquad,
+  takeFighters,
+  wildAround,
+} from "./service";
 
 const params = z.object({ id: idSchema });
 const bandParams = z.object({ id: z.string().uuid() });
 const nationBody = z.object({ nation: playerNationSchema });
 const raiseBody = z.object({ level: z.number().int().min(1).max(10) });
+const squad = z
+  .object({ troop: idSchema, count: z.number().int().min(1).max(100_000), band: z.string().uuid().optional() })
+  .strict();
+const holder = z.string().min(1).max(64);
+const placesBody = z.object({ places: z.record(holder, z.array(squad).max(24)) });
+const releaseBody = squad.extend({ holder });
 const wildBody = z.object({
   cell: z.string().refine((c) => isCell(c), "not a cell"),
 });
@@ -31,6 +47,8 @@ const invalid = (message: string) => ({ error: "invalid_input", message });
  * PUT /army/nation {nation} — choose the nation; the first choice brings the starting army.
  * POST /army/dwellings/:id/raise {level} — build it (level 1) or raise it.
  * POST /army/dwellings/:id/take — fighters who have gathered there join my army.
+ * PUT /army/slots {places} — who stands with which hero and in the castle.
+ * POST /army/slots/release {holder, troop, count, band?} — a squad goes its own way, for good.
  * DELETE /army/bands/:id — a squad with a name breaks up, its fighters stay in the army.
  * GET /army/wild — who waits on the map around me. POST /army/wild {cell} — call them, standing there.
  * GET /fighters — fighters made in the forge: everybody sees them on the field.
@@ -70,6 +88,28 @@ export function registerArmyRoutes(app: FastifyInstance, pool: Pool): void {
     if (!path.success) return reply.code(400).send(invalid("Потрібна будівля."));
     try {
       return await takeFighters(pool, request.player.id, path.data.id);
+    } catch (error) {
+      return sendArmyError(reply, error);
+    }
+  });
+
+  app.put("/army/slots", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const body = placesBody.safeParse(request.body);
+    if (!body.success) return reply.code(400).send(invalid("Потрібно, хто де стоїть."));
+    try {
+      return await placeSquads(pool, request.player.id, body.data.places as Places);
+    } catch (error) {
+      return sendArmyError(reply, error);
+    }
+  });
+
+  app.post("/army/slots/release", async (request, reply) => {
+    if (!request.player) return reply.code(401).send(unauthorized);
+    const body = releaseBody.safeParse(request.body);
+    if (!body.success) return reply.code(400).send(invalid("Потрібен загін."));
+    try {
+      return await releaseSquad(pool, request.player.id, body.data as SlotSquad & { holder: string });
     } catch (error) {
       return sendArmyError(reply, error);
     }

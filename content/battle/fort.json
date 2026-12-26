@@ -21,7 +21,6 @@
   "refundShare": 50,
   "repairShare": 30,
   "garrison": {
-    "most": 8,
     "militia": {
       "volnytsia": ["kozak", "strilets", "kozak", "kharakternyk"],
       "kniazivstvo": ["druzhynnyk", "luchnytsia", "druzhynnyk", "polianytsia"],

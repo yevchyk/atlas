@@ -57,7 +57,7 @@ describe.skipIf(!hasTestDatabase)("guests in somebody's yard (needs TEST_DATABAS
       owner: "Соломія",
       nation: "volnytsia",
       mine: false,
-      levels: { "town-hall": 1, masonry: 1, kurin: 2 },
+      levels: { "town-hall": 1, masonry: 1, barracks: 1, kurin: 2 },
       places: [null, "hives", null, null, null, null],
       presents: [],
       greeted: false,

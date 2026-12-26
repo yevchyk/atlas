@@ -20,7 +20,7 @@ export async function rescuedAt(db: Pool | PoolClient, playerId: string, now: nu
 }
 
 /** Levels of the buildings that work now: finished ones count at once, damaged ones not until repaired. */
-async function workingLevels(db: Pool | PoolClient, playerId: string, now: number): Promise<BuildingLevels> {
+export async function workingLevels(db: Pool | PoolClient, playerId: string, now: number): Promise<BuildingLevels> {
   const castle = await db.query<{ id: string; damaged: string[] }>(
     "SELECT id, damaged FROM castles WHERE owner_id = $1",
     [playerId],

@@ -1,0 +1,12 @@
+{
+  "note": "Places for squads, as in Heroes V: every hero and the castle have so many, and one kind of fighter stands in each. The building below gives them by its level; the last level holds for all higher ones. `oneSquad` true: a place takes at most one full squad (`count` in troops.json); false: as many of a kind as come. First numbers; tune them here, never in code.",
+  "building": "barracks",
+  "oneSquad": true,
+  "levels": [
+    { "hero": 7, "castle": 7 },
+    { "hero": 8, "castle": 8 },
+    { "hero": 9, "castle": 9 },
+    { "hero": 10, "castle": 10 },
+    { "hero": 12, "castle": 12 }
+  ]
+}

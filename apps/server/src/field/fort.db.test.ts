@@ -16,6 +16,7 @@ import {
   type LatLng,
   type NoteView,
   type PublicCastleView,
+  type SlotSquad,
 } from "@atlas/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -110,10 +111,23 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
     (await who.call<{ fort: FortView }>("GET", "/field/fort")).body.fort;
   const planOf = (fort: FortView, more: Partial<FortPlan> = {}): FortPlan => ({
     pieces: fort.ready,
-    garrison: [],
     doctrine: "defensive",
     ...more,
   });
+
+  /** These stand in the places of the castle, the others go with the captain. */
+  const guard = async (who: Awaited<ReturnType<typeof lord>>, squads: SlotSquad[]) => {
+    const { army } = await getArmy(db.pool, who.id);
+    const captain = Object.entries(army).flatMap(([troop, count]) => {
+      const left = count - squads.reduce((n, s) => (s.troop === troop ? n + s.count : n), 0);
+      const full = loadFieldContent().troops[troop]?.count ?? 1;
+      return Array.from({ length: Math.ceil(left / full) }, (_, i) => ({
+        troop,
+        count: Math.min(full, left - i * full),
+      }));
+    });
+    return who.call("PUT", "/army/slots", { places: { castle: squads, captain } });
+  };
 
   /** Ends a battle as the test wants it: the engine has its own tests. */
   const end = async (by: string, battle: string, winner: "attacker" | "defender", fallen = 0) => {
@@ -212,8 +226,8 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
 
   it("besieges a castle: rams for the besieger, garrison and townsfolk for the owner", async () => {
     const owner = await lord();
-    const garrison = [{ troop: "kozak", count: 30 }];
-    await owner.call("PUT", "/field/fort", planOf(await fortOf(owner), { garrison, doctrine: "focus-strongest" }));
+    await owner.call("PUT", "/field/fort", planOf(await fortOf(owner), { doctrine: "focus-strongest" }));
+    await guard(owner, [{ troop: "kozak", count: 30 }]);
     const home = (await getArmy(db.pool, owner.id)).army;
     const enemy = await besieger(owner.at);
 
@@ -268,7 +282,8 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
 
   it("takes a castle: plunder, broken walls, a shield, and the garrison comes home", async () => {
     const owner = await lord();
-    await owner.call("PUT", "/field/fort", planOf(await fortOf(owner), { garrison: [{ troop: "kozak", count: 40 }] }));
+    await owner.call("PUT", "/field/fort", planOf(await fortOf(owner)));
+    await guard(owner, [{ troop: "kozak", count: 40 }]);
     const home = (await getArmy(db.pool, owner.id)).army.kozak ?? 0;
     const enemy = await besieger(owner.at);
     const start = await enemy.call<{ battle: FieldBattleReply }>("POST", `/field/castles/${owner.castle}`, { squads });
@@ -301,7 +316,8 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
 
   it("holds a castle: no plunder and no shield, but its fighters are free again", async () => {
     const owner = await lord();
-    await owner.call("PUT", "/field/fort", planOf(await fortOf(owner), { garrison: [{ troop: "kozak", count: 40 }] }));
+    await owner.call("PUT", "/field/fort", planOf(await fortOf(owner)));
+    await guard(owner, [{ troop: "kozak", count: 40 }]);
     const home = (await getArmy(db.pool, owner.id)).army;
     const enemy = await besieger(owner.at);
     const start = await enemy.call<{ battle: FieldBattleReply }>("POST", `/field/castles/${owner.castle}`, { squads });

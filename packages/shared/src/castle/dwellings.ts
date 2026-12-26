@@ -64,19 +64,25 @@ export function newDwelling(dwelling: TroopDwelling, now: number): DwellingState
   };
 }
 
-/** Takes everybody who is ready. The one who is still on the way does not start over. */
+/**
+ * Takes everybody who is ready, or as many as `room` lets in: the others go on waiting. The one who is still on the
+ * way does not start over.
+ */
 export function takeFromDwelling(
   dwelling: TroopDwelling,
   state: DwellingState,
   now: number,
+  room: (troop: string, ready: number) => number = (_, ready) => ready,
 ): { state: DwellingState; taken: Record<string, number> } {
   const since = { ...state.since };
   const taken: Record<string, number> = {};
   for (const stock of dwellingStock(dwelling, state, now)) {
-    if (stock.ready === 0) continue;
-    taken[stock.troop] = stock.ready;
+    const count = Math.min(stock.ready, Math.max(0, stock.ready === 0 ? 0 : room(stock.troop, stock.ready)));
+    if (count === 0) continue;
+    taken[stock.troop] = count;
+    const spent = (n: number) => Math.ceil((n * week) / stock.perWeek);
     since[stock.troop] =
-      stock.next === null ? now : (state.since[stock.troop] ?? now) + Math.ceil((stock.ready * week) / stock.perWeek);
+      stock.next === null ? now - spent(stock.ready - count) : (state.since[stock.troop] ?? now) + spent(count);
   }
   return { state: { ...state, since }, taken };
 }

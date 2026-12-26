@@ -89,6 +89,7 @@ export interface FortView extends Pick<CastleGround, "side" | "ways" | "fronts">
   pieces: FortPiece[];
   /** A sensible fort for this ground, for those who do not want to draw. */
   ready: FortPiece[];
+  /** Who stands in the places of the castle now. */
   garrison: OwnSquads;
   /** Named squads at home: they come to the walls by themselves when the night horde does. */
   bands: NamedSquads;
@@ -102,7 +103,6 @@ export interface FortView extends Pick<CastleGround, "side" | "ways" | "fronts">
 /** PUT /field/fort */
 export interface FortPlan {
   pieces: FortPiece[];
-  garrison: OwnSquads;
   doctrine: StrategyId;
 }
 

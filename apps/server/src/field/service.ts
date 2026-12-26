@@ -446,7 +446,7 @@ async function endSiege(client: PoolClient, row: FieldBattleRow, context: FieldC
   const { home, lost } = comeHome(row.owner_sent ?? {}, alive(own, context), returnShare, context.troops);
   if (Object.keys(home).length > 0) {
     const { army } = await lockArmy(client, row.owner_id);
-    await saveArmy(client, row.owner_id, addToArmy(army, home));
+    await saveArmy(client, row.owner_id, addToArmy(army, home), { ended: row.id });
   }
   const standing = row.state.structures.map((t) => t.hp > 0 && !t.spent);
   await breakFort(client, castleId, standing);
@@ -474,7 +474,8 @@ async function endFriendly(
   await dismissLeader(client, row, result, xp);
   await addPlayerXp(client, row.player_id, xp);
   const inBands = await releaseBands(client, row.player_id, row.id);
-  await saveArmy(client, row.player_id, addToArmy(player.army, takeFromArmy(row.sent, inBands) ?? {}));
+  const home = addToArmy(player.army, takeFromArmy(row.sent, inBands) ?? {});
+  await saveArmy(client, row.player_id, home, { ended: row.id });
   if (Object.values(loot).some((n) => n > 0)) {
     await changeWalletInTransaction(client, row.player_id, loot, {
       reason: "battle_loot",
@@ -669,7 +670,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
       ]);
     }
   }
-  await saveArmy(client, row.player_id, addToArmy(player.army, back));
+  await saveArmy(client, row.player_id, addToArmy(player.army, back), { ended: row.id });
 }
 
 // ---------------------------------------------------------------------------------------------------

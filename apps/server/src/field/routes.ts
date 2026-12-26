@@ -32,7 +32,6 @@ import type { TileSource } from "./tiles";
 const whole = z.number().int().min(-1_000_000).max(1_000_000);
 const point = z.object({ x: whole, y: whole }).strict();
 
-const ownSquads = z.array(z.object({ troop: idSchema, count: z.number().int().min(1).max(1000) }).strict()).max(12);
 const sentSquads = z
   .array(
     z
@@ -59,7 +58,6 @@ const siegeSchema = attackSchema.extend({ side: z.enum(castleSides).optional() }
 const fortSchema = z
   .object({
     pieces: z.array(fortPieceSchema.omit({ broken: true })).max(200),
-    garrison: ownSquads,
     doctrine: z.enum(strategyIds),
   })
   .strict();

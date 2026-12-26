@@ -7,7 +7,6 @@ import {
   type NightView,
   nightScenario,
   playAlone,
-  presentGarrison,
   rehearsalSeed,
   strengthLeft,
 } from "@atlas/battle/field";
@@ -99,12 +98,8 @@ async function scenarioFor(
 ) {
   const { fort, night: rules } = loadFieldContent();
   const hold = await holdOf(pool, tiles, castle, log);
-  const { rows } = await pool.query<{ army: Army }>("SELECT army FROM army_players WHERE player_id = $1", [
-    castle.owner_id,
-  ]);
-  const { squads } = presentGarrison(hold.fort.garrison, rows[0]?.army ?? {});
   const stronghold = {
-    ...(await strongholdOf(pool, hold, { ...hold.fort, garrison: squads })),
+    ...(await strongholdOf(pool, hold, hold.fort)),
     bands: await bandsAtHome(pool, castle.owner_id),
   };
   const crowd = crowdOf(night, wave, rules, context.troops);

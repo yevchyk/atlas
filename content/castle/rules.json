@@ -8,11 +8,11 @@
   "sites": { "offered": 5, "apartMeters": 220 },
   "publicResolution": 8,
   "presence": { "maxLocationAgeMinutes": 5, "placeMaxCellSteps": 0 },
-  "startingBuildings": { "town-hall": 1, "masonry": 1 },
+  "startingBuildings": { "town-hall": 1, "masonry": 1, "barracks": 1 },
   "construction": {
     "parallel": 1,
     "cancelRefundShare": 0.5,
-    "helpers": { "levels": 5, "minutes": 1 },
+    "helpers": { "levels": 6, "minutes": 1 },
     "requiresPresence": false,
     "presenceMaxCellSteps": 2
   },
@@ -51,7 +51,7 @@
     "defenderStrategy": "defensive",
     "consequences": {
       "damagedBuildings": 2,
-      "neverDamaged": ["town-hall", "storage", "masonry"],
+      "neverDamaged": ["town-hall", "storage", "masonry", "barracks"],
       "repairShare": 0.3,
       "debuffHours": 36,
       "debuffShare": 0.5,

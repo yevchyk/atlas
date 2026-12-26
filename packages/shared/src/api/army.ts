@@ -1,5 +1,6 @@
 import type { Army, NextBattle } from "../army/army";
 import type { Bestiary } from "../army/bestiary";
+import type { SlotSquad } from "../army/slots";
 import type { Band } from "../army/veterans";
 import type { DwellingStock } from "../castle/dwellings";
 import type { SpellId } from "../content/field";
@@ -60,6 +61,16 @@ export interface FallenBand {
   at: string;
 }
 
+/** The places of a hero or of the castle. */
+export interface HolderView {
+  /** Id of a leader, or `castle`. */
+  id: string;
+  most: number;
+  here: SlotSquad[];
+  /** At a battle now; their places wait for them. */
+  away: SlotSquad[];
+}
+
 /** GET /army */
 export interface ArmyView {
   now: string;
@@ -74,6 +85,10 @@ export interface ArmyView {
   /** Who can lead a big battle, the nation's captain first. */
   leaders: LeaderView[];
   bands: BandView[];
+  /** Who stands where: heroes first, the castle last. */
+  holders: HolderView[];
+  /** Those who have found no place. */
+  gate: SlotSquad[];
   fallen: FallenBand[];
   /** Whom the player has met, by troop. */
   bestiary: Bestiary;

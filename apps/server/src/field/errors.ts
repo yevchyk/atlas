@@ -12,6 +12,7 @@ export class FieldError extends Error {
       | "too_many_battles"
       | "leader_busy"
       | "band_away"
+      | "not_with_hero"
       | "location_required"
       | "too_far"
       | "already_cleared"
@@ -48,6 +49,7 @@ export const fieldStatusOf: Record<FieldError["code"], number> = {
   too_many_battles: 409,
   leader_busy: 409,
   band_away: 409,
+  not_with_hero: 409,
   location_required: 409,
   too_far: 409,
   already_cleared: 409,

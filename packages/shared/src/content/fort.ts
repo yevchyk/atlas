@@ -46,8 +46,6 @@ export const fortRulesSchema = z
     repairShare: percent,
     garrison: z
       .object({
-        /** Squads of the owner's own that may stay in the castle. */
-        most: whole.min(1).max(12),
         /** Townsfolk who take up arms: they cost nothing and belong to nobody's army. By town-hall level. */
         militia: z.record(playerNationSchema, z.array(idSchema).min(1)),
         militiaSquads: z.array(whole).min(1),

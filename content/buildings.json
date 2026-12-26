@@ -43,6 +43,26 @@
     ]
   },
   {
+    "id": "barracks",
+    "name": "Казарма",
+    "description": "Місця для загонів: стільки їх веде кожен герой і стільки ж тримає замок. Вищий рівень додає місць усім.",
+    "levels": [
+      { "cost": {}, "minutes": 0 },
+      { "cost": { "gold": 1500, "wood": 15, "ore": 10 }, "minutes": 90, "requires": { "town-hall": 2 } },
+      { "cost": { "gold": 3500, "wood": 25, "ore": 20, "crystal": 2 }, "minutes": 300, "requires": { "town-hall": 3 } },
+      {
+        "cost": { "gold": 7000, "wood": 35, "ore": 35, "crystal": 5 },
+        "minutes": 480,
+        "requires": { "town-hall": 3, "infirmary": 2 }
+      },
+      {
+        "cost": { "gold": 12000, "wood": 50, "ore": 50, "crystal": 8, "gems": 5 },
+        "minutes": 720,
+        "requires": { "town-hall": 3, "masonry": 3 }
+      }
+    ]
+  },
+  {
     "id": "storage",
     "name": "Сховище",
     "description": "Скільки доходу замок тримає, поки ти його не забрав: без сховища — 2000 золота.",

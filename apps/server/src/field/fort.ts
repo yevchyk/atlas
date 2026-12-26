@@ -36,6 +36,7 @@ import {
 } from "@atlas/shared";
 import { bandsAtHome } from "../army/bands";
 import { gameSources } from "../army/forge";
+import { castleSquads } from "../army/service";
 import { castleLevels, isBesieged } from "../battles/service";
 import { yardMetres } from "../castle/yard";
 import { gameNow } from "../clock";
@@ -58,7 +59,6 @@ interface FortRow {
   castle_id: string;
   place_id: string;
   pieces: FortPiece[];
-  garrison: OwnSquads;
   doctrine: StrategyId;
   keep: Geo | null;
 }
@@ -71,7 +71,8 @@ export interface Hold extends CastleGround {
   townHall: number;
   /** Level of the building that gives the yard. */
   masonry: number;
-  fort: Pick<FortRow, "pieces" | "garrison" | "doctrine">;
+  /** What is drawn, and who stands in the castle to defend it. */
+  fort: Pick<FortRow, "pieces" | "doctrine"> & { garrison: OwnSquads };
 }
 
 export async function findCastle(
@@ -175,7 +176,7 @@ export async function holdOf(
     grid: prepareField(scenarioMap(place.map, ground)),
     townHall: levels["town-hall"] ?? 1,
     masonry: levels[loadFieldContent().fort.building] ?? 1,
-    fort,
+    fort: { ...fort, garrison: await castleSquads(pool, castle.owner_id) },
   };
 }
 
@@ -261,7 +262,7 @@ export async function getFort(
 async function changeFort(
   pool: Pool,
   hold: Hold,
-  change: (client: PoolClient, fort: FortRow) => Promise<Pick<FortRow, "pieces" | "garrison" | "doctrine">>,
+  change: (client: PoolClient, fort: FortRow) => Promise<Pick<FortRow, "pieces" | "doctrine">>,
 ): Promise<void> {
   await withTransaction(pool, async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`siege:${hold.row.id}`]);
@@ -269,10 +270,11 @@ async function changeFort(
       throw new FieldError("besieged", "Замок в облозі: будівничі ховаються в льоху.");
     }
     const next = await change(client, await lockFort(client, hold.row, hold.place.id));
-    await client.query(
-      "UPDATE castle_forts SET pieces = $2, garrison = $3, doctrine = $4, updated_at = now() WHERE castle_id = $1",
-      [hold.row.id, JSON.stringify(next.pieces), JSON.stringify(next.garrison), next.doctrine],
-    );
+    await client.query("UPDATE castle_forts SET pieces = $2, doctrine = $3, updated_at = now() WHERE castle_id = $1", [
+      hold.row.id,
+      JSON.stringify(next.pieces),
+      next.doctrine,
+    ]);
   });
 }
 
@@ -281,17 +283,10 @@ export async function saveFort(pool: Pool, tiles: TileSource, playerId: string, 
   const hold = await ownHold(pool, tiles, playerId);
   const wrong = fortProblem(hold.grid, plan.pieces, hold.castle, rules, hold.masonry);
   if (wrong) throw new FieldError("bad_fort", fortProblemWords[wrong.problem]);
-  const { troops } = await gameSources(pool);
-  if (plan.garrison.length > rules.garrison.most) {
-    throw new FieldError("bad_squad", `У замку не більше ${rules.garrison.most} загонів.`);
-  }
-  for (const { troop, count } of plan.garrison) {
-    if (count > (troops[troop]?.count ?? 0)) throw new FieldError("bad_squad", "Такого загону не буває.");
-  }
   await changeFort(pool, hold, async (client, fort) => {
     const { pieces, pay: bill } = redrawFort(fort.pieces, plan.pieces, rules);
     await pay(client, playerId, bill, "building");
-    return { pieces, garrison: plan.garrison, doctrine: plan.doctrine };
+    return { pieces, doctrine: plan.doctrine };
   });
   return getFort(pool, tiles, playerId);
 }

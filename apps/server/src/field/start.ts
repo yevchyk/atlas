@@ -13,7 +13,6 @@ import {
   mayCome,
   type OwnSquads,
   otherSide,
-  presentGarrison,
   type SentSquads,
   type SiegeAttack,
   type SquadHero,
@@ -22,8 +21,10 @@ import {
 } from "@atlas/battle/field";
 import {
   type Army,
+  addToArmy,
   boldLoot,
   boldWorth,
+  CASTLE,
   cellCenter,
   createRng,
   enemyOfWorth,
@@ -36,6 +37,7 @@ import {
   nextBattle,
   type PlayerNation,
   type SquadBand,
+  sendOff,
   stakeOf,
   type Terrain,
   takeFromArmy,
@@ -44,8 +46,8 @@ import {
 import { takeBands } from "../army/bands";
 import { ArmyError } from "../army/errors";
 import { gameSources } from "../army/forge";
-import { takeLeader } from "../army/leaders";
-import { type ArmyRow, battlesFought, lockArmy, saveArmy } from "../army/service";
+import { CAPTAIN, listLeaders, takeLeader } from "../army/leaders";
+import { type ArmyRow, battlesFought, castleSquads, lockArmy, saveArmy, standing } from "../army/service";
 import { loadBattleConfig } from "../battles/config";
 import { previewSiege, siegeMessages } from "../battles/service";
 import { gameNow } from "../clock";
@@ -197,16 +199,28 @@ export async function launch(
         if (error instanceof ArmyError) throw new FieldError("no_nation", error.message);
         throw error;
       }
+      const { holdings, muster } = await standing(client, own);
       const named = await takeBands(client, playerId, id, plan.own.squads);
       if (!named) throw new FieldError("band_away", "Цей загін уже не вдома. Подивись, хто лишився.");
       // Whoever is in a band comes with it, the others come out of the nameless army.
       const left = takeFromArmy(own.army, takeFromArmy(sent, named.fighters) ?? {});
       if (!left) throw new FieldError("not_enough_fighters", "Удома немає стільки бійців.");
-      await saveArmy(client, playerId, left);
       leader = await takeLeader(client, playerId, id, plan.own.leader);
       if (!leader && plan.own.leader !== undefined) {
         throw new FieldError("leader_busy", "Цей герой зараз не може вести битву.");
       }
+      const most = muster.most[leader?.id ?? CAPTAIN] ?? MOST_SQUADS;
+      if (plan.own.squads.length > most) {
+        throw new FieldError("bad_squad", `${leader?.name ?? "Військо"}: місця лише для ${most} загонів.`);
+      }
+      // Whoever is recovering lends their squads. If nobody was named, it does not matter whose the squads are.
+      const resting = (await listLeaders(client, playerId)).filter((l) => l.outUntil !== null).map((l) => l.id);
+      const lenders = plan.own.leader === undefined ? Object.keys(holdings) : [CASTLE, ...resting];
+      const slots = sendOff(holdings, { leader: leader?.id ?? null, battle: id, lenders }, plan.own.squads);
+      if (!slots) {
+        throw new FieldError("not_with_hero", "Хтось із них з іншим героєм або за брамою. Спершу переклади загони.");
+      }
+      await saveArmy(client, playerId, left, { slots, begun: id });
       scenario = withOwnArmy(scenario, plan.own.squads, named.bands, leader, context.troops, plan.made);
       if (plan.kind !== "duel") scenario = underFlag(scenario, nationNames[own.nation]);
     }
@@ -527,19 +541,24 @@ export async function besiegeCastle(
         Object.fromEntries(Object.entries(cost).map(([resource, n]) => [resource, -(n ?? 0)])),
         { reason: "siege", ref: `field:${battleId}`, idempotencyKey: `siege:${battleId}` },
       );
-      const { rows } = await client.query<Hold["fort"]>(
-        "SELECT pieces, garrison, doctrine FROM castle_forts WHERE castle_id = $1 FOR UPDATE",
+      const { rows } = await client.query<Pick<Hold["fort"], "pieces" | "doctrine">>(
+        "SELECT pieces, doctrine FROM castle_forts WHERE castle_id = $1 FOR UPDATE",
         [castle.id],
       );
       const fort = rows[0] ?? hold.fort;
-      const home = await client.query<{ army: Army }>("SELECT army FROM army_players WHERE player_id = $1", [
-        castle.owner_id,
-      ]);
-      const army = home.rows[0]?.army ?? {};
-      const { squads, sent } = presentGarrison(fort.garrison, army);
-      if (Object.keys(sent).length > 0) await saveArmy(client, castle.owner_id, takeFromArmy(army, sent) ?? army);
+      const garrison = await castleSquads(client, castle.owner_id);
+      const sent = garrison.reduce<Army>((all, { troop, count }) => addToArmy(all, { [troop]: count }), {});
+      if (garrison.length > 0) {
+        const owner = await lockArmy(client, castle.owner_id);
+        const { holdings } = await standing(client, owner);
+        const slots = sendOff(holdings, { leader: CASTLE, battle: battleId }, garrison) ?? holdings;
+        await saveArmy(client, castle.owner_id, takeFromArmy(owner.army, sent) ?? owner.army, {
+          slots,
+          begun: battleId,
+        });
+      }
       await saveNote(client, castle.owner_id, battleId, alarm);
-      return { scenario: await scenario(client, { ...fort, garrison: squads }), owner: { id: castle.owner_id, sent } };
+      return { scenario: await scenario(client, { ...fort, garrison }), owner: { id: castle.owner_id, sent } };
     },
   });
   carryNote(castle.owner_id, { ...alarm, ref: row.id });
