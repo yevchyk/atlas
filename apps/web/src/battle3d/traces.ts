@@ -84,6 +84,8 @@ export class Traces {
   private young = new Map<number, { age: number; strength: number }>();
   private still: number;
   private next = 0;
+  /** Fallen leaves and litter are painted for an eye high over the field: next to a man they are as large as a dog. */
+  private far = { value: 1 };
 
   constructor(map: FieldMap, grid: FieldGrid, plain: boolean) {
     const old = before(map, grid, plain ? 90 : 190);
@@ -104,13 +106,17 @@ export class Traces {
       polygonOffsetUnits: -2,
     });
     material.onBeforeCompile = (shader) => {
+      shader.uniforms.uFar = this.far;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute vec2 aLook; varying float vStrength;")
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute vec2 aLook; varying float vStrength; uniform float uFar;",
+        )
         .replace(
           "#include <uv_vertex>",
           `#include <uv_vertex>
           vMapUv = (vec2(mod(aLook.x, 4.0), 1.0 - floor(aLook.x / 4.0)) + uv) / vec2(4.0, 2.0);
-          vStrength = aLook.y;`,
+          vStrength = aLook.y * (aLook.x > 5.5 ? uFar : 1.0);`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying float vStrength;")
@@ -140,6 +146,11 @@ export class Traces {
     this.young.set(i, { age: 0, strength });
     this.mesh.count = Math.min(this.still + fresh, Math.max(this.mesh.count, i + 1));
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The eye comes down among people, or goes up again. */
+  near(yes: boolean): void {
+    this.far.value = yes ? 0 : 1;
   }
 
   update(dt: number): void {

@@ -1,4 +1,4 @@
-/** A picture to send to friends: a painting, a name and what was done. Drawn on the device; it never tells where. */
+/** A picture to send to friends: a painting, a name and what was done. Drawn on the device. */
 export interface Postcard {
   art: string;
   /** What is cut away when the painting is taller than the card: 0 keeps its top, 1 its bottom. */
@@ -9,6 +9,11 @@ export interface Postcard {
   lines: readonly string[];
   /** Round faces in a row over the words. */
   faces?: readonly string[];
+  /**
+   * Whose map a famous place in the picture was built from. Only such a card tells where it was: of all other places
+   * it says nothing.
+   */
+  credit?: string;
 }
 
 export const size = { width: 1080, height: 1350 } as const;
@@ -89,7 +94,8 @@ export async function paint(card: Postcard): Promise<Blob> {
     g.font = title(large);
     said = card.says ? even(`«${card.says}»`, inner, (t) => g.measureText(t).width) : [];
   } while (large > 52 && said.length * large > 232);
-  const base = height - EDGE * 2 - 58;
+  const foot = height - EDGE * 2 + 4 - (card.credit ? 24 : 0);
+  const base = foot - 62;
   const words = base - lines.length * 58;
   const name = words - 30;
   const speech = name - px - (said.length > 0 ? 22 : 0);
@@ -122,7 +128,12 @@ export async function paint(card: Postcard): Promise<Blob> {
   for (const [i, line] of lines.entries()) g.fillText(line, middle, words + 58 * (i + 0.72));
   g.font = title(42);
   g.fillStyle = "#eac17f";
-  g.fillText("Атлас", middle, height - EDGE * 2 + 4);
+  g.fillText("Атлас", middle, foot);
+  if (card.credit) {
+    g.font = `500 24px ${sans}`;
+    g.fillStyle = "rgb(255 243 220 / 0.62)";
+    g.fillText(`Мапа: ${card.credit}`, middle, height - EDGE - 4, inner);
+  }
   g.shadowColor = "transparent";
 
   const step = FACE + 26;

@@ -13,7 +13,7 @@ import { rematchTo } from "../castle/invite";
 import { sound } from "../sound/player";
 import { sceneOf, signOf } from "../ui/art";
 import { Letter } from "../ui/Letter";
-import type { Postcard } from "../ui/postcard";
+import { size as cardSize, type Postcard } from "../ui/postcard";
 import { ResourceIcon } from "../ui/Resource";
 import { many, word } from "../ui/words";
 import { Details } from "./Details";
@@ -49,6 +49,8 @@ export function Result(p: {
   gift?: Gift | null;
   /** The garrison has fought by itself. */
   watching: boolean;
+  /** A place everybody knows, and a photograph of the winners there. Fields around a player have neither. */
+  place?: Landmark | undefined;
   /** The one thing to do now. */
   on: Way;
   /** Another way out, by a painted sign. */
@@ -56,7 +58,7 @@ export function Result(p: {
 }) {
   const { view, side, roster, spoils } = p;
   const [open, setOpen] = useState(false);
-  const [letter, setLetter] = useState(false);
+  const [letter, setLetter] = useState<Postcard | null>(null);
   /** The page of the journal is turned: the grimmest of the new beasts has it, the others get a line. The server may tell a moment later. */
   const [turned, setTurned] = useState(false);
   const might = (id: string) => (roster.troops[id] ? troopWorth(roster.troops[id], 1) : 0);
@@ -91,7 +93,7 @@ export function Result(p: {
             type="button"
             className="fb-round fb-send"
             aria-label="Листівка для друзів"
-            onClick={() => setLetter(true)}
+            onClick={() => setLetter(cardOf(p))}
           >
             <Icon name="letter" size={26} />
           </button>
@@ -137,9 +139,9 @@ export function Result(p: {
       {open && <Details {...p} onClose={() => setOpen(false)} />}
       {letter && (
         <Letter
-          card={cardOf(p)}
+          card={letter}
           words={duel?.home ? rematchTo(duel.home, duel, window.location) : undefined}
-          onClose={() => setLetter(false)}
+          onClose={() => setLetter(null)}
         />
       )}
       {beast && (
@@ -177,8 +179,24 @@ function arePeople(view: FieldView, side: FieldSide, roster: Roster): boolean {
   return people.length * 2 > foes.length;
 }
 
-/** What friends will see: whose joy it is, how many stood against how many, those who fought best. Never the name of the place. */
-function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; spoils: FieldResult | null }): Postcard {
+/** Where a battle was, for a place that is no secret, and whose map it was built from. */
+export interface Landmark {
+  name: string;
+  credit: string;
+  photo: (width: number, height: number) => HTMLCanvasElement | null;
+}
+
+/**
+ * What friends will see: whose joy it is, how many stood against how many, those who fought best. The place is named
+ * and shown only when everybody knows it: then the winners stand there themselves, in place of a painting.
+ */
+function cardOf(p: {
+  view: FieldView;
+  side: FieldSide;
+  roster: Roster;
+  spoils: FieldResult | null;
+  place?: Landmark | undefined;
+}): Postcard {
   const { view, side, roster, spoils } = p;
   const best = bestOf(view, side);
   const own = view.squads.filter((s) => s.side === side);
@@ -187,16 +205,19 @@ function cardOf(p: { view: FieldView; side: FieldSide; roster: Roster; spoils: F
   // A postcard for friends counts those who stand, not those who fell.
   const lost = spoils ? sum(spoils.lost) : down;
   const [who, star, duel] = [myName(), best[0], spoils?.duel];
+  const photo = p.place?.photo(cardSize.width, cardSize.height);
   return {
-    art: sceneOf(`victory-${nationOf(view, side, roster)}`) ?? "",
+    art: photo?.toDataURL("image/jpeg", 0.92) ?? sceneOf(`victory-${nationOf(view, side, roster)}`) ?? "",
     title: duel ? "Герць за нами" : "Перемога",
     lines: [
+      ...(photo && p.place ? [`${p.place.name}.`] : []),
       `${who ? `${who}: ` : ""}${many(sent(own, roster), ["боєць", "бійці", "бійців"])} проти ${sent(foes, roster)}.`,
       duel
         ? `Рахунок: ${who ?? "ми"} ${duel.own}, ${duel.rival} ${duel.foe}.`
         : `${lost > 0 ? `Вистояло ${sent(own, roster) - down}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
     ],
-    faces: [...new Set(best.flatMap((s) => roster.portraits[s.troop] ?? []))].slice(0, 5),
+    ...(photo && p.place ? { credit: p.place.credit } : {}),
+    faces: photo ? [] : [...new Set(best.flatMap((s) => roster.portraits[s.troop] ?? []))].slice(0, 5),
   };
 }
 

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { type Postcard, paint, size } from "./postcard";
 import { Sheet } from "./Sheet";
 
-const toldKey = "atlas.letter.told";
-/** That a card keeps the place to itself is said with the first one; later it only takes the eye from the picture. */
-function firstCard(): boolean {
+/**
+ * What a card tells of places is said with the first one of its kind; later it only takes the eye from the picture.
+ */
+function firstCard(known: boolean): boolean {
+  const key = known ? "atlas.letter.told.known" : "atlas.letter.told";
   try {
-    if (localStorage.getItem(toldKey)) return false;
-    localStorage.setItem(toldKey, "1");
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, "1");
   } catch {
     // A private window is told every time.
   }
@@ -33,9 +35,10 @@ export function Letter(p: { card: Postcard; words?: string | undefined; onClose:
   const what = useRef(card).current;
   const [first, setFirst] = useState(false);
   const [said, setSaid] = useState<keyof typeof says | null>(null);
+  const known = what.credit !== undefined;
   useEffect(() => {
-    if (firstCard()) setFirst(true);
-  }, []);
+    if (firstCard(known)) setFirst(true);
+  }, [known]);
   const [made, setMade] = useState<{ file: File; url: string } | "failed" | null>(null);
   useEffect(() => {
     let gone = false;
@@ -130,7 +133,11 @@ export function Letter(p: { card: Postcard; words?: string | undefined; onClose:
       ) : words ? (
         <p className="ui-letter-say">Разом піде посилання у твій двір. Де стоїть замок, воно не каже.</p>
       ) : (
-        first && <p className="ui-letter-say">Де це було, листівка не каже.</p>
+        first && (
+          <p className="ui-letter-say">
+            {known ? "Це місце знають усі. Де твій замок, листівка не каже." : "Де це було, листівка не каже."}
+          </p>
+        )
       )}
     </Sheet>
   );

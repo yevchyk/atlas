@@ -1,5 +1,6 @@
 import {
   cellAt,
+  cellSize,
   type FieldEvent,
   type FieldGrid,
   type FieldSide,
@@ -8,16 +9,18 @@ import {
   ground,
   solid,
 } from "@atlas/battle/field";
-import type { FieldMap, ModelRecipe, Troop } from "@atlas/shared";
+import { createRng, type FieldMap, type ModelRecipe, type Troop } from "@atlas/shared";
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from "three";
 import { Armies, type Body } from "./armies";
 import { FieldCamera, type TapInfo } from "./camera";
+import type { Cutaway } from "./cutaway";
 import { Footing } from "./footing";
 import { Fort } from "./fort";
 import { edgeOf } from "./frame";
 import { createGround, type Ground } from "./ground";
+import { flagFor, type Grounds, groupEye, placeOf, rowsOf, settingFor, sharesOf } from "./group";
 import { createKeep, type Keep } from "./keep";
-import { daySky, type FieldSky } from "./light";
+import { daySky, type FieldSky, mood } from "./light";
 import { Frame, Standards, type Way, Ways } from "./marks";
 import { NightFires, nightSky, nightWindows } from "./night";
 import { BattleNoise } from "./noise";
@@ -94,6 +97,7 @@ export class FieldScene {
   private town: Town | null = null;
   private keep: Keep | null = null;
   private trees: Trees | null = null;
+  private woods: ReadonlyArray<{ x: number; z: number; scale: number }> = [];
   private scatter: Scatter | null = null;
   private fort = new Fort();
   private puffs: Puffs;
@@ -206,7 +210,9 @@ export class FieldScene {
         walls.every((w) => Math.hypot(x - w.a.x, y - w.a.y) > 700)
       );
     };
-    this.trees = await createTrees(treePlaces(map, free, plain ? 0.62 : 1));
+    const woods = treePlaces(map, free, plain ? 0.62 : 1);
+    this.woods = woods;
+    this.trees = await createTrees(woods);
     this.scene.add(this.trees.group);
     this.scatter = createScatter(map, grid, plain ? 5200 : 11000);
     this.traces = new Traces(map, grid, plain);
@@ -388,10 +394,15 @@ export class FieldScene {
     }
   }
 
+  /** Everything that can be opened before the eye. */
+  private walls(): Cutaway[] {
+    return [this.town, this.keep].flatMap((x) => (x ? [x.cutaway] : [])).concat(...this.fort.cutaways());
+  }
+
   /** Opens houses and crowns between the camera and the squads. */
   private lookThrough(dt: number): void {
     const eye = this.camera.camera.position;
-    const walls = [this.town, this.keep].flatMap((x) => (x ? [x.cutaway] : [])).concat(...this.fort.cutaways());
+    const walls = this.walls();
     this.peek -= dt;
     if (this.peek <= 0 || dt === 0) {
       this.peek = 0.1;
@@ -515,6 +526,103 @@ export class FieldScene {
       .filter((b) => b.side === this.o.side && b.count > 0 && !b.gone)
       .map((b) => Math.hypot(b.x - foe.x, b.z - foe.z));
     return { id: foe.id, metres: Math.round(Math.min(...gaps, 9990) / 10) * 10, ...sign };
+  }
+
+  /**
+   * The winners stand together for a photograph, the city behind them. `null` where there is nobody left or no room
+   * for it. The battle on the screen is as it was afterwards.
+   */
+  photo(width: number, height: number): HTMLCanvasElement | null {
+    const guests = this.armies.guests(this.o.side, sharesOf);
+    const best = [...guests].sort((a, b) => b.body.squad.kills - a.body.squad.kills)[0]?.body;
+    const at = best && settingFor(this.grounds(), best, mood.sunFrom);
+    if (!best || !at) return null;
+    const rng = createRng(guests.length * 31 + best.squad.kills);
+    const chance = () => rng.next();
+    const stands = rowsOf(guests);
+    this.armies.pose(
+      guests.map((g, i) => ({
+        ...g,
+        ...placeOf(at, stands[i] as (typeof stands)[number]),
+        y: stands[i]?.up ?? 0,
+        // Everybody looks at the eye, nobody exactly.
+        yaw: at.turn + (chance() - 0.5) * 0.35,
+        clip: g.leads || chance() < 0.6 ? "cheer" : "idle",
+        time: chance() * 1.2,
+      })),
+    );
+    const eye = groupEye(at, width, height);
+    const flag = this.armies.flagOf(best);
+    const mast = flagFor(guests, stands);
+    const pole = placeOf(at, mast);
+    this.standards.begin(this.clock);
+    this.standards.show("photo", pole.x, 0, pole.z, at.turn + mast.turn, flag.cloth, flag.edge, 1.25);
+    // Signs of a battle, smoke and houses that were opened for the player are not on it.
+    const hidden = [
+      this.ways.mesh,
+      this.zoneFrame.mesh,
+      this.puffs.mesh,
+      this.shots.mesh,
+      ...this.frames.map((f) => f.mesh),
+    ];
+    const seen = hidden.map((m) => m.visible);
+    for (const m of hidden) m.visible = false;
+    for (const w of this.walls()) {
+      w.look(eye.position, []);
+      w.update(Number.POSITIVE_INFINITY);
+    }
+    for (const s of seeThrough.spots.value) s.w = 0;
+    this.traces?.near(true);
+    this.sky.follow(eye.position, this.clock);
+
+    const picture = document.createElement("canvas");
+    [picture.width, picture.height] = [width, height];
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.renderer.render(this.scene, eye);
+    picture.getContext("2d")?.drawImage(this.renderer.domElement, 0, 0);
+
+    this.traces?.near(false);
+    hidden.forEach((m, i) => {
+      m.visible = seen[i] as boolean;
+    });
+    this.renderer.setPixelRatio(this.sharpness);
+    this.renderer.setSize(this.width, this.height, false);
+    this.frame(0, 0);
+    return picture;
+  }
+
+  /** The field as a photographer walks over it. */
+  private grounds(): Grounds {
+    const { map, grid } = this.o;
+    const cell = (x: number, z: number) => cellAt(grid, { x: (x + this.half) * 100, y: (z + this.half) * 100 });
+    // Eaves of the houses, laid over the squares of the grid once.
+    const [tall, proud] = [new Float32Array(grid.n * grid.n), new Uint8Array(grid.n * grid.n)];
+    for (const b of map.buildings) {
+      const [xs, ys] = [0, 1].map((k) => b.outline.filter((_, i) => i % 2 === k)) as [number[], number[]];
+      for (let y = Math.min(...ys); y <= Math.max(...ys); y += cellSize) {
+        for (let x = Math.min(...xs); x <= Math.max(...xs); x += cellSize) {
+          const c = cellAt(grid, { x, y });
+          if (grid.ground[c] !== ground.building || (tall[c] as number) >= b.height / 10) continue;
+          tall[c] = b.height / 10;
+          proud[c] = b.kind === "house" || b.kind === "large" ? 0 : 1;
+        }
+      }
+    }
+    const shut = new Uint8Array(grid.n * grid.n);
+    shut.forEach((_, c) => {
+      shut[c] = solid(grid, c) || grid.ground[c] === ground.water ? 1 : 0;
+    });
+    for (const { x, z, scale } of this.woods) {
+      for (const dx of [-1, 0, 1])
+        for (const dz of [-1, 0, 1]) shut[cell(x + dx * 2.4 * scale, z + dz * 2.4 * scale)] = 1;
+    }
+    return {
+      half: this.half,
+      free: (x, z) => shut[cell(x, z)] === 0,
+      tall: (x, z) => tall[cell(x, z)] as number,
+      proud: (x, z) => proud[cell(x, z)] === 1,
+    };
   }
 
   /** Too few frames for a while: draw fewer pixels, then plainer figures. The battle stays smooth. */

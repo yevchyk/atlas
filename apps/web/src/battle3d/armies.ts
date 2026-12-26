@@ -128,6 +128,17 @@ interface Place {
   angle: number;
 }
 
+/** Somebody who has come to a photograph. */
+export interface Posing {
+  body: Body;
+  soldier: Soldier;
+  /** Metres. */
+  wide: number;
+  tall: number;
+  leads: boolean;
+  flies: boolean;
+}
+
 const angleOf = (dir: number) => (dir * Math.PI) / 8;
 const nearAngle = (from: number, to: number) => {
   let d = (to - from) % (Math.PI * 2);
@@ -788,6 +799,47 @@ export class Armies {
     this.onFall?.(s.x, s.z);
   }
 
+  /** Those who come to a photograph: some of every squad that still stands, whoever leads it first. */
+  guests(side: FieldSide, sharesOf: (counts: readonly number[]) => readonly number[]): Posing[] {
+    const squads = [...this.bodies.values()].filter((b) => b.side === side && b.count > 0 && !b.gone);
+    const men = squads.map((b) => b.soldiers.filter((s) => s.state === "alive"));
+    const shares = sharesOf(men.map((m) => m.length));
+    return squads.flatMap((body, i) =>
+      [...(men[i] as Soldier[])]
+        .sort((a, b) => Number(b.hero) - Number(a.hero))
+        .slice(0, shares[i])
+        .map((soldier) => {
+          const { model } = soldier.hero && body.heroCrowd ? body.heroCrowd : body.crowd;
+          return {
+            ...{ body, soldier, leads: soldier.hero },
+            ...{ wide: model.radius, tall: model.height, flies: model.flying },
+          };
+        }),
+    );
+  }
+
+  /** Draws nobody but these, each where they are told to stand. The next `draw` brings the battle back. */
+  pose(guests: ReadonlyArray<Posing & Pick<Soldier, "x" | "y" | "z" | "yaw" | "clip" | "time">>): void {
+    for (const c of this.crowds.values()) c.begin();
+    guests.forEach(({ body, soldier, x, y, z, yaw, clip, time, wide, tall }, i) => {
+      const crowd = soldier.hero && body.heroCrowd ? body.heroCrowd : body.crowd;
+      crowd.add(soldier.variant, 0, this.item({ ...soldier, x, y, z, yaw, clip, time, blend: 1, flash: 0 }, body));
+      this.shadow(i, x, y, z, wide, tall);
+    });
+    for (const c of this.crowds.values()) c.end();
+    this.shadows.count = guests.length;
+    this.shadows.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The soft shadow at somebody's feet. */
+  private shadow(i: number, x: number, y: number, z: number, wide: number, high: number): void {
+    const long = Math.min(high * 0.78, 5) + wide;
+    const k = y > 1 ? 0.75 : 0.5;
+    this.place.set(x - mood.sunFrom.x * (long * k + y * 0.8), 0.045, z - mood.sunFrom.z * (long * k + y * 0.8));
+    this.stretch.set(wide * 1.5, 1, long * 1.35);
+    this.shadows.setMatrixAt(i, this.matrix.compose(this.place, this.shadowTurn, this.stretch));
+  }
+
   /** Puts everybody who is in sight into the graphics card's lists. Returns how many are drawn. */
   draw(camera: Camera, screenHeight: number): number {
     this.frustum.setFromProjectionMatrix(
@@ -799,14 +851,6 @@ export class Armies {
     const [close, distant] = this.o.plain ? [330, 74] : [190, 40];
     const [near, far] = [close * this.thrift, distant * this.thrift];
     let shade = 0;
-    const shadow = (x: number, y: number, z: number, wide: number, high: number) => {
-      if (shade >= 1600) return;
-      const long = Math.min(high * 0.78, 5) + wide;
-      const k = y > 1 ? 0.75 : 0.5;
-      this.place.set(x - mood.sunFrom.x * (long * k + y * 0.8), 0.045, z - mood.sunFrom.z * (long * k + y * 0.8));
-      this.stretch.set(wide * 1.5, 1, long * 1.35);
-      this.shadows.setMatrixAt(shade++, this.matrix.compose(this.place, this.shadowTurn, this.stretch));
-    };
     for (const b of this.bodies.values()) {
       if (b.count === 0 && !b.soldiers.some((s) => s.state === "alive")) continue;
       const { wide, deep } = this.sizeOf(b);
@@ -821,7 +865,7 @@ export class Armies {
         if (s.state !== "alive") continue;
         const crowd = s.hero && b.heroCrowd ? b.heroCrowd : b.crowd;
         crowd.add(s.variant, s.hero && lod === 2 ? 1 : lod, this.item(s, b));
-        shadow(s.x, s.y, s.z, s.hero ? crowd.model.radius : radius, height);
+        if (shade < 1600) this.shadow(shade++, s.x, s.y, s.z, s.hero ? crowd.model.radius : radius, height);
         drawn++;
       }
     }

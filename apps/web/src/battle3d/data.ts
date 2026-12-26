@@ -79,6 +79,10 @@ export async function loadMap(id: string): Promise<FieldMap> {
   return fieldMapSchema.parse(await load());
 }
 
+/** A place everybody knows, with a field of its own. Streets around a player are cut out live and are nobody's business. */
+export const famous = (map: Pick<FieldMap, "id">): boolean =>
+  Object.keys(mapFiles).some((path) => path.endsWith(`/${map.id}.json`));
+
 /** A fighter made in the forge: a recipe, the troop whose strength it takes, and where players get it. */
 export type OwnFighter = ForgedFighter;
 

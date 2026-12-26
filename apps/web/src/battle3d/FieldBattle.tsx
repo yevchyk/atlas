@@ -26,7 +26,7 @@ import { Council, useCouncil } from "./Council";
 import type { TapInfo } from "./camera";
 import type { Chance } from "./chance";
 import { Deploy } from "./Deploy";
-import { type Roster, veterans } from "./data";
+import { famous, type Roster, veterans } from "./data";
 import { type Act, actOf } from "./director";
 import type { FieldGame, LogLine } from "./game";
 import { Horn } from "./Horn";
@@ -1156,6 +1156,15 @@ export function FieldBattle(props: Props) {
               gift={gift}
               watching={game.watching}
               roster={roster}
+              place={
+                famous(map)
+                  ? {
+                      name: `${map.name}, ${map.city}`,
+                      credit: map.credit,
+                      photo: (w, h) => scene.current?.photo(w, h) ?? null,
+                    }
+                  : undefined
+              }
               on={
                 props.onward?.(view.winner === side) ??
                 (onAgain ? { text: "Ще раз", go: onAgain } : { text: props.next ?? "До битв", go: onLeave })
