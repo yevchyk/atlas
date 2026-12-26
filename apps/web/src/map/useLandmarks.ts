@@ -1,8 +1,9 @@
-import { distanceMeters, type LatLng } from "@atlas/shared";
+import { distanceMeters, type LatLng, type PlayerNation } from "@atlas/shared";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getStamps,
+  joined,
   type Landmark,
   onLandmark,
   reached,
@@ -10,7 +11,9 @@ import {
   type Stamp,
   setLandmarks,
   stamp,
+  underFinger,
 } from "./landmarks";
+import { useGuards } from "./useGuards";
 
 /** A stamp that has just been pressed. */
 export interface Pressed {
@@ -28,13 +31,16 @@ const UNDER = 35;
 /**
  * Sights around the player and the stamps they have. Of the sights that come into the circle the greatest one gives
  * its stamp by itself, the rest glow and wait for a touch: a square full of them is a square full of stories. Before
- * the first battle (`ready` is false) nothing comes by itself.
+ * the first battle (`ready` is false) nothing comes by itself, and guards are shown to those who have a `side`.
  */
 export function useLandmarks(
   map: MapLibreMap | null,
   here: LatLng | null,
   ready: boolean,
   onStamp: (pressed: Pressed) => void,
+  side: PlayerNation | null,
+  /** Grows with every report the server has taken. */
+  reports: number,
 ) {
   const [list, setList] = useState<readonly Landmark[]>([]);
   const [stamps, setStamps] = useState(getStamps);
@@ -47,11 +53,7 @@ export function useLandmarks(
     if (!map) return;
     const read = () => {
       const seen = readLandmarks(map);
-      setList((old) => {
-        const known = new Set(old.map((l) => l.id));
-        const more = seen.filter((l) => !known.has(l.id));
-        return more.length === 0 ? old : [...old, ...more];
-      });
+      setList((old) => joined(old, seen));
     };
     map.on("idle", read);
     return () => {
@@ -59,11 +61,18 @@ export function useLandmarks(
     };
   }, [map]);
 
-  useEffect(() => {
-    if (map) return onLandmark(map, (id) => setGoal(list.find((l) => l.id === id) ?? null));
-  }, [map, list]);
-
+  const guards = useGuards(list, ready ? side : null, reports);
   const near = useMemo(() => (here ? reached(list, here, stamps) : []), [list, here, stamps]);
+  useEffect(() => {
+    if (!map) return;
+    const waiting = new Set(near.map((l) => l.id));
+    return onLandmark(map, (ids) =>
+      setGoal((now) => {
+        const next = underFinger(ids, waiting, now?.id ?? null);
+        return list.find((l) => l.id === next) ?? null;
+      }),
+    );
+  }, [map, list, near]);
   useEffect(() => {
     const wanted = near.find((l) => l.id === goal?.id);
     const place = wanted ?? (ready ? near.find((l) => !around.current.has(l.id)) : undefined);
@@ -91,8 +100,8 @@ export function useLandmarks(
   // The same sights in the circle after a step paint nothing anew.
   const glowing = near.map((l) => l.id).join("\n");
   useEffect(() => {
-    if (map) setLandmarks(map, list, stamps, named, new Set(glowing.split("\n")));
-  }, [map, list, stamps, named, glowing]);
+    if (map) setLandmarks(map, list, stamps, named, new Set(glowing.split("\n")), guards.codes);
+  }, [map, list, stamps, named, glowing, guards.codes]);
 
-  return { list, stamps, next, goal, setGoal };
+  return { list, stamps, next, goal, setGoal, guards };
 }

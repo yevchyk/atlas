@@ -2,7 +2,7 @@ import type { FieldBattleReply, FieldBattleSummary } from "@atlas/battle/field";
 import type { Army, BandView, LeaderView, NationId, NextBattle, NoteView } from "@atlas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alarm } from "../../ui/Alarm";
-import { sceneOf } from "../../ui/art";
+import { sceneOf, waxOf } from "../../ui/art";
 import { Ring } from "../../ui/Ring";
 import { troubleText } from "../../ui/trouble";
 import { type Roster, rules, scenarios } from "../data";
@@ -250,7 +250,14 @@ function Going(p: { battle: FieldBattleSummary; known: Roster; onGiveUp: () => v
   const [sure, setSure] = useState(false);
   const total = rules.formats[b.format]?.maxTicks ?? 240;
   const field = scenarios.find((s) => s.id === b.scenario);
-  const place = b.kind === "siege" ? sceneOf("siege") : b.kind === "duel" ? sceneOf("castle") : null;
+  const places = {
+    siege: sceneOf("siege"),
+    duel: sceneOf("castle"),
+    guard: waxOf("sight", true),
+    lair: null,
+    scenario: null,
+  };
+  const place = places[b.kind];
   const face = place ?? (field ? facesOf(field, known)[1] : known.portraits.wolf);
   return (
     <article>

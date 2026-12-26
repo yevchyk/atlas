@@ -117,28 +117,29 @@ async function fightersAway(db: Pool | PoolClient, playerId: string): Promise<Ar
   return rows.reduce<Army>((all, r) => addToArmy(all, r.sent), {});
 }
 
-const drillDay = (now: number): number => Math.floor(now / (24 * 3_600_000));
+/** Of the days that things are counted by. */
+export const dayNumber = (now: number): number => Math.floor(now / (24 * 3_600_000));
 /** Practice battles that have paid today; friendly ones are practice too. */
 export const drillsPaid = (row: Pick<ArmyRow, "drill_day" | "drill_count">, now: number): number =>
-  row.drill_day === drillDay(now) ? row.drill_count : 0;
+  row.drill_day === dayNumber(now) ? row.drill_count : 0;
 
 /** One more of them has paid. The army of the player must be locked. */
 export async function countDrill(client: PoolClient, row: ArmyRow, now: number): Promise<void> {
   await client.query("UPDATE army_players SET drill_day = $2, drill_count = $3 WHERE player_id = $1", [
     row.player_id,
-    drillDay(now),
+    dayNumber(now),
     drillsPaid(row, now) + 1,
   ]);
 }
 
 /**
- * Battles the player has fought to the end with fighters of their own. Friendly ones do not count: nobody falls
- * there, so there is nothing to forgive.
+ * Battles the player has fought to the end with fighters of their own. Those where nobody falls do not count: there
+ * is nothing to forgive.
  */
 export async function battlesFought(db: Pool | PoolClient, playerId: string): Promise<number> {
   const { rows } = await db.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM field_battles
-     WHERE player_id = $1 AND army = 'own' AND kind <> 'duel' AND status = 'finished'`,
+     WHERE player_id = $1 AND army = 'own' AND kind NOT IN ('duel', 'guard') AND status = 'finished'`,
     [playerId],
   );
   return rows[0]?.n ?? 0;

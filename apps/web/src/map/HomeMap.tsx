@@ -36,6 +36,7 @@ import { Fronts, useFronts } from "./Fronts";
 import { useFace } from "./face";
 import { Gains } from "./Gains";
 import { GameMap } from "./GameMap";
+import { tallyOf } from "./guards";
 import { Homeward } from "./Homeward";
 import { HordeSign, useTonight, worried } from "./Horde";
 import { Joined } from "./Joined";
@@ -140,7 +141,7 @@ export function HomeMap({
       open: () => setSeal({ place, stamps }),
     });
   }, []);
-  const sights = useLandmarks(map, position, ready, onStamp);
+  const sights = useLandmarks(map, position, ready, onStamp, face.nation, reports);
   const housed = steps.view?.steps.some((s) => s.id === "castle" && s.done) ?? false;
   const tonight = useTonight(housed);
   const onKept = (kept: Player) => {
@@ -208,6 +209,13 @@ export function HomeMap({
 
   const home = useMemo(() => list.find((a) => a.kind === "castle" && a.mine) ?? null, [list]);
   const { setGoal } = sights;
+  // Whoever comes back from a battle for a sight sees who stands there now.
+  useEffect(() => {
+    const place = ready && wish.sight && sights.list.find((l) => l.id === wish.sight);
+    if (!place) return;
+    wish.sight = null;
+    setGoal(place);
+  }, [ready, sights.list, setGoal]);
   const look = useRef<(key: string) => void>(() => undefined);
   look.current = (key) => {
     setPicked(key);
@@ -310,6 +318,11 @@ export function HomeMap({
     setGoal(place);
     if (map && position) showBoth(map, position, place.at);
   };
+  /** The seal is in the diary, and somebody stands guard at that sight: the next thing to look at. */
+  const leaveSeal = () => {
+    setSeal(null);
+    if (seal && !seal.day && page === null && sights.guards.at.has(seal.place.id)) setGoal(seal.place);
+  };
   const toDiary = () => {
     setPage("diary");
     setUnread(0);
@@ -351,6 +364,7 @@ export function HomeMap({
             next: sights.next,
             onGo: toSight,
             onSeal: (s) => setSeal({ place: placeOf(s), stamps: sights.stamps, day: s.day }),
+            guards: tallyOf(sights.list, sights.guards.at, position),
           }}
           steps={
             steps.view && (
@@ -370,7 +384,7 @@ export function HomeMap({
       ) : wild.joined ? (
         <Joined {...wild.joined} onClose={wild.greet} />
       ) : seal ? (
-        <NewStamp {...seal} onClose={() => setSeal(null)} />
+        <NewStamp {...seal} onClose={leaveSeal} />
       ) : null}
       <LevelUp player={player.id} progress={steps.view?.progress ?? null} />
       <Homeward map={map} home={home} onGo={() => home && show(home)} />
@@ -432,6 +446,8 @@ export function HomeMap({
               place={sights.goal}
               own={sights.stamps.some((s) => s.id === sights.goal?.id)}
               here={position}
+              guards={sights.guards}
+              side={face.nation}
               onClose={() => setGoal(null)}
             />
           </div>

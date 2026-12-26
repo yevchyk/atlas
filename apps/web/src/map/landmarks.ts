@@ -1,4 +1,4 @@
-import { distanceMeters, type LatLng } from "@atlas/shared";
+import { distanceMeters, type LatLng, type MapPoint, type Sight, sightsOf } from "@atlas/shared";
 import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
 import rules from "../../../../content/world/landmarks.json";
 import { dayOf } from "../location/walked";
@@ -8,14 +8,7 @@ import { inCircle } from "./reach";
  * Real sights of the city: museums, theatres, monuments. They are read from the streets of the map on the phone,
  * and the stamps for visiting them stay on the phone: the server never learns where a player has been.
  */
-export interface Landmark {
-  /** The name on the map and the place, to half a street. */
-  id: string;
-  name: string;
-  /** What it is: an id from content/world/landmarks.json. */
-  kind: string;
-  at: LatLng;
-}
+export type Landmark = Sight;
 
 export interface Stamp {
   id: string;
@@ -24,52 +17,28 @@ export interface Stamp {
   day: string;
 }
 
-interface Poi {
-  properties: Record<string, unknown>;
-  geometry: { type: string; coordinates?: unknown };
-}
-
-const kindOf = new Map(rules.kinds.flatMap((k) => k.classes.map((c) => [c, k.id] as const)));
 const ranks = new Map(rules.kinds.map((k) => [k.id, k.rank]));
 /** How far a sight is seen: 3 for a castle, 0 for a little figure on a corner. */
 export const rankOf = (kind: string): number => ranks.get(kind) ?? 0;
-const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-/** The map calls a castle and the cellar of an old house the same: ruins. The name tells them apart. */
-const isStronghold = (name: string): boolean => rules.strongholds.some((word) => name.toLowerCase().includes(word));
 
-/**
- * Whoever drew the map left many poets half declined: "Тарасу Шевченко". A man's surname in -ко follows his name:
- * "Тарасу Шевченку". A woman's stays as it is.
- */
-export const declined = (name: string): string =>
-  name.replace(
-    /((?:^|\s)(?:\p{Lu}[\p{Ll}'’]*(?:[ую]|[оеє]ві)|Миколі|Іллі|Саві|Кузьмі|Луці)(?:\s\p{Lu}[\p{Ll}'’]*ичу)?\s\p{Lu}[\p{Ll}'’]*к)о$/u,
-    "$1у",
-  );
-
-/** Sights among the points of the map. A sight on the edge of two tiles comes twice and counts once. */
-export function landmarksOf(points: readonly Poi[]): Landmark[] {
-  const found = new Map<string, Landmark>();
-  for (const { properties: p, geometry } of points) {
-    const name = text(p["name:uk"]) || text(p.name);
-    const plain = kindOf.get(text(p.subclass)) ?? kindOf.get(text(p.class));
-    const kind = plain === "ruins" && isStronghold(name) ? "castle" : plain;
-    if (!kind || name.length < 3 || geometry.type !== "Point") continue;
-    if (rules.never.some((word) => name.includes(word))) continue;
-    // Signs for tourists in English are no names of the city.
-    if (!/[а-яіїєґ]/i.test(name)) continue;
-    const [lng, lat] = geometry.coordinates as [number, number];
-    // Half a street is enough to tell two sights of one name apart.
-    const id = `${name}|${lat.toFixed(3)}|${lng.toFixed(3)}`;
-    if (!found.has(id)) found.set(id, { id, name: declined(name), kind, at: { lat, lng } });
-  }
-  return [...found.values()];
-}
+/** Sights among the points of the map. */
+export const landmarksOf = (points: readonly MapPoint[]): Landmark[] => sightsOf(points, rules);
 
 /** The sights in the part of the city the phone has loaded. */
 export function readLandmarks(map: MapLibreMap): Landmark[] {
   const source = Object.entries(map.getStyle().sources).find(([, s]) => s.type === "vector")?.[0];
-  return source ? landmarksOf(map.querySourceFeatures(source, { sourceLayer: "poi" }) as unknown as Poi[]) : [];
+  return source ? landmarksOf(map.querySourceFeatures(source, { sourceLayer: "poi" }) as unknown as MapPoint[]) : [];
+}
+
+/** So close to each other two sights of one name are the same one, metres. */
+const SAME = 25;
+
+/** What has come into sight joins what was seen before. Seen from higher up, the map puts a sight a step aside. */
+export function joined(old: readonly Landmark[], seen: readonly Landmark[]): readonly Landmark[] {
+  const known = new Map<string, Landmark[]>();
+  for (const l of old) known.set(l.name, [...(known.get(l.name) ?? []), l]);
+  const more = seen.filter((l) => !known.get(l.name)?.some((o) => distanceMeters(o.at, l.at) < SAME));
+  return more.length === 0 ? old : [...old, ...more];
 }
 
 const SOURCE = "landmarks";
@@ -86,17 +55,25 @@ export function getStamps(): Stamp[] {
   }
 }
 
-/** Tells which sight was touched, unless something of the game stands over it. */
-export function onLandmark(map: MapLibreMap, touch: (id: string) => void): () => void {
+/** Tells which sights are under a finger, the upper one first, unless something of the game stands over them. */
+export function onLandmark(map: MapLibreMap, touch: (ids: readonly string[]) => void): () => void {
   const click = (event: MapLayerMouseEvent) => {
     const over = map.getLayer("around") ? map.queryRenderedFeatures(event.point, { layers: ["around"] }) : [];
-    const id = event.features?.[0]?.properties.id as string | undefined;
-    if (id && over.length === 0) touch(id);
+    const ids = [...new Set((event.features ?? []).map((f) => f.properties.id as string))];
+    if (ids.length > 0 && over.length === 0) touch(ids);
   };
   map.on("click", [...LAYERS], click);
   return () => {
     map.off("click", [...LAYERS], click);
   };
+}
+
+/**
+ * Two museums in one house lie on top of each other. A touch takes the one that waits for it; otherwise it turns from
+ * the one on the plate (`now`) to the next.
+ */
+export function underFinger(ids: readonly string[], waiting: ReadonlySet<string>, now: string | null): string | null {
+  return ids.find((id) => waiting.has(id)) ?? ids[(ids.indexOf(now ?? "") + 1) % ids.length] ?? null;
 }
 
 /** The sights a player has come to and has no stamps of yet, the greatest first, then the closest. */
@@ -164,11 +141,14 @@ export function setLandmarks(
   stamps: readonly Stamp[],
   named: string | null,
   near: ReadonlySet<string>,
+  /** Pennants of those who stand there, by the ids of sights: see `guardCode`. */
+  guards: ReadonlyMap<string, string> = new Map(),
 ): void {
   const have = new Set(stamps.map((s) => s.id));
   const iconOf = (l: Landmark) => {
     const words = rankOf(l.kind) > 2 ? boardOf(l.name.replaceAll("|", " ")) : l.id === named ? "name" : "";
-    return `seal|${l.kind}|${have.has(l.id) ? "own" : near.has(l.id) ? "near" : ""}${words && `|${words}`}`;
+    const state = have.has(l.id) ? "own" : near.has(l.id) ? "near" : "";
+    return `seal|${l.kind}|${state}|${guards.get(l.id) ?? ""}${words && `|${words}`}`;
   };
   const data = {
     type: "FeatureCollection" as const,

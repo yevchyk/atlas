@@ -367,10 +367,13 @@ export const squadBandSchema = z
   .strict();
 export type SquadBand = z.infer<typeof squadBandSchema>;
 
+/** How the game's own commander leads a side. */
+export const doctrineSchema = z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]);
+
 const armySchema = z
   .object({
     name: z.string().min(1),
-    doctrine: z.enum(["aggressive", "defensive", "focus-strongest", "protect-temporary"]),
+    doctrine: doctrineSchema,
     squads: z
       .array(
         z

@@ -1,4 +1,4 @@
-import { clipRing, type LatLng, type LngLat, type PlaceArea, type PlaceFeatures } from "@atlas/shared";
+import { clipRing, type LatLng, type LngLat, type MapPoint, type PlaceArea, type PlaceFeatures } from "@atlas/shared";
 import { VectorTile, type VectorTileFeature } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 
@@ -86,6 +86,12 @@ const text = (f: VectorTileFeature, key: string): string => {
   return typeof value === "string" ? value : "";
 };
 const nameOf = (f: VectorTileFeature): string => text(f, "name:uk") || text(f, "name");
+
+/** Museums, shops and everything else that is one point of a tile, as the phone reads it. */
+export function pointsOf({ x, y, z }: TileAddress, data: Uint8Array): MapPoint[] {
+  const layer = new VectorTile(new PbfReader(data)).layers.poi;
+  return Array.from({ length: layer?.length ?? 0 }, (_, i) => layer?.feature(i).toGeoJSON(x, y, z) as MapPoint);
+}
 
 /** Reads the tiles of one place into shapes the field cutter understands. */
 export function readTiles(tiles: ReadonlyArray<{ at: TileAddress; data: Uint8Array }>): Surroundings {

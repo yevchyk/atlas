@@ -208,7 +208,16 @@ describe.skipIf(!hasTestDatabase)("player location: presence and privacy (needs 
       // A new table with a geometry/geography column must be a place that other players may see
       // (or the castle's cell centre, see migration 0014). Add it here only after checking rule 7.
       // The ground itself (migration 0037) tells of rivers and railways, a whole map tile at a time.
-      const places = new Set(["castles", "outposts", "world_objects", "map_areas", "map_lines", "map_points"]);
+      // Guards stand at the sights everybody knows; the table does not say who has put them there.
+      const places = new Set([
+        "castles",
+        "outposts",
+        "world_objects",
+        "guards",
+        "map_areas",
+        "map_lines",
+        "map_points",
+      ]);
       const { rows } = await db.pool.query<{ table_name: string; column_name: string }>(
         `SELECT table_name, column_name FROM information_schema.columns
          WHERE table_schema = 'public' AND udt_name IN ('geometry', 'geography')
@@ -216,6 +225,11 @@ describe.skipIf(!hasTestDatabase)("player location: presence and privacy (needs 
       );
       const unexpected = rows.filter((r) => !places.has(r.table_name)).map((r) => `${r.table_name}.${r.column_name}`);
       expect(unexpected).toEqual([]);
+      const { rows: named } = await db.pool.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'guards' AND (udt_name = 'uuid' OR column_name ~ 'player')`,
+      );
+      expect(named).toEqual([]);
     });
   });
 });

@@ -9,6 +9,7 @@ import { CellsModule } from "./CellsModule";
 import { ContentModule } from "./ContentModule";
 import { ForbiddenModule } from "./ForbiddenModule";
 import { GeolocationModule } from "./GeolocationModule";
+import { GuardModule } from "./GuardModule";
 import { LairsModule } from "./LairsModule";
 import { LocationModule } from "./LocationModule";
 import { MapModule } from "./MapModule";
@@ -222,6 +223,13 @@ export const labModules: LabModule[] = [
     description: "Екран замку гравця на фікстурі: скарбниця, будівлі з таймером, найм, ринок, герої.",
     status: "ready",
     render: () => <CastleScreenModule />,
+  },
+  {
+    id: "guards",
+    name: "Варта",
+    description: "Хто стоїть біля пам'яток міста: вимпели, картка місця, де варта буває і як місто ділиться саме.",
+    status: "ready",
+    render: () => <GuardModule />,
   },
   {
     id: "night",

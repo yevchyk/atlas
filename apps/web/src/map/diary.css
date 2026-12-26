@@ -188,6 +188,27 @@
   color: var(--dim);
   font-size: 14px;
 }
+/* Pennants of those who hold the sights around, the most first; an empty pole for those that nobody guards. */
+.dy-guards h4 {
+  margin: 4px 0 6px;
+  font: 700 17px / 1.1 var(--serif);
+}
+.fb .dy-city .dy-guards ul {
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+}
+.dy-guards .own small {
+  font-weight: 700;
+}
+.gd-free {
+  box-sizing: border-box;
+  width: 34px;
+  height: 43px;
+  border-left: 3px solid #a98a55;
+  padding: 3px 0 0 7px;
+  color: var(--ink);
+  font: 800 22px / 1 var(--serif);
+  text-align: left;
+}
 .fb .dy-beasts {
   margin-top: 14px;
 }

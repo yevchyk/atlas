@@ -2,9 +2,10 @@ import "./battle3d.css";
 import "./march.css";
 
 /** Said only when it is a warning: whoever is stronger sees it on the beam. */
-function warning(share: number): string | null {
+function warning(share: number, safe: boolean): string | null {
   if (share >= 46) return null;
-  return share >= 37 ? "Вони сильніші" : "Надто сильні: можна втратити всіх";
+  if (share >= 37) return "Вони сильніші";
+  return safe ? "Надто сильні: приходь із більшим військом" : "Надто сильні: можна втратити всіх";
 }
 
 /** One trough for both: ours grows from the left, theirs from the right. `told`: with the numbers in it. */
@@ -21,12 +22,12 @@ export function Beam({ share, told = false }: { share: number; told?: boolean })
 
 /**
  * Two armies on one beam: ours in blue, theirs in red, each with its strength and its share of both. The word
- * "strength" stands beside the numbers: they are not heads.
+ * "strength" stands beside the numbers: they are not heads. `safe`: whatever happens, nobody falls for good.
  */
-export function Weigh(p: { own: number; foe: number; foeName: string }) {
+export function Weigh(p: { own: number; foe: number; foeName: string; safe?: boolean }) {
   const [own, foe] = [Math.round(p.own), Math.round(p.foe)];
   const share = own + foe === 0 ? 50 : Math.round((100 * own) / (own + foe));
-  const say = own > 0 ? warning(share) : null;
+  const say = own > 0 ? warning(share, p.safe ?? false) : null;
   return (
     <div className="wg">
       <p>

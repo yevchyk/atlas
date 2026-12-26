@@ -1,9 +1,10 @@
 import type { NightPlan } from "@atlas/battle/field";
-import { type FindsView, type FoundCounts, onShelf, type PlayerProgress } from "@atlas/shared";
+import { type FindsView, type FoundCounts, onShelf, type PlayerNation, type PlayerProgress } from "@atlas/shared";
 import { type ReactNode, useEffect, useState } from "react";
 import { api } from "../api";
 import { Icon } from "../battle3d/icons";
 import { cutOf, portraitOf } from "../battle3d/portraits";
+import { nations } from "../battle3d/words";
 import { dayOf, getWalked, type Walked } from "../location/walked";
 import { Price } from "../ui/Resource";
 import { Sheet } from "../ui/Sheet";
@@ -12,6 +13,8 @@ import { far } from "../ui/words";
 import { FindSign } from "./FindSign";
 import type { Face } from "./face";
 import { findRules } from "./finds";
+import { GuardSign } from "./GuardSign";
+import type { Held } from "./guards";
 import { Later } from "./Later";
 import { type Landmark, type Stamp, titleOf } from "./landmarks";
 import { way } from "./reach";
@@ -79,7 +82,7 @@ export function Diary(p: {
       )}
       {faces && <Faces face={face} />}
       {p.steps}
-      <CityPage city={city} />
+      <CityPage city={city} side={face.nation} />
       <Later stamps={city.stamps.length} night={p.night} />
       <DiaryPages walked={getWalked()} found={found} />
       <a className="ui-row dy-beasts" href="#/battles/army/beasts">
@@ -122,10 +125,18 @@ export interface City {
   onGo: (place: Landmark) => void;
   /** Turns the page to a stamp that is already there. */
   onSeal: (stamp: Stamp) => void;
+  /** Whose guards stand at the sights around. */
+  guards: readonly Held[];
 }
 
 /** Stamps of the real sights of the city. */
-export function CityPage({ city: { stamps, next, onGo, onSeal } }: { city: City }) {
+export function CityPage({
+  city: { stamps, next, onGo, onSeal, guards },
+  side,
+}: {
+  city: City;
+  side: PlayerNation | null;
+}) {
   const { name, next: goal } = titleOf(stamps.length);
   return (
     <section className="dy-city" aria-label="Печатки міста">
@@ -154,7 +165,31 @@ export function CityPage({ city: { stamps, next, onGo, onSeal } }: { city: City 
           </span>
         </button>
       )}
+      {side && guards.length > 0 && <CityGuards guards={guards} side={side} onGo={onGo} />}
     </section>
+  );
+}
+
+/** Whose the city is today, by the sights around; a touch leads to the closest of them. */
+function CityGuards({ guards, side, onGo }: { guards: readonly Held[]; side: PlayerNation; onGo: City["onGo"] }) {
+  return (
+    <div className="dy-guards">
+      <h4>Варта міста</h4>
+      <ul>
+        {guards.map(({ nation, count, nearest }) => (
+          <li key={nation} className={nation === side ? "own" : undefined}>
+            <button type="button" onClick={() => onGo(nearest)}>
+              {nation ? (
+                <GuardSign guard={{ nation, strength: count }} own={nation === side} size={36} />
+              ) : (
+                <span className="gd-free">{count}</span>
+              )}
+              <small>{nation ? nations[nation] : "без варти"}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

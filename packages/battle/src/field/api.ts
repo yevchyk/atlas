@@ -5,6 +5,7 @@ import type {
   FieldMap,
   FieldScenario,
   FortPiece,
+  Guard,
   PlayerNation,
   ResourceId,
   SpellId,
@@ -193,6 +194,28 @@ export interface DuelPreview {
   score: DuelScore;
 }
 
+/** GET /guards/sight: a sight of the city, as it is now for whoever stands at it. */
+export interface GuardPreview {
+  sight: string;
+  name: string;
+  /** Who stands there; null for nobody. From afar only what the news of the city say. */
+  guard: Guard | null;
+  /** For whom the player stands. */
+  nation: PlayerNation;
+  /** Somebody else's guard, when there is one: who would come out. */
+  foe: {
+    name: string;
+    squads: OwnSquads;
+    worth: number;
+    format: BattleFormatId;
+    /** For a victory; empty when practice pays nothing more today. */
+    loot: Partial<Record<ResourceId, number>>;
+  } | null;
+  /** So many times more today the player can stand guard or strengthen their own. */
+  left: number;
+  problem: string | null;
+}
+
 /** GET /field/battles/:id/stage: the ground of a battle that is not a scenario of the game's content. */
 export interface FieldStageReply {
   map: FieldMap;
@@ -250,15 +273,24 @@ export interface FieldResult {
    * the two has won by now.
    */
   duel?: DuelScore & { rival: string; castle: string | null; home: string | null };
+  /** A battle for a sight of the city: who stood there and who does now. */
+  guard?: { before: Guard | null; after: Guard | null };
   /** For the owner of a castle that was taken: what was carried away, and how many pieces of the fort lie broken. */
   taken?: Partial<Record<ResourceId, number>>;
   broken?: number;
 }
 
+/**
+ * A scenario of the content, a lair on the map, somebody's castle, a friendly battle beside it, or a sight of the
+ * city that nations contend for.
+ */
+export type FieldBattleKind = "scenario" | "lair" | "siege" | "duel" | "guard";
+
 export interface FieldBattleSummary {
   id: string;
-  /** A scenario of the content, a lair on the map, somebody's castle, or a friendly battle beside it. */
-  kind: "scenario" | "lair" | "siege" | "duel";
+  kind: FieldBattleKind;
+  /** «Варта»: the sight it is fought for, as long as the server remembers it. */
+  sight?: string;
   /** False for the owner of a castle that is besieged or has a guest at arms: they watch, others fight for them. */
   mine: boolean;
   scenario: string;

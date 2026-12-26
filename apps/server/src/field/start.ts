@@ -129,7 +129,7 @@ function withOwnArmy(
 
 export interface Launch {
   kind: FieldBattleRow["kind"];
-  /** What is attacked: the id of a lair or a castle. */
+  /** What is attacked: the id of a lair, a castle or a sight. */
   target: string | null;
   scenario: FieldScenario;
   /** The scenario is made for this battle and is not in the content. */
@@ -290,8 +290,8 @@ export async function startFieldBattle(
 const FIRST_EDGE = 12_000;
 /** The first battle looks for a street or a square: between courtyards of an old town nobody sees their fighters. */
 const FIRST_LANE = 65;
-/** A lair is fought for where it is, but not among roofs when there is a street near by. */
-const LAIR_LANE = 45;
+/** A lair or a sight is fought for where it is, but not among roofs when there is a street near by. */
+export const PLACE_LANE = 45;
 
 /**
  * The streets around the player, for the first battle: it is a lesson played on the phone, and nothing depends on
@@ -392,7 +392,7 @@ export async function attackLair(
   const place = await fieldAt(
     pool,
     tiles,
-    { key: `lair:${lair.id}`, name: army.name, lat: lair.lat, lng: lair.lng, lane: LAIR_LANE },
+    { key: `lair:${lair.id}`, name: army.name, lat: lair.lat, lng: lair.lng, lane: PLACE_LANE },
     log,
   );
   const map = place?.map ?? maps.get(rules.spareFields[lair.terrain] ?? "") ?? [...maps.values()][0];

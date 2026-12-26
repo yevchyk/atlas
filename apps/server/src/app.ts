@@ -10,6 +10,7 @@ import type { Config } from "./config";
 import type { Pool } from "./db/pool";
 import { registerWalletRoutes } from "./economy/routes";
 import { registerTradeRoutes } from "./economy/trade-routes";
+import { registerGuardRoutes } from "./field/guard-routes";
 import { registerFieldRoutes } from "./field/routes";
 import { httpTiles, type TileSource } from "./field/tiles";
 import { registerHeroRoutes } from "./heroes/routes";
@@ -78,6 +79,7 @@ export function buildApp({
     registerHeroRoutes(app, pool);
     registerArmyRoutes(app, pool);
     registerFieldRoutes(app, pool, tiles);
+    registerGuardRoutes(app, pool, tiles);
     registerPushRoutes(app, pool);
   }
 

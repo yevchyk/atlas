@@ -16,6 +16,7 @@ import { pushCarrier } from "./push/service";
 import { loadChestRules } from "./world/chests";
 import { loadFindRules } from "./world/finds";
 import { learnGround } from "./world/ground";
+import { loadGuards } from "./world/guards-config";
 
 const config = loadConfig();
 // Refuse to start on content the tests would reject.
@@ -27,6 +28,7 @@ loadPlayerConfig();
 loadChestRules();
 loadFindRules();
 loadMemory();
+loadGuards();
 const pool = createPool(config.databaseUrl);
 const tiles = httpTiles(config.tilesUrl);
 const app = buildApp({ config, pool, tiles, logger: true });

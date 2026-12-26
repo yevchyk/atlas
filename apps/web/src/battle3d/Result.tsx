@@ -4,6 +4,7 @@ import {
   playerNationSchema,
   type ResourceId,
   resourceIds,
+  sameGuard,
   stakeOf,
   troopWorth,
 } from "@atlas/shared";
@@ -23,7 +24,7 @@ import { Named } from "./Named";
 import { NewBeast, remember, unmet } from "./NewBeast";
 import { time } from "./time";
 import { bestOf, whyLost } from "./why";
-import { resourceNames } from "./words";
+import { nations, resourceNames } from "./words";
 import "./battle3d.css";
 import "./result.css";
 
@@ -68,6 +69,7 @@ export function Result(p: {
   const [what, advice] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
   /** A friendly one is no grief: there is a fire and a return match. */
   const duel = spoils?.duel;
+  const friendly = duel || spoils?.guard;
   const back = duel?.castle && !won && !draw;
   const next = duel && p.watching ? `Усі живі, то був герць.${back ? " Реванш чекає у дворі суперника." : ""}` : advice;
   const bays = baysOf(p);
@@ -83,7 +85,7 @@ export function Result(p: {
     <div className={`fb-result ${won ? "won" : draw ? "" : "lost"}`}>
       <img
         className="fb-result-art"
-        src={sceneOf(won ? `victory-${nationOf(view, side, roster)}` : draw || duel ? "camp" : "defeat") ?? ""}
+        src={sceneOf(won ? `victory-${nationOf(view, side, roster)}` : draw || friendly ? "camp" : "defeat") ?? ""}
         alt=""
       />
       <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
@@ -204,17 +206,17 @@ function cardOf(p: {
   const down = fallen(own, roster);
   // A postcard for friends counts those who stand, not those who fell.
   const lost = spoils ? sum(spoils.lost) : down;
-  const [who, star, duel] = [myName(), best[0], spoils?.duel];
+  const [who, star, duel, guard] = [myName(), best[0], spoils?.duel, spoils?.guard];
   const photo = p.place?.photo(cardSize.width, cardSize.height);
   return {
     art: photo?.toDataURL("image/jpeg", 0.92) ?? sceneOf(`victory-${nationOf(view, side, roster)}`) ?? "",
-    title: duel ? "Герць за нами" : "Перемога",
+    title: duel ? "Герць за нами" : guard?.after ? "Варту змінено" : "Перемога",
     lines: [
       ...(photo && p.place ? [`${p.place.name}.`] : []),
       `${who ? `${who}: ` : ""}${many(sent(own, roster), ["боєць", "бійці", "бійців"])} проти ${sent(foes, roster)}.`,
       duel
         ? `Рахунок: ${who ?? "ми"} ${duel.own}, ${duel.rival} ${duel.foe}.`
-        : `${lost > 0 ? `Вистояло ${sent(own, roster) - down}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
+        : `${guard?.after ? `Тепер тут ${nations[guard.after.nation]}. ` : ""}${lost > 0 ? `Вистояло ${sent(own, roster) - down}` : "Усі живі"}.${star ? ` Відзнака бою: ${star.hero?.name ?? star.name}.` : ""}`,
     ],
     ...(photo && p.place ? { credit: p.place.credit } : {}),
     faces: photo ? [] : [...new Set(best.flatMap((s) => roster.portraits[s.troop] ?? []))].slice(0, 5),
@@ -279,7 +281,7 @@ function baysOf(p: {
   const beaten = fell(false);
   const foes: Bay = {
     ...{ count: beaten, sign: "" },
-    ...(spoils?.duel || arePeople(view, side, roster)
+    ...(spoils?.duel || spoils?.guard || arePeople(view, side, roster)
       ? { art: sign("nav-battles"), about: "подолано" }
       : { art: sign("skull"), about: word(beaten, ["ворог", "вороги", "ворогів"]) }),
   };
@@ -322,13 +324,23 @@ interface Feat {
   sign?: string;
 }
 
+/** Who stands at a sight of the city after a battle for it. */
+function turnOf({ before, after }: NonNullable<FieldResult["guard"]>): string {
+  if (!after) return "Варту знято: місце вільне";
+  if (after.nation !== before?.nation) return `Варту змінено: тепер тут ${nations[after.nation]}`;
+  return after.strength > before.strength
+    ? `Варта міцніє: сила ${after.strength}`
+    : `Варта ослабла: сила ${after.strength}`;
+}
+
 /** What is remembered from this battle, a line each. */
 function featsOf(spoils: FieldResult, roster: Roster, watching = false): Feat[] {
-  const { leader, firsts, card, stake, duel } = spoils;
+  const { leader, firsts, card, stake, duel, guard } = spoils;
   const bold = sum(spoils.bold ?? {});
   const star = (say: string): Feat => ({ say, sign: "star" });
   const good = [
     ...(duel ? [{ say: `Герці: ти ${duel.own}, ${duel.rival} ${duel.foe}`, sign: "flag" }] : []),
+    ...(guard && !sameGuard(guard.before, guard.after) ? [{ say: turnOf(guard), sign: "flag" }] : []),
     ...(firsts?.length
       ? [star(`Уперше здолано: ${firsts.map((id) => roster.troops[id]?.name ?? id).join(", ")}`)]
       : []),
@@ -340,6 +352,7 @@ function featsOf(spoils: FieldResult, roster: Roster, watching = false): Feat[] 
   const other = [
     // Whoever has called somebody out wants to know whether the other one will ever hear of it.
     ...(duel && !watching ? [`${duel.rival} побачить рахунок у своєму дворі`] : []),
+    ...(guard && sameGuard(guard.before, guard.after) ? ["Варта вистояла. Виб'єш третину, і вона ослабне"] : []),
     ...(leader?.out ? [`${leader.name}: рани, 6 годин спокою`] : []),
     ...(spoils.unpaid ? ["Здобич цього дня вже вся твоя"] : []),
   ];

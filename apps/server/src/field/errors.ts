@@ -16,6 +16,10 @@ export class FieldError extends Error {
       | "too_far"
       | "already_cleared"
       | "already_there"
+      | "other_guard"
+      | "own_guard"
+      | "guard_full"
+      | "enough_today"
       | "no_castle"
       | "own_castle"
       | "no_ground"
@@ -48,6 +52,10 @@ export const fieldStatusOf: Record<FieldError["code"], number> = {
   too_far: 409,
   already_cleared: 409,
   already_there: 409,
+  other_guard: 409,
+  own_guard: 409,
+  guard_full: 409,
+  enough_today: 409,
   no_castle: 409,
   own_castle: 409,
   no_ground: 503,

@@ -1,6 +1,7 @@
 import {
   deploy,
   type FieldBattle,
+  type FieldBattleKind,
   type FieldBattleReply,
   type FieldBattleSummary,
   type FieldBegin,
@@ -61,10 +62,12 @@ import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
 import { FORGOTTEN } from "../location/forget";
 import { addPlayerXp } from "../player/levels";
+import { loadGuards } from "../world/guards-config";
 import { clearObject } from "../world/lairs";
 import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
 import { breakFort } from "./fort";
+import { settleGuard } from "./guards";
 import { carryNote, type NoteText, noteOf, saveNote } from "./notes";
 import { duelScore } from "./score";
 import { gridOf, mapOf, type StageRow, scenarioOf } from "./stage";
@@ -77,8 +80,8 @@ interface LoggedEvent {
 
 export interface FieldBattleRow extends StageRow {
   player_id: string;
-  kind: "scenario" | "lair" | "siege" | "duel";
-  /** The lair or the castle that is attacked, or the castle beside which friends meet. */
+  kind: FieldBattleKind;
+  /** The lair, the castle or the sight that is attacked, or the castle beside which friends meet. */
   target: string | null;
   /** Who leads the player's side: `captain` or a hero card. */
   leader: string | null;
@@ -305,12 +308,12 @@ function noteFor(row: FieldBattleRow, fresh: readonly LoggedEvent[], looking: bo
 }
 
 /**
- * A battle as notes and old bands call it. The street of a lair stays on its field: a note lies on a locked screen for
- * everybody to read, and both are kept for long.
+ * A battle as notes and old bands call it. The street of a lair and the name of a sight stay on their field: a note
+ * lies on a locked screen for everybody to read, and both are kept for long.
  */
 function plainName(row: FieldBattleRow): string {
   const scenario = scenarioOf(row);
-  return row.kind === "lair" ? scenario[otherSide(row.side)].name : scenario.name;
+  return row.kind === "lair" || row.kind === "guard" ? scenario[otherSide(row.side)].name : scenario.name;
 }
 
 /**
@@ -391,11 +394,11 @@ async function tamed(client: PoolClient, row: FieldBattleRow, player: ArmyRow): 
 }
 
 /**
- * A practice battle can be fought at home as often as the player likes, a friendly one too, so only the first few
- * of a day pay. Everything that is found outside always does. The army of the player must be locked.
+ * A practice battle can be fought at home as often as the player likes, and nobody falls in a friendly one, so only
+ * the first few of a day pay. Everything that is found outside always does. The army of the player must be locked.
  */
 async function paysToday(client: PoolClient, row: FieldBattleRow, player: ArmyRow, now: number): Promise<boolean> {
-  if (row.kind !== "scenario" && row.kind !== "duel") return true;
+  if (row.kind !== "scenario" && row.kind !== "duel" && row.kind !== "guard") return true;
   if (drillsPaid(player, now) >= loadFieldContent().campaign.paidDrillsPerDay) return false;
   await countDrill(client, player, now);
   return true;
@@ -454,13 +457,14 @@ async function endSiege(client: PoolClient, row: FieldBattleRow, context: FieldC
   return loss?.plunder ?? {};
 }
 
-/**
- * A friendly battle is over: everybody gets up and goes home as they came. A victory pays a little, and both players
- * hear the score.
- */
-async function endDuel(client: PoolClient, row: FieldBattleRow, now: number): Promise<void> {
-  const { duel: rules } = loadFieldContent();
-  const player = await lockArmy(client, row.player_id);
+/** A friendly battle is over: everybody gets up and goes home as they came. A victory pays a little. */
+async function endFriendly(
+  client: PoolClient,
+  row: FieldBattleRow,
+  player: ArmyRow,
+  rules: { win: WalletChanges; xp: number },
+  now: number,
+): Promise<FieldResult> {
   const won = row.winner === row.side;
   const paid = !won || (await paysToday(client, row, player, now));
   const xp = lessonOf(row, paid, rules.xp);
@@ -479,6 +483,13 @@ async function endDuel(client: PoolClient, row: FieldBattleRow, now: number): Pr
     });
   }
   row.result = result;
+  return result;
+}
+
+/** Both players of «Герць» hear the score. */
+async function endDuel(client: PoolClient, row: FieldBattleRow, now: number): Promise<void> {
+  const player = await lockArmy(client, row.player_id);
+  const result = await endFriendly(client, row, player, loadFieldContent().duel, now);
   if (row.owner_id === null) return;
   const { rows } = await client.query<{ id: string; name: string; castle: string | null }>(
     "SELECT p.id, p.name, c.id AS castle FROM players p LEFT JOIN castles c ON c.owner_id = p.id WHERE p.id = ANY($1::uuid[])",
@@ -490,13 +501,29 @@ async function endDuel(client: PoolClient, row: FieldBattleRow, now: number): Pr
   };
   // This battle is not written down as finished yet.
   const before = await duelScore(client, row.player_id, row.owner_id);
-  const own = before.own + (won ? 1 : 0);
+  const own = before.own + (row.winner === row.side ? 1 : 0);
   const foe = before.foe + (row.winner === otherSide(row.side) ? 1 : 0);
   result.duel = { ...about(row.owner_id), own, foe };
   row.owner_result = {
     ...{ home: {}, lost: {}, joined: {}, loot: {}, card: null },
     duel: { ...about(row.player_id), own: foe, foe: own },
   };
+}
+
+/** «Варта»: nobody falls, but somebody else may stand at the sight now. */
+async function endGuard(client: PoolClient, row: FieldBattleRow, now: number): Promise<void> {
+  const player = await lockArmy(client, row.player_id);
+  const { win, xp } = loadGuards().rules;
+  const result = await endFriendly(client, row, player, { win, xp: xp.win }, now);
+  const foe = otherSide(row.side);
+  const fight = {
+    own: player.nation,
+    met: row.state.squads.find((s) => s.side === foe)?.troop ?? "",
+    won: row.winner === row.side,
+    worn: 100 - strengthLeft(row.state, foe) / 10,
+  };
+  const turn = await settleGuard(client, row.target ?? "", fight, now);
+  if (turn) result.guard = turn;
 }
 
 /** Told once a day about each guest: whoever comes ten times in a row does not ring ten times. */
@@ -560,6 +587,7 @@ async function finish(client: PoolClient, row: FieldBattleRow, context: FieldCon
   row.result = { home: {}, lost: {}, joined: {}, loot: {}, card: null };
   if (row.army !== "own") return;
   if (row.kind === "duel") return endDuel(client, row, now);
+  if (row.kind === "guard") return endGuard(client, row, now);
   const { campaign } = loadFieldContent();
   const mine = row.state.squads.filter((s) => s.side === row.side);
   const { returnShare, novice } = nextBattle(
@@ -804,6 +832,7 @@ export function summaryOf(row: FieldBattleRow, viewer = row.player_id): FieldBat
   return {
     id: row.id,
     kind: row.kind,
+    ...(row.kind === "guard" && row.target !== null ? { sight: row.target } : {}),
     mine,
     scenario: row.scenario,
     name: mine

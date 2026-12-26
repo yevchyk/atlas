@@ -182,7 +182,9 @@ export function Assault(p: {
           {hint && <p>{hint}</p>}
         </header>
         <section className="ui-panel">
-          {worth + theirs > 0 && <Weigh own={worth} foe={theirs} foeName={target.foeName ?? "Їхня сила"} />}
+          {worth + theirs > 0 && (
+            <Weigh own={worth} foe={theirs} foeName={target.foeName ?? "Їхня сила"} safe={target.cost !== undefined} />
+          )}
           {squads.length > 0 && !leaderFor(army.leaders, leader) && <NoLeader leaders={army.leaders} />}
           {target.about}
           {loot && (

@@ -1,7 +1,8 @@
+import { declined } from "@atlas/shared";
 import { describe, expect, it } from "vitest";
 import rules from "../../../../content/world/landmarks.json";
 import { waxOf } from "../ui/art";
-import { declined, landmarksOf, lineOf, placeOf, rankOf, reached, titleOf } from "./landmarks";
+import { joined, landmarksOf, lineOf, placeOf, rankOf, reached, titleOf, underFinger } from "./landmarks";
 
 const poi = (name: string, cls: string, subclass: string, lng = 26.25, lat = 50.62) => ({
   properties: { name, class: cls, subclass },
@@ -79,6 +80,25 @@ describe("sights of the city", () => {
       ["Кіностудія Довженко", "Кіностудія Довженко"],
     ] as const)
       expect(declined(on)).toBe(ought);
+  });
+
+  it("stay one when the map is seen from higher up and puts them a step aside", () => {
+    const at = (name: string, lat: number) => landmarksOf([poi(name, "museum", "museum", 26.25, lat)]);
+    // The two readings fall on both sides of a rounded number: the ids differ, the museum does not.
+    const [near, higher] = [at("Музей міста", 50.6205001), at("Музей міста", 50.6204999)];
+    expect(near[0]?.id).not.toBe(higher[0]?.id);
+    expect(joined(near, higher)).toBe(near);
+    expect(joined(near, at("Музей міста", 50.63))).toHaveLength(2);
+    expect(joined(near, at("Музей скла", 50.6205))).toHaveLength(2);
+  });
+
+  it("that share a house are turned by a finger, and what waits to be taken comes first", () => {
+    const [a, b] = ["Музей|1|1", "Театр|1|1"];
+    expect(underFinger([a, b], new Set(), null)).toBe(a);
+    expect(underFinger([a, b], new Set(), a)).toBe(b);
+    expect(underFinger([a, b], new Set(), b)).toBe(a);
+    expect(underFinger([a, b], new Set([b]), null)).toBe(b);
+    expect(underFinger([a], new Set(), a)).toBe(a);
   });
 
   it("have a seal and words for every kind, and names for those who walk a lot", () => {

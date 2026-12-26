@@ -9,6 +9,7 @@ import type {
   FieldStart,
   FortPlan,
   FortView,
+  GuardPreview,
   HomeField,
   LairAttack,
   LairPreview,
@@ -16,13 +17,15 @@ import type {
   NightReplay,
   NightView,
 } from "@atlas/battle/field";
-import type { Army, ArmyView, FieldMap, NoteView, PlayerNation, WalletChanges, WildView } from "@atlas/shared";
+import type { Army, ArmyView, FieldMap, Guard, NoteView, PlayerNation, WalletChanges, WildView } from "@atlas/shared";
 import { api } from "../../api";
 import type { OwnFighter } from "../data";
 
 const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body });
 type Battle = { battle: FieldBattleReply };
 type Taken = { taken: Army; army: ArmyView };
+/** Somebody has stood guard: who was there, who is now, and so many times more today. */
+export type Stood = { before: Guard | null; after: Guard | null; wallet: WalletChanges; left: number };
 type Stored = { fighters: Array<{ fighter: OwnFighter; retired: boolean }> };
 
 /** Everything the big battles ask the server about. */
@@ -54,6 +57,11 @@ export const server = {
   besiege: async (id: string, attack: LairAttack) => (await post<Battle>(`/field/castles/${id}`, attack)).battle,
   duel: async (id: string) => (await api<{ duel: DuelPreview }>(`/field/castles/${id}/duel`)).duel,
   challenge: async (id: string, attack: LairAttack) => (await post<Battle>(`/field/castles/${id}/duel`, attack)).battle,
+  guards: async () => (await api<{ guards: Array<{ sight: string; guard: Guard | null }> }>("/guards")).guards,
+  sight: async (id: string) => (await api<{ sight: GuardPreview }>(`/guards/sight?id=${encodeURIComponent(id)}`)).sight,
+  stand: (sight: string) => post<Stood>("/guards/stand", { sight }),
+  changeGuard: async (sight: string, attack: LairAttack) =>
+    (await post<Battle>("/guards/battle", { sight, ...attack })).battle,
   fort: async () => (await api<{ fort: FortView }>("/field/fort")).fort,
   saveFort: async (plan: FortPlan) =>
     (await api<{ fort: FortView }>("/field/fort", { method: "PUT", body: plan })).fort,

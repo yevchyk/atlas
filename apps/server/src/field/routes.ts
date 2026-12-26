@@ -50,7 +50,7 @@ const startSchema = z
     stake: idSchema.optional(),
   })
   .strict();
-const attackSchema = z.object({ squads: sentSquads, leader }).strict();
+export const attackSchema = z.object({ squads: sentSquads, leader }).strict();
 
 /** `broken` is the server's to say. */
 const fortSchema = z
@@ -106,11 +106,11 @@ const orderSchema = z.discriminatedUnion("type", [
 const params = z.object({ id: z.string().uuid() });
 const lairParams = z.object({ id: z.string().min(1).max(100) });
 const sinceQuery = z.object({ since: z.coerce.number().int().min(0).default(0) });
-const unauthorized = { error: "unauthorized", message: "Потрібно увійти." };
+export const unauthorized = { error: "unauthorized", message: "Потрібно увійти." };
 const missing = { error: "not_found", message: "Такої битви немає." };
-const invalid = (message: string) => ({ error: "invalid_input", message });
+export const invalid = (message: string) => ({ error: "invalid_input", message });
 
-function sendError(reply: FastifyReply, error: unknown) {
+export function sendError(reply: FastifyReply, error: unknown) {
   if (!(error instanceof FieldError)) throw error;
   return reply
     .code(fieldStatusOf[error.code])

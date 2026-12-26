@@ -3,6 +3,7 @@ import type { FieldMap } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api";
 import { refreshWallet, useWallet } from "../../economy/wallet";
+import { meetGuard } from "../../map/guards";
 import { Alarm } from "../../ui/Alarm";
 import { hrefOf } from "../../ui/GameNav";
 import { tell } from "../../ui/news";
@@ -20,6 +21,7 @@ import { learned } from "../school/learned";
 import { server } from "./api";
 import { CastleSiege } from "./CastleSiege";
 import { DuelPage } from "./DuelPage";
+import { GuardBattle } from "./GuardBattle";
 import { LairBattle } from "./LairBattle";
 import { NightPage } from "./Night";
 import { OnlineArmy } from "./OnlineArmy";
@@ -64,6 +66,7 @@ export function OnlineHall({
   lair,
   castle,
   duel,
+  sight,
   first = false,
   night = false,
   page = "battles",
@@ -78,6 +81,8 @@ export function OnlineHall({
   castle?: string;
   /** Somebody's castle they are about to meet friends at. */
   duel?: string;
+  /** A sight of the city whose guard they are about to change. */
+  sight?: string;
   /** The first battle, with the captain at the player's side. */
   first?: boolean;
   /** The player's own castle at night. */
@@ -121,6 +126,11 @@ export function OnlineHall({
       game.onSeen = (tick) => {
         const over = game.phase === "over";
         setSeenTick(reply.id, over ? null : tick);
+        const guard = game.result?.guard;
+        if (over && guard && reply.sight) {
+          meetGuard(reply.sight, guard.after);
+          wish.sight = reply.sight;
+        }
         // Whoever has led a real battle to its end has nothing to learn in the first one.
         if (over && reply.mine) learned.set();
       };
@@ -242,7 +252,7 @@ export function OnlineHall({
   }
 
   /** A place of its own: the way out leads back, not to the menu. */
-  const place = Boolean(lair || castle || duel || night);
+  const place = Boolean(lair || castle || duel || sight || night);
   return (
     <div className="fb fb-hall">
       <HallHead
@@ -270,6 +280,7 @@ export function OnlineHall({
       {trouble && <Alarm text={trouble} onRetry={load} />}
       {forged && page === "battles" && castle && <CastleSiege id={castle} known={known} onStarted={enter} />}
       {forged && page === "battles" && duel && <DuelPage id={duel} known={known} onStarted={enter} />}
+      {forged && page === "battles" && sight && <GuardBattle id={sight} known={known} onStarted={enter} />}
       {forged && page === "castle" && (
         <OnlineCastle
           known={known}
