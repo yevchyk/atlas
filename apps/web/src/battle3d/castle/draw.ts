@@ -250,13 +250,14 @@ export function drawPlan(
   if (!above) return;
   above.clearRect(0, 0, width, height);
   above.imageSmoothingQuality = "high";
-  const size = (fort.castle.size / rules.step) * 1.24;
+  const size = (fort.castle.size / rules.step) * 1.34;
+  const { naturalWidth: wide = 1, naturalHeight: tall = 1 } = sprites.keep ?? {};
   const keep: Stamp = {
     sprite: "keep",
     x: middle - size / 2,
-    y: middle - size * 0.58,
+    y: middle + size * (0.505 - tall / wide),
     w: size,
-    h: size * 1.085,
+    h: (size * tall) / wide,
     foot: middle + size * 0.45,
   };
   const all = [

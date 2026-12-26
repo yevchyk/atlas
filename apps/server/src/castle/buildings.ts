@@ -26,6 +26,7 @@ import { gameNow } from "../clock";
 import { loadContent } from "../content";
 import { type Pool, type PoolClient, withTransaction } from "../db/pool";
 import { changeWalletInTransaction } from "../economy/wallet";
+import { standingWalls } from "../field/walls";
 import { presenceProblem } from "../location/presence";
 import { loadCastleRules } from "./config";
 import { CastleError } from "./errors";
@@ -216,8 +217,8 @@ function repairCost(buildingId: string, levels: BuildingLevels): WalletChanges {
 /** The castle's buildings and income as of `now`, computed lazily: nothing has to run in between. */
 export async function getCastleBuildings(pool: Pool, playerId: string, now = gameNow()): Promise<CastleBuildingsView> {
   const castle = await findCastle(pool, playerId, false);
-  const { run } = await timeline(pool, castle, now);
-  return toView(castle, run, now);
+  const [{ run }, walls] = await Promise.all([timeline(pool, castle, now), standingWalls(pool, castle.id)]);
+  return { ...toView(castle, run, now), walls };
 }
 
 const problemMessages = {

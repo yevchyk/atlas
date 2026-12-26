@@ -113,6 +113,8 @@ export function FieldBattle(props: Props) {
   /** The castle is what they fight for; beside one that only stands there it is a battle like any other. */
   const siege = isSiege(scenario);
   const night = scenario.id === nightId;
+  /** A night is only looked at, from a moment before the first blow. */
+  const tale = game.watching && !game.online;
   const { rules, troops } = roster.context;
   usePageStill();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -571,13 +573,17 @@ export function FieldBattle(props: Props) {
         setProgress(null);
         // The first look at a battle goes from the enemy to the own line; in a friendly one from the neighbour's hall.
         const hall = castle?.aside && castle;
-        const theirs = middleOf([hall || game.grid.map.zones[otherSide(side)]], half);
-        const flies = first.phase === "deploy" && theirs && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const horde = tale ? first.squads.filter((s) => s.side !== side && s.status === "line") : [];
+        const theirs = middleOf(
+          hall ? [hall] : horde.length > 0 ? horde : [game.grid.map.zones[otherSide(side)]],
+          half,
+        );
+        const flies =
+          (tale || first.phase === "deploy") && theirs && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (tale) setNews({ text: "Глупа ніч. Дозорець сурмить", tone: "bad", squad: null, key: Math.random() });
         if (flies) made.camera.fly({ x: theirs.x, z: theirs.y, far: hall ? 60 : 40, turn: turn + 0.7 }, 3.4);
         // Nobody has to choose a doctrine and places in the first battle of their life.
-        // Nobody is there to say when: a lesson and a night begin by themselves.
-        if (school || (game.watching && !game.online))
-          setTimeout(() => !gone && game.phase === "deploy" && game.start(), flies ? 3300 : 300);
+        if (school) setTimeout(() => !gone && game.phase === "deploy" && game.start(), flies ? 3300 : 300);
         play();
         last = performance.now();
         frame = requestAnimationFrame(loop);
@@ -596,7 +602,7 @@ export function FieldBattle(props: Props) {
       scene.current = null;
       tags.current = null;
     };
-  }, [game, map, roster, troops, side, play, school, night, castle]);
+  }, [game, map, roster, troops, side, play, school, night, tale, castle]);
 
   // What the engine tells after every tick.
   useEffect(() => {
@@ -798,7 +804,7 @@ export function FieldBattle(props: Props) {
   const council = useCouncil(view, side, roster.context, leads && !school && !siege);
   live.current.asked = council.say !== null;
   live.current.walks =
-    leads &&
+    (leads || tale) &&
     !school &&
     !council.say &&
     chosen.length === 0 &&
@@ -851,10 +857,10 @@ export function FieldBattle(props: Props) {
   // The first look before a battle ends with the whole line on the screen, not with the middle of an empty zone.
   useEffect(() => {
     const made = scene.current;
-    if (!loaded || !made || game.view.phase !== "deploy") return;
+    if (!loaded || !made || (game.view.phase !== "deploy" && !tale)) return;
     const line = game.view.squads.filter((s) => s.side === side).flatMap((s) => made.armies.bodies.get(s.id) ?? []);
     if (line.length > 0) made.camera.gather(line);
-  }, [loaded, game, side]);
+  }, [loaded, game, side, tale]);
 
   const getScene = useCallback(() => scene.current, []);
   const own = view.sides[side];
@@ -1021,7 +1027,9 @@ export function FieldBattle(props: Props) {
           )}
           <MiniMap map={game.grid.map} view={view} side={side} chosen={chosen} scene={getScene} />
           <div className="fb-news" aria-live="polite">
-            {paused && view.phase === "fight" && <p className="fb-new">Час стоїть, накази діють</p>}
+            {paused && view.phase === "fight" && (
+              <p className="fb-new">{game.watching ? "Час стоїть" : "Час стоїть, накази діють"}</p>
+            )}
             {view.phase === "fight" && !teaching && !paused && <Brink view={view} side={side} rules={rules} />}
             {news && (
               <button

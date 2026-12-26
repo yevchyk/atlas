@@ -20,6 +20,7 @@ import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/
 import { drawnTiles, drawTown } from "../test/tiles";
 import { loadFieldContent } from "./content";
 import { type FieldBattleRow, lookAtFieldBattle, nextLook, settleSieges } from "./service";
+import { standingWalls } from "./walls";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -118,10 +119,16 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
     expect(fort.ready.some((p) => p.kind === "gate")).toBe(true);
     expect(fort.militia.length).toBeGreaterThan(0);
 
+    expect(await standingWalls(db.pool, owner.castle)).toEqual({ ring: 0, broken: 0, gate: false, towers: 0 });
+
     const before = await getBalances(db.pool, owner.id);
     const built = await owner.call<{ fort: FortView }>("PUT", "/field/fort", planOf(fort));
     expect(built.code).toBe(200);
     expect(built.body.fort.pieces).toHaveLength(fort.ready.length);
+    // The yard shows what has been put up.
+    const seen = await standingWalls(db.pool, owner.castle);
+    expect(seen).toMatchObject({ gate: true, broken: 0, towers: 2 });
+    expect(seen.ring).toBeGreaterThan(50);
     const after = await getBalances(db.pool, owner.id);
     expect(after.wood).toBeLessThan(before.wood);
     // The same plan once more costs nothing.
@@ -183,6 +190,8 @@ describe.skipIf(!hasTestDatabase)("castles in the big battles", () => {
       "UPDATE castles SET public_location = ST_SetSRID(ST_MakePoint(26.2503, 50.6203), 4326) WHERE id = $1",
       [owner.castle],
     );
+    // The yard knows before the money comes back.
+    expect((await standingWalls(db.pool, owner.castle)).ring).toBe(0);
     expect((await fortOf(owner)).pieces).toEqual([]);
     expect(await getBalances(db.pool, owner.id)).toEqual(before);
   });

@@ -236,42 +236,37 @@
   bottom: calc(var(--menu, 0px) + 5px);
   left: 0;
   display: grid;
-  grid-auto-columns: minmax(0, 182px);
+  grid-auto-columns: minmax(0, 124px);
   grid-auto-flow: column;
   justify-content: center;
   gap: 6px;
   padding: 0 10px;
   transition: opacity 0.3s;
 }
+/* A sign and its word under it: nobody has to guess what an envelope does. */
 .fb .town-keys .fb-quiet {
   position: relative;
-  padding-inline: 8px 14px;
+  display: grid;
+  grid-auto-flow: row;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 2px 6px;
+  font-size: 15px;
+  line-height: 1;
 }
-/* The list is for those who know it: its sign is enough. */
-.town-keys:has(> :nth-child(3)) {
-  grid-template-columns: minmax(0, 132px) minmax(0, 176px) 58px;
+.town-keys .fb-quiet > :is(svg, img) {
+  width: auto;
+  height: 27px;
 }
-.town-keys:has(> :nth-child(4)) {
-  grid-template-columns: minmax(0, 118px) minmax(0, 160px) 52px 52px;
-}
-.fb .town-keys > :nth-child(n + 3) {
-  padding-inline: 6px;
-}
-@media (max-width: 380px) {
-  .town-keys:has(> :nth-child(4)) {
-    grid-template-columns: 96px minmax(0, 1fr) 46px 46px;
-  }
+/* On its side a phone has no height to spare. */
+@media (max-height: 480px) {
   .fb .town-keys .fb-quiet {
-    gap: 4px;
-    padding-inline: 5px 8px;
-    font-size: 17px;
-  }
-  .fb .town-keys > :nth-child(n + 3) {
-    padding-inline: 5px;
-  }
-  .town-keys > :nth-child(-n + 2) > :is(svg, img) {
-    width: auto;
-    height: 25px;
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
   }
 }
 .town-keys .town-waits {

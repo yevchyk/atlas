@@ -18,6 +18,7 @@ export * from "./castle/names";
 export * from "./castle/siege";
 export * from "./castle/view";
 export * from "./castle/visits";
+export * from "./castle/walls";
 export * from "./content/campaign";
 export * from "./content/cards";
 export * from "./content/credits";

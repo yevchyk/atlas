@@ -35,6 +35,17 @@ export function Top(p: {
   /** The hour of this battle is in the player's hands. */
   const halts = fight && game.canHurry && !teaching;
   const leads = fight && !game.watching && !teaching;
+  /** Whoever only looks on has one thing to choose: how fast. It is always at hand. */
+  const pace = (
+    <button
+      type="button"
+      className={`fb-round ${game.watching ? "fb-skip" : ""} ${game.watching && speed > 1 ? "on" : ""}`}
+      onClick={p.onSpeed}
+      aria-label={`Швидкість: ×${speed}`}
+    >
+      ×{speed}
+    </button>
+  );
   return (
     <>
       <div ref={p.box} className="fb-top">
@@ -60,17 +71,13 @@ export function Top(p: {
             ) : (
               <Clock game={game} total={p.total} tick={view.tick} />
             )}
-            {halts && speed > 1 && <small>×{speed}</small>}
+            {halts && speed > 1 && !game.watching && <small>×{speed}</small>}
           </strong>
           <Strength side="foe" left={foe} />
         </div>
       </div>
       <div className="fb-tools">
-        {halts && paused && (
-          <button type="button" className="fb-round" onClick={p.onSpeed} aria-label={`Швидкість: ×${speed}`}>
-            ×{speed}
-          </button>
-        )}
+        {halts && paused && !game.watching && pace}
         {leads && (paused || auto || !game.canHurry) && (
           <button
             type="button"
@@ -85,7 +92,8 @@ export function Top(p: {
         {(!halts || paused) && !teaching && <SoundSwitch />}
         {halts && paused && <Leave onLeave={p.onLeave} />}
       </div>
-      {halts && !paused && (
+      {halts && game.watching && pace}
+      {halts && !paused && !game.watching && (
         // The way to the next blow is shortened; a long fight goes on faster, until something bad happens.
         <button
           type="button"

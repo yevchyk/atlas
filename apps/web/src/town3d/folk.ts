@@ -7,6 +7,9 @@ const cards = new Set(words.cards);
 /** Whether these words are worth a postcard: few are. */
 export const worthSending = (line: string): boolean => cards.has(line);
 
+/** What became of the wicker fence when the first real wall stood. */
+export const oldFence = (nation: PlayerNation): string => words.walls[nation] ?? "";
+
 /** Everything somebody of the town can say at this hour; the words of the night come first. */
 export function wordsOfFolk(who: string, nation: PlayerNation, dark: boolean): string[] {
   const about = words.people[who];

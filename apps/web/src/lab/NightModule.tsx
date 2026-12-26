@@ -44,7 +44,6 @@ const plan = (): NightPlan => ({
   format: "quick",
   worth: 590,
   wave: 3,
-  own: 383,
   odds: { held: 3, tries: 5 },
   held: 3,
   loot: { gold: 145, wood: 1, ore: 1 },

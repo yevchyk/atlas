@@ -128,14 +128,7 @@ export function checkpoint(s: Stuff, x: number, y: number, z: number): void {
   s.rust.dye("#c98058").box(x, y + 5.76, z, 9, 0.5, 0.14);
   s.metal.dye("#6e5a49");
   for (const v of [-1.1, 1.1]) s.metal.rod([x - 4.4, y + 5.5, z + v], [x + 4.4, y + 5.5, z + v], 0.09, 0.09, 4);
-  // The boom.
-  const n = 7;
-  const [bx, bz, lean] = [x - 2.75, z + 2.5, 0.34];
-  s.concrete.dye("#8f8d84").box(bx, y, bz, 0.6, 1.2, 0.6);
-  for (let i = 0; i < n; i++) {
-    const p = (k: number): Vec => [bx + Math.sin(lean) * k * 0.78, y + 1 + Math.cos(lean) * k * 0.78, bz];
-    s.cloth.dye(i % 2 ? "#e9e2d0" : "#b23a2b").rod(p(i), p(i + 1), 0.085, 0.085, 5);
-  }
+  boom(s, x, y, z);
   // A yellow triangle on the block: everybody knows what it means, nobody turns back.
   const sign = (d: number, color: string, big: number): void => {
     const [cx, cy, cz] = [x + 4.1, y + 2.05, z + 1.32 + d];
@@ -148,6 +141,70 @@ export function checkpoint(s: Stuff, x: number, y: number, z: number): void {
   sign(0, "#26221c", 1.12);
   sign(0.02, "#e2b23a", 0.92);
   sign(0.04, "#26221c", 0.3);
+}
+
+/** A striped pole over the road, lifted: the town expects guests. */
+export function boom(s: Stuff, x: number, y: number, z: number): void {
+  const n = 7;
+  const [bx, bz, lean] = [x - 2.75, z + 2.5, 0.34];
+  s.concrete.dye("#8f8d84").box(bx, y, bz, 0.6, 1.2, 0.6);
+  for (let i = 0; i < n; i++) {
+    const p = (k: number): Vec => [bx + Math.sin(lean) * k * 0.78, y + 1 + Math.cos(lean) * k * 0.78, bz];
+    s.cloth.dye(i % 2 ? "#e9e2d0" : "#b23a2b").rod(p(i), p(i + 1), 0.085, 0.085, 5);
+  }
+}
+
+/** Tyres one on another. */
+export function tyres(s: Stuff, x: number, y: number, z: number, n: number): void {
+  for (let i = 0; i < n; i++) {
+    s.concrete.dye(i % 2 ? "#3a3733" : "#2f2c29").turned(
+      x + ((i * 5) % 3) * 0.05,
+      y + i * 0.27,
+      z - ((i * 7) % 3) * 0.04,
+      [
+        [0.3, 0.02],
+        [0.52, 0],
+        [0.56, 0.14],
+        [0.5, 0.27],
+        [0.28, 0.24],
+      ],
+      11,
+    );
+  }
+}
+
+/** Posts and wire, and on them whatever was found: somebody's door, a pallet, a sheet of iron. Before there is a fence. */
+export function scraps(s: Stuff, land: Land, a: Point, b: Point, seed: number): void {
+  const rng = createRng(seed);
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const n = Math.max(1, Math.round(long / 2.6));
+  const step = long / n;
+  const along: Point = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+  const yaw = Math.atan2(-along[1], along[0]);
+  const at = (m: number, up: number): Vec => {
+    const [x, z] = [a[0] + along[0] * m, a[1] + along[1] * m];
+    return [x, land.heightAt(x, z) + up, z];
+  };
+  for (let i = 0; i <= n; i++) {
+    s.metal.dye("#6d5d4d").rod(at(i * step, -0.4), at(i * step, 1.7), 0.06, 0.05, 5);
+    if (i === n) break;
+    for (const h of [0.55, 1.05, 1.55])
+      s.metal.dye("#7d756b").rod(at(i * step, h), at((i + 1) * step, h), 0.02, 0.02, 3);
+    const [x, y, z] = at((i + 0.5) * step, 0);
+    const found = rng.next();
+    if (found < 0.2) {
+      const paint = ["#7fa3b0", "#8fa07a", "#b98d5f", "#a9b7a4"][Math.floor(rng.next() * 4)] as string;
+      s.planks.dye(paint).box(x, y - 0.1, z, 0.98, 2.1, 0.09, yaw + 0.05);
+      s.metal.dye("#c9b98f").box(x + along[0] * 0.36, y + 0.95, z + along[1] * 0.36, 0.1, 0.07, 0.24, yaw);
+    } else if (found < 0.4) {
+      s.rust
+        .dye(rng.next() < 0.5 ? "#b57a4e" : "#8a9a90")
+        .box(x, y - 0.2, z, step * 0.88, 1.35 + rng.next() * 0.4, 0.07, yaw);
+    } else if (found < 0.56) {
+      for (let k = 0; k < 5; k++)
+        s.planks.dye("#a08a6c", 0.8 + k * 0.06).box(x, y + 0.08 + k * 0.27, z, 1.25, 0.17, 0.05, yaw);
+    } else if (found < 0.64) tyres(s, x, y, z, 2 + Math.floor(rng.next() * 2));
+  }
 }
 
 const paints = ["#9fccc0", "#f0a06a", "#c6c98a", "#a9c8da", "#f2c878"];

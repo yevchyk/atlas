@@ -30,7 +30,6 @@ function demoNight({ troops }: Roster, wave = 14): NightPlan {
     format: nightRules.format,
     worth: 0,
     wave,
-    own: 0,
     odds: { held: 0, tries: nightRules.rehearsals },
     held: wave,
     loot: {},

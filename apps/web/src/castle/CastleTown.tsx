@@ -19,6 +19,7 @@ import { Naming } from "./Naming";
 import { useNow } from "./now";
 import { broughtBy, newGuests, onTable, rememberGuests, whoCame } from "./presents";
 import { fresh, remember, thingOf, wordsOf } from "./shelf";
+import { wallNews } from "./wallNews";
 import { advised, affordable, guarded, menAt, type YardHouse, yardOf } from "./yard";
 
 /** So many hammers over the town have a name beside them: the advice comes first, the rest is only marked. */
@@ -200,6 +201,11 @@ export function CastleTown(p: CastleTownProps) {
         if (h && !p.busy) take(h, at, known, p);
       }}
       onWalls={p.onWalls}
+      walls={view.walls}
+      onWalled={(since) => {
+        if (!view.walls) return;
+        tell({ now: true, sign: <Icon name="gate" size={38} />, ...wallNews(since, view.walls, p.nation) });
+      }}
       onList={p.onList}
       onFail={p.onFail}
       onReady={() => setStands(true)}

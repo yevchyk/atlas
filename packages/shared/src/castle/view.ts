@@ -2,6 +2,7 @@ import type { ResourceId } from "../content/schemas";
 import type { Amounts } from "../economy/outposts";
 import type { WalletChanges } from "../economy/wallet";
 import type { BuildingLevels, BuildingStatus } from "./buildings";
+import type { WallsView } from "./walls";
 
 /** The castle screen's data: GET /castle/buildings. */
 export interface CastleBuildingsView {
@@ -23,6 +24,8 @@ export interface CastleBuildingsView {
   market: { rate: number; values: Partial<Record<ResourceId, number>> };
   /** After a lost siege: weaker until `debuffUntil`, safe from sieges until `shieldUntil` (issue C9). */
   siege: { debuffUntil: string | null; shieldUntil: string | null };
+  /** What the owner has put up of the walls. Not said: they stand as the town hall is. */
+  walls?: WallsView;
 }
 
 export interface RecruitOffer {

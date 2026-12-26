@@ -1,7 +1,17 @@
+import type { PlayerNation } from "@atlas/shared";
 import { useEffect, useState } from "react";
 import { boardOf } from "../../ui/art";
 
 type Pictures<Name extends string> = Partial<Record<Name, HTMLImageElement>>;
+
+async function pictureOf(url: string): Promise<HTMLImageElement | null> {
+  const picture = new Image();
+  picture.src = url;
+  return picture.decode().then(
+    () => picture,
+    () => null,
+  );
+}
 
 /** Pictures for a canvas, loaded once. What could not be loaded is missing, and is asked for again next time. */
 function pictures<Name extends string>(names: readonly Name[], urlOf: (name: Name) => string | null | undefined) {
@@ -10,15 +20,8 @@ function pictures<Name extends string>(names: readonly Name[], urlOf: (name: Nam
     ready ??= Promise.all(
       names.map(async (name) => {
         const url = urlOf(name);
-        if (!url) return null;
-        const picture = new Image();
-        picture.src = url;
-        try {
-          await picture.decode();
-          return [name, picture] as const;
-        } catch {
-          return null;
-        }
+        const picture = url ? await pictureOf(url) : null;
+        return picture && ([name, picture] as const);
       }),
     ).then((all) => {
       const got = all.filter((one) => one !== null);
@@ -78,17 +81,22 @@ export type SpriteName = (typeof sprites)[number];
 export type Sprites = Pictures<SpriteName>;
 const loadSprites = pictures(sprites, boardOf);
 
-/** Everything the plan is drawn with; null until it is here. */
-export function useBoardPictures(): { paints: Paints; sprites: Sprites } | null {
+/** The keep is the very town hall of the yard, seen from above. */
+const hallOf = (nation: PlayerNation, level: number): string | null =>
+  boardOf(`keep-${nation}-${Math.min(3, Math.max(1, level))}`);
+
+/** Everything the plan of a castle is drawn with; null until it is here. */
+export function useBoardPictures(nation: PlayerNation, townHall: number): { paints: Paints; sprites: Sprites } | null {
   const [all, setAll] = useState<{ paints: Paints; sprites: Sprites } | null>(null);
   useEffect(() => {
     let gone = false;
-    void Promise.all([loadPaints(), loadSprites()]).then(
-      ([paints, loaded]) => !gone && setAll({ paints, sprites: loaded }),
+    const url = hallOf(nation, townHall);
+    void Promise.all([loadPaints(), loadSprites(), url && pictureOf(url)]).then(
+      ([paints, loaded, keep]) => !gone && setAll({ paints, sprites: keep ? { ...loaded, keep } : loaded }),
     );
     return () => {
       gone = true;
     };
-  }, []);
+  }, [nation, townHall]);
   return all;
 }

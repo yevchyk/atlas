@@ -1,5 +1,5 @@
 {
-  "note": "What the people of a town answer to a touch, in turn. `people`: by who they are (apps/web/src/town3d); `window` is a small house where people simply live; a fighter without words of their own speaks as `fighter`. `night` is said only after dark. `home`: townspeople of that nation say it too. `cards`: the few of all these lines that offer a postcard; an envelope beside every word is a nuisance. Nobody guesses who the player is: imperatives and nouns, no forms that show a man or a woman.",
+  "note": "What the people of a town answer to a touch, in turn. `people`: by who they are (apps/web/src/town3d); `window` is a small house where people simply live; a fighter without words of their own speaks as `fighter`. `night` is said only after dark. `home`: townspeople of that nation say it too. `walls`: what becomes of the old wicker fence when the first real wall stands. `cards`: the few of all these lines that offer a postcard; an envelope beside every word is a nuisance. Nobody guesses who the player is: imperatives and nouns, no forms that show a man or a woman.",
   "people": {
     "woman": {
       "name": "Містянка",
@@ -110,6 +110,11 @@
     },
     "pes": { "name": "Пес", "says": ["Гав!", "Гав. Гав? Гав!"] },
     "vepr": { "name": "Вепр", "says": ["Рох.", "Рох-рох. Рох."] }
+  },
+  "walls": {
+    "volnytsia": "Глечики з тину переїхали до хати.",
+    "kniazivstvo": "Глечики з тину переїхали до комори.",
+    "zona": "Двері з паркана повернулися на свої одвірки."
   },
   "cards": [
     "Хліб у печі, діти на призьбі. Живемо.",

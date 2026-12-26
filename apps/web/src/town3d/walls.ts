@@ -1,16 +1,42 @@
-import { createRng } from "@atlas/shared";
+import { createRng, type WallsView } from "@atlas/shared";
 import type { Vec } from "../battle3d/shape";
 import { band, cornersOf, turret } from "../battle3d/town";
-import { barrel, brazier, flagpole, lantern, logBox, octagon, pear, plastered, post, rect, roofed, teeth } from "./kit";
+import {
+  barrel,
+  brazier,
+  flagpole,
+  lantern,
+  logBox,
+  octagon,
+  pear,
+  plastered,
+  post,
+  rect,
+  roofed,
+  teeth,
+  wattle,
+} from "./kit";
 import { type Land, wallLine } from "./land";
 import type { Stuff } from "./paints";
 import { bridge, gate, heights, type Point, type Style } from "./plan";
-import { checkpoint, mast, slabs } from "./zona";
+import { boom, checkpoint, mast, scraps, slabs, tyres } from "./zona";
 
 /** The line of the walls has this many corners; the first one is the gate. */
 const corners = 22;
-/** Towers stand at these corners. */
-const towers = new Set([2, 5, 8, 11, 14, 17, 20]);
+/** Towers stand at these corners. The first two go up beside the gate, where everybody sees them. */
+const towers = [1, 21, 4, 18, 7, 15, 11];
+
+/** The walls of a yard whose owner says nothing of them: all there can be. */
+export const whole: WallsView = { ring: 100, broken: 0, gate: true, towers: towers.length };
+
+/** What stands at a piece of the ring. It closes from the gate to both sides. */
+type Piece = "wall" | "ruin" | "hurdle";
+export function pieceAt({ ring, broken }: WallsView, i: number): Piece {
+  const turn = i < corners / 2 ? 2 * i : 2 * (corners - 1 - i) + 1;
+  const stands = Math.ceil((corners * ring) / 100);
+  if (turn < stands) return "wall";
+  return turn < stands + Math.ceil((corners * broken) / 100) ? "ruin" : "hurdle";
+}
 
 const mid = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
@@ -38,6 +64,75 @@ function palisade(s: Stuff, land: Land, a: Point, b: Point, seed: number): void 
   }
   rail(s, land, a, b, 1.2, 0.4);
   rail(s, land, a, b, 2.8, 0.4);
+}
+
+/** A wicker fence with jugs drying on its stakes: every yard has one before it has walls. */
+function hurdle(s: Stuff, land: Land, a: Point, b: Point, seed: number): void {
+  const rng = createRng(seed);
+  const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.2));
+  const at = (t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [at(i / n), at((i + 1) / n)];
+    wattle(s, p, q, 1.3, Math.min(land.heightAt(...p), land.heightAt(...q)));
+    if (rng.next() > 0.34) continue;
+    // Upside down, as they are hung to dry.
+    const clay = ["#b0663f", "#5b4a3d", "#c79a5c", "#94512f"][Math.floor(rng.next() * 4)] as string;
+    s.plaster.dye(clay).turned(
+      p[0],
+      land.heightAt(...p) + 1.28,
+      p[1],
+      [
+        [0.15, 0],
+        [0.13, 0.1],
+        [0.27, 0.34],
+        [0.24, 0.5],
+        [0.13, 0.6],
+        [0.01, 0.61],
+      ],
+      9,
+    );
+  }
+}
+
+/** What a siege has left: stumps, and what has fallen beside them. */
+function ruin(
+  s: Stuff,
+  land: Land,
+  a: Point,
+  b: Point,
+  seed: number,
+  made: "logs" | "stone" | "concrete",
+  tone: string,
+): void {
+  const rng = createRng(seed);
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const step = made === "logs" ? 0.62 : 1.5;
+  const n = Math.round(long / step);
+  const yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    const [x, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const y = land.heightAt(x, z);
+    const left = rng.next() ** 2;
+    const [u, v] = [(rng.next() - 0.5) * 4, (rng.next() - 0.5) * 4];
+    if (made === "logs") {
+      s.logs.dye("#54463a", 0.6 + rng.next() * 0.5).turned(
+        x,
+        y,
+        z,
+        [
+          [0.34, -0.8],
+          [0.3, 0.3 + left * 2.2],
+          [0.06, 0.6 + left * 2.4],
+        ],
+        6,
+      );
+      if (i % 5 === 0) s.logs.rod([x + u, y + 0.2, z + v], [x - v, y + 0.35, z + u], 0.27, 0.22, 6);
+    } else {
+      s[made].dye(tone, 0.8 + rng.next() * 0.2).box(x, y - 0.5, z, step + 0.05, 1 + left * 2.4, 1.7, yaw, 0.92);
+      s[made].dye(tone, 0.75).box(x + u, y - 0.15, z + v, 0.9, 0.5 + rng.next() * 0.4, 0.7, u * 2, 0.9);
+    }
+  }
 }
 
 /** A beam along a piece of the wall, following the ground. */
@@ -181,6 +276,39 @@ function tower(s: Stuff, land: Land, at: Point, level: number, style: Style, i: 
   if (i % 2 === 0) flagpole(s, x, z, level > 1 ? 4 : 3, style, y + (level > 2 ? 16.6 : level > 1 ? 12.6 : 10.2), 1.1);
 }
 
+/** Those who keep the gate, with their light and fire. `out`: so far before the gate the lanterns hang. */
+function keepers(s: Stuff, land: Land, [x, z]: Point, wide: number, out: number): void {
+  const y = land.heightAt(x, z);
+  for (const k of [-1, 1]) {
+    lantern(s, x + k * (wide / 2 - 0.2), y + 2.9, z + out, 1.6);
+    brazier(s, x + k * 4.4, z - 6, land.heightAt(x + k * 4.4, z - 6));
+    const [gx, gz] = [x + k * 3.4, z + 4];
+    s.extras.folk.push({ at: [gx, land.heightAt(gx, gz), gz], yaw: gate.yaw, who: "guard", clip: "idle" });
+  }
+  barrel(s, x + 5.6, z - 5, land.heightAt(x + 5.6, z - 5));
+}
+
+/** The way in before there is a gate: two posts with a little roof and a hurdle anybody can push open. */
+function wayIn(s: Stuff, land: Land, at: Point, style: Style): void {
+  const [x, z] = at;
+  const y = land.heightAt(x, z);
+  const wide = 5.8;
+  if (style.house === "shed") {
+    boom(s, x, y, z - 2.5);
+    for (const k of [-1, 1]) tyres(s, x + k * (wide / 2 + 0.3), y - 0.05, z + 0.4, 4);
+  } else {
+    for (const k of [-1, 1]) {
+      const px = x + (k * wide) / 2;
+      s.logs.dye("#7a614a").rod([px, y - 0.5, z], [px, y + 3.7, z], 0.25, 0.21, 8);
+      s.logs.dye("#86694d").rod([px, y + 2.7, z], [px - k * 0.9, y + 3.5, z], 0.1, 0.1, 5);
+      wattle(s, [px, z - 0.2], [px + k * 0.5, z - 2.8], 1.35, y);
+    }
+    s.logs.dye("#7a614a").rod([x - wide / 2 - 0.8, y + 3.6, z], [x + wide / 2 + 0.8, y + 3.6, z], 0.17, 0.17, 7);
+    roofed(s, style, rect(x, z, wide / 2 + 0.7, 0.45), y + 3.75, 0.75, { as: "shingle", eave: 0.35 });
+  }
+  keepers(s, land, at, wide, 0.4);
+}
+
 /** The gate over the river road. */
 function gateHouse(s: Stuff, land: Land, at: Point, level: number, style: Style): void {
   const [x, z] = at;
@@ -290,42 +418,71 @@ function gateHouse(s: Stuff, land: Land, at: Point, level: number, style: Style)
     s.cloth.dye(style.cloth).box(x, y + high - 4.6, z + 2.18, 1.9, 2.8, 0.05);
     s.cloth.dye(style.metal).box(x, y + high - 3.7, z + 2.2, 0.8, 0.8, 0.06, 0, 0.1);
   }
-  lantern(s, x - wide / 2 + 0.2, y + 2.9, z + 2.6, 1.6);
-  lantern(s, x + wide / 2 - 0.2, y + 2.9, z + 2.6, 1.6);
-  brazier(s, x - 4.4, z - 6, land.heightAt(x - 4.4, z - 6));
-  brazier(s, x + 4.4, z - 6, land.heightAt(x + 4.4, z - 6));
-  barrel(s, x + 5.6, z - 5, land.heightAt(x + 5.6, z - 5));
-  s.extras.folk.push(
-    { at: [x - 3.4, land.heightAt(x - 3.4, z + 4), z + 4], yaw, who: "guard", clip: "idle" },
-    { at: [x + 3.4, land.heightAt(x + 3.4, z + 4), z + 4], yaw, who: "guard", clip: "idle" },
-  );
+  keepers(s, land, at, wide, 2.6);
 }
 
-/** Walls, towers and the gate: logs first, then stone, then stone with galleries. */
-export function buildWalls(s: Stuff, land: Land, level: number, style: Style): void {
+/** What has been put up since the owner last looked: it is drawn apart, to come out of the ground before their eyes. */
+export interface Fresh {
+  since: WallsView;
+  s: Stuff;
+  /** Where it comes out. */
+  spots: Vec[];
+}
+
+/** Walls, towers and the gate, as far as they stand: logs first, then stone, then stone with galleries. */
+export function buildWalls(
+  s: Stuff,
+  land: Land,
+  level: number,
+  style: Style,
+  walls: WallsView = whole,
+  fresh?: Fresh,
+): void {
   const line = wallLine(corners);
   const zona = style.house === "shed";
+  const tone = zona ? "#a9a79b" : style.house === "log" ? "#ddd6c6" : "#c4b9a3";
+  const into = ([x, z]: Point, stood: boolean): Stuff => {
+    if (!fresh || stood) return s;
+    fresh.spots.push([x, land.heightAt(x, z), z]);
+    return fresh.s;
+  };
   line.forEach((a, i) => {
     let from = a;
     let to = line[(i + 1) % line.length] as Point;
     const aside = (p: Point, q: Point): Point => {
       const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      return [p[0] + ((q[0] - p[0]) / long) * 5, p[1] + ((q[1] - p[1]) / long) * 5];
+      const off = walls.gate ? 5 : 3.2;
+      return [p[0] + ((q[0] - p[0]) / long) * off, p[1] + ((q[1] - p[1]) / long) * off];
     };
     if (i === 0) from = aside(a, to);
     if (i === line.length - 1) to = aside(to, a);
+    const m = mid(from, to);
+    const piece = pieceAt(walls, i);
+    if (piece === "hurdle") {
+      (zona ? scraps : hurdle)(s, land, from, to, 7 + i);
+      return;
+    }
+    if (piece === "ruin") {
+      ruin(s, land, from, to, 7 + i, zona ? "concrete" : level < 2 ? "logs" : "stone", tone);
+      return;
+    }
+    const wall = into(m, fresh === undefined || pieceAt(fresh.since, i) === "wall");
     if (level < 2) {
-      const m = mid(from, to);
       const fence = zona ? slabs : palisade;
-      fence(s, land, from, m, 7 + i);
-      fence(s, land, m, to, 70 + i);
+      fence(wall, land, from, m, 7 + i);
+      fence(wall, land, m, to, 70 + i);
     } else {
-      const tone = zona ? "#a9a79b" : style.house === "log" ? "#ddd6c6" : "#c4b9a3";
-      curtain(s, land, from, to, level > 2 ? 5.4 : 4.2, tone, zona ? "concrete" : "stone", level > 2 && i % 3 !== 1);
+      const high = level > 2 ? 5.4 : 4.2;
+      curtain(wall, land, from, to, high, tone, zona ? "concrete" : "stone", level > 2 && i % 3 !== 1);
     }
   });
-  for (const i of towers) tower(s, land, line[i] as Point, level, style, i);
-  gateHouse(s, land, line[0] as Point, level, style);
+  towers.slice(0, walls.towers).forEach((i, k) => {
+    const at = line[i] as Point;
+    tower(into(at, fresh === undefined || k < fresh.since.towers), land, at, level, style, k);
+  });
+  const way = line[0] as Point;
+  if (walls.gate) gateHouse(into(way, fresh === undefined || fresh.since.gate), land, way, level, style);
+  else wayIn(s, land, way, style);
 }
 
 /** The bridge on stone piers: a town over a canyon has only one way in. */

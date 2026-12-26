@@ -100,7 +100,7 @@ export class LocalFieldGame implements FieldGame {
   readonly side: FieldSide;
   readonly grid: FieldGrid;
   readonly tickSeconds: number;
-  private battle: FieldBattle;
+  protected battle: FieldBattle;
   private passed = 0;
   view: FieldView;
   /** The commander gives orders for the player's side too. */
@@ -114,7 +114,7 @@ export class LocalFieldGame implements FieldGame {
   constructor(
     map: FieldMap,
     readonly scenario: FieldScenario,
-    private readonly context: FieldContext,
+    protected readonly context: FieldContext,
     seed: number,
   ) {
     const { battle, grid } = startScenario(map, scenario, context, `local-${seed}`, seed);
@@ -137,7 +137,7 @@ export class LocalFieldGame implements FieldGame {
     return this.context.rules.command.ticksPerPoint;
   }
 
-  private refresh(): void {
+  protected refresh(): void {
     this.view = viewField(this.battle, this.side);
   }
 
@@ -196,10 +196,31 @@ export class LocalFieldGame implements FieldGame {
   }
 }
 
-/** The castle fights by itself, as it does at night: the owner only looks on. */
+/** So many ticks before the first blow a night begins to be shown: they are still seen running. */
+const LEAD = 3;
+/** Whoever has not struck by then has to be shown from the start. */
+const WALK_MOST = 40;
+const everybody: readonly FieldSide[] = ["attacker", "defender"];
+
+/**
+ * The castle fights by itself, as it does at night: the owner only looks on. The long walk to its walls has
+ * happened already, unseen: the same battle, tick for tick, from a moment before the first blow.
+ */
 export class WatchedFieldGame extends LocalFieldGame {
   override readonly watching = true;
   override auto = true;
+
+  constructor(map: FieldMap, scenario: FieldScenario, context: FieldContext, seed: number) {
+    super(map, scenario, context, seed);
+    const ahead = structuredClone(this.battle);
+    let met = false;
+    playField(ahead, this.grid, context, WALK_MOST, everybody, (events) => {
+      met = events.some((e) => e.type === "hit" || e.type === "clash");
+      return met;
+    });
+    playField(this.battle, this.grid, context, met ? Math.max(1, ahead.tick - LEAD) : 1, everybody);
+    this.refresh();
+  }
 }
 
 /** A battle for practice, played on this device from a chance of its own. At night the castle fights alone. */

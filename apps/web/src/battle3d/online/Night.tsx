@@ -12,7 +12,7 @@ import { Faces } from "../Faces";
 import { Icon } from "../icons";
 import { Scale } from "../Scale";
 import { server } from "./api";
-import { watchSays } from "./watch";
+import { watchKnows, watchSays } from "./watch";
 import "../battle3d.css";
 import "../result.css";
 import "./night.css";
@@ -28,19 +28,6 @@ export function until(at: string, now = Date.now()): string {
   const left = minutes < 60 ? `${minutes} хв` : `${Math.round(minutes / 60)} год`;
   return `о ${clock(at)}, за ${left}`;
 }
-
-const Balance = ({ plan }: { plan: NightPlan }) => (
-  <span className="ng-odds">
-    <span>
-      <b>{plan.worth}</b>
-      <small>орда</small>
-    </span>
-    <span>
-      <b className="own">{plan.own}</b>
-      <small>залога</small>
-    </span>
-  </span>
-);
 
 /** The castle at night: how the last one went, then who comes next. */
 export function NightPage({ known, onReplay }: { known: Roster; onReplay: (night: NightReplay) => void }) {
@@ -177,12 +164,16 @@ export function Tonight({ plan, last, known, busy, said, onWatch }: Doings & { p
           <header className="ng-who">
             <Icon name={`horde-${horde.id}`} size={66} />
             <h1>{horde.name}</h1>
-            <p className="fb-odds">прийде {until(plan.strikesAt)}</p>
+            <p className="fb-odds">
+              прийде {until(plan.strikesAt)}, сила <b>{plan.worth}</b>
+            </p>
           </header>
           <Faces squads={horde.squads.map((s) => ({ ...s, count: s.count ?? 1 }))} known={known} side="foe" />
-          <Balance plan={plan} />
-          <p className={`ng-say ${watch.tone}`}>{watch.say}</p>
-          <p>Замок б'ється сам, поки ти спиш. Ніхто не загине, а вранці буде розповідь.</p>
+          <p className={`ng-say ${watch.tone}`}>
+            {watch.say}
+            <small>{watchKnows(plan.odds)}</small>
+          </p>
+          {!last && <p>Замок б'ється сам, поки ти спиш. Ніхто не загине, а вранці буде розповідь.</p>}
           <p>
             {horde.about} <b>{horde.advice}</b>
           </p>

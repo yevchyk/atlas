@@ -23,6 +23,8 @@ export const folkWordsSchema = z
       .refine((of) => of.fighter?.says, "Somebody has to speak for the fighters."),
     /** What townspeople of a nation say besides. */
     home: z.record(playerNationSchema, lines),
+    /** What becomes of the old fence when the first real wall stands. */
+    walls: z.record(playerNationSchema, z.string().min(3).max(60)),
     /** The few of all these lines that are worth a postcard. */
     cards: lines,
   })

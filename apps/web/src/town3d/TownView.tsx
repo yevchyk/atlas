@@ -1,4 +1,4 @@
-import type { PlayerNation } from "@atlas/shared";
+import type { PlayerNation, WallsView } from "@atlas/shared";
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../battle3d/icons";
 import { TownWait } from "../castle/TownWait";
@@ -43,7 +43,7 @@ const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matc
 const purse = 62;
 const strip = 58;
 const menu = 74;
-const keys = 58;
+const keys = 62;
 /** Words hang over somebody for so long; with a key beside them a little longer. */
 const speaking = 4200;
 const inviting = 6200;
@@ -75,6 +75,22 @@ function rememberLevels(name: string, houses: readonly HouseState[]): void {
     localStorage.setItem(levelsKey(name), JSON.stringify(Object.fromEntries(houses.map((h) => [h.id, h.level]))));
   } catch {
     // A private window forgets; nothing breaks.
+  }
+}
+const wallsKey = (name: string) => `atlas.walls.${name}`;
+/** The walls as they stood the last time; null for whoever has never been here. */
+function seenWalls(name: string): WallsView | null {
+  try {
+    return JSON.parse(localStorage.getItem(wallsKey(name)) ?? "null") as WallsView | null;
+  } catch {
+    return null;
+  }
+}
+function rememberWalls(name: string, walls: WallsView): void {
+  try {
+    localStorage.setItem(wallsKey(name), JSON.stringify(walls));
+  } catch {
+    // The same.
   }
 }
 const arrived = new Set<string>();
@@ -126,6 +142,10 @@ export function TownView(p: {
   /** Takes what lies ready there. `from` is the plate that was touched. */
   onTake: (id: string, from: Element) => void;
   onWalls?: (() => void) | undefined;
+  /** What stands of the walls. Not said: all there can be. */
+  walls?: WallsView | undefined;
+  /** New walls have just come out of the ground; `since`: what stood before them. */
+  onWalled?: ((since: WallsView) => void) | undefined;
   /** The same buildings as a list, for those who are in a hurry. */
   onList?: (() => void) | undefined;
   /** The one house that is asked for now: the first look at the town takes it in. */
@@ -308,6 +328,7 @@ export function TownView(p: {
     };
     s.onTable = () => live.current.onTable?.();
     s.write(live.current.words ?? []);
+    if (live.current.walls) s.recall(seenWalls(name) ?? live.current.walls);
     s.prepare(before, live.current.things, live.current.presents ?? [], (x) => !gone && setShare(x))
       .then(() => {
         if (gone) return;
@@ -366,6 +387,22 @@ export function TownView(p: {
   useEffect(() => {
     if (ready) grow();
   }, [p.houses, ready]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the scene asks for the walls only when they have changed
+  useEffect(() => {
+    const s = scene.current;
+    if (!ready || !s || !p.walls) return;
+    const since = seenWalls(p.name);
+    const more = s.setWalls(p.walls);
+    rememberWalls(p.name, p.walls);
+    if (!more || !since) return;
+    sound.play("breach", { volume: 0.3, rate: 0.7 });
+    p.onWalled?.(since);
+    if (p.chosen || s.camera.flying) return;
+    s.toGate();
+    looked.current = "walls";
+    setNews({ of: "walls" });
+  }, [p.walls, ready]);
 
   useEffect(() => {
     if (ready) live.current.onReady?.();
@@ -600,14 +637,15 @@ export function TownView(p: {
             </button>
           )}
           {p.onGuests && (
-            <button type="button" className="fb-quiet" aria-label="Гості" onClick={p.onGuests}>
+            <button type="button" className="fb-quiet" onClick={p.onGuests}>
               <Icon name="letter" size={28} />
+              Гості
             </button>
           )}
           {p.onList && (
-            <button type="button" className="fb-quiet" aria-label="Списком" onClick={p.onList}>
+            <button type="button" className="fb-quiet" onClick={p.onList}>
               <Icon name="ledger" size={28} />
-              {!p.onDecor && "Списком"}
+              Списком
             </button>
           )}
         </div>

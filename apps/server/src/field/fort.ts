@@ -28,6 +28,7 @@ import { loadFieldContent } from "./content";
 import { FieldError } from "./errors";
 import { type FieldPlace, fieldAt } from "./place";
 import type { TileSource } from "./tiles";
+import { castleKey } from "./walls";
 
 export interface CastleRow {
   id: string;
@@ -81,7 +82,7 @@ export async function castlePlace(
     pool,
     tiles,
     {
-      key: `castle:${castle.id}:${castle.lat.toFixed(5)}:${castle.lng.toFixed(5)}`,
+      key: castleKey(castle),
       name: `Замок · ${castle.owner_name}`,
       lat: castle.lat,
       lng: castle.lng,

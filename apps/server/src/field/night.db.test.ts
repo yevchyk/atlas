@@ -182,13 +182,10 @@ describe.skipIf(!hasTestDatabase)("the night horde", () => {
         )
       ).rows;
     setDevClockOffset(dawn - Date.now());
-    const alone = (await owner.call<{ plan: NightPlan }>("GET", "/field/night/plan")).body.plan;
     await band("Кожна п'ята", null);
     await band("У поході", randomUUID());
     const { fort } = (await owner.call<{ fort: FortView }>("GET", "/field/fort")).body;
     expect(fort.bands.map((b) => [b.band.name, b.count])).toEqual([["Кожна п'ята", 40]]);
-    const together = (await owner.call<{ plan: NightPlan }>("GET", "/field/night/plan")).body.plan;
-    expect(together.own).toBeGreaterThan(alone.own);
 
     const { last } = await getNight(db.pool, tiles, owner.id, { now: dawn + DAY });
     expect(last?.star).toMatchObject({ what: "wiser", name: "Кожна п'ята", troop: "kozak", rank: 1 });

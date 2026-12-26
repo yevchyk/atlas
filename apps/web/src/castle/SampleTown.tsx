@@ -18,6 +18,7 @@ import {
   raiseDwelling,
   settleConstruction,
   takeFromDwelling,
+  type WallsView,
 } from "@atlas/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import buildingsJson from "../../../../content/buildings.json";
@@ -47,6 +48,13 @@ const dwellingStart: Record<SampleStart, readonly number[]> = {
   city: [3, 3, 3, 3],
 };
 
+/** What an owner may have put up by then. */
+export const wallsOfStart: Record<SampleStart, WallsView> = {
+  hamlet: { ring: 0, broken: 0, gate: false, towers: 0 },
+  town: { ring: 60, broken: 0, gate: true, towers: 2 },
+  city: { ring: 100, broken: 0, gate: true, towers: 6 },
+};
+
 interface State {
   levels: Record<string, number>;
   queue: Construction[];
@@ -63,10 +71,12 @@ interface State {
 export function SampleTown({
   nation,
   start,
+  walls = wallsOfStart[start],
   top,
 }: {
   nation: PlayerNation;
   start: SampleStart;
+  walls?: WallsView;
   /** What the page shows above the town: usually the purse. */
   top?: (balances: Balances) => ReactNode;
 }) {
@@ -170,6 +180,7 @@ export function SampleTown({
       recruits: [],
       market: { rate: [0, 0.5, 0.65, 0.8][market] ?? 0, values: rulesJson.market.values },
       siege: { debuffUntil: null, shieldUntil: null },
+      walls,
     };
     const houses = mine.map((d): DwellingView => {
       const built = state.dwellings[d.id];
@@ -183,7 +194,7 @@ export function SampleTown({
       };
     });
     return { view: castle, dwellings: houses, receivedAt: Date.now() };
-  }, [state, nation, mine, game, beat]);
+  }, [state, nation, mine, game, beat, walls]);
 
   const build = (id: string) => {
     const b = view.buildings.find((x) => x.id === id);

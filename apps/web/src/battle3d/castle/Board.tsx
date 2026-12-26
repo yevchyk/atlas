@@ -48,7 +48,7 @@ export function Board(p: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [box, setBox] = useState<{ width: number; height: number; top: number; sign: number } | null>(null);
   const [drawing, setDrawing] = useState(false);
-  const pictures = useBoardPictures();
+  const pictures = useBoardPictures(fort.nation, fort.townHall);
   // The land stays where it is while the walls are drawn, whichever way they turn the enemy.
   const view = useMemo(
     () => box && viewOf(fort, rules, box, sideOf(openWay, halfOf(fort, rules), rules)),

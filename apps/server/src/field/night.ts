@@ -324,7 +324,6 @@ export async function planNight(
     format: rules.format,
     worth: Math.round(worthOf(squads, context)),
     wave,
-    own: Math.round(worthOf(scenario.defender.squads, context)),
     odds: { held, tries },
     held: last?.held ?? 0,
     loot: nightLoot(wave, rules),

@@ -1,4 +1,4 @@
-import type { PlayerNation } from "@atlas/shared";
+import { type PlayerNation, sameWalls, type WallsView } from "@atlas/shared";
 import {
   ACESFilmicToneMapping,
   type Group,
@@ -10,6 +10,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import type { Vec } from "../battle3d/shape";
 import { seeThrough } from "../battle3d/sight";
 import { createTrees, type Trees } from "../battle3d/trees";
 import { type Frame, TownCamera } from "./camera";
@@ -45,7 +46,7 @@ import {
 import { eyeFor, portraitEye, type Sitter } from "./portrait";
 import { Presents } from "./presents";
 import { createSky, type Sky } from "./sky";
-import { buildBridge, buildWalls } from "./walls";
+import { buildBridge, buildWalls, type Fresh, whole } from "./walls";
 import { emptyPlot, mill, scaffold, wreck } from "./works";
 
 /** What the town has to know about one building. */
@@ -97,6 +98,19 @@ interface House {
   birth: number | null;
 }
 
+/** New walls on their way out of the ground. */
+interface Climb {
+  cut: Cut;
+  paints: Paints;
+  body: Group;
+  spots: readonly Vec[];
+  /** From the lowest foot to the highest flag. */
+  low: number;
+  high: number;
+  /** Seconds gone. */
+  birth: number;
+}
+
 const makers = { ...commonMakers, ...nationMakers };
 /** From so far one sees a light in a window, metres. */
 const homely = 46;
@@ -110,6 +124,10 @@ export const canDraw = (id: string): boolean => plotOf[id] !== undefined && make
 /** The work is drawn in this many steps; the walls between them rise smoothly. */
 const steps = 14;
 const birthSeconds = 3.4;
+/** So much of what comes out of the ground is seen after `t` of the time, both 0..1. */
+const risen = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+/** The tallest flag over the walls of a town hall of this level, metres. */
+const flags = [13, 13, 17, 23];
 const houseCounts = [0, 9, 19, 30];
 const walkerCounts = [3, 6, 11, 17];
 
@@ -156,6 +174,9 @@ export class TownScene {
   private houses = new Map<string, House>();
   /** Walls, the houses of townspeople and the bridge: they follow the town hall. */
   private rest: { walls: Group | null; homes: Group | null; level: number } = { walls: null, homes: null, level: -1 };
+  /** What stands of the walls. */
+  private walls: WallsView = whole;
+  private climb: Climb | null = null;
   private homes: ReturnType<typeof housePlaces>;
   private marks: ChosenMarks;
   private chosen: string | null = null;
@@ -286,6 +307,22 @@ export class TownScene {
   /** What to write on the arrows of the signpost; said before the town is prepared. */
   write(words: readonly string[]): void {
     this.words = words;
+  }
+
+  /** What stood of the walls when the player was here the last time; said before the town is prepared. */
+  recall(walls: WallsView): void {
+    this.walls = walls;
+  }
+
+  /** The walls as they are now. What is new comes out of the ground; says whether there is anything new. */
+  setWalls(walls: WallsView): boolean {
+    if (sameWalls(this.walls, walls)) return false;
+    const since = this.walls;
+    this.walls = walls;
+    this.enclose(since);
+    this.life.settle();
+    this.shadows();
+    return this.climb !== null;
   }
 
   /** What the owner has put on the green, by place. */
@@ -525,21 +562,46 @@ export class TownScene {
   private follow(live: boolean): boolean {
     const level = Math.max(0, Math.min(3, this.houses.get("town-hall")?.state.level ?? 1));
     if (level === this.rest.level) return false;
-    const style = styles[this.o.nation];
-    for (const g of [this.rest.walls, this.rest.homes]) if (g) drop(g);
-    const walls = new Stuff();
-    buildWalls(walls, this.land, Math.max(1, level), style);
+    if (this.rest.homes) drop(this.rest.homes);
     const homes = new Stuff();
     this.homes.slice(0, houseCounts[level]).forEach((h, i) => {
-      cottage(homes, style, h, i);
+      cottage(homes, styles[this.o.nation], h, i);
     });
-    this.rest = { walls: this.paints.build(walls), homes: this.paints.build(homes), level };
-    this.scene.add(this.rest.walls as Group, this.rest.homes as Group);
-    this.life.set("walls", walls.extras);
+    this.rest.level = level;
+    this.rest.homes = this.paints.build(homes);
+    this.scene.add(this.rest.homes);
     this.life.set("homes", homes.extras);
+    this.enclose();
     this.life.crowd(Math.round((walkerCounts[level] as number) * (this.o.plain ? 0.7 : 1)));
     if (live) this.life.thud(gate.x, heights.low, gate.z, 9);
     return true;
+  }
+
+  /** Draws the ring round the town. What was not there yet `since` then begins to come out of the ground. */
+  private enclose(since?: WallsView): void {
+    if (this.rest.walls) drop(this.rest.walls);
+    this.climb?.paints.dispose();
+    this.climb = null;
+    const level = Math.max(1, this.rest.level);
+    const s = new Stuff();
+    const fresh: Fresh | undefined = since && { since, s: new Stuff(), spots: [] };
+    buildWalls(s, this.land, level, styles[this.o.nation], this.walls, fresh);
+    const ring = this.paints.build(s);
+    if (fresh?.spots[0]) {
+      const { spots } = fresh;
+      const low = Math.min(...spots.map(([, y]) => y)) - 1;
+      const high = Math.max(...spots.map(([, y]) => y)) + (flags[level] as number);
+      const cut: Cut = { top: { value: low } };
+      const paints = this.paints.rising(cut);
+      const body = paints.build(fresh.s);
+      ring.add(body);
+      mergeExtras(s.extras, fresh.s.extras);
+      this.climb = { cut, paints, body, spots, low, high, birth: 0 };
+      this.life.thud(...(spots[0] as Vec), 9);
+    }
+    this.rest.walls = ring;
+    this.scene.add(ring);
+    this.life.set("walls", s.extras);
   }
 
   /** Another hour of the day over the same town. */
@@ -777,7 +839,7 @@ export class TownScene {
       moving = true;
       const t = Math.min(1, h.birth / birthSeconds);
       const tall = tallOf(h.plot, h.state.level) + 3;
-      h.rising.cut.top.value = h.at.y + tall * (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+      h.rising.cut.top.value = h.at.y + tall * risen(t);
       if (t < 0.8 && Math.floor(h.birth * 5) !== Math.floor((h.birth - dt) * 5)) {
         const a = h.birth * 9;
         const r = plots[h.plot].reach * 0.6;
@@ -795,12 +857,35 @@ export class TownScene {
       this.shadows();
       this.onBorn?.(h.state.id);
     }
+    if (this.climb) {
+      moving = true;
+      this.climbOn(this.climb, dt);
+    }
     if (again) this.life.settle();
     // Shadows cost as much as the picture: while something moves, twice a second is enough.
     if (again || (moving && this.shadowIn <= 0)) {
       this.shadowIn = 0.5;
       this.shadows();
     }
+  }
+
+  private climbOn(w: Climb, dt: number): void {
+    const before = w.birth;
+    w.birth += dt;
+    const t = Math.min(1, w.birth / birthSeconds);
+    w.cut.top.value = w.low + (w.high - w.low) * risen(t);
+    if (t < 0.8 && Math.floor(w.birth * 9) !== Math.floor(before * 9)) {
+      // Now here, now there along the ring.
+      const [x, y, z] = w.spots[Math.floor(w.birth * 9 * 5) % w.spots.length] as Vec;
+      this.life.puffs.burst("dust", 4, x, y + 0.6, z, 3.4, 1.2);
+      this.life.puffs.burst("splinter", 2, x, y + 2, z, 3, 1);
+    }
+    if (t < 1) return;
+    this.paints.dress(w.body, w.paints);
+    w.paints.dispose();
+    this.climb = null;
+    for (const [x, y, z] of w.spots) this.life.puffs.burst("spark", 5, x, y + 4, z, 3, 1.4);
+    this.shadows();
   }
 
   private tags(): void {
@@ -847,6 +932,7 @@ export class TownScene {
       for (const g of [h.body, h.around]) if (g) drop(g);
       h.rising?.paints.dispose();
     }
+    this.climb?.paints.dispose();
     this.life?.dispose();
     this.green?.dispose();
     this.presents?.dispose();
