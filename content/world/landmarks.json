@@ -1,5 +1,6 @@
 {
-  "note": "Real sights of a city that give a stamp in the walker's diary. `classes` are classes and subclasses of points on the OpenMapTiles map: culture only, nothing of the state, the army, transport or energy. The names come from the map; `lines` are what the diary says, without a word about facts we do not know. Stamps live on the phone only. Lines for monuments stay quiet: among them are memorials to people who died.",
+  "note": "Real sights of a city that give a stamp in the walker's diary. `classes` are classes and subclasses of points on the OpenMapTiles map: culture only, nothing of the state, the army, transport or energy. The names come from the map; `lines` are what the diary says, without a word about facts we do not know. Stamps live on the phone only. `rank` is how far a sight is seen: 3 is a castle, bigger than anything and with its own name, 0 is the small stuff that makes room for the rest. Lines for monuments stay quiet: among them are memorials to people who died. `never`: words in a name that keep a place out, whatever the map calls it.",
+  "never": ["ОВС", "МВС", "СБУ", "поліці", "міліці", "військкомат", "військова частина", "прокуратур"],
   "titles": [
     {
       "stamps": 1,
@@ -25,6 +26,7 @@
   "kinds": [
     {
       "id": "theatre",
+      "rank": 2,
       "name": "Театр",
       "classes": ["theatre"],
       "lines": [
@@ -36,6 +38,7 @@
     },
     {
       "id": "museum",
+      "rank": 2,
       "name": "Музей",
       "classes": ["museum", "gallery", "art_gallery"],
       "lines": [
@@ -48,6 +51,7 @@
     },
     {
       "id": "monument",
+      "rank": 1,
       "name": "Пам'ятник",
       "classes": ["monument", "memorial", "statue", "sculpture"],
       "lines": [
@@ -59,6 +63,7 @@
     },
     {
       "id": "art",
+      "rank": 0,
       "name": "Мистецтво на вулиці",
       "classes": ["artwork", "arts_centre"],
       "lines": [
@@ -72,6 +77,7 @@
     },
     {
       "id": "castle",
+      "rank": 3,
       "name": "Замок",
       "classes": ["castle", "fort", "ruins"],
       "lines": [
@@ -83,6 +89,7 @@
     },
     {
       "id": "sight",
+      "rank": 1,
       "name": "Цікаве місце",
       "classes": ["attraction", "viewpoint", "zoo", "fountain"],
       "lines": [

@@ -8,22 +8,28 @@
   width: min(440px, calc(100% - 20px));
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr);
   animation: fb-teacher-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 .fb-teacher img {
   width: calc(100% - 8px);
   height: calc(100% - 16px);
   margin: 8px 0 8px 8px;
-  min-height: 112px;
+  min-height: 88px;
   object-fit: cover;
   object-position: 50% 12%;
 }
 .fb-teacher > div {
   display: grid;
-  align-content: center;
-  gap: 3px;
-  padding: 13px 16px 11px;
+  grid-template-rows: auto 1fr auto;
+  gap: 2px;
+  padding: 9px 13px 12px 12px;
+}
+.fb-teacher header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .fb-teacher b {
   font: 700 20px / 1.1 var(--serif);
@@ -31,39 +37,40 @@
 }
 .fb-teacher p {
   font-size: 16px;
-  line-height: 1.32;
+  line-height: 1.3;
   text-wrap: pretty;
 }
-.fb-teacher footer {
+/* How far the lesson has come: a stitch for every word of it, along the foot of the card. */
+.fb-teacher div > span {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 4px;
+  margin-top: 5px;
 }
-.fb-teacher footer span {
-  display: flex;
-  gap: 5px;
+.fb-teacher i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(214 196 160 / 20%);
 }
-.fb-teacher footer i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgb(214 196 160 / 22%);
+.fb-teacher i.past {
+  background: rgb(234 193 127 / 55%);
 }
-.fb-teacher footer i.past {
-  background: rgb(234 193 127 / 60%);
-}
-.fb-teacher footer i.now {
-  width: 16px;
-  border-radius: 3px;
+.fb-teacher i.now {
   background: var(--gold);
 }
 .fb .fb-teacher button {
-  min-height: 38px;
-  margin: 0 -4px -2px 0;
-  padding: 3px 12px 5px;
+  position: relative;
+  flex: none;
+  min-height: 32px;
+  margin: 0 -3px 0 0;
+  padding: 2px 11px 4px;
   font: 700 14px / 1 var(--serif);
+}
+/* The finger gets more than the eye sees. */
+.fb .fb-teacher button::after {
+  content: "";
+  position: absolute;
+  inset: -8px -8px -6px -6px;
 }
 @keyframes fb-teacher-in {
   from {
@@ -102,9 +109,19 @@
 .fb .fb-tag.guide,
 .fb .fb-card.guide,
 .fb .fb-spell.guide,
-.fb .fb-strike.guide,
-.fb-stock.guide {
+.fb .fb-strike.guide {
   animation: fb-guide 1.1s infinite ease-in-out;
+}
+/* What the captain calls spirit is a thin line: for these words it is a thick one, and it beats. */
+.fb[data-lesson="heart"] .fb-tag.guide .fb-tag-morale {
+  height: 9px;
+  outline: 2px solid var(--gold);
+  animation: fb-heart 1.1s infinite ease-in-out;
+}
+@keyframes fb-heart {
+  50% {
+    transform: scale(1.35, 1.5);
+  }
 }
 .fb .fb-tag.guide {
   z-index: 3000;
@@ -150,14 +167,13 @@
   .fb .fb-card.guide,
   .fb .fb-spell.guide,
   .fb .fb-strike.guide,
-  .fb-stock.guide,
+  .fb[data-lesson="heart"] .fb-tag.guide .fb-tag-morale,
   .fb-teacher {
     animation: none;
   }
   .fb .fb-tag.guide,
   .fb .fb-card.guide,
-  .fb .fb-spell.guide,
-  .fb-stock.guide {
+  .fb .fb-spell.guide {
     box-shadow: 0 0 0 3px var(--gold);
   }
 }

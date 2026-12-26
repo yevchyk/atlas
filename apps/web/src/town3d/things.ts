@@ -930,6 +930,145 @@ function waymark(style: Style): Thing {
   };
 }
 
+/** A swing dressed with flowers, and a rag doll on it: she has a cross instead of a face, as such dolls do. */
+function swing(style: Style): Thing {
+  const s = new Stuff();
+  const top = 3.1;
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      s.logs.dye(wood).rod([x * 1.28, -0.3, z * 0.82], [x * 1.12, top + 0.12, z * 0.03], 0.085, 0.07, 7);
+      s.stone.dye(z > 0 ? "#b0a593" : "#978d7e").box(x * 1.28, -0.08, z * 0.82, 0.34, 0.2, 0.32, x * z * 0.5, 0.74);
+    }
+    s.logs.dye(dark).rod([x * 1.21, 1.3, -0.5], [x * 1.21, 1.3, 0.5], 0.05, 0.05, 6);
+    // Ribbons of the nation at both ends of the beam.
+    for (const [i, color] of [style.cloth, "#e9e0c9", style.cloth2].entries()) {
+      const [near, far] = [x * (1.4 + i * 0.05), x * (1.45 + i * 0.05)].sort((a, b) => a - b) as [number, number];
+      for (const [front, z] of [
+        [1, 0.012],
+        [-1, -0.012],
+      ] as const) {
+        const face: Vec[] = [
+          [near, top - 0.75 - i * 0.14, z + 0.02 * i],
+          [far, top - 0.75 - i * 0.14, z + 0.02 * i],
+          [far, top, z + 0.02 * i],
+          [near, top, z + 0.02 * i],
+        ];
+        s.cloth.dye(color).face(front > 0 ? face : face.reverse());
+      }
+    }
+  }
+  s.logs.dye(wood).rod([-1.56, top, 0], [1.56, top, 0], 0.095, 0.095, 8);
+  // A garland along the beam: leaves with a flower in every hollow.
+  const petals = ["#d8483a", "#f0c24b", "#f3ead6", "#5c86c4", "#d8483a", "#f0c24b", "#f3ead6"];
+  for (let i = 0; i < 13; i++) {
+    const t = i / 12;
+    const [x, y] = [-1.02 + t * 2.04, top - 0.1 - 0.2 * Math.abs(Math.sin(t * TAU))];
+    ball(s.leaves.dye(i % 2 ? "#7fa04a" : "#5f8438"), x, y, 0.1, 0.105, 6);
+    if (i % 2 === 0) {
+      ball(s.cloth.dye(petals[i / 2] as string), x, y, 0.185, 0.075, 7);
+      ball(s.cloth.dye("#7a4a22"), x, y, 0.245, 0.03, 6);
+    }
+  }
+  const g = new Stuff();
+  const seat = -2.36;
+  for (const x of [-1, 1]) {
+    g.logs.dye("#cbb27e").rod([x * 0.5, 0, 0], [x * 0.5, seat - 0.02, 0], 0.028, 0.028, 5);
+    for (let i = 0; i < 5; i++) {
+      const y = -0.5 - i * 0.36;
+      ball(g.leaves.dye(i % 2 ? "#6f9440" : "#86a94e"), x * 0.5, y, 0, 0.07, 6);
+      if (i % 2 === 0) ball(g.cloth.dye(petals[i + (x > 0 ? 1 : 0)] as string), x * 0.5, y, 0.07, 0.05, 6);
+    }
+  }
+  const plank = (y: number): Vec[] => [
+    [-0.64, y, 0.21],
+    [0.64, y, 0.21],
+    [0.64, y, -0.21],
+    [-0.64, y, -0.21],
+  ];
+  board(g.planks.dye("#e4c795"), plank(seat + 0.05), [0, -0.08, 0]);
+  // The doll: a skirt, an apron, a shirt with rolled arms, a head and a kerchief.
+  const lap = seat + 0.05;
+  g.cloth.dye(style.cloth).turned(
+    0,
+    lap,
+    0,
+    [
+      [0.3, 0],
+      [0.27, 0.16],
+      [0.16, 0.42],
+      [0.09, 0.52],
+    ],
+    10,
+  );
+  g.cloth.dye("#f0dfae").turned(
+    0,
+    lap + 0.05,
+    0,
+    [
+      [0.302, 0],
+      [0.293, 0.05],
+    ],
+    10,
+  );
+  g.cloth.dye("#f6efdf").face([
+    [-0.1, lap + 0.1, 0.305],
+    [0.1, lap + 0.1, 0.305],
+    [0.06, lap + 0.46, 0.155],
+    [-0.06, lap + 0.46, 0.155],
+  ]);
+  g.cloth.dye("#f4ead2").turned(
+    0,
+    lap + 0.5,
+    0,
+    [
+      [0.1, 0],
+      [0.145, 0.1],
+      [0.1, 0.27],
+      [0.06, 0.33],
+    ],
+    9,
+  );
+  for (const x of [-1, 1]) {
+    g.cloth.dye("#f4ead2").rod([0, lap + 0.71, 0], [x * 0.4, lap + 0.62, 0.05], 0.062, 0.055, 7);
+    g.cloth.dye("#c4372b").rod([x * 0.29, lap + 0.645, 0.036], [x * 0.325, lap + 0.637, 0.041], 0.066, 0.066, 7);
+  }
+  const face = lap + 0.98;
+  ball(g.cloth.dye("#f3e6cb"), 0, face, 0.01, 0.165, 10);
+  g.cloth.dye("#c4372b").box(0, face - 0.12, 0.165, 0.035, 0.25, 0.03);
+  g.cloth.dye("#3f76a8").box(0, face - 0.015, 0.168, 0.24, 0.035, 0.03);
+  g.cloth.dye("#e3ab3c").turned(
+    0,
+    face - 0.02,
+    -0.035,
+    [
+      [0.186, 0],
+      [0.176, 0.09],
+      [0.115, 0.17],
+      [0.01, 0.2],
+    ],
+    10,
+  );
+  return {
+    body: s,
+    limbs: [
+      {
+        stuff: g,
+        at: [0, top, 0],
+        // It never quite stands still, and goes high after a push: as long as a rope of this length asks for.
+        pose: (time, since) => ({
+          turn: [
+            0.06 * Math.sin(time * 1.1) + (since < 16 ? 0.62 * Math.sin(since * 2.1) * Math.exp(-since * 0.19) : 0),
+            0,
+            0,
+          ],
+        }),
+      },
+    ],
+    tall: 3.4,
+    yaw: 0.62,
+  };
+}
+
 export const things: Record<string, (style: Style) => Thing> = {
   hives,
   skull,
@@ -940,5 +1079,6 @@ export const things: Record<string, (style: Style) => Thing> = {
   baba,
   cauldron,
   waymark,
+  swing,
   star,
 };

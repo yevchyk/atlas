@@ -137,7 +137,7 @@ export function NewBattle(p: {
       {nation === null && <p className="fb-hint">Обери фракцію у «Війську», і матимеш своїх бійців.</p>}
       {own ? (
         <>
-          {squads.length > 0 && <Weigh own={worth} foe={foeWorth} foeName="Ворог близько" />}
+          {squads.length > 0 && <Weigh own={worth} foe={foeWorth} foeName="Їхня сила близько" />}
           {squads.length > 0 && <Stakes format={scenario.format} at={stake} onPick={setStake} />}
           <p className="fb-hint">Програш: здобичі не буде. {comesBack(p.next)}</p>
           <OwnArmy

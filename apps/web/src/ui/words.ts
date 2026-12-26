@@ -8,12 +8,15 @@ export const far = (metres: number): string =>
     ? `${Math.max(10, Math.round(metres / 10) * 10)} м`
     : `${(metres / 1000).toFixed(1).replace(".", ",")} км`;
 
-/** The number with the word after it: 1 ніч, 3 ночі, 12 ночей. */
-export function many(n: number, [one, few, lots]: readonly [string, string, string]): string {
+/** The word that goes with a number: 1 ніч, 3 ночі, 12 ночей. */
+export function word(n: number, [one, few, lots]: readonly [string, string, string]): string {
   const [last, two] = [n % 10, n % 100];
-  if (last === 1 && two !== 11) return `${n} ${one}`;
-  return last >= 2 && last <= 4 && (two < 12 || two > 14) ? `${n} ${few}` : `${n} ${lots}`;
+  if (last === 1 && two !== 11) return one;
+  return last >= 2 && last <= 4 && (two < 12 || two > 14) ? few : lots;
 }
+
+/** The number with the word after it. */
+export const many = (n: number, forms: readonly [string, string, string]): string => `${n} ${word(n, forms)}`;
 
 export const nights = (n: number): string => many(n, ["ніч", "ночі", "ночей"]);
 

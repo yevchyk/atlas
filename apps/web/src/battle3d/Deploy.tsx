@@ -8,9 +8,14 @@ const own: typeof doctrines = {
   defensive: { name: "Чекати слова", about: "Стоять і б'ють тих, хто підійшов. Решта за твоїм наказом." },
 };
 
-/** Before the battle: one button. How the squads behave on their own is for those who ask. */
+/**
+ * Before the battle: one button. How the squads behave on their own is for those who ask, and not before they have
+ * led a few battles: in those the captain asks the same on the field, when it is seen what the enemy does.
+ */
 export function Deploy(p: {
   doctrine: StrategyId;
+  /** Nothing to choose yet. */
+  plain: boolean;
   /** Some of the squads are only hired. */
   hired: boolean;
   onDoctrine: (d: StrategyId) => void;
@@ -19,15 +24,17 @@ export function Deploy(p: {
   const [open, setOpen] = useState(false);
   return (
     <div className="fb-acts">
-      <button
-        type="button"
-        className="fb-quiet fb-doctrine"
-        aria-expanded={open}
-        onClick={() => setOpen((was) => !was)}
-      >
-        <small>Тактика</small>
-        <b>{own[p.doctrine].name}</b>
-      </button>
+      {!p.plain && (
+        <button
+          type="button"
+          className="fb-quiet fb-doctrine"
+          aria-expanded={open}
+          onClick={() => setOpen((was) => !was)}
+        >
+          <small>Тактика</small>
+          <b>{own[p.doctrine].name}</b>
+        </button>
+      )}
       <button type="button" className="fb-main" onClick={p.onStart}>
         До бою
       </button>

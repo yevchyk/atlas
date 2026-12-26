@@ -19,7 +19,10 @@ export function Beam({ share, told = false }: { share: number; told?: boolean })
   );
 }
 
-/** Two armies on one beam: ours in blue, theirs in red, each with its strength and its share of both. */
+/**
+ * Two armies on one beam: ours in blue, theirs in red, each with its strength and its share of both. The word
+ * "strength" stands beside the numbers: they are not heads.
+ */
 export function Weigh(p: { own: number; foe: number; foeName: string }) {
   const [own, foe] = [Math.round(p.own), Math.round(p.foe)];
   const share = own + foe === 0 ? 50 : Math.round((100 * own) / (own + foe));
@@ -28,7 +31,7 @@ export function Weigh(p: { own: number; foe: number; foeName: string }) {
     <div className="wg">
       <p>
         <span>
-          Твоє військо <b>{own}</b>
+          Твоя сила <b>{own}</b>
         </span>
         <span>
           {p.foeName} <b>{foe}</b>

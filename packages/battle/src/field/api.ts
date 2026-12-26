@@ -240,8 +240,11 @@ export interface FieldResult {
   /** What the leader has learned, and whether they are out for a while. */
   leader?: { name: string; xp: number; out: boolean; grown?: LeaderGrowth };
   bands?: BandNews[];
-  /** A friendly battle: who the other one is, their castle, and how often each of the two has won by now. */
-  duel?: DuelScore & { rival: string; castle: string | null };
+  /**
+   * A friendly battle: who the other one is, their castle and one's own to call them back to, and how often each of
+   * the two has won by now.
+   */
+  duel?: DuelScore & { rival: string; castle: string | null; home: string | null };
   /** For the owner of a castle that was taken: what was carried away, and how many pieces of the fort lie broken. */
   taken?: Partial<Record<ResourceId, number>>;
   broken?: number;

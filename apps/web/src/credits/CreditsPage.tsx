@@ -48,6 +48,14 @@ export function CreditsPage() {
           </p>
         </section>
         <section className="ui-panel">
+          <h2>Оповіді про місця</h2>
+          <p>
+            Що це за замок і коли його збудовано, розказують автори{" "}
+            <Away to="https://uk.wikipedia.org">української Вікіпедії</Away>, ліцензія{" "}
+            <Away to="https://creativecommons.org/licenses/by-sa/4.0/deed.uk">CC BY-SA 4.0</Away>.
+          </p>
+        </section>
+        <section className="ui-panel">
           <h2>Шрифти</h2>
           <p>
             Alegreya та Alegreya Sans, <Away to="https://www.huertatipografica.com">Huerta Tipográfica</Away>, ліцензія

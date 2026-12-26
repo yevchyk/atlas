@@ -13,7 +13,7 @@ export interface Desk {
 }
 
 /** What to touch next: it glows. */
-export type Hint = { squad: string } | { spell: SpellId } | { gems: true } | { strike: true };
+export type Hint = { squad: string } | { spell: SpellId } | { strike: true };
 
 interface Lesson {
   id: string;
@@ -73,6 +73,8 @@ const eager = (d: Desk): Squad | undefined =>
 /** Somebody strikes with zeal while the word is being taught. */
 const answered = (d: Desk) => own(d).some((s) => s.fighting && (s.zeal?.blows ?? 0) > 0);
 
+const onTheWay = (d: Desk) => d.view.waiting.some((w) => w.order.type === "attack");
+
 /** One thing after another, each of them once. The captain says it himself. */
 export const lessons: readonly Lesson[] = [
   {
@@ -97,12 +99,6 @@ export const lessons: readonly Lesson[] = [
     touch: (d) => send(d, byTroop(d, "strilets")),
   },
   {
-    id: "gems",
-    say: "Кожен наказ з'їдає камінець. Вони вертаються, та поволі. Не метушись.",
-    ticks: 3,
-    touch: () => ({ gems: true }),
-  },
-  {
     id: "spell",
     // On a long street the armies walk for a while before anybody can be reached.
     when: (d) => lonely(d) !== undefined || !leader(d) || own(d).some((s) => s.fighting),
@@ -125,25 +121,26 @@ export const lessons: readonly Lesson[] = [
     touch: (d) => send(d, byTroop(d, "vershnyk")),
   },
   {
-    id: "zeal",
-    // Those who were sent have spent their first strong blows and got their breath back.
-    when: (d) => eager(d) !== undefined && !answered(d),
-    say: "Важко йде! Обери загін у бою й гукни: навались! Удар стане сильнішим.",
-    pointless: (d) => !leader(d) || foes(d).length === 0,
-    until: (d) => answered(d) || d.view.waiting.some((w) => w.order.type === "attack"),
-    touch: (d) => {
-      const squad = eager(d);
-      if (!squad) return null;
-      return d.chosen.includes(squad.id) ? { strike: true } : { squad: squad.id };
-    },
-  },
-  {
     id: "heart",
-    say: "Смужка під числом то дух. Щойно впаде, вони побіжать.",
+    say: "Бачиш смужку під числом? То дух. Щойно впаде, вони побіжать.",
     ticks: 4,
     touch: (d) => {
       const weak = [...foes(d)].sort((a, b) => a.morale - b.morale)[0];
       return weak ? { squad: weak.id } : null;
+    },
+  },
+  {
+    id: "zeal",
+    // Those who were sent have spent their first strong blows and got their breath back. An order that is still on
+    // its way is the last lesson, not this one.
+    when: (d) => eager(d) !== undefined && !answered(d) && !onTheWay(d),
+    say: "Важко йде! Обери загін у бою й гукни: навались! Удар стане сильнішим.",
+    pointless: (d) => !leader(d) || foes(d).length === 0,
+    until: (d) => answered(d) || onTheWay(d),
+    touch: (d) => {
+      const squad = eager(d);
+      if (!squad) return null;
+      return d.chosen.includes(squad.id) ? { strike: true } : { squad: squad.id };
     },
   },
   { id: "alone", say: "Далі твоя черга. Дотисни їх!", ticks: 3 },

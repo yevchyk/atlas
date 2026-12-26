@@ -24,6 +24,13 @@ export interface Guest {
   castle: string | null;
 }
 
+/** GET /castles/:id/host: who is calling. Told to anybody with the link, before they have a name in the game. */
+export interface HostView {
+  owner: string;
+  /** What the castle is called. */
+  name: string;
+}
+
 /** GET /castles/:id/yard: somebody's yard as a guest sees it. Nothing of stores, fighters or walls. */
 export interface YardView {
   id: string;

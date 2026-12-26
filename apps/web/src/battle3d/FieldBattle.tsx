@@ -31,7 +31,7 @@ import { actOf } from "./director";
 import type { FieldGame, LogLine } from "./game";
 import { Horn } from "./Horn";
 import { Icon } from "./icons";
-import { habit, orderSkill, spellSkill } from "./learned";
+import { habit, leadSkill, orderSkill, spellSkill } from "./learned";
 import { MiniMap } from "./MiniMap";
 import type { Way } from "./marks";
 import { Now } from "./Now";
@@ -40,6 +40,7 @@ import { Orders } from "./Orders";
 import { type Gift, Result, type Way as WayOn } from "./Result";
 import { Roads } from "./road";
 import { SquadCard } from "./SquadCard";
+import { scarce } from "./Strike";
 import { beginning, follow, type Hint, lessonNow, lessons } from "./school/lessons";
 import { Teacher } from "./school/Teacher";
 import { Top } from "./Top";
@@ -332,6 +333,19 @@ export function FieldBattle(props: Props) {
   const handlers = useRef({ touchSquad, touchGround });
   handlers.current = { touchSquad, touchGround };
 
+  /** Shows both armies, or the own one and the field before it when the enemy is too far. */
+  const overlook = useCallback(
+    (now: FieldView) => {
+      const half = map.size / 200;
+      const stand = (own: boolean) =>
+        now.squads
+          .filter((s) => (s.side === side) === own && s.status === "line")
+          .map((s) => ({ x: s.x / 100 - half, z: s.y / 100 - half }));
+      scene.current?.camera.overlook(stand(true), stand(false));
+    },
+    [side, map],
+  );
+
   /** The act the eye is with. */
   const act = useRef<string | null>(null);
   /** The camera goes where the fight is, unless the player has moved it `looked` seconds ago or less. */
@@ -350,23 +364,24 @@ export function FieldBattle(props: Props) {
         act.current = null;
         return look(by ? [by, asks.at] : [asks.at]);
       }
-      // The captain speaks of the enemy: they are what the eye looks at.
+      // The captain asks what to do: the whole field is the question, both armies if the screen holds them.
       const { asked, chosen: hand } = live.current;
       if (asked && hand.length === 0) {
-        const front = [...now.squads].filter((s) => s.side !== side && s.status === "line");
-        const from = now.squads.find((s) => s.side === side && s.hero) ?? front[0];
-        const near = (s: Squad) => (from ? Math.hypot(s.x - from.x, s.y - from.y) : 0);
-        front.sort((a, b) => near(a) - near(b));
-        if (front.length > 0) return look(front.slice(0, 2));
+        act.current = null;
+        return overlook(now);
       }
       const { current: gone } = letGo;
-      const led = gone && Date.now() < gone.until ? [gone.squad] : live.current.chosen;
-      const next = actOf(now, side, new Set(led), act.current);
+      const sentOn = gone && Date.now() < gone.until ? [gone.squad] : null;
+      // A squad in the hand that has no enemy yet waits for a finger: the field must not slide from under it.
+      const waits = now.squads.filter((s) => hand.includes(s.id));
+      const busy = waits.some((s) => s.fighting || s.shooting || s.order.kind === "attack");
+      if (!sentOn && !busy && waits.some((s) => made.inSight(s.id))) return;
+      const next = actOf(now, side, new Set(sentOn ?? hand), act.current);
       if (!next) return;
       act.current = next.key;
       look(next.squads);
     },
-    [side, map],
+    [side, map, overlook],
   );
 
   /** The last look: at those who did the most of what decided the battle. */
@@ -478,7 +493,10 @@ export function FieldBattle(props: Props) {
     };
     made.camera.onTap = (tap) => {
       const points = live.current.chosen.length > 0 && !live.current.group && game.phase === "fight";
-      const id = made.squadAt(tap, undefined, points ? otherSide(side) : undefined);
+      const id =
+        made.squadAt(tap, undefined, points ? otherSide(side) : undefined) ??
+        // The flag has just been there: whoever aims at an enemy does not mean the grass behind them.
+        (points ? marks.was(tap.x, tap.y) : null);
       if (id && !tap.other) handlers.current.touchSquad(id);
       else handlers.current.touchGround(tap);
     };
@@ -555,7 +573,14 @@ export function FieldBattle(props: Props) {
       if (now.phase === "fight" && !live.current.paused && !live.current.aim)
         followFight(
           now,
-          game.auto || live.current.teaching || call.current || live.current.asked ? TAPPED_S : LOOKED_S,
+          game.auto ||
+            live.current.teaching ||
+            call.current ||
+            live.current.asked ||
+            // The last blow is what everybody has fought for.
+            leftToBreak(now, otherSide(side), rules) === 1
+            ? TAPPED_S
+            : LOOKED_S,
         );
       const fresh = events.flatMap((e) => {
         const n = newsOf(e, now, side, rules.spells as Record<string, { name: string }>);
@@ -773,6 +798,13 @@ export function FieldBattle(props: Props) {
     return () => watcher.disconnect();
   }, [loaded, speaks]);
 
+  // The captain's card takes a part of the screen: the armies move to what is left of it.
+  const asks = council.say !== null;
+  useEffect(() => {
+    const eye = scene.current?.camera;
+    if (loaded && asks && eye && eye.left > TAPPED_S) overlook(game.view);
+  }, [loaded, asks, game, overlook]);
+
   // The first look before a battle ends with the whole line on the screen, not with the middle of an empty zone.
   useEffect(() => {
     const made = scene.current;
@@ -788,7 +820,9 @@ export function FieldBattle(props: Props) {
   const first = picked[0];
   // While somebody teaches, only what the words are about: the fire, then everything at the end.
   const orders =
-    !lesson || lesson.id === "alone" || lesson.id === "zeal" || (lesson.id === "spell" && first?.hero !== null);
+    !lesson ||
+    ["charge", "zeal", "heart", "alone"].includes(lesson.id) ||
+    (lesson.id === "spell" && first?.hero !== null);
   /** Leads the eye to a squad and to the closest enemy of it: an order needs both on the screen. */
   const fly = useCallback(
     (id: string, most?: number) => {
@@ -805,6 +839,25 @@ export function FieldBattle(props: Props) {
     [game],
   );
   flyTo.current = fly;
+  /** Shows whom a lesson sends together with whom it sends them at; the eye stays while the finger goes from one to the other. */
+  const pair = useCallback(
+    (id: string) => {
+      const [bodies, line] = [scene.current?.armies.bodies, game.view.squads.filter((s) => s.status === "line")];
+      const squad = line.find((s) => s.id === id);
+      if (!bodies || !squad) return;
+      const near = (to: Squad, own: boolean) =>
+        line
+          .filter((s) => (s.side === side) === own)
+          .sort((a, b) => Math.hypot(a.x - to.x, a.y - to.y) - Math.hypot(b.x - to.x, b.y - to.y))[0];
+      const led = line.find((s) => s.side === side && live.current.chosen.includes(s.id));
+      const [own, foe] = squad.side === side ? [squad, near(squad, false)] : [led ?? near(squad, true), squad];
+      const at = (s: Squad | undefined) => (s ? (bodies.get(s.id) ?? []) : []);
+      const both = scene.current?.camera.overlook([at(own)].flat(), [at(foe)].flat());
+      // Too far apart for one picture: whoever has to be touched is the one to see.
+      if (!both && squad.side !== side) fly(squad.id, 235);
+    },
+    [game, side, fly],
+  );
   /** Nobody aims at what cannot be seen: the eye goes to the best place for a spell. */
   const seek = (spell: SpellId) => {
     const [best] = marksOf(view, side, roster.context, spell);
@@ -816,9 +869,9 @@ export function FieldBattle(props: Props) {
   // spell of the last lesson has been seen.
   useEffect(() => {
     if (!pointed || !lessonId) return;
-    const t = setTimeout(() => fly(pointed), Math.max(0, watched.current - Date.now()));
+    const t = setTimeout(() => pair(pointed), Math.max(0, watched.current - Date.now()));
     return () => clearTimeout(t);
-  }, [pointed, lessonId, fly]);
+  }, [pointed, lessonId, pair]);
   const total = rules.formats[view.format]?.maxTicks ?? 240;
   // Six faces in a row are still faces; a bigger army stands in two.
   const rows = Math.ceil(mine.length / (mine.length > 12 ? 8 : 6));
@@ -845,7 +898,13 @@ export function FieldBattle(props: Props) {
   }
 
   return (
-    <div className="fb fb-field" data-phase={view.phase} data-lesson={lesson?.id} data-aim={aim ?? undefined}>
+    <div
+      className="fb fb-field"
+      data-phase={view.phase}
+      data-lesson={lesson?.id}
+      data-aim={aim ?? undefined}
+      data-scarce={scarce(own, game.tickSeconds) || undefined}
+    >
       <canvas ref={canvas} className="fb-canvas" />
       <div className="fb-shade" />
       <div ref={layer} className="fb-tags" />
@@ -899,7 +958,8 @@ export function FieldBattle(props: Props) {
               id={lesson.id}
               say={lesson.say}
               at={course.at}
-              onSkip={() => setCourse({ at: lessons.length, since: null })}
+              out="Я вже вмію"
+              onOut={() => setCourse({ at: lessons.length, since: null })}
             />
           )}
           {council.say && !paused && (
@@ -966,6 +1026,7 @@ export function FieldBattle(props: Props) {
                   if (chance.order.type === "cast") show(chance.at);
                   else letGo.current = { squad: chance.by, until: Date.now() + SENT_MS };
                 }}
+                onLate={() => say("Уже пізно")}
               />
             )}
             {!over && (
@@ -981,7 +1042,6 @@ export function FieldBattle(props: Props) {
                   aim={aim}
                   auto={auto}
                   tactics={tactics}
-                  guide={hint !== null && "gems" in hint}
                   onTactics={() => setTactics((t) => !t)}
                   onHero={(id) => {
                     setTactics(false);
@@ -992,6 +1052,7 @@ export function FieldBattle(props: Props) {
                 {view.phase === "deploy" && !game.watching && !school && (
                   <Deploy
                     doctrine={own.doctrine}
+                    plain={!siege && !leadSkill.known()}
                     hired={mine.some((s) => s.temporary)}
                     onDoctrine={(d) => {
                       habit.set(d);
@@ -1001,9 +1062,8 @@ export function FieldBattle(props: Props) {
                     onStart={() => {
                       setChosen([]);
                       game.start();
-                      // Both armies on one screen: the first thing to see is where the enemy comes from.
-                      const middle = mine[Math.floor(mine.length / 2)];
-                      if (middle) fly(middle.id, 225);
+                      // The own line and the field before it; the enemy too when they stand near enough.
+                      overlook(game.view);
                     }}
                   />
                 )}

@@ -1,0 +1,50 @@
+/* Two or three sentences about a real place, from a book everybody writes. */
+.tale {
+  margin: 0;
+  color: var(--tale-ink);
+  font: 500 15.5px / 1.32 var(--sans);
+  text-align: left;
+  text-wrap: pretty;
+  animation: tale-in 0.35s ease-out;
+}
+.pl .tale {
+  --tale-ink: var(--ink);
+  --tale-link: #eac17f;
+  --tale-wait: var(--dim);
+  grid-column: 1 / -1;
+  max-height: min(27vh, 178px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid rgb(169 138 85 / 34%);
+  padding: 8px 4px 2px;
+}
+.mm-words .tale {
+  --tale-ink: #3b332a;
+  --tale-link: #8a2a1e;
+  --tale-wait: #6d5f4d;
+  color: var(--tale-ink);
+  font-size: 15.5px;
+  line-height: 1.32;
+}
+:is(.pl, .mm-words) .tale.wait {
+  color: var(--tale-wait);
+  text-align: center;
+  animation: tale-in 0.35s 0.35s ease-out backwards;
+}
+:is(.pl, .mm-words) .tale a:any-link {
+  color: var(--tale-link);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+@keyframes tale-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tale {
+    animation: none;
+  }
+}

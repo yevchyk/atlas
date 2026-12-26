@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import {
   type Common,
   type Guest,
+  type HostView,
   type PlayerNation,
   type PresentRules,
   presentRulesSchema,
@@ -74,6 +75,12 @@ async function yardRow(db: Pool | PoolClient, castleId: string): Promise<YardRow
   );
   if (!rows[0]) throw new CastleError("no_castle", "Цього замку вже немає.");
   return rows[0];
+}
+
+/** Who sends the link to a yard: the first thing somebody without a name in the game wants to know. */
+export async function getHost(db: Pool | PoolClient, castleId: string): Promise<HostView> {
+  const castle = await yardRow(db, castleId);
+  return { owner: castle.owner, name: nameOf(castle) };
 }
 
 /** Somebody's yard as a guest sees it. */

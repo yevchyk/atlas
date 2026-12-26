@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeOf, frameOf, holds, type Lens } from "./frame";
+import { before, edgeOf, frameAll, frameOf, holds, type Lens } from "./frame";
 
 const phone: Lens = { turn: 0, tall: (46 * Math.PI) / 180, aspect: 390 / 844, free: 0.5 };
 const seen = (lens: Lens, far: number) => {
@@ -87,5 +87,44 @@ describe("edgeOf", () => {
     const sign = edgeOf(here, { x: 200, z: 10 }, -Math.PI / 2, box);
     expect(sign.x).toBeCloseTo(150);
     expect(sign.y).toBeCloseTo(100);
+  });
+});
+
+describe("frameAll", () => {
+  const [own, foe] = [
+    { x: 0, z: 40 },
+    { x: 0, z: -40 },
+  ];
+
+  it("leaves room for the flag over whoever stands furthest", () => {
+    const [plain, flags] = [frameAll([own, foe], phone, 900), frameAll([own, foe], { ...phone, flag: 0.08 }, 900)];
+    expect(flags.far).toBeGreaterThan(plain.far);
+    // The eye goes further up the screen, and those near by are still in the picture.
+    expect(flags.z).toBeLessThan(plain.z);
+    expect(own.z - flags.z).toBeLessThan((seen(phone, flags.far).along * 1.12) / 2);
+  });
+});
+
+describe("before", () => {
+  const line = [
+    { x: -12, z: 100 },
+    { x: 12, z: 100 },
+  ];
+
+  it("keeps the whole own line in the picture and looks towards the enemy", () => {
+    const eye = before(line, [{ x: 0, z: -200 }], phone, 130);
+    expect(eye.z).toBeLessThan(100);
+    expect(100 - eye.z).toBeLessThan((seen(phone, eye.far).along * 1.12) / 2);
+    expect(Math.abs(eye.x)).toBeLessThan(1);
+  });
+
+  it("follows the way the eye is turned", () => {
+    const eye = before(line, [{ x: 300, z: 100 }], { ...phone, turn: -Math.PI / 2 }, 130);
+    expect(eye.x).toBeGreaterThan(0);
+    expect(eye.z).toBeCloseTo(100);
+  });
+
+  it("only gathers the line when nobody is there to fight", () => {
+    expect(before(line, [], phone, 130)).toMatchObject({ x: 0, z: 100 });
   });
 });

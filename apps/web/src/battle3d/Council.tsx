@@ -2,8 +2,7 @@ import type { FieldContext, FieldSide, FieldView } from "@atlas/battle/field";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { Roster } from "./data";
 import { leadSkill } from "./learned";
-import "./school/school.css";
-import "./now.css";
+import { Teacher } from "./school/Teacher";
 
 /** The captain speaks when it is seen who comes and who waits, and does not wait for an answer longer than that; ticks. */
 const LOOKS = 2;
@@ -70,18 +69,14 @@ export function Council(p: {
   const hero = p.view.squads.find((s) => s.side === p.side && s.hero);
   const face = hero && (p.roster.portraits[hero.hero?.model ?? hero.troop] ?? p.roster.portraits[hero.troop]);
   return (
-    <aside ref={p.box} className="fb-teacher fb-council" aria-live="polite">
-      {face && <img src={face} alt="" />}
-      <div>
-        <b>{hero?.hero?.name ?? "Дозорець"}</b>
-        <p>{p.say}</p>
-        <footer>
-          <span />
-          <button type="button" onClick={p.onClose}>
-            Гаразд
-          </button>
-        </footer>
-      </div>
-    </aside>
+    <Teacher
+      box={p.box}
+      name={hero?.hero?.name ?? "Дозорець"}
+      face={face}
+      id="council"
+      say={p.say}
+      out="Гаразд"
+      onOut={p.onClose}
+    />
   );
 }

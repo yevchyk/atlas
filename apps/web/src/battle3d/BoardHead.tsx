@@ -4,7 +4,7 @@ import type { Roster } from "./data";
 import type { FieldGame } from "./game";
 import { Icon } from "./icons";
 import { orderSkill } from "./learned";
-import { foeOf } from "./Strike";
+import { foeOf, scarce } from "./Strike";
 import { span, time } from "./time";
 import { doing } from "./words";
 
@@ -31,8 +31,6 @@ export function BoardHead(p: {
   auto: boolean;
   /** How a hero's squad stands is shown instead of the spells. */
   tactics: boolean;
-  /** A lesson is about the orders in stock. */
-  guide: boolean;
   onTactics: () => void;
   onHero: (squad: string) => void;
   /** Puts the spell away. */
@@ -104,21 +102,20 @@ export function BoardHead(p: {
           </b>
         </button>
       )}
-      {fight && <Points view={view} side={side} game={game} guide={p.guide} />}
+      {fight && scarce(view.sides[side], game.tickSeconds) && <Points view={view} side={side} game={game} />}
     </header>
   );
 }
 
 /** Orders in stock: the same stone that stands on the key as its price; the next one fills up before the eyes. */
-function Points(p: { view: FieldView; side: FieldSide; game: FieldGame; guide: boolean }) {
-  const { view, side, game } = p;
+function Points({ view, side, game }: { view: FieldView; side: FieldSide; game: FieldGame }) {
   const { points, cap } = view.sides[side];
   const gone = view.tick % game.pointEvery;
   const wait = (game.pointEvery - gone) * game.tickSeconds;
   const fills = points < cap;
   return (
     <div
-      className={`fb-stock points ${p.guide ? "guide" : ""}`}
+      className="fb-stock points"
       role="img"
       aria-label={`Наказів: ${points} з ${cap}${fills ? `, ще один за ${time(wait)}` : ""}`}
     >

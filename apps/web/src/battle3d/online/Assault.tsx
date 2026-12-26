@@ -66,6 +66,9 @@ export interface Target {
   cost?: string;
 }
 
+/** So many times stronger than they are, an army only watches how it wins. */
+const PLENTY = 1.35;
+
 const sum = (a: Loot, b: Loot): Loot => {
   const all = { ...a };
   for (const [id, n] of Object.entries(b) as Array<[keyof Loot, number]>) all[id] = (all[id] ?? 0) + n;
@@ -107,7 +110,17 @@ export function Assault(p: {
   }, [load]);
 
   const all = useMemo(() => strongest(army?.army ?? {}, known.troops, army?.bands), [army, known]);
-  const squads = chosen ?? all;
+  /** Their strength, where fewer squads carry more away. */
+  const match = target?.bold && typeof target.worth === "number" ? target.worth : null;
+  const limit = target?.bold?.worth;
+  /** A small squad that is a match for them, when there is a choice at all. */
+  const few = useMemo(() => {
+    const fair = match === null ? [] : within(all, known.troops, match, limit);
+    return fair.length > 0 && fair.length < all.length ? fair : null;
+  }, [all, known, match, limit]);
+  // An army that is far too strong for them wins without anybody to lead it: the captain takes a match for them.
+  const plenty = few !== null && match !== null && worthOf(all, known) >= match * PLENTY;
+  const squads = chosen ?? (plenty ? few : all);
   if (!target || !army) {
     return (
       <>
@@ -118,12 +131,9 @@ export function Assault(p: {
   }
 
   const { bold, loot, foes = [], hint } = target;
-  const few = bold ? within(all, known.troops, bold.worth) : [];
   const worth = worthOf(squads, known);
   const theirs = typeof target.worth === "function" ? target.worth(worth) : target.worth;
   const isBold = bold !== undefined && squads.length > 0 && worth <= bold.worth;
-  // Nothing to choose when the whole army is small enough, or no squad is.
-  const offers = few.length > 0 && few.length < all.length;
 
   const go = async () => {
     setBusy(true);
@@ -172,7 +182,7 @@ export function Assault(p: {
           {hint && <p>{hint}</p>}
         </header>
         <section className="ui-panel">
-          {worth + theirs > 0 && <Weigh own={worth} foe={theirs} foeName={target.foeName ?? "Вороги"} />}
+          {worth + theirs > 0 && <Weigh own={worth} foe={theirs} foeName={target.foeName ?? "Їхня сила"} />}
           {target.about}
           {loot && (
             <div className="as-loot">
@@ -189,9 +199,9 @@ export function Assault(p: {
             <p className="fb-hint">Обери фракцію, і перші бійці твої.</p>
           ) : (
             <>
-              {offers && (
+              {few && (
                 <div className="fb-segment" role="radiogroup" aria-label="Скільки війська йде">
-                  {[false, true].map((small) => (
+                  {[true, false].map((small) => (
                     // biome-ignore lint/a11y/useSemanticElements: a segmented switch, not a dot with a label
                     <button
                       key={String(small)}
@@ -199,10 +209,10 @@ export function Assault(p: {
                       role="radio"
                       aria-checked={small === isBold}
                       className={small === isBold ? "on" : ""}
-                      onClick={() => setChosen(small ? few : null)}
+                      onClick={() => setChosen(small ? few : all)}
                     >
                       {small ? "Малий загін" : "Усі"}
-                      {small && <small>здобич більша</small>}
+                      <small>{small ? "здобич більша" : "так певніше"}</small>
                     </button>
                   ))}
                 </div>

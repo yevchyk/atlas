@@ -94,7 +94,10 @@ export const worthOf = (squads: OwnSquads, troops: FieldContext["troops"]): numb
     return troop ? sum + troopWorth(troop, s.count) : sum;
   }, 0);
 
-/** The player's squads take their side of the scenario; the leader goes with the first crowd, not with a lone beast. */
+/**
+ * The player's squads take their side of the scenario. The leader goes with fighters of their own kind, or two squads
+ * would wear one face; without them with the first crowd, not with a lone beast.
+ */
 function withOwnArmy(
   scenario: FieldScenario,
   squads: SentSquads,
@@ -103,10 +106,9 @@ function withOwnArmy(
   troops: FieldContext["troops"],
   made: boolean,
 ): FieldScenario {
-  const lead = Math.max(
-    0,
-    squads.findIndex((s) => (troops[s.troop]?.count ?? 0) > 5),
-  );
+  const kin = squads.findIndex((s) => s.troop === leader?.model);
+  const crowd = squads.findIndex((s) => (troops[s.troop]?.count ?? 0) > 5);
+  const lead = kin >= 0 ? kin : Math.max(0, crowd);
   return {
     ...scenario,
     [scenario.player]: {
@@ -268,8 +270,11 @@ export async function startFieldBattle(pool: Pool, playerId: string, start: Fiel
   });
 }
 
-/** Armies of the first battle stand closer than usual: it is over in three minutes. Centimetres from the edge. */
-const FIRST_EDGE = 9500;
+/**
+ * Armies of the first battle stand closer than usual: it is over in three minutes, and a phone shows both of them at
+ * once. Centimetres from the edge.
+ */
+const FIRST_EDGE = 12_000;
 
 /**
  * The streets around the player, for the first battle: it is a lesson played on the phone, and nothing depends on
@@ -288,7 +293,8 @@ export async function firstField(
     pool,
     tiles,
     {
-      key: `first:${here.cell}`,
+      // Fields are kept: another distance needs another name.
+      key: `first:${FIRST_EDGE}:${here.cell}`,
       name: "Твій квартал",
       ...cellCenter(here.cell),
       zones: (map) => findZones(map, FIRST_EDGE),

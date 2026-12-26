@@ -5,6 +5,7 @@ import type { Landmark } from "./landmarks";
 import { Plate } from "./Plate";
 import { way } from "./reach";
 import { SealSign } from "./SealSign";
+import { Tale } from "./Tale";
 
 /** A real sight of the city that somebody has touched on the map, or is on the way to. */
 export function SightPlate(p: { place: Landmark; own: boolean; here: LatLng | null; onClose: () => void }) {
@@ -20,6 +21,7 @@ export function SightPlate(p: { place: Landmark; own: boolean; here: LatLng | nu
       <button type="button" className="fb-round" aria-label="Закрити" onClick={p.onClose}>
         <Icon name="close" size={18} />
       </button>
+      <Tale place={place} />
     </Plate>
   );
 }

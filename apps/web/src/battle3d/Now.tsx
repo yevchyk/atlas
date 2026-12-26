@@ -8,8 +8,11 @@ import "./now.css";
 
 /** Nothing is offered in the first moments of a battle. */
 const START_MS = 5_000;
-/** The button goes away slowly: a finger on its way to it must not land on the field behind. */
-const LEAVE_MS = 700;
+/**
+ * The button goes away slowly: a finger on its way to it must not land on the field behind, and what it offered is
+ * done if it can still be done well.
+ */
+const LEAVE_MS = 1_000;
 
 /** A squad calls: a good moment that one touch takes. It does not wait long. */
 export function Now(p: {
@@ -17,6 +20,8 @@ export function Now(p: {
   side: FieldSide;
   roster: Roster;
   onTake: (chance: Chance) => void;
+  /** The finger came when there was nothing to take any more. */
+  onLate: () => void;
   /** Who calls now: the battle must not run away from the finger, and the eye goes to them. */
   onCall: (chance: Chance | null) => void;
 }) {
@@ -81,9 +86,25 @@ export function Now(p: {
         {words}
       </button>
     );
-  return gone ? (
-    <span className={`fb-now leaves ${gone.taken ? "taken" : ""}`} aria-hidden>
+  if (!gone) return null;
+  const late = () => {
+    if (gone.taken) return;
+    const { key: old } = gone.chance;
+    const still = chancesOf(view, side, context, { soft: true, zeal: true }).find((c) => c.key === old);
+    setGone({ ...gone, taken: true });
+    if (!still) return p.onLate();
+    callSkill.learn();
+    p.onTake(still);
+  };
+  return (
+    <button
+      type="button"
+      className={`fb-now leaves ${gone.taken ? "taken" : ""}`}
+      aria-hidden
+      tabIndex={-1}
+      onClick={late}
+    >
       {words}
-    </span>
-  ) : null;
+    </button>
+  );
 }

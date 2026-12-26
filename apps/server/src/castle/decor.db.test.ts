@@ -58,6 +58,33 @@ describe.skipIf(!hasTestDatabase)("things on the common of a castle town (needs 
     expect(await earned(id)).toContain("waymark");
   });
 
+  it("two different guests earn the swing, by a present or by a friendly battle", async () => {
+    const { id, town } = await newPlayer();
+    const [mavka, chugaister] = [(await newPlayer(false)).id, (await newPlayer(false)).id];
+    const visit = (guest: string, day: string) =>
+      db.pool.query(
+        "INSERT INTO castle_visits (castle_id, guest_id, day, present, created_at) VALUES ($1, $2, $3, 'loaf', now())",
+        [town, guest, day],
+      );
+    await visit(mavka, "2027-05-30");
+    await visit(mavka, "2027-05-31");
+    expect((await getDecor(db.pool, id, summer)).things.swing).toEqual({ have: 1, of: 2 });
+    // The yard is told whole after every change: its owner still sees who has been there.
+    const { guests } = await getDecor(db.pool, id, Date.now());
+    expect(guests).toHaveLength(2);
+    expect((await putDecor(db.pool, id, { thing: "hives", place: 1 }, Date.now())).guests).toEqual(guests);
+    const duel = (status: string) =>
+      db.pool.query(
+        `INSERT INTO field_battles (id, player_id, kind, scenario, side, army, state, status, winner, target)
+         VALUES ($1, $2, 'duel', '{}', 'attacker', 'own', '{}', $3, 'defender', $4)`,
+        [randomUUID(), chugaister, status, town],
+      );
+    await duel("active");
+    expect(await earned(id)).not.toContain("swing");
+    await duel("finished");
+    expect(await earned(id)).toContain("swing");
+  });
+
   it("deeds earn the rest: wolves, a night, a castle taken, a full shelf", async () => {
     const { id, town } = await newPlayer();
     await db.pool.query("INSERT INTO army_players (player_id, nation, bestiary) VALUES ($1, 'volnytsia', $2)", [

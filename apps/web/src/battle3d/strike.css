@@ -176,3 +176,8 @@
     animation: none;
   }
 }
+
+/* Orders come back faster than they are given: nothing is said of them until few are left. */
+.fb-field:not([data-scarce]) .fb-strike em {
+  display: none;
+}

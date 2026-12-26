@@ -7,7 +7,7 @@ import { arrange, commonOf, decorRulesSchema, isEarned, type Merits, progressOf 
 const read = (path: string) =>
   JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${path}`, import.meta.url)), "utf8"));
 const rules = decorRulesSchema.parse(read("content/castle/decor.json"));
-const nobody: Merits = { beasts: {}, nights: 0, sieges: 0, stamps: 0, shelves: {} };
+const nobody: Merits = { beasts: {}, nights: 0, sieges: 0, stamps: 0, guests: 0, shelves: {} };
 
 describe("content/castle/decor.json", () => {
   it("asks only for beasts and shelves the game has, and for every shelf once", () => {
@@ -32,6 +32,7 @@ describe("the common", () => {
       nights: 4,
       sieges: 0,
       stamps: 12,
+      guests: 1,
       shelves: { home: { have: 2, of: 4 } },
     };
     expect(progressOf({ beast: "wolf", won: 1 }, deeds, "06-01")).toEqual({ have: 1, of: 1 });
@@ -39,6 +40,7 @@ describe("the common", () => {
     expect(progressOf({ nights: 5 }, deeds, "06-01")).toEqual({ have: 4, of: 5 });
     expect(progressOf({ sieges: 1 }, deeds, "06-01")).toEqual({ have: 0, of: 1 });
     expect(progressOf({ stamps: 10 }, deeds, "06-01")).toEqual({ have: 10, of: 10 });
+    expect(progressOf({ guests: 2 }, deeds, "06-01")).toEqual({ have: 1, of: 2 });
     expect(progressOf({ shelf: "home" }, deeds, "06-01")).toEqual({ have: 2, of: 4 });
     expect(isEarned(progressOf({ shelf: "ground" }, deeds, "06-01"))).toBe(false);
   });

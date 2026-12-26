@@ -33,6 +33,8 @@ export function Decor({
   const progress = view.things[thing];
   const mine = progress !== undefined && isEarned(progress);
   const stands = view.places.indexOf(thing);
+  /** Guests earn this one: the way to it is a letter to a friend. */
+  const calls = !mine && about !== undefined && "guests" in about.for;
 
   // A touch on a thing in the yard takes it in hand here too.
   const there = view.places[place] ?? null;
@@ -106,16 +108,19 @@ export function Decor({
       </ul>
       <p className="yd-about" aria-live="polite">
         <b>{about?.name}</b>
-        <small>{mine ? about?.memory : about?.how}</small>
+        <small>
+          {mine ? about?.memory : about?.how}
+          {calls && progress && progress.have > 0 && ` Уже було: ${progress.have}.`}
+        </small>
       </p>
       <div className="yd-keys">
         <button
           type="button"
           className={stands === place && mine ? "fb-quiet" : "fb-main"}
-          disabled={!mine}
-          onClick={put}
+          disabled={!mine && !calls}
+          onClick={calls ? onLetter : put}
         >
-          {word}
+          {calls ? "Покликати друга" : word}
         </button>
         <button type="button" className="fb-quiet" aria-label="Листівка з двором" onClick={onLetter}>
           <img src={decorOf("postcard") ?? ""} alt="" />

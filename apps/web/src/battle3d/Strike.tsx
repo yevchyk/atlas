@@ -6,6 +6,13 @@ import { zealSkill } from "./learned";
 import { span } from "./time";
 import "./strike.css";
 
+/**
+ * Whether the orders in stock are worth a word: in a quick battle they come back faster than anybody gives them, so
+ * the stock and the prices are shown only when few are left.
+ */
+export const scarce = (own: { points: number; cap: number }, tickSeconds: number): boolean =>
+  tickSeconds > 10 || own.points * 2 < own.cap;
+
 /** What an order costs: the stone of the stock with a number beside it. */
 export function Cost({ of }: { of: number }) {
   return (

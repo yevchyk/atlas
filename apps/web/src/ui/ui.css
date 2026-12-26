@@ -290,7 +290,16 @@
   margin: 0 auto;
 }
 .ui-letter-say {
+  /* Two lines: an answer to a key does not move the picture. */
+  min-height: 2.6em;
   text-align: center;
+  text-wrap: balance;
+}
+.ui-letter-say > input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 6px;
+  text-overflow: ellipsis;
 }
 @media (max-height: 520px) {
   .ui-letter {

@@ -1,6 +1,7 @@
-import { type FormEvent, useState } from "react";
+import type { HostView } from "@atlas/shared";
+import { type FormEvent, useEffect, useState } from "react";
 import { ApiError, api } from "../api";
-import { isInvited } from "../castle/invite";
+import { invitedTo, isInvited } from "../castle/invite";
 import { sceneOf } from "../ui/art";
 import { Sheet } from "../ui/Sheet";
 import type { Player, SessionState } from "./session";
@@ -20,6 +21,12 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
   const joining = mode === "guest";
   /** A friend has sent them the way to a yard: the game can wait, the gate is open. */
   const invited = isInvited(window.location.hash);
+  const [host, setHost] = useState<HostView | null>(null);
+  useEffect(() => {
+    const castle = invitedTo(window.location.hash);
+    // While nobody answers, the gate is open all the same.
+    if (castle) api<HostView>(`/castles/${castle}/host`).then(setHost, () => undefined);
+  }, []);
 
   const enter = async (path: string, body?: unknown) => {
     setError("");
@@ -51,7 +58,7 @@ export function Welcome({ onEnter }: { onEnter: (state: SessionState) => void })
         <h1 className="ui-cast">Атлас</h1>
         <p>
           {invited
-            ? "Тебе кличуть у гості. Назвись, і хвіртка відчиниться."
+            ? `${host ? `${host.owner} кличе тебе в гості, у замок «${host.name}».` : "Тебе кличуть у гості."} Назвись, і хвіртка відчиниться.`
             : "На вулицях твого міста завелися чорти, відьми й велетні. Виходь, збирай військо й тримай свій замок."}
         </p>
         <button type="button" className="fb-main" onClick={open("guest")}>

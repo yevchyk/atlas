@@ -1,28 +1,36 @@
 import { Moment } from "../ui/Moment";
 import { type Landmark, lineOf, type Stamp, titleOf } from "./landmarks";
 import { SealSign } from "./SealSign";
+import { Tale } from "./Tale";
 
-/** The player has come to a real sight of the city: a stamp falls into the diary. */
+const dayWords = (day: string) =>
+  new Date(`${day}T12:00:00`).toLocaleDateString("uk-UA", { day: "numeric", month: "long" });
+
+/** A stamp of a real sight: it has just fallen into the diary, or somebody turns the pages back to it. */
 export function NewStamp({
   place,
   stamps,
+  day,
   onClose,
 }: {
   place: Landmark;
   stamps: readonly Stamp[];
+  /** The day of an old one. */
+  day?: string;
   onClose: () => void;
 }) {
   const count = stamps.length;
   const [now, before] = [titleOf(count).name, titleOf(count - 1).name];
   return (
     <Moment
-      over="Печатка в щоденник"
+      over={day ? `Печатка, ${dayWords(day)}` : "Печатка в щоденник"}
       title={place.name}
       art={<SealSign kind={place.kind} size={168} />}
       onClose={onClose}
     >
       <p>{lineOf(place, stamps)}</p>
-      {now !== before && now && (
+      <Tale place={place} />
+      {!day && now !== before && now && (
         <p>
           У місті тебе звуть <b>«{now}»</b>
         </p>

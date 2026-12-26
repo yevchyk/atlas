@@ -72,6 +72,12 @@ const answers: Record<string, (puffs: Puffs, at: (x: number, y: number, z: numbe
   waymark: () => {
     for (let i = 0; i < 5; i++) sound.play("peg", { volume: 0.35, rate: 0.7 + i * 0.09, wait: i * 0.08 });
   },
+  swing: () => {
+    sound.play("wind", { volume: 0.25, rate: 1.4 });
+    // The beam creaks at every turn.
+    for (let i = 0; i < 5; i++)
+      sound.play("peg", { volume: 0.3 - i * 0.05, rate: 0.5 + (i % 2) * 0.08, wait: 0.7 + i * 1.5 });
+  },
   stork: () => {
     for (let i = 0; i < 9; i++) sound.play("peg", { volume: 0.4, rate: 1.7 + (i % 2) * 0.2, wait: 0.25 + i * 0.11 });
   },

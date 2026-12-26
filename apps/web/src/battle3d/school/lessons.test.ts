@@ -26,7 +26,6 @@ function attend(seed: number, obedient = true, field = map, plan = scenario) {
     given.push(o);
   };
   const touch = (hint: Hint) => {
-    if ("gems" in hint) return;
     if ("spell" in hint) {
       aim = hint.spell;
       return;

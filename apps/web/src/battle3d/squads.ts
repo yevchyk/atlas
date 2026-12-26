@@ -26,17 +26,64 @@ export function filled(band: BandView, left: Army, troops: Record<string, Troop>
   return { troop: band.troop, band: band.id, count: band.count + Math.min(room, left[band.troop] ?? 0) };
 }
 
-/** The strongest part of an army that is still no stronger than `worth`, in the same order. */
-export function within(squads: readonly OwnSquad[], troops: Record<string, Troop>, worth: number): OwnSquad[] {
-  let left = worth;
-  const chosen = squads.filter((s) => {
+/** With so many different squads there is something to lead. */
+const VARIED = 3;
+/** The least part of a squad that may go without the rest of it, percent. */
+const PART = 50;
+
+/**
+ * A part of an army about as strong as `worth` and never stronger than `most`: three squads of different kinds when
+ * that can be done at all, though one of them may have to leave some fighters at home; then whoever else fits. In
+ * the same order.
+ */
+export function within(
+  squads: readonly OwnSquad[],
+  troops: Record<string, Troop>,
+  worth: number,
+  most = worth,
+): OwnSquad[] {
+  const cost = (s: OwnSquad) => {
     const troop = troops[s.troop];
-    const cost = troop ? troopWorth(troop, s.count) : Number.POSITIVE_INFINITY;
-    if (cost > left) return false;
-    left -= cost;
-    return true;
-  });
-  return chosen;
+    return troop ? troopWorth(troop, s.count) : Number.POSITIVE_INFINITY;
+  };
+  const total = (list: readonly OwnSquad[]) => list.reduce((sum, s) => sum + cost(s), 0);
+  const kindOf = (s: OwnSquad) => troops[s.troop]?.class;
+  /** The strongest squad of every kind. */
+  const heads = squads.filter((s, i) => squads.findIndex((x) => kindOf(x) === kindOf(s)) === i).slice(0, 10);
+
+  /** These squads, whole or with one of them cut down to fit; `home` is the part of it that stays. */
+  type Pick = { list: Map<OwnSquad, OwnSquad>; home: number };
+  const picks = (list: readonly OwnSquad[]): Pick[] => {
+    const whole: Pick = { list: new Map(list.map((s) => [s, s])), home: 0 };
+    const over = total(list) - worth;
+    if (over <= 0) return [whole];
+    const cut = list.flatMap((s): Pick[] => {
+      // A squad with a name goes with everybody in it.
+      if (s.band) return [];
+      // Worth grows slower than the number of fighters does.
+      const fits = Math.floor(s.count * Math.max(0, 1 - over / cost(s)) ** (4 / 3));
+      const count = Math.max(fits, Math.ceil((s.count * PART) / 100));
+      return [{ list: new Map(whole.list).set(s, { ...s, count }), home: 1 - count / s.count }];
+    });
+    return [whole, ...cut].filter((p) => total([...p.list.values()]) <= most);
+  };
+  const varied = (p: Pick) => Math.min(VARIED, p.list.size);
+  /** How far from a match for them, in steps of a twentieth: closer than that is all the same. */
+  const off = (p: Pick) => Math.round((20 * Math.abs(total([...p.list.values()]) - worth)) / worth);
+  let best: Pick = { list: new Map(), home: 0 };
+  for (let mask = 1; mask < 1 << heads.length; mask++) {
+    for (const p of picks(heads.filter((_, i) => mask & (1 << i)))) {
+      const better = varied(p) - varied(best) || off(best) - off(p) || best.home - p.home;
+      if (better > 0) best = p;
+    }
+  }
+  let left = worth - total([...best.list.values()]);
+  for (const s of squads) {
+    if (best.list.has(s) || cost(s) > left) continue;
+    left -= cost(s);
+    best.list.set(s, s);
+  }
+  return squads.flatMap((s) => best.list.get(s) ?? []);
 }
 
 /**

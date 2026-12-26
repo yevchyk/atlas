@@ -119,10 +119,12 @@ export interface City {
   next: { place: Landmark; metres: number } | null;
   /** Shows the way to it on the map. */
   onGo: (place: Landmark) => void;
+  /** Turns the page to a stamp that is already there. */
+  onSeal: (stamp: Stamp) => void;
 }
 
 /** Stamps of the real sights of the city. */
-export function CityPage({ city: { stamps, next, onGo } }: { city: City }) {
+export function CityPage({ city: { stamps, next, onGo, onSeal } }: { city: City }) {
   const { name, next: goal } = titleOf(stamps.length);
   return (
     <section className="dy-city" aria-label="Печатки міста">
@@ -134,8 +136,10 @@ export function CityPage({ city: { stamps, next, onGo } }: { city: City }) {
         <ul>
           {[...stamps].reverse().map((s) => (
             <li key={s.id}>
-              <SealSign kind={s.kind} size={54} />
-              <small>{s.name}</small>
+              <button type="button" onClick={() => onSeal(s)}>
+                <SealSign kind={s.kind} size={54} />
+                <small>{s.name}</small>
+              </button>
             </li>
           ))}
         </ul>

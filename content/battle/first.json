@@ -7,8 +7,8 @@
   "foeShare": 60,
   "player": "attacker",
   "zones": {
-    "attacker": { "x": 3800, "y": 13500, "w": 2800, "h": 7000, "facing": 4 },
-    "defender": { "x": 14000, "y": 14500, "w": 1800, "h": 7000, "facing": 12 }
+    "attacker": { "x": 16000, "y": 20000, "w": 9000, "h": 3600, "facing": 0 },
+    "defender": { "x": 16000, "y": 12000, "w": 9000, "h": 3600, "facing": 8 }
   },
   "attacker": {
     "name": "Вольниця",

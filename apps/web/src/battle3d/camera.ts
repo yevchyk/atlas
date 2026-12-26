@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { frameAll, frameOf, holds, type Lens, type Spot } from "./frame";
+import { before, frameAll, frameOf, holds, type Lens, type Spot } from "./frame";
 
 const floor = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -7,7 +7,12 @@ const floor = new Plane(new Vector3(0, 1, 0), 0);
 const FOLLOW_MOST = 96;
 /** And so high at most to see the whole own line before a battle, or men become dots. */
 const GATHER_MOST = 130;
+/** From so high both armies are seen together, a flag of each under the finger. */
+const OVER_MOST = 260;
+/** The height of a flag over a squad, pixels. */
+const FLAG = 60;
 const FOLLOW_S = 2.5;
+const OVER_S = 1.1;
 /** An eye that hangs this many times higher than it takes comes down to the fight. */
 const TOO_HIGH = 1.7;
 
@@ -140,6 +145,25 @@ export class FieldCamera {
   gather(spots: readonly Spot[]): void {
     const eye = frameAll(spots, this.lens(this.covered + this.roof), Number.POSITIVE_INFINITY);
     this.look(eye.x, eye.z, Math.min(GATHER_MOST, eye.far));
+  }
+
+  /**
+   * Those who will be sent and those they will be sent at, both on the screen. When they stand too far apart even for
+   * the highest look, the own ones stay in the picture, and before them as much of the field as there is room for.
+   * @returns whether all of them are in the picture
+   */
+  overlook(own: readonly Spot[], foes: readonly Spot[]): boolean {
+    const lens = { ...this.lens(this.covered + this.roof), flag: FLAG / this.size.h };
+    const all = frameAll([...own, ...foes], lens, Number.POSITIVE_INFINITY);
+    const fits = all.far <= OVER_MOST;
+    const eye = fits ? all : before(own, foes, lens, GATHER_MOST);
+    const far = Math.max(eye.far, this.liked ?? 0);
+    const there = Math.hypot(eye.x - this.goal.x, eye.z - this.goal.z) < 4 && Math.abs(far / this.goal.far - 1) < 0.08;
+    if (!there) {
+      this.look(eye.x, eye.z, far);
+      this.flight = Math.max(this.flight, OVER_S);
+    }
+    return fits;
   }
 
   /**

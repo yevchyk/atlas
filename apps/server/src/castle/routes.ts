@@ -5,6 +5,7 @@ import { squadSchema } from "../cards/routes";
 import { CardError } from "../cards/service";
 import type { Pool } from "../db/pool";
 import { numeric, pointFields } from "../util/numeric";
+import { RateLimit } from "../util/rate-limit";
 import {
   BuildingError,
   cancelBuilding,
@@ -20,7 +21,7 @@ import { countStamps, getDecor, putDecor } from "./decor";
 import { getGarrison, setGarrison } from "./garrison";
 import { nameCastle } from "./names";
 import { CastleError, castlesNear, getCastle, placeCastle, relocateCastle } from "./service";
-import { getYard, leavePresent } from "./visits";
+import { getHost, getYard, leavePresent } from "./visits";
 
 const placeSchema = z.object({ ...pointFields, faction: z.string().min(1).optional() });
 const relocateSchema = z.object(pointFields);
@@ -99,6 +100,7 @@ function sendError(reply: FastifyReply, error: unknown) {
  * POST /castle {lat, lng, faction?} — place it where I stand; without a faction it takes the one of my nation.
  * POST /castle/relocate {lat, lng} — move it where I stand (rarely).
  * GET /castles?lat&lng&radius — castles around, at their public points (never an owner's address).
+ * GET /castles/:id/host — who sends the link to their yard: two names, for somebody who is not a player yet.
  * GET /castles/:id/yard — somebody's yard as a guest sees it: houses, the green, the table with presents.
  * POST /castles/:id/presents {present} — leave a present on that table, once a day.
  * GET /castle/buildings — my castle's buildings: levels, what is being built, what can be built next.
@@ -291,6 +293,20 @@ export function registerCastleRoutes(app: FastifyInstance, pool: Pool): void {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Потрібні lat і lng." });
     const { radius, ...at } = parsed.data;
     return { castles: await castlesNear(pool, request.player.id, at, radius) };
+  });
+
+  // Open to those who are not in the game yet: whoever has the link knows the castle already.
+  const askers = new RateLimit(60, 10 * 60_000);
+  app.get("/castles/:id/host", async (request, reply) => {
+    const wait = askers.hit(request.ip);
+    if (wait !== null) return reply.code(429).header("retry-after", wait).send({ error: "too_many_requests" });
+    const params = castleParams.safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: "no_castle", message: "Цього замку вже немає." });
+    try {
+      return await getHost(pool, params.data.id);
+    } catch (error) {
+      return sendError(reply, error);
+    }
   });
 
   app.get("/castles/:id/yard", async (request, reply) => {

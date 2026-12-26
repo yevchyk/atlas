@@ -1,5 +1,6 @@
 import { type FieldSide, type FieldStructure, type FieldView, inLine, type Squad } from "@atlas/battle/field";
 import type { FieldRules } from "@atlas/shared";
+import { word } from "../ui/words";
 import { time } from "./time";
 
 /**
@@ -11,16 +12,9 @@ export function leftToBreak(view: FieldView, side: FieldSide, rules: Pick<FieldR
   return Math.max(0, standing - Math.floor((view.sides[side].squads * rules.defeatPercent) / 100));
 }
 
-const squadsWord = (n: number): string => {
-  const [ten, one] = [n % 100, n % 10];
-  if (one === 1 && ten !== 11) return "загін";
-  return one >= 2 && one <= 4 && (ten < 12 || ten > 14) ? "загони" : "загонів";
-};
-/** A verb that agrees with a number of squads. */
-const agree = (n: number, one: string, few: string, many: string): string =>
-  ({ загін: one, загони: few })[squadsWord(n)] ?? many;
-const ranWord = (n: number): string => agree(n, "утік", "утекли", "утекло");
-const fellWord = (n: number): string => agree(n, "поліг", "полягли", "полягло");
+const squadsWord = (n: number): string => word(n, ["загін", "загони", "загонів"]);
+const ranWord = (n: number): string => word(n, ["утік", "утекли", "утекло"]);
+const fellWord = (n: number): string => word(n, ["поліг", "полягли", "полягло"]);
 const names = (squads: readonly Squad[]): string =>
   [...new Set(squads.map((s) => s.hero?.name ?? s.name))].slice(0, 2).join(" і ");
 
@@ -62,10 +56,7 @@ export function whyLost(
     ];
   }
   if (points * 10 >= cap * 8) {
-    return [
-      what,
-      `Лишилось ${points} невикористаних наказів. Веди загони сам: удар у бік чи в спину б'є значно дужче.`,
-    ];
+    return [what, "Загони билися майже без наказів. Веди їх: удар у бік чи в спину б'є значно дужче."];
   }
   return [what, "Спробуй зустріти їх разом: два загони проти одного, стрільці позаду, вершники збоку."];
 }

@@ -465,8 +465,8 @@ async function endDuel(client: PoolClient, row: FieldBattleRow, now: number): Pr
     [[row.player_id, row.owner_id]],
   );
   const about = (id: string) => {
-    const other = rows.find((r) => r.id === id);
-    return { rival: other?.name ?? "", castle: other?.castle ?? null };
+    const [other, own] = [rows.find((r) => r.id === id), rows.find((r) => r.id !== id)];
+    return { rival: other?.name ?? "", castle: other?.castle ?? null, home: own?.castle ?? null };
   };
   // This battle is not written down as finished yet.
   const before = await duelScore(client, row.player_id, row.owner_id);

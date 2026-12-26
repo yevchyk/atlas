@@ -9,12 +9,13 @@ import {
 } from "@atlas/shared";
 import { type ReactNode, useEffect, useState } from "react";
 import { myName } from "../auth/session";
+import { rematchTo } from "../castle/invite";
 import { sound } from "../sound/player";
 import { sceneOf, signOf } from "../ui/art";
 import { Letter } from "../ui/Letter";
 import type { Postcard } from "../ui/postcard";
 import { ResourceIcon } from "../ui/Resource";
-import { many } from "../ui/words";
+import { many, word } from "../ui/words";
 import { Details } from "./Details";
 import { dwellings, type Roster, rules, stakes } from "./data";
 import { Icon } from "./icons";
@@ -62,10 +63,14 @@ export function Result(p: {
   const [beast] = turned ? [] : unmet(spoils?.firsts).sort((a, b) => might(b) - might(a));
   const won = view.winner === side;
   const draw = view.winner === "draw";
-  const [what, next] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
+  const [what, advice] = won || draw ? [null, null] : whyLost(view, side, rules, p.watching);
+  /** A friendly one is no grief: there is a fire and a return match. */
+  const duel = spoils?.duel;
+  const back = duel?.castle && !won && !draw;
+  const next = duel && p.watching ? `Усі живі, то був герць.${back ? " Реванш чекає у дворі суперника." : ""}` : advice;
   const bays = baysOf(p);
   const gift = p.gift && sum(p.gift.loot) > 0 ? p.gift : null;
-  const feats: Feat[] = spoils ? featsOf(spoils, roster) : gift ? [{ say: gift.say, sign: "gift" }] : [];
+  const feats: Feat[] = spoils ? featsOf(spoils, roster, p.watching) : gift ? [{ say: gift.say, sign: "gift" }] : [];
   const rich = won && sum(spoils?.loot ?? gift?.loot ?? {}) > 0;
   useEffect(() => {
     if (!rich) return;
@@ -76,7 +81,7 @@ export function Result(p: {
     <div className={`fb-result ${won ? "won" : draw ? "" : "lost"}`}>
       <img
         className="fb-result-art"
-        src={sceneOf(won ? `victory-${nationOf(view, side, roster)}` : draw ? "camp" : "defeat") ?? ""}
+        src={sceneOf(won ? `victory-${nationOf(view, side, roster)}` : draw || duel ? "camp" : "defeat") ?? ""}
         alt=""
       />
       <h2 className={`ui-cast ${won || draw ? "" : "steel"}`}>{draw ? "Нічия" : won ? "Перемога" : "Поразка"}</h2>
@@ -125,12 +130,18 @@ export function Result(p: {
             </button>
           )}
           <button type="button" className="fb-main" onClick={p.on.go}>
-            {p.on.text}
+            {back ? "На реванш" : p.on.text}
           </button>
         </div>
       </div>
       {open && <Details {...p} onClose={() => setOpen(false)} />}
-      {letter && <Letter card={cardOf(p)} onClose={() => setLetter(false)} />}
+      {letter && (
+        <Letter
+          card={cardOf(p)}
+          words={duel?.home ? rematchTo(duel.home, duel, window.location) : undefined}
+          onClose={() => setLetter(false)}
+        />
+      )}
       {beast && (
         <NewBeast
           id={beast}
@@ -233,14 +244,19 @@ function baysOf(p: {
       roster,
     );
   // Friends get up again: no skull stands over them.
+  const beaten = fell(false);
   const foes: Bay = {
-    ...{ count: fell(false), sign: "" },
-    ...(spoils?.duel ? { art: sign("nav-battles"), about: "подолано" } : { art: sign("skull"), about: "ворогів" }),
+    ...{ count: beaten, sign: "" },
+    ...(spoils?.duel
+      ? { art: sign("nav-battles"), about: "подолано" }
+      : { art: sign("skull"), about: word(beaten, ["ворог", "вороги", "ворогів"]) }),
   };
   const long: Bay = { art: sign("time"), count: 0, text: time(view.tick * p.tickSeconds), sign: "", about: "бій" };
   // Nothing was at stake: how many have fallen on both sides, and how long it took.
   if (!spoils) {
-    const cost: Bay = { art: sign("loss"), count: fell(true), sign: "−", about: "своїх", tone: "bad" };
+    const own = fell(true);
+    const about = word(own, ["свій", "свої", "своїх"]);
+    const cost: Bay = { art: sign("loss"), count: own, sign: "−", about, tone: "bad" };
     return p.gift && sum(p.gift.loot) > 0 ? [...goods(p.gift.loot, "+"), foes, cost] : [foes, cost, long];
   }
   const joined = Object.entries(spoils.joined).sort((a, b) => b[1] - a[1]);
@@ -273,7 +289,7 @@ interface Feat {
 }
 
 /** What is remembered from this battle, a line each. */
-function featsOf(spoils: FieldResult, roster: Roster): Feat[] {
+function featsOf(spoils: FieldResult, roster: Roster, watching = false): Feat[] {
   const { leader, firsts, card, stake, duel } = spoils;
   const bold = sum(spoils.bold ?? {});
   const star = (say: string): Feat => ({ say, sign: "star" });
@@ -288,6 +304,8 @@ function featsOf(spoils: FieldResult, roster: Roster): Feat[] {
     ...(stake ? [{ say: `${stakeOf({ stakes }, stake).name} здолані: здобич більша`, sign: `stake-${stake}` }] : []),
   ];
   const other = [
+    // Whoever has called somebody out wants to know whether the other one will ever hear of it.
+    ...(duel && !watching ? [`${duel.rival} побачить рахунок у своєму дворі`] : []),
     ...(leader?.out ? [`${leader.name}: рани, 6 годин спокою`] : []),
     ...(spoils.unpaid ? ["Здобич цього дня вже вся твоя"] : []),
   ];

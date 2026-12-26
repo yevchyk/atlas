@@ -120,6 +120,10 @@ describe.skipIf(!hasTestDatabase)("guests in somebody's yard (needs TEST_DATABAS
     const cookies = { [SESSION_COOKIE]: await createSession(db.pool, guest) };
     expect((await app.inject({ url: `/castles/${castle}/yard` })).statusCode).toBe(401);
     expect((await app.inject({ url: `/castles/${castle}/yard`, cookies })).json()).toMatchObject({ owner: "Соломія" });
+    // Whoever has got the link learns who is calling, and nothing else, before they have a name.
+    const host = await app.inject({ url: `/castles/${castle}/host` });
+    expect(host.json()).toEqual({ owner: "Соломія", name: expect.any(String) });
+    expect((await app.inject({ url: "/castles/x/host" })).statusCode).toBe(404);
     const nowhere = "/castles/00000000-0000-4000-8000-000000000000/yard";
     expect((await app.inject({ url: nowhere, cookies })).statusCode).toBe(404);
     expect((await app.inject({ url: "/castles/x/yard", cookies })).statusCode).toBe(404);

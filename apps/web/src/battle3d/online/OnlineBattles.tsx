@@ -119,12 +119,15 @@ export function OnlineBattles({ known, onOpen, onStarted }: Props) {
           </nav>
         )}
         <Fields onPick={setPick}>
-          <FirstCard
-            home
-            onStart={() => {
-              window.location.hash = "#/battles/first";
-            }}
-          />
+          {/* Whoever has been in a real one has nothing to learn there. */}
+          {met && battles.length === 0 && (
+            <FirstCard
+              home
+              onStart={() => {
+                window.location.hash = "#/battles/first";
+              }}
+            />
+          )}
         </Fields>
         {unread.length > 0 && (
           <section className="fb-notes">

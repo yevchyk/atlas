@@ -1,9 +1,11 @@
 import type { FieldBattleReply, FieldStage } from "@atlas/battle/field";
 import type { FieldMap } from "@atlas/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ApiError } from "../../api";
 import { refreshWallet, useWallet } from "../../economy/wallet";
 import { Alarm } from "../../ui/Alarm";
 import { hrefOf } from "../../ui/GameNav";
+import { tell } from "../../ui/news";
 import { Told, troubleText } from "../../ui/trouble";
 import { Wallet } from "../../ui/Wallet";
 import { tryOutScenario } from "../BattleHall";
@@ -12,6 +14,7 @@ import { FieldBattle } from "../FieldBattle";
 import { Forge, type ForgeStore } from "../forge/Forge";
 import { type FieldGame, playedHere, WatchedFieldGame } from "../game";
 import { HallHead, type Page } from "../HallHead";
+import { Icon } from "../icons";
 import { FirstBattle } from "../school/FirstBattle";
 import { server } from "./api";
 import { CastleSiege } from "./CastleSiege";
@@ -131,6 +134,11 @@ export function OnlineHall({
       try {
         await enter(await server.battle(id, seenTick(id)));
       } catch (error) {
+        // An old link: there is nothing to try again, the hall is a better place than its ruins.
+        if (error instanceof ApiError && error.status === 404) {
+          tell({ sign: <Icon name="swords" />, say: "Ця битва вже в минулому" });
+          return window.location.replace(hrefOf.battles);
+        }
         setTrouble(troubleText(error));
       }
     },

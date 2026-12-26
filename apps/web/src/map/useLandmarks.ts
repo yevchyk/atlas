@@ -12,12 +12,15 @@ import {
   stamp,
 } from "./landmarks";
 
-/** Sights around the player and the stamps they have. `onStamp` hears of the sight they have just come to. */
+/**
+ * Sights around the player and the stamps they have. `onStamp` hears of the sights they have just come to. Before the
+ * first battle (`ready` is false) stamps do not come by themselves: a seal gives one to whoever touches it.
+ */
 export function useLandmarks(
   map: MapLibreMap | null,
   here: LatLng | null,
   ready: boolean,
-  onStamp: (place: Landmark, stamps: readonly Stamp[]) => void,
+  onStamp: (places: readonly Landmark[], stamps: readonly Stamp[], touched: boolean) => void,
 ) {
   const [list, setList] = useState<readonly Landmark[]>([]);
   const [stamps, setStamps] = useState(getStamps);
@@ -45,14 +48,14 @@ export function useLandmarks(
   }, [map, list]);
 
   useEffect(() => {
-    if (!ready || !here) return;
-    const place = reached(list, here, stamps);
-    if (!place) return;
-    const more = stamp(place);
+    if (!here) return;
+    const near = reached(ready ? list : goal ? [goal] : [], here, stamps);
+    if (near.length === 0) return;
+    const more = stamp(near);
     setStamps(more);
-    setGoal((now) => (now?.id === place.id ? null : now));
-    onStamp(place, more);
-  }, [ready, here, list, stamps, onStamp]);
+    if (near.some((l) => l.id === goal?.id)) setGoal(null);
+    onStamp(near, more, !ready);
+  }, [ready, here, list, stamps, goal, onStamp]);
 
   /** The closest sight that is not in the diary yet. */
   const next = useMemo(() => {

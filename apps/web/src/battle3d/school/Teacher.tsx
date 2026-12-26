@@ -3,32 +3,41 @@ import { lessons } from "./lessons";
 import "../battle3d.css";
 import "./school.css";
 
-/** The captain speaks: one thing at a time, and what he means glows on the field. */
+/**
+ * The captain speaks: one thing at a time, and what he means glows on the field. The card is low: the field under it
+ * is what he speaks about.
+ */
 export function Teacher(p: {
   box: RefObject<HTMLElement | null>;
   name: string;
   face: string | undefined;
   id: string;
   say: string;
-  at: number;
-  onSkip: () => void;
+  /** How far the lesson has come; nothing where he only asks. */
+  at?: number;
+  /** What the way out is called. */
+  out: string;
+  onOut: () => void;
 }) {
+  const { at } = p;
   return (
     <aside key={p.id} ref={p.box} className="fb-teacher" aria-live="polite">
       {p.face && <img src={p.face} alt="" />}
       <div>
-        <b>{p.name}</b>
+        <header>
+          <b>{p.name}</b>
+          <button type="button" onClick={p.onOut}>
+            {p.out}
+          </button>
+        </header>
         <p>{p.say}</p>
-        <footer>
-          <span role="img" aria-label={`Урок ${p.at + 1} з ${lessons.length}`}>
+        {at !== undefined && (
+          <span role="img" aria-label={`Урок ${at + 1} з ${lessons.length}`}>
             {lessons.map((l, i) => (
-              <i key={l.id} className={i < p.at ? "past" : i === p.at ? "now" : ""} />
+              <i key={l.id} className={i < at ? "past" : i === at ? "now" : ""} />
             ))}
           </span>
-          <button type="button" onClick={p.onSkip}>
-            Я вже вмію
-          </button>
-        </footer>
+        )}
       </div>
     </aside>
   );

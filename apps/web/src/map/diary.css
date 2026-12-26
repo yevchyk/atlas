@@ -158,11 +158,13 @@
   padding: 0;
   list-style: none;
 }
-.dy-city li {
+.fb .dy-city li button {
   display: grid;
   justify-items: center;
   align-content: start;
   gap: 3px;
+  width: 100%;
+  height: 100%;
   text-align: center;
 }
 .dy-city li small {

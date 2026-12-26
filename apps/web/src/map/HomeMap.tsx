@@ -28,6 +28,7 @@ import { tell } from "../ui/news";
 import { Price } from "../ui/Resource";
 import { usePageStill } from "../ui/still";
 import { Wallet } from "../ui/Wallet";
+import { many } from "../ui/words";
 import { type Around, around, cardsOf, goalOf, signsOf } from "./around";
 import { Diary } from "./Diary";
 import { Encounters } from "./Encounters";
@@ -40,7 +41,7 @@ import { HordeSign, useTonight, worried } from "./Horde";
 import { Joined } from "./Joined";
 import { KeepOffer } from "./KeepOffer";
 import { LevelUp } from "./LevelUp";
-import type { Landmark, Stamp } from "./landmarks";
+import { type Landmark, placeOf, type Stamp } from "./landmarks";
 import { Morning, useMorning } from "./Morning";
 import { addMedallions, reveal, setMedallions, setWay, showBoth } from "./medallions";
 import { NewStamp } from "./NewStamp";
@@ -117,20 +118,33 @@ export function HomeMap({
   // Somebody who has grown elsewhere needs no lesson on a new phone.
   const beginner = !fought && steps.view?.progress.level === 1;
   /** A seal the player wants to look at closer. */
-  const [seal, setSeal] = useState<{ place: Landmark; stamps: readonly Stamp[] } | null>(null);
+  const [seal, setSeal] = useState<{ place: Landmark; stamps: readonly Stamp[]; day?: string } | null>(null);
   /** Seals that came since the diary was open. */
   const [unread, setUnread] = useState(0);
-  const onStamp = useCallback((place: Landmark, stamps: readonly Stamp[]) => {
-    setUnread((n) => n + 1);
+  const onStamp = useCallback((places: readonly Landmark[], stamps: readonly Stamp[], touched: boolean) => {
+    const [place, ...rest] = places;
+    if (!place) return;
+    sound.play("order", { rate: 0.8, volume: 0.6 });
+    sound.shake(40);
+    if (touched) {
+      setSeal({ place, stamps });
+      return;
+    }
+    setUnread((n) => n + places.length);
+    const sign = <SealSign kind={place.kind} size={42} />;
+    // A square full of sights is one piece of news, not seven.
+    if (rest.length > 0) {
+      const about = `${place.name} і ще ${many(rest.length, ["місце", "місця", "місць"])}`;
+      tell({ sign, say: "Нові печатки в щоденнику", about, open: () => setPage("diary") });
+      return;
+    }
     tell({
       id: `stamp.${place.id}`,
-      sign: <SealSign kind={place.kind} size={42} />,
+      sign,
       say: place.name,
       about: "Нова печатка в щоденнику",
       open: () => setSeal({ place, stamps }),
     });
-    sound.play("order", { rate: 0.8, volume: 0.6 });
-    sound.shake(40);
   }, []);
   const sights = useLandmarks(map, position, ready, onStamp);
   const housed = steps.view?.steps.some((s) => s.id === "castle" && s.done) ?? false;
@@ -315,7 +329,12 @@ export function HomeMap({
           face={face}
           progress={steps.view?.progress ?? null}
           night={tonight}
-          city={{ stamps: sights.stamps, next: sights.next, onGo: toSight }}
+          city={{
+            stamps: sights.stamps,
+            next: sights.next,
+            onGo: toSight,
+            onSeal: (s) => setSeal({ place: placeOf(s), stamps: sights.stamps, day: s.day }),
+          }}
           steps={
             steps.view && (
               <StepList view={steps.view} busy={steps.busy} said={steps.said} onClaim={(id) => void steps.claim(id)} />

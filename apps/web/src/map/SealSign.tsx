@@ -14,7 +14,10 @@ const wide = { own: 92, wait: 76 };
 const BOARD = { high: 46, font: "800 30px Alegreya, Georgia, serif" };
 const nameOf = new Map(rules.kinds.map((k) => [k.id, k.name.split(" на ")[0] as string]));
 
-/** The same for the map: "theatre|own", or "theatre||name" with a board that says what it is. */
+/**
+ * The same for the map: "theatre|own", "theatre||name" with a board that says what it is, or "castle||Олеський замок"
+ * with the words themselves.
+ */
 export async function sealOf(name: string): Promise<ImageData | null> {
   const [kind = "", own = "", named] = name.split("|");
   const url = waxOf(kind, own !== "") ?? waxOf("sight", own !== "");
@@ -25,7 +28,7 @@ export async function sealOf(name: string): Promise<ImageData | null> {
   wax.src = url;
   await Promise.all([wax.decode(), named && document.fonts.load(BOARD.font, "Їжак")]);
   g.font = BOARD.font;
-  const text = named ? (nameOf.get(kind) ?? "") : "";
+  const text = named === "name" ? (nameOf.get(kind) ?? "") : (named ?? "");
   const across = text ? Math.ceil(g.measureText(text).width) + 34 : 0;
   // A change of size wipes the canvas with all its settings.
   canvas.width = Math.max(SIDE, across + 8);

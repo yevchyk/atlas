@@ -1,4 +1,5 @@
 import { type FieldEvent, type FieldView, type Squad, zealOf } from "@atlas/battle/field";
+import { Trail } from "./trail";
 import type { FarPlace, TagPlace } from "./view";
 
 export interface TagInfo {
@@ -53,6 +54,9 @@ export class Tags {
   guide: string | null = null;
   /** While a spell is aimed: what it would do, by squad. */
   aims: ReadonlyMap<string, TagAim> = new Map();
+
+  /** Where the flags of the enemy were in the last moment. */
+  private trail = new Trail();
 
   private far: { root: HTMLButtonElement; arrow: HTMLElement; text: HTMLElement; id: string } | null = null;
 
@@ -173,9 +177,18 @@ export class Tags {
     tag.root.append(word);
   }
 
+  /** The enemy whose flag stood under this pixel of the page a moment ago. */
+  was(x: number, y: number): string | null {
+    const { left, top } = this.layer.getBoundingClientRect();
+    const id = this.trail.was(x - left, y - top, performance.now());
+    return id && this.info.has(id) ? id : null;
+  }
+
   /** Puts the labels on their places; those that would cover each other step up. */
   place(places: readonly TagPlace[]): void {
     const taken: Array<{ x: number; y: number }> = [];
+    const now = performance.now();
+    this.trail.turn(now);
     const order = [...places].sort(
       (a, b) => Number(this.chosen.has(b.id)) - Number(this.chosen.has(a.id)) || b.y - a.y,
     );
@@ -196,6 +209,7 @@ export class Tags {
       // Steps aside smoothly, follows the squad at once.
       const lift = y - p.y;
       tag.y += (lift - tag.y) * 0.2;
+      if (!known.own) this.trail.leave(p.id, p.x, p.y + tag.y - TALL / 2, now);
       tag.root.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y + tag.y).toFixed(1)}px) translate(-50%, -100%)`;
       tag.root.style.zIndex = tag.root.classList.contains("chosen") ? "2000" : String(1000 - Math.round(p.away));
     }

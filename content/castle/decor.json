@@ -1,5 +1,5 @@
 {
-  "note": "Things that stand on the common of a castle town and remember what its owner has done. `for` is what earns a thing: `home` comes with the castle, `beast`/`won` are battles won over a kind of beasts, `nights` are nights the walls have held, `sieges` are castles taken, `stamps` are stamps of sights (the server knows only how many), `shelf` is a full shelf of content/world/finds.json, `from`/`to` are days of the year (month-day). `hint` hangs under a thing that is not earned yet and must be short, `how` tells the same in full, `memory` is said of an earned one, `says` are lines for a touch in the town. The models are in apps/web/src/town3d/things.ts, the pictures in apps/web/src/ui/art/decor, by id.",
+  "note": "Things that stand on the common of a castle town and remember what its owner has done. `for` is what earns a thing: `home` comes with the castle, `beast`/`won` are battles won over a kind of beasts, `nights` are nights the walls have held, `sieges` are castles taken, `stamps` are stamps of sights (the server knows only how many), `guests` are different players who left a present here or fought a friendly battle, `shelf` is a full shelf of content/world/finds.json, `from`/`to` are days of the year (month-day). `hint` hangs under a thing that is not earned yet and must be short, `how` tells the same in full, `memory` is said of an earned one, `says` are lines for a touch in the town. The models are in apps/web/src/town3d/things.ts, the pictures in apps/web/src/ui/art/decor, by id.",
   "places": 6,
   "things": [
     {
@@ -103,6 +103,15 @@
         "Скрипить, але показує правильно."
       ],
       "for": { "stamps": 10 }
+    },
+    {
+      "id": "swing",
+      "name": "Гойдалка",
+      "hint": "2 гості",
+      "how": "Прийми у дворі двох гостей: з гостинцем чи на герць.",
+      "memory": "Поставлено після других гостей. Відтоді не стоїть порожня.",
+      "says": ["Вище! Ще вище!", "Рипить, але тримає.", "Мотанка каже, що вона перша в черзі."],
+      "for": { "guests": 2 }
     },
     {
       "id": "star",

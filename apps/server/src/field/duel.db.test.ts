@@ -149,8 +149,9 @@ describe.skipIf(!hasTestDatabase)("friendly battles beside a neighbour's town ha
     const over = await end(guest.id, first.id, "attacker");
     expect(over).toMatchObject({ status: "finished", winner: "attacker" });
     expect(over.result).toMatchObject({ lost: {}, joined: {}, card: null, loot: win });
-    expect(over.result?.duel).toEqual({ rival: "Соломія", castle: solomiia.castle, own: 1, foe: 0 });
-    expect(over.owner_result?.duel).toEqual({ rival: "Павло", castle: guest.castle, own: 0, foe: 1 });
+    const [mine, theirs] = [guest.castle, solomiia.castle];
+    expect(over.result?.duel).toEqual({ rival: "Соломія", castle: theirs, home: mine, own: 1, foe: 0 });
+    expect(over.owner_result?.duel).toEqual({ rival: "Павло", castle: mine, home: theirs, own: 0, foe: 1 });
     expect(over.result?.leader).toMatchObject({ xp, out: false });
     const home = await getArmy(db.pool, guest.id);
     expect(home.army).toEqual(before);

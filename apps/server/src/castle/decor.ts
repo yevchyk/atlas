@@ -50,21 +50,25 @@ async function castleOf(db: Pool | PoolClient, playerId: string, lock = false): 
 
 /** What the player has done, counted from what the game remembers anyway. */
 async function deedsOf(db: Pool | PoolClient, playerId: string, castleId: string): Promise<Merits> {
-  const { rows } = await db.query<{ bestiary: Bestiary | null; nights: number; sieges: number; stamps: number }>(
+  const { rows } = await db.query<Omit<Merits, "beasts" | "shelves"> & { bestiary: Bestiary | null }>(
     `SELECT (SELECT bestiary FROM army_players WHERE player_id = $1) AS bestiary,
             (SELECT count(*)::int FROM castle_nights WHERE castle_id = $2 AND held > 0) AS nights,
             (SELECT count(*)::int FROM field_battles
              WHERE player_id = $1 AND kind = 'siege' AND status = 'finished' AND winner = side) AS sieges,
-            (SELECT stamps FROM players WHERE id = $1) AS stamps`,
+            (SELECT stamps FROM players WHERE id = $1) AS stamps,
+            (SELECT count(*)::int FROM (
+               SELECT guest_id FROM castle_visits WHERE castle_id = $2::uuid
+               UNION
+               SELECT player_id FROM field_battles
+               WHERE kind = 'duel' AND status = 'finished' AND target = $2::uuid::text
+             ) been) AS guests`,
     [playerId, castleId],
   );
-  const { bestiary, nights, sieges, stamps } = rows[0] as (typeof rows)[number];
+  const { bestiary, ...counted } = rows[0] as (typeof rows)[number];
   const found = await getFinds(db, playerId);
   return {
     beasts: Object.fromEntries(Object.entries(bestiary ?? {}).map(([troop, note]) => [troop, note.won])),
-    nights,
-    sieges,
-    stamps,
+    ...counted,
     shelves: Object.fromEntries(
       loadFindRules().shelves.map((s) => [s.id, { have: onShelf(s, found), of: s.finds.length }]),
     ),
@@ -109,6 +113,6 @@ export function putDecor(
     if (place !== null && !isEarned(known)) throw new CastleError("not_earned", "Цю річ ще треба заслужити.");
     const decor = arrange(castle.decor, rules.places, thing, place);
     await client.query("UPDATE castles SET decor = $2 WHERE id = $1", [castle.id, JSON.stringify(decor)]);
-    return commonOf(rules, decor, deeds, dayOfYear(now));
+    return { ...commonOf(rules, decor, deeds, dayOfYear(now)), guests: await guestsOf(client, castle.id, now) };
   });
 }

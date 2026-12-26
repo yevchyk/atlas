@@ -14,16 +14,25 @@ function firstCard(): boolean {
   return true;
 }
 
+/** What came of the last key; whoever changed their mind hears nothing. */
+const says = {
+  sent: "Надіслано.",
+  refused: "Телефон не дав надіслати. Ось інший шлях, поруч.",
+  copied: "Скопійовано. Встав посилання в повідомлення.",
+  stuck: "Телефон не дав скопіювати сам. Ось посилання:",
+  saved: "Картинка в завантаженнях.",
+} as const;
+
 /**
- * The picture as it will be sent, and one key: the phone's own way to share, or the file itself. `words` go along with
- * the picture: an invitation with its link.
+ * The picture as it will be sent: the phone's own way to share, and always one more way beside it, for the phone may
+ * have none. `words` go along with the picture: an invitation with its link.
  */
 export function Letter(p: { card: Postcard; words?: string | undefined; onClose: () => void }) {
   const { card, words, onClose } = p;
   /** Drawn once: what happens behind the sheet meanwhile does not change it. */
   const what = useRef(card).current;
   const [first, setFirst] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [said, setSaid] = useState<keyof typeof says | null>(null);
   useEffect(() => {
     if (firstCard()) setFirst(true);
   }, []);
@@ -46,43 +55,53 @@ export function Letter(p: { card: Postcard; words?: string | undefined; onClose:
   const ready = made !== null && made !== "failed" ? made : null;
   // Only a page with a secure address may ask the phone to share.
   const sends = ready !== null && navigator.canShare?.({ files: [ready.file] });
+  const send = async (file: File) => {
+    setSaid(null);
+    try {
+      await navigator.share({ files: [file], ...(words ? { text: words } : {}) });
+      setSaid("sent");
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) setSaid("refused");
+    }
+  };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setSaid("copied");
+    } catch {
+      setSaid("stuck");
+    }
+  };
+  const look = (main: boolean) => `${main ? "fb-main" : "fb-quiet"} wide`;
   return (
     <Sheet
       title="Листівка"
       onClose={onClose}
       actions={
-        ready &&
-        (sends ? (
-          <button
-            type="button"
-            className="fb-main wide"
-            onClick={() =>
-              navigator.share({ files: [ready.file], ...(words ? { text: words } : {}) }).catch(() => undefined)
-            }
-          >
-            Надіслати
-          </button>
-        ) : (
+        ready && (
           <>
-            <a className={`${words ? "fb-quiet" : "fb-main"} wide`} href={ready.url} download={ready.file.name}>
-              Зберегти
-            </a>
-            {words && (
-              <button
-                type="button"
-                className="fb-main wide"
-                onClick={() =>
-                  navigator.clipboard?.writeText(words).then(
-                    () => setCopied(true),
-                    () => undefined,
-                  )
-                }
+            {(!words || !sends) && (
+              <a
+                className={look(!sends && !words)}
+                href={ready.url}
+                download={ready.file.name}
+                onClick={() => setSaid("saved")}
               >
-                {copied ? "Скопійовано" : "Взяти посилання"}
+                Зберегти
+              </a>
+            )}
+            {words && (
+              <button type="button" className={look(!sends)} onClick={() => void copy(words)}>
+                Взяти посилання
+              </button>
+            )}
+            {sends && (
+              <button type="button" className={look(true)} onClick={() => void send(ready.file)}>
+                Надіслати
               </button>
             )}
           </>
-        ))
+        )
       }
     >
       {made === "failed" ? (
@@ -96,7 +115,19 @@ export function Letter(p: { card: Postcard; words?: string | undefined; onClose:
           alt={ready ? `${what.title}. ${what.lines.join(" ")}` : "Малюємо…"}
         />
       )}
-      {words ? (
+      {said ? (
+        <p className="ui-letter-say" role="status">
+          <b>{says[said]}</b>
+          {said === "stuck" && (
+            <input
+              readOnly
+              aria-label="Посилання"
+              value={words?.match(/https?:\S+/)?.[0] ?? words}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          )}
+        </p>
+      ) : words ? (
         <p className="ui-letter-say">Разом піде посилання у твій двір. Де стоїть замок, воно не каже.</p>
       ) : (
         first && <p className="ui-letter-say">Де це було, листівка не каже.</p>

@@ -14,6 +14,8 @@ export interface Lens {
   aspect: number;
   /** The share of the height that no panel covers. */
   free: number;
+  /** The share of it that a flag over the men takes: whoever stands furthest needs that much room above. */
+  flag?: number;
 }
 
 const margin = { near: 60, alone: 74, apart: 92, along: 26, across: 26, close: 52, fight: 18 };
@@ -55,12 +57,35 @@ export function frameAll(spots: readonly Spot[], lens: Lens, most: number): Spot
   const across = spots.map((p) => p.x * cos - p.z * sin);
   const along = spots.map((p) => p.x * sin + p.z * cos);
   const [l, r, t, b] = [Math.min(...across), Math.max(...across), Math.min(...along), Math.max(...along)];
-  const high = 2 * Math.tan(lens.tall / 2) * lens.free * 1.12;
+  const flag = lens.flag ?? 0;
+  const high = 2 * Math.tan(lens.tall / 2) * (lens.free - flag) * 1.12;
   const wide = 2 * Math.tan(lens.tall / 2) * lens.aspect;
   const wanted = Math.max((b - t + margin.along) / high, (r - l + margin.fight) / wide);
   if (wanted > most) return frameOf(own, foe ?? null, lens, most);
-  const [mx, mz] = [(l + r) / 2, (t + b) / 2];
-  return { x: mx * cos + mz * sin, z: mz * cos - mx * sin, far: Math.max(margin.close, wanted) };
+  const far = Math.max(margin.close, wanted);
+  const [mx, mz] = [(l + r) / 2, (t + b) / 2 - Math.tan(lens.tall / 2) * flag * 1.12 * far];
+  return { x: mx * cos + mz * sin, z: mz * cos - mx * sin, far };
+}
+
+/**
+ * Where the eye goes when an enemy is too far to be shown with the own line: the line keeps to the near edge of the
+ * picture, and the rest of it is the field the enemy will come over.
+ */
+export function before(own: readonly Spot[], foes: readonly Spot[], lens: Lens, most: number): Spot & { far: number } {
+  const line = frameAll(own, lens, Number.POSITIVE_INFINITY);
+  const far = Math.max(line.far, most);
+  if (foes.length === 0) return { ...line, far };
+  const mean = (of: "x" | "z") => foes.reduce((sum, p) => sum + p[of], 0) / foes.length;
+  const [dx, dz] = [mean("x") - line.x, mean("z") - line.z];
+  const [sin, cos] = [Math.sin(lens.turn), Math.cos(lens.turn)];
+  const [across, along] = [dx * cos - dz * sin, dx * sin + dz * cos];
+  // Free room beside and behind the line at this height, half of it on each side.
+  const high = 2 * Math.tan(lens.tall / 2) * lens.free * 1.12;
+  const wide = 2 * Math.tan(lens.tall / 2) * lens.aspect;
+  const room = far - line.far;
+  const step = (way: number, half: number) => Math.sign(way) * Math.min(Math.abs(way) / 2, half);
+  const [r, d] = [step(across, (wide * room) / 2), step(along, (high * room) / 2)];
+  return { x: line.x + r * cos + d * sin, z: line.z - r * sin + d * cos, far };
 }
 
 /** Whether an eye that hangs over `at` sees all of these with room to spare: then there is nothing to go after. */
