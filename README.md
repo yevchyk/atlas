@@ -28,6 +28,8 @@ pnpm dev          # база, Redis, сервер :3000, клієнт :5173
 TEST_DATABASE_URL=postgres://atlas:atlas@localhost:5432/postgres pnpm test
 ```
 
+Тести таймерів бою (BullMQ) потребують ще й Redis: `TEST_REDIS_URL=redis://localhost:6379` (Redis із `pnpm dev:db`). Без нього вони пропускаються; у CI обидва сервіси запущені.
+
 Лабораторія (лише в режимі розробки): http://localhost:5173/#/lab
 
 Перед PR: `pnpm check`.
