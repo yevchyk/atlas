@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditWallet, getBalances, getLedger } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
+import { productivePeriod } from "../test/outpost-spots";
 import { hasOsm2pgsql, importOsm } from "../world/import";
 import { loadObjectsConfig } from "../world/objects-config";
 import { collectOutpost, placeOutpost } from "./service";
@@ -20,8 +21,9 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
   () => {
     let db: TestDatabase;
     const { config: catalogue } = loadObjectsConfig();
-    const T0 = periodBounds(periodOf(Date.now(), catalogue.periodHours), catalogue.periodHours).start + HOUR;
-    const LATER = T0 + 2 * HOUR;
+    // Objects are redrawn every period: use one where both spots produce (set in beforeAll).
+    let T0 = periodBounds(periodOf(Date.now(), catalogue.periodHours), catalogue.periodHours).start + HOUR;
+    let LATER = T0 + 2 * HOUR;
 
     const newOutpost = async (name: string, spot: { lat: number; lng: number }) => {
       const { rows } = await db.pool.query<{ id: string }>("INSERT INTO players (name) VALUES ($1) RETURNING id", [
@@ -43,6 +45,13 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
     beforeAll(async () => {
       db = await createTestDatabase();
       await importOsm(db.pool, db.url, fixture, true);
+      const period = await productivePeriod(
+        db.pool,
+        [schaan, offsetMeters(schaan, 1200, 270)],
+        periodOf(Date.now(), catalogue.periodHours),
+      );
+      T0 = periodBounds(period, catalogue.periodHours).start + HOUR;
+      LATER = T0 + 2 * HOUR;
       few = await newOutpost("Кілька дотиків", schaan);
       many = await newOutpost("Багато дотиків", offsetMeters(schaan, 1200, 270));
     }, 180_000);

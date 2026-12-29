@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { cellOf, type LatLng, offsetMeters } from "@atlas/shared";
+import { cellOf, type LatLng, offsetMeters, periodOf } from "@atlas/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
@@ -9,7 +9,9 @@ import { loadConfig } from "../config";
 import { auditWallet, changeWallet, getBalances, getLedger } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
+import { productiveSpot, spotsAround } from "../test/outpost-spots";
 import { hasOsm2pgsql, importOsm } from "../world/import";
+import { loadObjectsConfig } from "../world/objects-config";
 import { loadOutpostConfig } from "./config";
 
 /**
@@ -35,10 +37,17 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
     let devApp: FastifyInstance;
     const config = loadOutpostConfig();
     let nextSpot = 0;
+    // Spots whose outposts produce now and 5 game hours later (objects are redrawn every period).
+    let farCollector: LatLng = schaan;
+    let patient: LatLng = vaduz;
 
     beforeAll(async () => {
       db = await createTestDatabase();
       await importOsm(db.pool, db.url, fixture, true);
+      const { periodHours } = loadObjectsConfig().config;
+      const periods = [periodOf(Date.now(), periodHours), periodOf(Date.now() + 5 * HOUR, periodHours)];
+      farCollector = await productiveSpot(db.pool, spotsAround(schaan), periods);
+      patient = await productiveSpot(db.pool, spotsAround(vaduz, 600), periods);
       app = buildApp({ config: loadConfig({}), pool: db.pool });
       devApp = buildApp({ config: loadConfig({ ATLAS_DEV_MODE: "true" }), pool: db.pool });
       await Promise.all([app.ready(), devApp.ready()]);
@@ -230,14 +239,14 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
     }, 120_000);
 
     it("collecting: only near the outpost, with a fresh position", async () => {
-      const player = await newPlayer("Збирач далеко", schaan);
-      const id = (await player.call("POST", "/outposts", schaan)).json().outpost.id as string;
+      const player = await newPlayer("Збирач далеко", farCollector);
+      const id = (await player.call("POST", "/outposts", farCollector)).json().outpost.id as string;
       setDevClockOffset(5 * HOUR);
 
-      await player.standAt(offsetMeters(schaan, 6000, 180));
+      await player.standAt(offsetMeters(farCollector, 6000, 180));
       expectRefusal(await player.call("POST", `/outposts/${id}/collect`), 403, "too_far");
 
-      await player.standAt(schaan);
+      await player.standAt(farCollector);
       await db.pool.query("UPDATE player_location SET updated_at = now() - interval '1 hour' WHERE player_id = $1", [
         player.id,
       ]);
@@ -245,15 +254,15 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)(
       expect(await getLedger(db.pool, player.id)).toEqual([]);
 
       // Back in the cell: storage is collected (the refusals did not reset it).
-      await player.standAt(schaan);
+      await player.standAt(farCollector);
       const collected = await player.call("POST", `/outposts/${id}/collect`);
       expect(collected.statusCode).toBe(200);
       expect(Object.keys(collected.json().collected).length).toBeGreaterThan(0);
     }, 60_000);
 
     it("storage grows with game time and collecting moves whole units into the wallet", async () => {
-      const player = await newPlayer("Терплячий", vaduz);
-      const placed = await player.call("POST", "/outposts", vaduz);
+      const player = await newPlayer("Терплячий", patient);
+      const placed = await player.call("POST", "/outposts", patient);
       expect(placed.statusCode).toBe(201);
       const id = placed.json().outpost.id as string;
       expect(Object.keys(placed.json().outpost.rates).length).toBeGreaterThan(0);
