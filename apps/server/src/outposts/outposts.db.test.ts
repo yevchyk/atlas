@@ -7,6 +7,7 @@ import { loadConfig } from "../config";
 import { auditWallet, changeWallet, getBalances, getLedger } from "../economy/wallet";
 import { savePlayerCell } from "../location/store";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "../test/db";
+import { productivePeriod } from "../test/outpost-spots";
 import { forbiddenZonesAt } from "../world/forbidden";
 import { objectsWithin } from "../world/generation";
 import { hasOsm2pgsql, importOsm } from "../world/import";
@@ -26,9 +27,10 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("outposts (needs TEST_D
   let db: TestDatabase;
   const config = loadOutpostConfig();
   const { config: catalogue } = loadObjectsConfig();
-  // A moment one hour into a period, so a couple of hours stay inside it.
-  const period = periodOf(Date.now(), catalogue.periodHours);
-  const T0 = periodBounds(period, catalogue.periodHours).start + HOUR;
+  // A moment one hour into a period, so a couple of hours stay inside it. Objects are redrawn every
+  // period, so the period is one where the spots below produce, not simply today's (set in beforeAll).
+  let period = periodOf(Date.now(), catalogue.periodHours);
+  let T0 = periodBounds(period, catalogue.periodHours).start + HOUR;
 
   const newPlayer = async (name: string) => {
     const { rows } = await db.pool.query<{ id: string }>("INSERT INTO players (name) VALUES ($1) RETURNING id", [name]);
@@ -42,6 +44,8 @@ describe.skipIf(!hasTestDatabase || !osm2pgsqlAvailable)("outposts (needs TEST_D
   beforeAll(async () => {
     db = await createTestDatabase();
     await importOsm(db.pool, db.url, fixture, true);
+    period = await productivePeriod(db.pool, [schaan, vaduz, offsetMeters(vaduz, 900, 180)], period);
+    T0 = periodBounds(period, catalogue.periodHours).start + HOUR;
   }, 120_000);
 
   afterAll(async () => {
